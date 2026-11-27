@@ -79,6 +79,7 @@ type tokenClaims struct {
 	UserID uint   `json:"uid"`
 	Role   string `json:"role"`
 	Epoch  int    `json:"epoch"`
+	Type   string `json:"typ"`
 	jwt.RegisteredClaims
 }
 
@@ -97,6 +98,7 @@ func (a *API) issueToken(c *gin.Context, u *models.User) (string, error) {
 		UserID: u.ID,
 		Role:   u.Role,
 		Epoch:  u.AuthEpoch,
+		Type:   "access",
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        randomTokenID(),
 			Subject:   u.Username,
@@ -138,6 +140,10 @@ func (a *API) userFromToken(token string, ctx context.Context) (*models.User, *t
 	})
 	if err != nil || !t.Valid {
 		return nil, nil
+	}
+	// 同一密钥签发的 qq-state / qq-ticket 不能当作 Bearer token 使用。
+	if claims.Type != "" && claims.Type != "access" {
+		return nil, &claims
 	}
 	if a.Cache.IsBlacklisted(ctx, claims.ID) {
 		return nil, nil

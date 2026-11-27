@@ -1,11 +1,15 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
+	"log"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Config struct {
@@ -82,12 +86,33 @@ type Config struct {
 
 var adminUsernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]{2,20}$`)
 
+// exampleSecrets 是仓库里出现过的示例密钥，等同于“没有设置”。
+// Secret 既签 JWT 又加密落库的 API Key，用示例值等于公开密钥。
+var exampleSecrets = map[string]bool{
+	"":                                  true,
+	"folio-dev-secret-change-me":        true,
+	"please-change-this-secret":         true,
+	"change-me-to-a-long-random-string": true,
+}
+
+func isExampleSecret(secret string) bool {
+	return exampleSecrets[strings.TrimSpace(secret)]
+}
+
+// randomSecret 生成一次性随机密钥（32 字节的十六进制串），仅用于演示模式。
+func randomSecret() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return strconv.FormatInt(time.Now().UnixNano(), 16) + strconv.FormatInt(int64(os.Getpid()), 16)
+	}
+	return hex.EncodeToString(b)
+}
+
 // Validate 拒绝不安全的默认配置，避免带着演示密钥或演示数据上公网。
 func (c Config) Validate() error {
 	if !c.Demo {
 		secret := strings.TrimSpace(c.Secret)
-		switch secret {
-		case "", "folio-dev-secret-change-me", "please-change-this-secret", "change-me-to-a-long-random-string":
+		if isExampleSecret(secret) {
 			return errors.New("非演示模式必须设置 FOLIO_SECRET，且不能使用示例默认值")
 		}
 		if len(secret) < 32 {
@@ -165,10 +190,16 @@ func Load() Config {
 		driver = "sqlite"
 	}
 
-	demo := getenv("FOLIO_DEMO", "0") != "0"
+	demo := envBool("FOLIO_DEMO", false)
 	if driver == "memory" {
 		// 内存模式每次启动都是空库，必须写入演示数据
 		demo = true
+	}
+	// 演示模式不强制要求 FOLIO_SECRET，但示例密钥是公开的，
+	// 这里换成一次性随机密钥（重启后旧 token 自然失效）。
+	if demo && isExampleSecret(secret) {
+		secret = randomSecret()
+		log.Println("演示模式使用临时随机密钥，重启后旧会话失效")
 	}
 
 	redisDB, _ := strconv.Atoi(getenv("FOLIO_REDIS_DB", "0"))

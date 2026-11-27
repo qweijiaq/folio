@@ -65,21 +65,49 @@ type sitemapURL struct {
 }
 
 func (a *API) publicBaseURL(c *gin.Context) string {
-	if a.Cfg.SiteURL != "" {
-		return a.Cfg.SiteURL
+	if siteURL := strings.TrimRight(strings.TrimSpace(a.Cfg.SiteURL), "/"); siteURL != "" {
+		return siteURL
 	}
 	scheme := "http"
 	if c.Request.TLS != nil {
 		scheme = "https"
 	}
-	if proto := c.GetHeader("X-Forwarded-Proto"); proto != "" {
-		scheme = strings.TrimSpace(strings.Split(proto, ",")[0])
-	}
 	host := c.Request.Host
-	if forwarded := c.GetHeader("X-Forwarded-Host"); forwarded != "" {
-		host = strings.TrimSpace(strings.Split(forwarded, ",")[0])
+	// 转发头只有在请求确实经过受信代理时才可信：
+	// ClientIP() 与 RemoteIP() 不一致，说明 Gin 从受信来源解析出了真实客户端地址。
+	fromTrustedProxy := c.ClientIP() != c.RemoteIP()
+	if fromTrustedProxy {
+		if proto := cleanForwardedValue(c.GetHeader("X-Forwarded-Proto")); proto == "http" || proto == "https" {
+			scheme = proto
+		}
+		if forwarded := cleanForwardedValue(c.GetHeader("X-Forwarded-Host")); forwarded != "" {
+			host = forwarded
+		}
+	}
+	// 最终 host 做一次清洗，脏值回退到请求本身的 Host。
+	if !validHostValue(host) {
+		host = c.Request.Host
 	}
 	return scheme + "://" + host
+}
+
+// cleanForwardedValue 取转发头的第一个值并去掉首尾空白。
+func cleanForwardedValue(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	return strings.TrimSpace(strings.Split(raw, ",")[0])
+}
+
+// validHostValue 拒绝带路径、换行、空格的 host，避免拼出畸形的 RSS/sitemap 链接。
+func validHostValue(host string) bool {
+	if host == "" {
+		return false
+	}
+	if strings.ContainsAny(host, "/\\\r\n \t") {
+		return false
+	}
+	return true
 }
 
 func (a *API) siteMeta() (name, description string) {

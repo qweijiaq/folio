@@ -56,8 +56,9 @@ func deviceLabel(ua string) string {
 	return browser + " · " + osName
 }
 
-// sessionAllowed 校验 token 对应的会话仍有效；旧版本签发、没有会话记录的 token
-// 会在第一次使用时补一条记录，便于之后的设备管理。
+// sessionAllowed 校验 token 对应的会话仍有效。
+// 查不到会话行时直接拒绝（fail-closed）：db.CleanupSessions 会删除撤销超过七天的
+// 会话行，如果在这里自动补建会话，已经撤销的 30 天 token 会重新生效。
 func (a *API) sessionAllowed(c *gin.Context, u *models.User, claims *tokenClaims) bool {
 	if claims == nil || claims.ID == "" {
 		return false
@@ -65,26 +66,9 @@ func (a *API) sessionAllowed(c *gin.Context, u *models.User, claims *tokenClaims
 	var session models.UserSession
 	err := a.DB.Where("token_id = ?", claims.ID).First(&session).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		expiresAt := time.Now().Add(30 * 24 * time.Hour)
-		if claims.ExpiresAt != nil {
-			expiresAt = claims.ExpiresAt.Time
-		}
-		ua := c.GetHeader("User-Agent")
-		session = models.UserSession{
-			UserID:     u.ID,
-			TokenID:    claims.ID,
-			IP:         clipText(c.ClientIP(), 64),
-			UserAgent:  clipText(ua, 255),
-			Device:     clipText(deviceLabel(ua), 64),
-			LastSeenAt: time.Now(),
-			ExpiresAt:  expiresAt,
-		}
-		if err := a.DB.Create(&session).Error; err != nil {
-			if a.DB.Where("token_id = ?", claims.ID).First(&session).Error != nil {
-				return false
-			}
-		}
-	} else if err != nil {
+		return false
+	}
+	if err != nil {
 		return false
 	}
 	if session.UserID != u.ID || session.RevokedAt != nil || time.Now().After(session.ExpiresAt) {
@@ -149,6 +133,7 @@ func (a *API) SessionRevoke(c *gin.Context) {
 		}
 	} else {
 		a.Hub.disconnectToken(me.ID, session.TokenID)
+		_ = a.Cache.Blacklist(c.Request.Context(), session.TokenID, time.Until(session.ExpiresAt))
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "current": current})
 }
@@ -160,12 +145,22 @@ func (a *API) SessionsRevokeOthers(c *gin.Context) {
 		fail(c, http.StatusUnauthorized, "请先登录")
 		return
 	}
+	var targets []models.UserSession
+	if err := a.DB.Select("id", "token_id", "expires_at").
+		Where("user_id = ? AND token_id <> ? AND revoked_at IS NULL", me.ID, claims.ID).
+		Find(&targets).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "退出其他设备失败")
+		return
+	}
 	result := a.DB.Model(&models.UserSession{}).
 		Where("user_id = ? AND token_id <> ? AND revoked_at IS NULL", me.ID, claims.ID).
 		UpdateColumn("revoked_at", time.Now())
 	if result.Error != nil {
 		fail(c, http.StatusInternalServerError, "退出其他设备失败")
 		return
+	}
+	for _, session := range targets {
+		_ = a.Cache.Blacklist(c.Request.Context(), session.TokenID, time.Until(session.ExpiresAt))
 	}
 	a.Hub.disconnectExcept(me.ID, claims.ID)
 	c.JSON(http.StatusOK, gin.H{"ok": true, "revoked": result.RowsAffected})

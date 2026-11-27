@@ -57,11 +57,16 @@ func (c *Cache) Close() {
 }
 
 // Blacklist 把已登出的 JWT 放进黑名单，直到它自然过期。
+// Redis 未启用时这里什么也不做，仅依赖数据库里的会话撤销记录作为权威依据。
 func (c *Cache) Blacklist(ctx context.Context, jti string, ttl time.Duration) error {
 	if !c.Enabled() || jti == "" || ttl <= 0 {
 		return nil
 	}
-	return c.client.Set(ctx, "folio:jwt:blacklist:"+jti, "1", ttl).Err()
+	err := c.client.Set(ctx, "folio:jwt:blacklist:"+jti, "1", ttl).Err()
+	if err != nil {
+		log.Printf("写入 JWT 黑名单失败 jti=%s…: %v", jtiPrefix(jti), err)
+	}
+	return err
 }
 
 func (c *Cache) IsBlacklisted(ctx context.Context, jti string) bool {
@@ -69,7 +74,20 @@ func (c *Cache) IsBlacklisted(ctx context.Context, jti string) bool {
 		return false
 	}
 	n, err := c.client.Exists(ctx, "folio:jwt:blacklist:"+jti).Result()
-	return err == nil && n > 0
+	if err != nil {
+		// 语义保持不变（以数据库会话为准），但不再静默吞掉错误。
+		log.Printf("查询 JWT 黑名单失败 jti=%s…: %v", jtiPrefix(jti), err)
+		return false
+	}
+	return n > 0
+}
+
+// jtiPrefix 只取 jti 前几位，日志里不出现完整令牌标识。
+func jtiPrefix(jti string) string {
+	if len(jti) <= 8 {
+		return jti
+	}
+	return jti[:8]
 }
 
 // MarkView 在 TTL 内只允许同一个人/同一 IP 计数一次。Redis 关闭时始终计数。
@@ -79,6 +97,7 @@ func (c *Cache) MarkView(ctx context.Context, docID uint, viewer string, ttl tim
 	}
 	ok, err := c.client.SetNX(ctx, fmt.Sprintf("folio:view:%d:%s", docID, viewer), "1", ttl).Result()
 	if err != nil {
+		log.Printf("阅读计数去重失败 doc=%d: %v", docID, err)
 		return true
 	}
 	return ok

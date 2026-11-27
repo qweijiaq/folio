@@ -86,6 +86,15 @@ func (m *smtpMailer) Enabled() bool {
 	return m.Host != "" && m.From != ""
 }
 
+// isLocalHost 判断是不是本机 SMTP（本地测试邮箱常常没有 STARTTLS，可以放行）。
+func (m *smtpMailer) isLocalHost() bool {
+	switch strings.ToLower(strings.TrimSpace(m.Host)) {
+	case "localhost", "127.0.0.1", "::1", "[::1]":
+		return true
+	}
+	return false
+}
+
 func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
 	addr := net.JoinHostPort(m.Host, strconv.Itoa(m.Port))
 	dialer := &net.Dialer{Timeout: 12 * time.Second}
@@ -120,6 +129,10 @@ func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
 			}); err != nil {
 				return fmt.Errorf("STARTTLS 失败: %w", err)
 			}
+		} else if m.User != "" && !m.isLocalHost() {
+			// Go 标准库在明文连接上会直接拒绝投递凭据，
+			// 这里提前给出可读的错误，避免用户去猜 “unencrypted connection”。
+			return fmt.Errorf("SMTP 服务器不支持 STARTTLS，已拒绝在明文连接上发送凭据，请改用 465 端口(ImplicitTLS) 或支持 STARTTLS 的服务器")
 		}
 	}
 	if m.User != "" {

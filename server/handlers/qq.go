@@ -48,6 +48,7 @@ func (a *API) QQStatus(c *gin.Context) {
 
 func (a *API) issueQQState() (string, error) {
 	claims := tokenClaims{
+		Type: "qq-state",
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        randomTokenID(),
 			Subject:   "qq-state",
@@ -62,6 +63,7 @@ func (a *API) issueQQTicket(user *models.User) (string, error) {
 	claims := tokenClaims{
 		UserID: user.ID,
 		Role:   user.Role,
+		Type:   "qq-ticket",
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        randomTokenID(),
 			Subject:   "qq-ticket",
@@ -146,6 +148,11 @@ func fetchQQJSON(ctx context.Context, endpoint string, out any) error {
 }
 
 func (a *API) QQCallback(c *gin.Context) {
+	// 回调会发起多次上游请求，按 IP 限流，避免被刷成放大攻击入口。
+	if ok, retry := a.Limiter.Allow(ipRateKey("qq_callback", c.ClientIP()), 20, 10*time.Minute); !ok {
+		tooMany(c, retry)
+		return
+	}
 	if !a.qqLoginEnabled() {
 		a.qqRedirectError(c, "QQ 登录未启用")
 		return
@@ -209,6 +216,10 @@ func (a *API) QQCallback(c *gin.Context) {
 	err := a.DB.Where("qq_open_id = ?", openResp.OpenID).First(&user).Error
 	isNew := false
 	if errors.Is(err, gorm.ErrRecordNotFound) {
+		if !a.allowRegistration() {
+			a.qqRedirectError(c, "站点暂未开放注册")
+			return
+		}
 		nickname := trim(info.Nickname)
 		if nickname == "" {
 			nickname = "QQ 用户"
@@ -216,8 +227,12 @@ func (a *API) QQCallback(c *gin.Context) {
 		if runeLen(nickname) > 24 {
 			nickname = string([]rune(nickname)[:24])
 		}
+		// 统计失败不能当成“第一个用户”，否则会误发超级管理员。
 		var total int64
-		a.DB.Model(&models.User{}).Count(&total)
+		if err := a.DB.Model(&models.User{}).Count(&total).Error; err != nil {
+			a.qqRedirectError(c, "读取账号失败")
+			return
+		}
 		role := models.RoleUser
 		if total == 0 {
 			role = models.RoleSuperAdmin

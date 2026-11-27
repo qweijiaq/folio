@@ -203,7 +203,13 @@ func (a *API) DocList(c *gin.Context) {
 		fail(c, http.StatusUnauthorized, "请先登录")
 		return
 	}
-	if author == "" && mine {
+	if mine {
+		// mine=1 会打开 includeUnpublished，作者必须只能是查看者本人，
+		// 否则就能通过 author 参数列出别人的草稿。
+		if author != "" && !strings.EqualFold(author, viewer.Username) {
+			bad(c, "只能查看自己的未发布内容")
+			return
+		}
 		author = viewer.Username
 	}
 
@@ -242,7 +248,7 @@ func (a *API) DocList(c *gin.Context) {
 	}
 	if keyword != "" {
 		like := likePattern(keyword)
-		q = q.Where(`title LIKE ? ESCAPE '!' OR abstract LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!'`, like, like, like, like)
+		q = q.Where(`(title LIKE ? ESCAPE '!' OR abstract LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')`, like, like, like, like)
 	}
 	if categoryID != "" {
 		if id, err := strconv.ParseUint(categoryID, 10, 64); err == nil && id > 0 {
