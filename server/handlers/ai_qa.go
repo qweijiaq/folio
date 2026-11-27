@@ -558,7 +558,8 @@ func (a *API) AIAsk(c *gin.Context) {
 	} else {
 		text, err = a.callOpenAICompatQA(ctx, prepared.Provider, prepared.APIKey, prepared.Model, prepared.SystemPrompt, prepared.UserPrompt, prepared.History)
 	}
-	if err != nil {
+	// 输出被 max_tokens 截断时 err 只是哨兵错误，text 通常仍可用，按成功处理。
+	if err != nil && !errors.Is(err, errAIOutputTruncated) {
 		log.Printf("AI 问答请求失败 provider=%s model=%s: %v", prepared.Provider.ID, prepared.Model, err)
 		message := prepared.Provider.Name + " 请求失败，请检查你的 API Key、额度和网络"
 		var statusErr qaStatusError

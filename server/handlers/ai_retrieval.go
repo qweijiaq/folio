@@ -327,11 +327,15 @@ func (a *API) retrieveQAContext(question string, staff bool) []qaSource {
 	if len(chunks) == 0 {
 		return nil
 	}
+	// 每个 chunk 的检索文本只拼一次并小写化，避免按词重复分配大字符串。
+	haystacks := make([]string, len(chunks))
+	for i, chunk := range chunks {
+		haystacks[i] = strings.ToLower(chunk.Title + "\n" + chunk.Abstract + "\n" + chunk.Text + "\n" + chunk.Keywords + "\n" + strings.Join(chunk.Tags, " "))
+	}
 	df := make(map[string]int, len(terms))
 	for _, term := range terms {
-		for _, chunk := range chunks {
-			haystack := chunk.Title + "\n" + chunk.Abstract + "\n" + chunk.Text + "\n" + chunk.Keywords + "\n" + strings.Join(chunk.Tags, " ")
-			if qaContainsTerm(strings.ToLower(haystack), term) {
+		for _, haystack := range haystacks {
+			if qaContainsTerm(haystack, term) {
 				df[term] += 1
 			}
 		}

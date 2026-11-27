@@ -49,10 +49,18 @@ func (a *API) AISaveKey(c *gin.Context) {
 	}
 	in.Provider = strings.ToLower(strings.TrimSpace(in.Provider))
 	in.APIKey = strings.TrimSpace(in.APIKey)
-	if _, ok := a.aiProviderByID(in.Provider); !ok {
+	// 空 provider 在 aiProviderByID 内部会兜底成 anthropic，但落库用的仍是原值，
+	// 结果会“保存成功”却永远匹配不上，所以这里要求显式选择并把 ID 归一化。
+	if in.Provider == "" {
+		bad(c, "请选择服务商")
+		return
+	}
+	def, ok := a.aiProviderByID(in.Provider)
+	if !ok {
 		bad(c, "不支持这个服务商")
 		return
 	}
+	in.Provider = def.ID
 	if len(in.APIKey) < 10 || len(in.APIKey) > 512 {
 		bad(c, "API Key 长度不正确")
 		return
