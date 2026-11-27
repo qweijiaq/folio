@@ -171,6 +171,20 @@ func (a *API) RevisionRestore(c *gin.Context) {
 		fail(c, http.StatusNotFound, "历史版本不存在")
 		return
 	}
+	// 恢复历史版本也要过一遍与保存新版本相同的校验，
+	// 否则旧快照里的 parent_id / category_id / series_id 能造出非法结构。
+	if err := a.checkParent(doc.Kind, revision.ParentID, doc.ID); err != nil {
+		bad(c, err.Error())
+		return
+	}
+	if _, err := a.resolveCategory(doc.Kind, revision.CategoryID); err != nil {
+		bad(c, err.Error())
+		return
+	}
+	if _, err := a.resolveSeries(doc.Kind, revision.SeriesID, editor); err != nil {
+		bad(c, err.Error())
+		return
+	}
 	if err := a.saveRevision(&doc, editor); err != nil {
 		fail(c, http.StatusInternalServerError, "保存当前版本失败")
 		return

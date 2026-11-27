@@ -88,13 +88,13 @@ func stripMarkdownFence(text string) string {
 	if !strings.HasPrefix(first, "```") && !strings.HasPrefix(first, "~~~") {
 		return text
 	}
-	lines = lines[1:]
-	if len(lines) > 0 {
-		last := strings.TrimSpace(lines[len(lines)-1])
-		if last == "```" || last == "~~~" {
-			lines = lines[:len(lines)-1]
-		}
+	// 只有首尾都是围栏时才剥离；末行不是闭合围栏说明围栏并未真正包住全文，
+	// 这时删掉首行会在正文里留下一个孤立的闭合围栏并吞掉后面的内容。
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if !strings.HasPrefix(last, "```") && !strings.HasPrefix(last, "~~~") {
+		return text
 	}
+	lines = lines[1 : len(lines)-1]
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
