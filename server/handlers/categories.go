@@ -108,6 +108,9 @@ func (a *API) CategoryDelete(c *gin.Context) {
 	var moved int64
 	err := a.DB.Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&models.Document{}).Where("category_id = ?", id).UpdateColumn("category_id", nil)
+		if res.Error != nil {
+			return res.Error
+		}
 		moved = res.RowsAffected
 		return tx.Delete(&category).Error
 	})

@@ -1,11 +1,14 @@
 package handlers
 
 import (
+	"errors"
+	"log"
 	"net/http"
 
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func defaultUserSetting(userID uint) models.UserSetting {
@@ -27,11 +30,16 @@ func defaultUserSetting(userID uint) models.UserSetting {
 // userSetting 在没有记录时返回默认值，保证老用户与刚注册用户都有合理设置。
 func (a *API) userSetting(userID uint) models.UserSetting {
 	var setting models.UserSetting
-	if err := a.DB.Where("user_id = ?", userID).First(&setting).Error; err == nil {
+	err := a.DB.Where("user_id = ?", userID).First(&setting).Error
+	if err == nil {
 		if setting.HomeStyle == "" {
 			setting.HomeStyle = "cover"
 		}
 		return setting
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		// 查询出错（不是“还没有记录”）也要保证不 panic，记一行日志后回退默认值。
+		log.Printf("读取用户设置失败 user=%d: %v", userID, err)
 	}
 	return defaultUserSetting(userID)
 }

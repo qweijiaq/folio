@@ -17,6 +17,7 @@ import (
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 const (
@@ -248,7 +249,10 @@ func (a *API) consumeEmailCode(email, purpose, code string) error {
 	}
 	expected := a.emailCodeHash(email, purpose, code)
 	if subtle.ConstantTimeCompare([]byte(expected), []byte(record.CodeHash)) != 1 {
-		a.DB.Model(&record).UpdateColumn("attempts", record.Attempts+1)
+		// 用数据库自增而不是读出来加一再写回，否则并发请求会互相覆盖尝试次数。
+		if err := a.DB.Model(&record).UpdateColumn("attempts", gorm.Expr("attempts + 1")).Error; err != nil {
+			log.Printf("累加邮箱验证码尝试次数失败 email=%s: %v", email, err)
+		}
 		return errors.New("验证码不正确")
 	}
 	now := time.Now()
@@ -335,7 +339,10 @@ func (a *API) ResetPassword(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "重置密码失败")
 		return
 	}
-	a.DB.Model(&u).UpdateColumn("password", hash)
+	if err := a.DB.Model(&u).UpdateColumn("password", hash).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "重置密码失败")
+		return
+	}
 	if err := a.revokeAllUserSessions(u.ID); err != nil {
 		fail(c, http.StatusInternalServerError, "重置密码失败")
 		return

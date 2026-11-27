@@ -1,7 +1,9 @@
 package seed
 
 import (
+	"errors"
 	"log"
+	"os"
 	"strings"
 	"time"
 
@@ -34,9 +36,21 @@ func Run(gdb *gorm.DB, cfg config.Config) error {
 	if count > 0 {
 		return nil
 	}
+	seedPwd, err := seedPassword(cfg)
+	if err != nil {
+		return err
+	}
+	// 整个种子过程跑在一个事务里：任一步失败都整体回滚，不留半套演示数据。
+	return gdb.Transaction(func(tx *gorm.DB) error {
+		return seedData(tx, cfg, seedPwd)
+	})
+}
+
+// seedData 在事务内写入全部演示数据。
+func seedData(tx *gorm.DB, cfg config.Config, seedPwd string) error {
 	log.Println("首次启动，写入演示内容…")
 	now := time.Now()
-	hash, err := bcrypt.GenerateFromPassword([]byte("folio1234"), bcrypt.DefaultCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte(seedPwd), bcrypt.DefaultCost)
 	if err != nil {
 		return err
 	}
@@ -59,7 +73,7 @@ func Run(gdb *gorm.DB, cfg config.Config) error {
 			Bio:      d.bio,
 			Role:     d.role,
 		}
-		if err := gdb.Create(&u).Error; err != nil {
+		if err := tx.Create(&u).Error; err != nil {
 			return err
 		}
 		users[d.username] = &u
@@ -72,7 +86,7 @@ func Run(gdb *gorm.DB, cfg config.Config) error {
 			Name: name,
 			Sort: i + 1,
 		}
-		if err := gdb.Create(&category).Error; err != nil {
+		if err := tx.Create(&category).Error; err != nil {
 			return err
 		}
 		categories[name] = &category
@@ -855,7 +869,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 				d.ParentID = &pid
 			}
 		}
-		if err := gdb.Create(&d).Error; err != nil {
+		if err := tx.Create(&d).Error; err != nil {
 			return err
 		}
 		byKey[sd.key] = &d
@@ -876,7 +890,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 			continue
 		}
 		article.CategoryID = &category.ID
-		gdb.Model(article).UpdateColumn("category_id", category.ID)
+		tx.Model(article).UpdateColumn("category_id", category.ID)
 	}
 
 	doc := func(key string) *models.Document { return byKey[key] }
@@ -899,7 +913,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 		if d == nil {
 			continue
 		}
-		gdb.Create(&models.Like{Base: models.Base{CreatedAt: now.Add(-48 * time.Hour)}, UserID: user(l.user).ID, DocID: d.ID})
+		tx.Create(&models.Like{Base: models.Base{CreatedAt: now.Add(-48 * time.Hour)}, UserID: user(l.user).ID, DocID: d.ID})
 	}
 	favs := []likeSeed{
 		{"lin", "cover"}, {"chen", "together"}, {"chen", "light"}, {"weijia", "components"},
@@ -911,7 +925,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 		if d == nil {
 			continue
 		}
-		gdb.Create(&models.Favorite{Base: models.Base{CreatedAt: now.Add(-24 * time.Hour)}, UserID: user(f.user).ID, DocID: d.ID})
+		tx.Create(&models.Favorite{Base: models.Base{CreatedAt: now.Add(-24 * time.Hour)}, UserID: user(f.user).ID, DocID: d.ID})
 	}
 
 	// 评论：一篇根评论 + 两条回复
@@ -919,17 +933,17 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 		Base: models.Base{CreatedAt: now.Add(-40 * time.Hour)}, DocID: doc("together").ID,
 		UserID: user("lin").ID, Content: "看到“分类是给读者看的，不是给数据库看的”这句，突然想通了自己项目里那些奇怪的分类字段。",
 	}
-	gdb.Create(&root)
-	gdb.Create(&models.Comment{
+	tx.Create(&root)
+	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-38 * time.Hour)}, DocID: doc("together").ID,
 		UserID: user("weijia").ID, Content: "对，很多结构其实是历史遗留，不是内容真的需要。",
 		ParentID: &root.ID, ReplyToName: "林间",
 	})
-	gdb.Create(&models.Comment{
+	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-30 * time.Hour)}, DocID: doc("together").ID,
 		UserID: user("chen").ID, Content: "从后端角度看，少一张表真的能少很多同步逻辑。",
 	})
-	gdb.Create(&models.Comment{
+	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-22 * time.Hour)}, DocID: doc("cover").ID,
 		UserID: user("lin").ID, Content: "“统一不是让所有东西长得一样，而是让所有东西看起来像来自同一个地方。”收藏了。",
 	})
@@ -938,94 +952,94 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 		Base: models.Base{CreatedAt: now.Add(-18 * time.Hour)}, DocID: doc("whitespace").ID,
 		UserID: user("lin").ID, Content: "留白和空状态确实是同一件事的两面：一个处理空间，一个处理预期。",
 	}
-	gdb.Create(&spaceRoot)
-	gdb.Create(&models.Comment{
+	tx.Create(&spaceRoot)
+	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-16 * time.Hour)}, DocID: doc("whitespace").ID,
 		UserID: user("yue").ID, Content: "对，空状态其实是“内容缺席时的留白”。",
 		ParentID: &spaceRoot.ID, ReplyToName: "林间",
 	})
-	gdb.Create(&models.Comment{
+	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-14 * time.Hour)}, DocID: doc("reader").ID,
 		UserID: user("weijia").ID, Content: "“盒子之间的通道”这个说法很准确。我的问题往往不是盒子太少，而是通道太长。",
 	})
-	gdb.Create(&models.Comment{
+	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-11 * time.Hour)}, DocID: doc("infoarch").ID,
 		UserID: user("zhou").ID, Content: "三个入口的划分很清楚。我自己的站还停在“全部塞进导航”的阶段。",
 	})
-	gdb.Create(&models.Comment{
+	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-9 * time.Hour)}, DocID: doc("motion").ID,
 		UserID: user("lin").ID, Content: "时长那组数字很实用，尤其是微反馈 80–120ms。",
 	})
 
 	// 关注
-	gdb.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-72 * time.Hour)}, FollowerID: user("lin").ID, FolloweeID: user("weijia").ID})
-	gdb.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-60 * time.Hour)}, FollowerID: user("chen").ID, FolloweeID: user("weijia").ID})
-	gdb.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-50 * time.Hour)}, FollowerID: user("weijia").ID, FolloweeID: user("lin").ID})
-	gdb.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-44 * time.Hour)}, FollowerID: user("yue").ID, FolloweeID: user("weijia").ID})
-	gdb.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-36 * time.Hour)}, FollowerID: user("zhou").ID, FolloweeID: user("weijia").ID})
-	gdb.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-32 * time.Hour)}, FollowerID: user("weijia").ID, FolloweeID: user("yue").ID})
-	gdb.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-28 * time.Hour)}, FollowerID: user("lin").ID, FolloweeID: user("yue").ID})
-	gdb.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-24 * time.Hour)}, FollowerID: user("zhou").ID, FolloweeID: user("yue").ID})
+	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-72 * time.Hour)}, FollowerID: user("lin").ID, FolloweeID: user("weijia").ID})
+	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-60 * time.Hour)}, FollowerID: user("chen").ID, FolloweeID: user("weijia").ID})
+	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-50 * time.Hour)}, FollowerID: user("weijia").ID, FolloweeID: user("lin").ID})
+	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-44 * time.Hour)}, FollowerID: user("yue").ID, FolloweeID: user("weijia").ID})
+	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-36 * time.Hour)}, FollowerID: user("zhou").ID, FolloweeID: user("weijia").ID})
+	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-32 * time.Hour)}, FollowerID: user("weijia").ID, FolloweeID: user("yue").ID})
+	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-28 * time.Hour)}, FollowerID: user("lin").ID, FolloweeID: user("yue").ID})
+	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-24 * time.Hour)}, FollowerID: user("zhou").ID, FolloweeID: user("yue").ID})
 
 	// 私信
-	gdb.Create(&models.Message{
+	tx.Create(&models.Message{
 		Base: models.Base{CreatedAt: now.Add(-6 * time.Hour)}, SenderID: user("lin").ID, ReceiverID: user("weijia").ID,
 		Content: "封面生成器那段代码有开源吗？想用在自己的站点里。",
 	})
-	gdb.Create(&models.Message{
+	tx.Create(&models.Message{
 		Base: models.Base{CreatedAt: now.Add(-5 * time.Hour)}, SenderID: user("weijia").ID, ReceiverID: user("lin").ID,
 		Content: "就在这个项目里，server/art/art.go。可以直接拿走，记得换一组调色板。",
 	})
-	gdb.Create(&models.Message{
+	tx.Create(&models.Message{
 		Base: models.Base{CreatedAt: now.Add(-3 * time.Hour)}, SenderID: user("lin").ID, ReceiverID: user("weijia").ID,
 		Content: "好，周末试试。另外文档树的侧边栏也很好用。",
 	})
-	gdb.Create(&models.Message{
+	tx.Create(&models.Message{
 		Base: models.Base{CreatedAt: now.Add(-26 * time.Hour)}, SenderID: user("chen").ID, ReceiverID: user("weijia").ID,
 		Content: "数据模型那篇我补充了一条评论，有空看看。",
 	})
-	gdb.Create(&models.Message{
+	tx.Create(&models.Message{
 		Base: models.Base{CreatedAt: now.Add(-4 * time.Hour)}, SenderID: user("yue").ID, ReceiverID: user("weijia").ID,
 		Content: "首页的排版我很喜欢，动效那篇要不要一起写？",
 	})
-	gdb.Create(&models.Message{
+	tx.Create(&models.Message{
 		Base: models.Base{CreatedAt: now.Add(-2 * time.Hour)}, SenderID: user("weijia").ID, ReceiverID: user("yue").ID,
 		Content: "好啊，我先把结构列出来，你来补动效部分。",
 	})
-	gdb.Create(&models.Message{
+	tx.Create(&models.Message{
 		Base: models.Base{CreatedAt: now.Add(-8 * time.Hour)}, SenderID: user("zhou").ID, ReceiverID: user("weijia").ID,
 		Content: "播客那篇可以转载到我的 newsletter 吗？会附上原文链接。",
 	})
 
 	// 通知
 	docTogether := doc("together")
-	gdb.Create(&models.Notification{
+	tx.Create(&models.Notification{
 		Base: models.Base{CreatedAt: now.Add(-39 * time.Hour)}, UserID: user("weijia").ID,
 		ActorID: user("lin").ID, Type: models.NotifyComment, DocID: &docTogether.ID,
 		DocKind: docTogether.Kind, DocTitle: docTogether.Title, Content: "看到“分类是给读者看的”这句……",
 	})
-	gdb.Create(&models.Notification{
+	tx.Create(&models.Notification{
 		Base: models.Base{CreatedAt: now.Add(-20 * time.Hour)}, UserID: user("weijia").ID,
 		ActorID: user("chen").ID, Type: models.NotifyFollow,
 	})
 	docCover := doc("cover")
-	gdb.Create(&models.Notification{
+	tx.Create(&models.Notification{
 		Base: models.Base{CreatedAt: now.Add(-12 * time.Hour)}, UserID: user("weijia").ID,
 		ActorID: user("lin").ID, Type: models.NotifyLike, DocID: &docCover.ID,
 		DocKind: docCover.Kind, DocTitle: docCover.Title, Read: true,
 	})
 	docWhitespace := doc("whitespace")
-	gdb.Create(&models.Notification{
+	tx.Create(&models.Notification{
 		Base: models.Base{CreatedAt: now.Add(-18 * time.Hour)}, UserID: user("yue").ID,
 		ActorID: user("lin").ID, Type: models.NotifyComment, DocID: &docWhitespace.ID,
 		DocKind: docWhitespace.Kind, DocTitle: docWhitespace.Title, Content: "留白和空状态确实是同一件事的两面……",
 	})
-	gdb.Create(&models.Notification{
+	tx.Create(&models.Notification{
 		Base: models.Base{CreatedAt: now.Add(-30 * time.Hour)}, UserID: user("weijia").ID,
 		ActorID: user("zhou").ID, Type: models.NotifyFollow,
 	})
 	docReader := doc("reader")
-	gdb.Create(&models.Notification{
+	tx.Create(&models.Notification{
 		Base: models.Base{CreatedAt: now.Add(-14 * time.Hour)}, UserID: user("zhou").ID,
 		ActorID: user("weijia").ID, Type: models.NotifyComment, DocID: &docReader.ID,
 		DocKind: docReader.Kind, DocTitle: docReader.Title, Content: "“盒子之间的通道”这个说法很准确……",
@@ -1034,18 +1048,34 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 	// 重新计算计数，保证互动与数字一致
 	for _, d := range byKey {
 		var likeCount, favCount, commentCount int64
-		gdb.Model(&models.Like{}).Where("doc_id = ?", d.ID).Count(&likeCount)
-		gdb.Model(&models.Favorite{}).Where("doc_id = ?", d.ID).Count(&favCount)
-		gdb.Model(&models.Comment{}).Where("doc_id = ?", d.ID).Count(&commentCount)
-		gdb.Model(&models.Document{}).Where("id = ?", d.ID).Updates(map[string]any{
+		tx.Model(&models.Like{}).Where("doc_id = ?", d.ID).Count(&likeCount)
+		tx.Model(&models.Favorite{}).Where("doc_id = ?", d.ID).Count(&favCount)
+		tx.Model(&models.Comment{}).Where("doc_id = ?", d.ID).Count(&commentCount)
+		tx.Model(&models.Document{}).Where("id = ?", d.ID).Updates(map[string]any{
 			"like_count":     likeCount,
 			"favorite_count": favCount,
 			"comment_count":  commentCount,
 			"updated_at":     d.UpdatedAt,
 		})
 	}
-	log.Printf("演示数据已写入：%d 位用户、%d 篇内容；账号 weijia / folio1234", len(users), len(byKey))
+	if cfg.Demo {
+		log.Printf("演示数据已写入：%d 位用户、%d 篇内容；账号 weijia / %s", len(users), len(byKey), seedPwd)
+	} else {
+		log.Printf("演示数据已写入：%d 位用户、%d 篇内容", len(users), len(byKey))
+	}
 	return nil
+}
+
+// seedPassword 决定演示账号口令：优先环境变量；没设置时只有演示模式
+// 才沿用固定口令（scripts/dev-mock.sh 依赖它），否则要求显式配置。
+func seedPassword(cfg config.Config) (string, error) {
+	if pwd := strings.TrimSpace(os.Getenv("FOLIO_SEED_PASSWORD")); pwd != "" {
+		return pwd, nil
+	}
+	if cfg.Demo {
+		return "folio1234", nil
+	}
+	return "", errors.New("未设置 FOLIO_SEED_PASSWORD：非演示模式写入种子数据需要显式指定演示账号口令")
 }
 
 // seedDocList 保证父文档先于子文档创建。

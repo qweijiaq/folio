@@ -236,25 +236,41 @@ func (a *API) purgeUser(userID uint) error {
 			commentIDs = append(commentIDs, id)
 		}
 		if len(commentIDs) > 0 {
-			tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentLike{})
-			tx.Where("id IN ?", commentIDs).Delete(&models.Comment{})
+			if err := tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentLike{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("id IN ?", commentIDs).Delete(&models.Comment{}).Error; err != nil {
+				return err
+			}
 		}
 
 		// 该用户的点赞与收藏会影响其他文档的计数
 		var likedDocIDs, favDocIDs []uint
-		tx.Model(&models.Like{}).Where("user_id = ?", userID).Pluck("doc_id", &likedDocIDs)
-		tx.Model(&models.Favorite{}).Where("user_id = ?", userID).Pluck("doc_id", &favDocIDs)
+		if err := tx.Model(&models.Like{}).Where("user_id = ?", userID).Pluck("doc_id", &likedDocIDs).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.Favorite{}).Where("user_id = ?", userID).Pluck("doc_id", &favDocIDs).Error; err != nil {
+			return err
+		}
 		for _, id := range likedDocIDs {
 			affectedDocs[id] = true
 		}
 		for _, id := range favDocIDs {
 			affectedDocs[id] = true
 		}
-		tx.Where("user_id = ?", userID).Delete(&models.Like{})
-		tx.Where("user_id = ?", userID).Delete(&models.Favorite{})
+		if err := tx.Where("user_id = ?", userID).Delete(&models.Like{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.Favorite{}).Error; err != nil {
+			return err
+		}
 		var likedCommentIDs []uint
-		tx.Model(&models.CommentLike{}).Where("user_id = ?", userID).Pluck("comment_id", &likedCommentIDs)
-		tx.Where("user_id = ?", userID).Delete(&models.CommentLike{})
+		if err := tx.Model(&models.CommentLike{}).Where("user_id = ?", userID).Pluck("comment_id", &likedCommentIDs).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.CommentLike{}).Error; err != nil {
+			return err
+		}
 
 		// 文档树
 		if err := deleteDocumentsTx(tx, docIDs); err != nil {
@@ -262,23 +278,49 @@ func (a *API) purgeUser(userID uint) error {
 		}
 
 		// 关注、私信、通知、收藏夹、浏览历史与偏好
-		tx.Where("follower_id = ? OR followee_id = ?", userID, userID).Delete(&models.Follow{})
-		tx.Where("sender_id = ? OR receiver_id = ?", userID, userID).Delete(&models.Message{})
-		tx.Where("user_id = ? OR actor_id = ?", userID, userID).Delete(&models.Notification{})
-		tx.Where("requester_id = ? OR owner_id = ?", userID, userID).Delete(&models.DocAccessRequest{})
-		if len(docIDs) > 0 {
-			tx.Where("doc_id IN ?", docIDs).Delete(&models.DocAccessRequest{})
+		if err := tx.Where("follower_id = ? OR followee_id = ?", userID, userID).Delete(&models.Follow{}).Error; err != nil {
+			return err
 		}
-		tx.Where("user_id = ?", userID).Delete(&models.FavoriteFolder{})
-		tx.Where("user_id = ?", userID).Delete(&models.ViewHistory{})
-		tx.Where("user_id = ?", userID).Delete(&models.UserSetting{})
-		tx.Where("user_id = ?", userID).Delete(&models.AIProviderKey{})
-		tx.Where("user_id = ?", userID).Delete(&models.NoticeRead{})
-		tx.Where("user_id = ?", userID).Delete(&models.UserSession{})
+		if err := tx.Where("sender_id = ? OR receiver_id = ?", userID, userID).Delete(&models.Message{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ? OR actor_id = ?", userID, userID).Delete(&models.Notification{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("requester_id = ? OR owner_id = ?", userID, userID).Delete(&models.DocAccessRequest{}).Error; err != nil {
+			return err
+		}
+		if len(docIDs) > 0 {
+			if err := tx.Where("doc_id IN ?", docIDs).Delete(&models.DocAccessRequest{}).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.FavoriteFolder{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.ViewHistory{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.UserSetting{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.AIProviderKey{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.NoticeRead{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.UserSession{}).Error; err != nil {
+			return err
+		}
 		var email string
-		tx.Model(&models.User{}).Where("id = ?", userID).Pluck("email", &email)
+		if err := tx.Model(&models.User{}).Where("id = ?", userID).Pluck("email", &email).Error; err != nil {
+			return err
+		}
 		if email != "" {
-			tx.Where("email = ?", strings.ToLower(email)).Delete(&models.EmailCode{})
+			if err := tx.Where("email = ?", strings.ToLower(email)).Delete(&models.EmailCode{}).Error; err != nil {
+				return err
+			}
 		}
 
 		// 重新计算受影响文档的计数

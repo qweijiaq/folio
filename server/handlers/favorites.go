@@ -145,6 +145,9 @@ func (a *API) FavoriteFolderDelete(c *gin.Context) {
 		res := tx.Model(&models.Favorite{}).
 			Where("user_id = ? AND folder_id = ?", me.ID, folder.ID).
 			UpdateColumn("folder_id", defaultFolder.ID)
+		if res.Error != nil {
+			return res.Error
+		}
 		moved = res.RowsAffected
 		return tx.Delete(&folder).Error
 	})

@@ -163,17 +163,12 @@ func (a *API) Register(c *gin.Context) {
 	} else if !a.requireCaptcha(c, in.CaptchaID, in.CaptchaCode) {
 		return
 	}
-	if invite != nil {
-		result := a.DB.Model(&models.InviteCode{}).
-			Where("id = ? AND used_at IS NULL", invite.ID).
-			Update("used_at", time.Now())
-		if result.Error != nil || result.RowsAffected == 0 {
-			bad(c, "邀请码已被使用")
-			return
-		}
-	}
+	// 统计失败不能当成“第一个用户”，否则会误发超级管理员。
 	var total int64
-	a.DB.Model(&models.User{}).Count(&total)
+	if err := a.DB.Model(&models.User{}).Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "注册失败")
+		return
+	}
 	role := models.RoleUser
 	if total == 0 {
 		role = models.RoleSuperAdmin
@@ -190,14 +185,39 @@ func (a *API) Register(c *gin.Context) {
 		Password: hash,
 		Role:     role,
 	}
-	if err := a.DB.Create(&u).Error; err != nil {
+	// 邀请码消耗与账号创建必须同时成功或同时回滚，否则邀请码会被白白用掉。
+	errInviteUsed := errors.New("邀请码已被使用")
+	err = a.DB.Transaction(func(tx *gorm.DB) error {
+		if invite != nil {
+			result := tx.Model(&models.InviteCode{}).
+				Where("id = ? AND used_at IS NULL", invite.ID).
+				UpdateColumn("used_at", time.Now())
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				return errInviteUsed
+			}
+		}
+		if err := tx.Create(&u).Error; err != nil {
+			return err
+		}
+		if invite != nil {
+			if err := tx.Model(invite).UpdateColumn("used_by", u.ID).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, errInviteUsed) {
+			bad(c, "邀请码已被使用")
+			return
+		}
 		fail(c, http.StatusInternalServerError, "注册失败")
 		return
 	}
 	_, _ = a.ensureDefaultFolder(u.ID)
-	if invite != nil {
-		a.DB.Model(invite).UpdateColumn("used_by", u.ID)
-	}
 	method := map[bool]string{true: "邮箱验证码", false: "用户名密码"}[a.emailEnabled()]
 	if invite != nil {
 		method = "邀请码"
@@ -333,7 +353,10 @@ func (a *API) MePassword(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "修改失败")
 		return
 	}
-	a.DB.Model(u).UpdateColumn("password", hash)
+	if err := a.DB.Model(u).UpdateColumn("password", hash).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "修改失败")
+		return
+	}
 	if claims := currentClaims(c); claims != nil {
 		now := time.Now()
 		a.DB.Model(&models.UserSession{}).
