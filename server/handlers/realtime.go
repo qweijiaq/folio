@@ -12,10 +12,27 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// wsSendQueue 是每个连接的发送队列长度。队列满说明客户端已经读不动，
+// 直接断开比让它拖慢整轮广播更划算。
+const wsSendQueue = 32
+
 type wsClient struct {
 	conn    *websocket.Conn
 	mu      sync.Mutex
 	tokenID string
+
+	send      chan []byte
+	closed    chan struct{}
+	closeOnce sync.Once
+}
+
+func newWSClient(conn *websocket.Conn, tokenID string) *wsClient {
+	return &wsClient{
+		conn:    conn,
+		tokenID: tokenID,
+		send:    make(chan []byte, wsSendQueue),
+		closed:  make(chan struct{}),
+	}
 }
 
 func (c *wsClient) writeJSON(value any) error {
@@ -23,6 +40,48 @@ func (c *wsClient) writeJSON(value any) error {
 	defer c.mu.Unlock()
 	_ = c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	return c.conn.WriteJSON(value)
+}
+
+// close 关闭连接并停止写循环，可重复调用。
+func (c *wsClient) close() {
+	c.closeOnce.Do(func() {
+		close(c.closed)
+		_ = c.conn.Close()
+	})
+}
+
+// enqueue 把已编码的消息放进该连接的发送队列，不阻塞调用方（广播主循环）。
+func (c *wsClient) enqueue(data []byte) {
+	select {
+	case <-c.closed:
+		return
+	default:
+	}
+	select {
+	case c.send <- data:
+	default:
+		// 队列已满：客户端处理不过来，立即断开。
+		c.close()
+	}
+}
+
+// writeLoop 是该连接唯一的常规写者，保证同一连接不会并发写。
+func (c *wsClient) writeLoop() {
+	for {
+		select {
+		case data := <-c.send:
+			c.mu.Lock()
+			_ = c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			err := c.conn.WriteMessage(websocket.TextMessage, data)
+			c.mu.Unlock()
+			if err != nil {
+				c.close()
+				return
+			}
+		case <-c.closed:
+			return
+		}
+	}
 }
 
 type wsHub struct {
@@ -58,7 +117,7 @@ func (h *wsHub) closeMatching(userID uint, keepTokenID string, keep bool) {
 	defer h.mu.Unlock()
 	for client := range h.clients[userID] {
 		if (keep && client.tokenID != keepTokenID) || (!keep && client.tokenID == keepTokenID) {
-			_ = client.conn.Close()
+			client.close()
 			delete(h.clients[userID], client)
 		}
 	}
@@ -79,12 +138,13 @@ func (h *wsHub) disconnectAll(userID uint) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for client := range h.clients[userID] {
-		_ = client.conn.Close()
+		client.close()
 	}
 	delete(h.clients, userID)
 }
 
 // send 把同一条事件推送给多个用户的所有在线连接。写失败只关闭连接，不重试。
+// 投递只写入每个连接自己的发送队列，不再串行阻塞在主循环里。
 func (h *wsHub) send(userIDs []uint, payload any) {
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -105,13 +165,7 @@ func (h *wsHub) send(userIDs []uint, payload any) {
 	h.mu.RUnlock()
 
 	for _, client := range targets {
-		client.mu.Lock()
-		_ = client.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-		err := client.conn.WriteMessage(websocket.TextMessage, data)
-		client.mu.Unlock()
-		if err != nil {
-			_ = client.conn.Close()
-		}
+		client.enqueue(data)
 	}
 }
 
@@ -173,11 +227,12 @@ func (a *API) WebSocket(c *gin.Context) {
 	if err != nil {
 		return
 	}
-	client := &wsClient{conn: conn, tokenID: claims.ID}
+	client := newWSClient(conn, claims.ID)
 	a.Hub.add(user.ID, client)
+	go client.writeLoop()
 	defer func() {
 		a.Hub.remove(user.ID, client)
-		_ = conn.Close()
+		client.close()
 	}()
 
 	if err := client.writeJSON(gin.H{"type": "ready", "userID": user.ID}); err != nil {

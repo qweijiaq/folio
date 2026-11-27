@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func (a *API) noticesFor(userID uint, limit int) ([]gin.H, int64) {
@@ -62,13 +63,20 @@ func (a *API) Notices(c *gin.Context) {
 func (a *API) NoticesRead(c *gin.Context) {
 	me := currentUser(c)
 	var ids []uint
-	a.DB.Model(&models.GlobalNotice{}).Pluck("id", &ids)
-	for _, id := range ids {
-		var existing models.NoticeRead
-		a.DB.Where("notice_id = ? AND user_id = ?", id, me.ID).FirstOrCreate(&existing, models.NoticeRead{
-			NoticeID: id,
-			UserID:   me.ID,
-		})
+	if err := a.DB.Model(&models.GlobalNotice{}).Pluck("id", &ids).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "标记已读失败")
+		return
+	}
+	if len(ids) > 0 {
+		rows := make([]models.NoticeRead, 0, len(ids))
+		for _, id := range ids {
+			rows = append(rows, models.NoticeRead{NoticeID: id, UserID: me.ID})
+		}
+		// 一次批量写入，已读过的靠 (notice_id, user_id) 唯一索引做 DoNothing 跳过。
+		if err := a.DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&rows).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "标记已读失败")
+			return
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

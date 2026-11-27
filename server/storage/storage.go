@@ -153,10 +153,15 @@ type Qiniu struct {
 	mac   *auth.Credentials
 	ready bool
 	err   error
+	errAt time.Time
 
 	// 仅测试时覆盖上传入口，生产环境使用区域解析出的入口。
 	upHost string
 }
+
+// qiniuErrTTL 是区域解析失败的缓存时长：短暂缓存避免每次请求都打网络，
+// 过期后重新尝试，不会因为一次抖动永久不可用。
+const qiniuErrTTL = 30 * time.Second
 
 func NewQiniu(cfg config.Config) *Qiniu {
 	domain := strings.TrimRight(strings.TrimSpace(cfg.QiniuDomain), "/")
@@ -196,32 +201,51 @@ func (q *Qiniu) URL(key string) string {
 
 func (q *Qiniu) ensure() error {
 	q.mu.Lock()
-	defer q.mu.Unlock()
 	if q.ready {
+		q.mu.Unlock()
 		return nil
 	}
-	if q.err != nil {
-		return q.err
+	if q.err != nil && time.Since(q.errAt) < qiniuErrTTL {
+		err := q.err
+		q.mu.Unlock()
+		return err
 	}
-	var region storage.Region
+	q.mu.Unlock()
+
+	// 区域解析可能是一次 10s+ 的网络调用，放在锁外，避免拖住其他请求。
+	region, err := q.resolveRegion()
+	if err != nil {
+		q.mu.Lock()
+		q.err = err
+		q.errAt = time.Now()
+		q.mu.Unlock()
+		return err
+	}
+
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if !q.ready {
+		q.cfg = &storage.Config{Region: &region, UseHTTPS: true, UpHost: q.upHost}
+		q.ready = true
+		q.err = nil
+	}
+	return nil
+}
+
+// resolveRegion 解析七牛区域；可能触发网络请求，调用方不要持有 q.mu。
+func (q *Qiniu) resolveRegion() (storage.Region, error) {
 	if q.regionID != "" {
 		resolved, ok := storage.GetRegionByID(storage.RegionID(q.regionID))
 		if !ok {
-			q.err = fmt.Errorf("未知的七牛区域 %q（可选 z0、cn-east-2、z1、z2、na0、as0）", q.regionID)
-			return q.err
+			return storage.Region{}, fmt.Errorf("未知的七牛区域 %q（可选 z0、cn-east-2、z1、z2、na0、as0）", q.regionID)
 		}
-		region = resolved
-	} else {
-		resolved, err := storage.GetRegion(q.accessKey, q.bucket)
-		if err != nil {
-			q.err = fmt.Errorf("自动获取七牛区域失败，请配置 FOLIO_QINIU_REGION: %w", err)
-			return q.err
-		}
-		region = *resolved
+		return resolved, nil
 	}
-	q.cfg = &storage.Config{Region: &region, UseHTTPS: true, UpHost: q.upHost}
-	q.ready = true
-	return nil
+	resolved, err := storage.GetRegion(q.accessKey, q.bucket)
+	if err != nil {
+		return storage.Region{}, fmt.Errorf("自动获取七牛区域失败，请配置 FOLIO_QINIU_REGION: %w", err)
+	}
+	return *resolved, nil
 }
 
 func (q *Qiniu) Put(ctx context.Context, key string, data []byte, mime string) (Object, error) {
