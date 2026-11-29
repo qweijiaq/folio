@@ -456,6 +456,10 @@ func (a *API) DocCreate(c *gin.Context) {
 	if abstract == "" {
 		abstract = plainText(in.Content)
 	}
+	// 摘要列是 varchar(500)：超长在 MySQL 严格模式下会直接写入失败，这里按字符截断。
+	if runeLen(abstract) > 500 {
+		abstract = string([]rune(abstract)[:500])
+	}
 	var attachments []models.Attachment
 	if in.Attachments != nil {
 		attachments, err = normalizeAttachments(*in.Attachments)
@@ -574,6 +578,10 @@ func (a *API) DocUpdate(c *gin.Context) {
 	abstract := trim(in.Abstract)
 	if abstract == "" {
 		abstract = plainText(in.Content)
+	}
+	// 摘要列是 varchar(500)：超长在 MySQL 严格模式下会直接写入失败，这里按字符截断。
+	if runeLen(abstract) > 500 {
+		abstract = string([]rune(abstract)[:500])
 	}
 	var attachments []models.Attachment
 	if in.Attachments != nil {
