@@ -117,12 +117,18 @@ func (l *Local) Put(_ context.Context, key string, data []byte, _ string) (Objec
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return Object{}, fmt.Errorf("创建图片目录失败: %w", err)
 	}
-	if _, err := os.Stat(full); errors.Is(err, os.ErrNotExist) {
+	// 只有“已存在的普通文件且大小一致”才跳过写入：同名目录、上次写到一半的
+	// 截断文件都不能当成有效缓存，否则数据库会记下一个不可用的 key。
+	skip := false
+	if info, err := os.Stat(full); err == nil {
+		skip = !info.IsDir() && info.Size() == int64(len(data))
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return Object{}, fmt.Errorf("检查图片文件失败: %w", err)
+	}
+	if !skip {
 		if err := os.WriteFile(full, data, 0o644); err != nil {
 			return Object{}, fmt.Errorf("保存图片失败: %w", err)
 		}
-	} else if err != nil {
-		return Object{}, fmt.Errorf("检查图片文件失败: %w", err)
 	}
 	return Object{Provider: "local", Key: rel, URL: l.URL(rel)}, nil
 }
