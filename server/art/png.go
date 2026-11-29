@@ -40,8 +40,11 @@ func CoverPNG(seed, kind string) ([]byte, error) {
 	drawCircle(img, cx, cy, 120, 2, line)
 	drawLine(img, 100, 482, 330, 480, 2, line)
 
+	// 这张图是大面积平涂色，BestSpeed 体积几乎不变但编码耗时低一个量级；
+	// 该接口无需登录，默认压缩级别会被随机 seed 放大成 CPU 消耗。
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
+	encoder := &png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := encoder.Encode(&buf, img); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

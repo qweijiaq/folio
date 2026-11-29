@@ -29,14 +29,25 @@ func (a *API) recordHistory(userID, docID uint) {
 func (a *API) MyHistory(c *gin.Context) {
 	me := currentUser(c)
 	page, size := pageParams(c)
-	q := a.DB.Model(&models.ViewHistory{}).Where("user_id = ?", me.ID)
+	// 计数与取页共用同一份过滤条件：已下架/未发布的内容不该占分页槽位，
+	// 否则 total 偏大、按 total 算出的最后几页永远是空的。
+	base := a.DB.Model(&models.ViewHistory{}).
+		Joins("JOIN documents ON documents.id = view_histories.doc_id").
+		Where("view_histories.user_id = ? AND documents.status = ?", me.ID, models.StatusPublished)
 	if hidden := a.hiddenDocIDs(me); len(hidden) > 0 {
-		q = q.Where("doc_id NOT IN ?", hidden)
+		base = base.Where("view_histories.doc_id NOT IN ?", hidden)
 	}
 	var total int64
-	q.Count(&total)
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	var rows []models.ViewHistory
-	q.Order("updated_at DESC").Offset((page - 1) * size).Limit(size).Find(&rows)
+	if err := base.Select("view_histories.*").Order("view_histories.updated_at DESC").
+		Offset((page - 1) * size).Limit(size).Find(&rows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 
 	ids := make([]uint, 0, len(rows))
 	for _, row := range rows {
@@ -45,9 +56,12 @@ func (a *API) MyHistory(c *gin.Context) {
 	docsByID := map[uint]models.Document{}
 	if len(ids) > 0 {
 		var docs []models.Document
-		a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
+		if err := a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("id IN ? AND status = ?", ids, models.StatusPublished).Find(&docs)
+		}).Where("id IN ? AND status = ?", ids, models.StatusPublished).Find(&docs).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "读取失败")
+			return
+		}
 		for _, doc := range docs {
 			doc.Content = ""
 			docsByID[doc.ID] = doc

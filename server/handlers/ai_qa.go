@@ -496,11 +496,13 @@ func (a *API) prepareQA(c *gin.Context, in qaAskInput) (qaPrepared, int, string)
 			section = "docs"
 		}
 		ref := fmt.Sprintf("%s-%d", focus.Kind, focus.ID)
+		// Excerpt 会随 sources 一起序列化给前端，必须和检索链路一样截断，
+		// 否则长文档会把整篇正文回传（几百 KB）并长期驻留在内存里。
 		focusSource := qaSource{
 			Ref: ref, ID: focus.ID, Kind: focus.Kind, Title: focus.Title,
 			URL:     fmt.Sprintf("/%s/%d", section, focus.ID),
 			Tags:    focus.Tags,
-			Excerpt: plainText(focus.Content),
+			Excerpt: truncateRunes(plainText(focus.Content), 900),
 			Context: truncateRunes(focus.Content, 6000),
 		}
 		filtered := make([]qaSource, 0, len(sources)+1)
