@@ -102,10 +102,15 @@ func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
 	var conn net.Conn
 	var err error
 	if m.ImplicitTLS {
-		conn, err = tls.DialWithDialer(dialer, "tcp", addr, &tls.Config{
-			ServerName: m.Host,
-			MinVersion: tls.VersionTLS12,
-		})
+		// tls.DialWithDialer 不吃 ctx，取消与超时都传不进去；用 tls.Dialer 走 DialContext。
+		tlsDialer := &tls.Dialer{
+			NetDialer: dialer,
+			Config: &tls.Config{
+				ServerName: m.Host,
+				MinVersion: tls.VersionTLS12,
+			},
+		}
+		conn, err = tlsDialer.DialContext(ctx, "tcp", addr)
 	} else {
 		conn, err = dialer.DialContext(ctx, "tcp", addr)
 	}
@@ -113,7 +118,14 @@ func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
 		return fmt.Errorf("连接邮件服务器失败: %w", err)
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(25 * time.Second))
+	// 会话总时长跟随调用方预算，而不是在拨号之后再额外叠加 25s。
+	deadline := time.Now().Add(25 * time.Second)
+	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
+		deadline = ctxDeadline
+	}
+	if err := conn.SetDeadline(deadline); err != nil {
+		return fmt.Errorf("设置邮件连接超时失败: %w", err)
+	}
 
 	client, err := smtp.NewClient(conn, m.Host)
 	if err != nil {

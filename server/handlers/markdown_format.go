@@ -35,13 +35,36 @@ func markdownFormatPrompt() string {
 		"10. 只返回排版后的 Markdown 正文，不要解释，不要用代码块包裹整篇内容。"
 }
 
+// fenceMarker 判断该行是否是代码围栏。按 CommonMark：缩进不超过 3 个空格，
+// 且以至少三个 ` 或 ~ 开头；返回围栏字符，供闭合时匹配。
+func fenceMarker(line string) (byte, bool) {
+	indent := 0
+	for indent < len(line) && line[indent] == ' ' {
+		indent++
+	}
+	if indent > 3 || indent >= len(line) {
+		return 0, false
+	}
+	rest := line[indent:]
+	if strings.HasPrefix(rest, "```") {
+		return '`', true
+	}
+	if strings.HasPrefix(rest, "~~~") {
+		return '~', true
+	}
+	return 0, false
+}
+
 // splitMarkdownChunks 按行切分长文，避免把代码围栏从中间切断。
+// 单个围栏也必须有上限（maxRunes*2）：否则一个超长代码块会让 chunk 无限增长，
+// 后续排版请求超出输出预算而整篇失败。
 func splitMarkdownChunks(text string, maxRunes int) []string {
 	lines := strings.Split(text, "\n")
 	chunks := make([]string, 0, 4)
 	current := make([]string, 0, 40)
 	currentRunes := 0
 	inFence := false
+	var fenceChar byte
 
 	flush := func() {
 		if len(current) == 0 {
@@ -53,16 +76,23 @@ func splitMarkdownChunks(text string, maxRunes int) []string {
 	}
 
 	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		isFence := strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~")
+		marker, isFence := fenceMarker(line)
 		lineRunes := utf8.RuneCountInString(line) + 1
-		if isFence {
-			if !inFence && currentRunes > 0 && currentRunes+lineRunes > maxRunes {
+		switch {
+		case isFence && inFence && marker == fenceChar:
+			current = append(current, line)
+			currentRunes += lineRunes
+			inFence = false
+			fenceChar = 0
+			continue
+		case isFence && !inFence:
+			if currentRunes > 0 && currentRunes+lineRunes > maxRunes {
 				flush()
 			}
 			current = append(current, line)
 			currentRunes += lineRunes
-			inFence = !inFence
+			inFence = true
+			fenceChar = marker
 			continue
 		}
 		if !inFence && currentRunes > 0 && currentRunes+lineRunes > maxRunes {
@@ -70,6 +100,12 @@ func splitMarkdownChunks(text string, maxRunes int) []string {
 		}
 		current = append(current, line)
 		currentRunes += lineRunes
+		if inFence && currentRunes >= maxRunes*2 {
+			// 兜底：宁可切断超长代码块，也不让单个 chunk 无界增长。
+			flush()
+			inFence = false
+			fenceChar = 0
+		}
 	}
 	flush()
 	return chunks

@@ -1,6 +1,7 @@
 package db
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -80,9 +81,16 @@ func ensureSuperAdmin(gdb *gorm.DB) error {
 	}
 	var u models.User
 	err := gdb.Where("role = ?", models.RoleAdmin).Order("id ASC").First(&u).Error
-	if err != nil {
-		if err := gdb.Order("id ASC").First(&u).Error; err != nil {
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		err = gdb.Order("id ASC").First(&u).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil // 空库，等第一位注册用户
+		}
+		if err != nil {
+			return err
 		}
 	}
 	return gdb.Model(&models.User{}).Where("id = ?", u.ID).UpdateColumn("role", models.RoleSuperAdmin).Error
@@ -176,6 +184,10 @@ func EnsureFavoriteFolders(gdb *gorm.DB) error {
 	for _, user := range users {
 		var folder models.FavoriteFolder
 		err := gdb.Where("user_id = ? AND is_default = ?", user.ID, true).First(&folder).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			// 只有“确实没有默认收藏夹”才创建，瞬时错误不该造出第二个默认夹。
+			return err
+		}
 		if err != nil {
 			folder = models.FavoriteFolder{UserID: user.ID, Name: "默认收藏夹", IsDefault: true}
 			if createErr := gdb.Create(&folder).Error; createErr != nil {
@@ -204,6 +216,11 @@ func openSQLite(path string) (*gorm.DB, error) {
 	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Warn)})
 	if err != nil {
 		return nil, fmt.Errorf("打开 SQLite 失败: %w", err)
+	}
+	// 文件型 SQLite 只有单一写者：不限连接池时，写事务与每分钟的维护任务会互相抢锁，
+	// 表现为 busy_timeout 排队。与内存模式保持一致，串行化写。
+	if sqlDB, err := gdb.DB(); err == nil {
+		sqlDB.SetMaxOpenConns(1)
 	}
 	if err := migrate(gdb); err != nil {
 		return nil, fmt.Errorf("数据库迁移失败: %w", err)

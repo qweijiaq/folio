@@ -21,9 +21,12 @@ func hash(s string) uint64 {
 	return h.Sum64()
 }
 
+// escReplacer 是包级复用的替换器：Replacer 创建后不可变且并发安全，
+// 而 esc 位于每次封面/头像渲染的路径上。
+var escReplacer = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
+
 func esc(s string) string {
-	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
-	return r.Replace(s)
+	return escReplacer.Replace(s)
 }
 
 func firstGlyph(title string) string {

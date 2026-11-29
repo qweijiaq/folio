@@ -138,6 +138,8 @@ func (a *API) AdminAISummaryUpdate(c *gin.Context) {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		row = models.AISummarySetting{Base: models.Base{ID: 1}}
 	}
+	// 切换服务商但没填新 Key 时，旧服务商的凭据绝不能继续发给新服务商。
+	providerChanged := strings.TrimSpace(row.Provider) != "" && row.Provider != in.Provider
 	if in.APIKey != "" {
 		sealed, err := secure.Encrypt(a.Cfg.Secret, in.APIKey)
 		if err != nil {
@@ -145,6 +147,8 @@ func (a *API) AdminAISummaryUpdate(c *gin.Context) {
 			return
 		}
 		row.APIKey = sealed
+	} else if providerChanged {
+		row.APIKey = ""
 	}
 	if in.Enabled && strings.TrimSpace(row.APIKey) == "" {
 		bad(c, "开启 AI 摘要前请先填写 API Key")
