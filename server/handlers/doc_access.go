@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func (a *API) docAccessInfo(c *gin.Context) {
@@ -72,6 +73,13 @@ func (a *API) docAccessRequest(c *gin.Context) {
 	if !ok {
 		return
 	}
+	// 限流要放在任何 DB 查询与可见性索引构建之前：这条链路上每一步都比一次计数贵。
+	if viewer := currentUser(c); viewer != nil {
+		if ok, retry := a.Limiter.Allow(userRateKey("access", viewer.ID), 5, 10*time.Minute); !ok {
+			tooMany(c, retry)
+			return
+		}
+	}
 	var doc models.Document
 	if err := a.DB.First(&doc, id).Error; err != nil || doc.Status != models.StatusPublished {
 		fail(c, http.StatusNotFound, "内容不存在")
@@ -84,10 +92,6 @@ func (a *API) docAccessRequest(c *gin.Context) {
 	viewer := currentUser(c)
 	if a.canViewDocument(viewer, &doc) {
 		bad(c, "你已经可以阅读这篇文档")
-		return
-	}
-	if ok, retry := a.Limiter.Allow(userRateKey("access", viewer.ID), 5, 10*time.Minute); !ok {
-		tooMany(c, retry)
 		return
 	}
 	guardianID := a.docGuardian(doc.ID)
@@ -137,7 +141,11 @@ func (a *API) docAccessRequest(c *gin.Context) {
 		request.Note = in.Note
 		request.HandledAt = nil
 	}
-	if err := a.DB.Save(&request).Error; err != nil {
+	// 并发重复提交会撞 (doc_id, requester_id) 唯一索引，用 upsert 合并成一次写入。
+	if err := a.DB.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "doc_id"}, {Name: "requester_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"owner_id", "status", "note", "handled_at"}),
+	}).Create(&request).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "提交申请失败")
 		return
 	}

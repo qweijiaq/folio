@@ -196,9 +196,8 @@ func wsProtocolToken(r *http.Request) string {
 			return protocol
 		}
 	}
-	if len(protocols) == 1 {
-		return protocols[0]
-	}
+	// 不再把“任意单个子协议”当成 token：业务子协议（如 "chat"）会被误当凭据，
+	// 真正需要的兼容路径已有 ?token= 与 Authorization 兜底。
 	return ""
 }
 
@@ -248,11 +247,18 @@ func (a *API) WebSocket(c *gin.Context) {
 	go func() {
 		ticker := time.NewTicker(25 * time.Second)
 		defer ticker.Stop()
+		ticks := 0
 		for {
 			select {
 			case <-ticker.C:
+				// 长连接不能只在握手时校验一次：会话被撤销/登出后要能在两分钟内断开。
+				ticks++
+				if ticks%5 == 0 && !a.sessionValidByTokenID(c.Request.Context(), user.ID, claims.ID) {
+					client.close()
+					return
+				}
 				if err := conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second)); err != nil {
-					_ = conn.Close()
+					client.close()
 					return
 				}
 			case <-done:

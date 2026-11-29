@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -91,6 +92,21 @@ func sessionPayload(session models.UserSession, currentTokenID string) gin.H {
 		"createdAt":  session.CreatedAt,
 		"expiresAt":  session.ExpiresAt,
 	}
+}
+
+// sessionValidByTokenID 供长连接复用：只查黑名单与会话行，不依赖 gin 上下文。
+func (a *API) sessionValidByTokenID(ctx context.Context, userID uint, tokenID string) bool {
+	if tokenID == "" {
+		return false
+	}
+	if a.Cache.IsBlacklisted(ctx, tokenID) {
+		return false
+	}
+	var session models.UserSession
+	if err := a.DB.Where("token_id = ?", tokenID).First(&session).Error; err != nil {
+		return false
+	}
+	return session.UserID == userID && session.RevokedAt == nil && time.Now().Before(session.ExpiresAt)
 }
 
 func (a *API) MySessions(c *gin.Context) {

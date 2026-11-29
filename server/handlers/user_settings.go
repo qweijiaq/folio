@@ -106,17 +106,19 @@ func (a *API) MeSettingsUpdate(c *gin.Context) {
 	followMessage := setting.OpenFollowMessage
 	accessMessage := setting.OpenAccessMessage
 	emailNotify := setting.EmailNotify
-	if err := a.DB.Save(&setting).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "保存隐私设置失败")
-		return
-	}
-	// 这两个字段带数据库默认值 true，GORM 创建时会把 false 当作零值省略并回填默认值，
-	// 因此用保存前的目标值显式回写。
-	if err := a.DB.Model(&setting).UpdateColumns(map[string]any{
-		"open_follow_message": followMessage,
-		"open_access_message": accessMessage,
-		"email_notify":        emailNotify,
-	}).Error; err != nil {
+	// 两次写入必须同事务：只成功一次会让隐私开关与通知开关处于互相矛盾的状态。
+	if err := a.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&setting).Error; err != nil {
+			return err
+		}
+		// 这三个字段带数据库默认值 true，GORM 创建时会把 false 当作零值省略并回填默认值，
+		// 因此用保存前的目标值显式回写。
+		return tx.Model(&setting).UpdateColumns(map[string]any{
+			"open_follow_message": followMessage,
+			"open_access_message": accessMessage,
+			"email_notify":        emailNotify,
+		}).Error
+	}); err != nil {
 		fail(c, http.StatusInternalServerError, "保存通知设置失败")
 		return
 	}

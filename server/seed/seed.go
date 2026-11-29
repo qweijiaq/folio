@@ -49,6 +49,13 @@ func Run(gdb *gorm.DB, cfg config.Config) error {
 // seedData 在事务内写入全部演示数据。
 func seedData(tx *gorm.DB, cfg config.Config, seedPwd string) error {
 	log.Println("首次启动，写入演示内容…")
+	// seedFirstErr 收集首个写入错误：事务里吞掉 err 会让半套演示数据提交成功。
+	var seedFirstErr error
+	must := func(err error) {
+		if err != nil && seedFirstErr == nil {
+			seedFirstErr = err
+		}
+	}
 	now := time.Now()
 	hash, err := bcrypt.GenerateFromPassword([]byte(seedPwd), bcrypt.DefaultCost)
 	if err != nil {
@@ -890,7 +897,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 			continue
 		}
 		article.CategoryID = &category.ID
-		tx.Model(article).UpdateColumn("category_id", category.ID)
+		must(tx.Model(article).UpdateColumn("category_id", category.ID).Error)
 	}
 
 	doc := func(key string) *models.Document { return byKey[key] }
@@ -913,7 +920,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 		if d == nil {
 			continue
 		}
-		tx.Create(&models.Like{Base: models.Base{CreatedAt: now.Add(-48 * time.Hour)}, UserID: user(l.user).ID, DocID: d.ID})
+		must(tx.Create(&models.Like{Base: models.Base{CreatedAt: now.Add(-48 * time.Hour)}, UserID: user(l.user).ID, DocID: d.ID}).Error)
 	}
 	favs := []likeSeed{
 		{"lin", "cover"}, {"chen", "together"}, {"chen", "light"}, {"weijia", "components"},
@@ -925,7 +932,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 		if d == nil {
 			continue
 		}
-		tx.Create(&models.Favorite{Base: models.Base{CreatedAt: now.Add(-24 * time.Hour)}, UserID: user(f.user).ID, DocID: d.ID})
+		must(tx.Create(&models.Favorite{Base: models.Base{CreatedAt: now.Add(-24 * time.Hour)}, UserID: user(f.user).ID, DocID: d.ID}).Error)
 	}
 
 	// 评论：一篇根评论 + 两条回复
@@ -933,7 +940,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 		Base: models.Base{CreatedAt: now.Add(-40 * time.Hour)}, DocID: doc("together").ID,
 		UserID: user("lin").ID, Content: "看到“分类是给读者看的，不是给数据库看的”这句，突然想通了自己项目里那些奇怪的分类字段。",
 	}
-	tx.Create(&root)
+	must(tx.Create(&root).Error)
 	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-38 * time.Hour)}, DocID: doc("together").ID,
 		UserID: user("weijia").ID, Content: "对，很多结构其实是历史遗留，不是内容真的需要。",
@@ -952,7 +959,7 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 		Base: models.Base{CreatedAt: now.Add(-18 * time.Hour)}, DocID: doc("whitespace").ID,
 		UserID: user("lin").ID, Content: "留白和空状态确实是同一件事的两面：一个处理空间，一个处理预期。",
 	}
-	tx.Create(&spaceRoot)
+	must(tx.Create(&spaceRoot).Error)
 	tx.Create(&models.Comment{
 		Base: models.Base{CreatedAt: now.Add(-16 * time.Hour)}, DocID: doc("whitespace").ID,
 		UserID: user("yue").ID, Content: "对，空状态其实是“内容缺席时的留白”。",
@@ -972,14 +979,14 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 	})
 
 	// 关注
-	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-72 * time.Hour)}, FollowerID: user("lin").ID, FolloweeID: user("weijia").ID})
-	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-60 * time.Hour)}, FollowerID: user("chen").ID, FolloweeID: user("weijia").ID})
-	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-50 * time.Hour)}, FollowerID: user("weijia").ID, FolloweeID: user("lin").ID})
-	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-44 * time.Hour)}, FollowerID: user("yue").ID, FolloweeID: user("weijia").ID})
-	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-36 * time.Hour)}, FollowerID: user("zhou").ID, FolloweeID: user("weijia").ID})
-	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-32 * time.Hour)}, FollowerID: user("weijia").ID, FolloweeID: user("yue").ID})
-	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-28 * time.Hour)}, FollowerID: user("lin").ID, FolloweeID: user("yue").ID})
-	tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-24 * time.Hour)}, FollowerID: user("zhou").ID, FolloweeID: user("yue").ID})
+	must(tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-72 * time.Hour)}, FollowerID: user("lin").ID, FolloweeID: user("weijia").ID}).Error)
+	must(tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-60 * time.Hour)}, FollowerID: user("chen").ID, FolloweeID: user("weijia").ID}).Error)
+	must(tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-50 * time.Hour)}, FollowerID: user("weijia").ID, FolloweeID: user("lin").ID}).Error)
+	must(tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-44 * time.Hour)}, FollowerID: user("yue").ID, FolloweeID: user("weijia").ID}).Error)
+	must(tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-36 * time.Hour)}, FollowerID: user("zhou").ID, FolloweeID: user("weijia").ID}).Error)
+	must(tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-32 * time.Hour)}, FollowerID: user("weijia").ID, FolloweeID: user("yue").ID}).Error)
+	must(tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-28 * time.Hour)}, FollowerID: user("lin").ID, FolloweeID: user("yue").ID}).Error)
+	must(tx.Create(&models.Follow{Base: models.Base{CreatedAt: now.Add(-24 * time.Hour)}, FollowerID: user("zhou").ID, FolloweeID: user("yue").ID}).Error)
 
 	// 私信
 	tx.Create(&models.Message{
@@ -1048,15 +1055,18 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 	// 重新计算计数，保证互动与数字一致
 	for _, d := range byKey {
 		var likeCount, favCount, commentCount int64
-		tx.Model(&models.Like{}).Where("doc_id = ?", d.ID).Count(&likeCount)
-		tx.Model(&models.Favorite{}).Where("doc_id = ?", d.ID).Count(&favCount)
-		tx.Model(&models.Comment{}).Where("doc_id = ?", d.ID).Count(&commentCount)
-		tx.Model(&models.Document{}).Where("id = ?", d.ID).Updates(map[string]any{
+		must(tx.Model(&models.Like{}).Where("doc_id = ?", d.ID).Count(&likeCount).Error)
+		must(tx.Model(&models.Favorite{}).Where("doc_id = ?", d.ID).Count(&favCount).Error)
+		must(tx.Model(&models.Comment{}).Where("doc_id = ?", d.ID).Count(&commentCount).Error)
+		must(tx.Model(&models.Document{}).Where("id = ?", d.ID).Updates(map[string]any{
 			"like_count":     likeCount,
 			"favorite_count": favCount,
 			"comment_count":  commentCount,
 			"updated_at":     d.UpdatedAt,
-		})
+		}).Error)
+	}
+	if seedFirstErr != nil {
+		return seedFirstErr
 	}
 	if cfg.Demo {
 		log.Printf("演示数据已写入：%d 位用户、%d 篇内容；账号 weijia / %s", len(users), len(byKey), seedPwd)

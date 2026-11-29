@@ -150,10 +150,9 @@ edits 的 find 必须与原文逐字匹配；可以是短句，也可以是一�
 		log.Printf("发布助审校输出被截断，尝试紧凑重试: %s", truncateRunes(raw, 300))
 	}
 	out, ok := decode(raw)
-	if !ok || errors.Is(err, errAIOutputTruncated) {
-		if !ok {
-			log.Printf("发布助审校返回格式异常，尝试紧凑重试: %s", truncateRunes(raw, 500))
-		}
+	// 首次结果能解析就直接用：只在解析失败时重试，不要因为“被截断但有内容”丢掉可用结果。
+	if !ok {
+		log.Printf("发布助审校返回格式异常，尝试紧凑重试: %s", truncateRunes(raw, 500))
 		raw, retryErr := a.callSummaryAIWithOptions(ctx, cfg, compactPrompt, userPrompt, 8192, jsonMode)
 		if retryErr != nil && !errors.Is(retryErr, errAIOutputTruncated) {
 			log.Printf("发布助审校紧凑重试失败: %v", retryErr)

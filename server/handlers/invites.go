@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log"
 	"errors"
 	"net/http"
 	"time"
@@ -8,12 +9,19 @@ import (
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func (a *API) findValidInvite(code string) (*models.InviteCode, error) {
 	var invite models.InviteCode
-	if err := a.DB.Where("lower(code) = lower(?)", trim(code)).First(&invite).Error; err != nil {
+	err := a.DB.Where("lower(code) = lower(?)", trim(code)).First(&invite).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errors.New("邀请码无效")
+	}
+	if err != nil {
+		// 数据库故障不能折叠成“邀请码无效”，否则注册页会把故障当成用户输错。
+		log.Printf("校验邀请码失败: %v", err)
+		return nil, errors.New("校验邀请码失败，请稍后重试")
 	}
 	if invite.UsedAt != nil {
 		return nil, errors.New("邀请码已被使用")
@@ -36,7 +44,10 @@ func inviteStatus(invite models.InviteCode) string {
 
 func (a *API) AdminInvites(c *gin.Context) {
 	var invites []models.InviteCode
-	a.DB.Order("id DESC").Limit(100).Find(&invites)
+	if err := a.DB.Order("id DESC").Limit(100).Find(&invites).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取邀请码失败")
+		return
+	}
 	items := make([]gin.H, 0, len(invites))
 	for _, invite := range invites {
 		items = append(items, gin.H{
