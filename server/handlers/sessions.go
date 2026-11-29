@@ -139,7 +139,11 @@ func (a *API) SessionRevoke(c *gin.Context) {
 		return
 	}
 	if session.RevokedAt == nil {
-		a.DB.Model(&session).UpdateColumn("revoked_at", time.Now())
+		// 撤销是安全操作：写失败还返回 ok，会让用户以为设备已下线。
+		if err := a.DB.Model(&session).UpdateColumn("revoked_at", time.Now()).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "撤销会话失败")
+			return
+		}
 	}
 	current := claims != nil && claims.ID == session.TokenID
 	if current {

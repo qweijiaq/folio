@@ -16,18 +16,34 @@ type categoryInput struct {
 
 func (a *API) CategoryList(c *gin.Context) {
 	var categories []models.Category
-	a.DB.Order("sort ASC, id ASC").Find(&categories)
+	if err := a.DB.Order("sort ASC, id ASC").Find(&categories).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取分类失败")
+		return
+	}
+	// 一次聚合算出每个分类的已发布内容数，避免每个分类一次 COUNT（N+1）。
+	type categoryCount struct {
+		CategoryID uint
+		Total      int64
+	}
+	var rows []categoryCount
+	if err := a.DB.Model(&models.Document{}).
+		Select("category_id, COUNT(*) AS total").
+		Where("status = ? AND category_id IS NOT NULL", models.StatusPublished).
+		Group("category_id").Scan(&rows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取分类失败")
+		return
+	}
+	counts := make(map[uint]int64, len(rows))
+	for _, row := range rows {
+		counts[row.CategoryID] = row.Total
+	}
 	items := make([]gin.H, 0, len(categories))
 	for _, category := range categories {
-		var count int64
-		a.DB.Model(&models.Document{}).
-			Where("category_id = ? AND status = ?", category.ID, models.StatusPublished).
-			Count(&count)
 		items = append(items, gin.H{
 			"id":    category.ID,
 			"name":  category.Name,
 			"sort":  category.Sort,
-			"count": count,
+			"count": counts[category.ID],
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
@@ -112,6 +128,11 @@ func (a *API) CategoryDelete(c *gin.Context) {
 			return res.Error
 		}
 		moved = res.RowsAffected
+		// 历史版本里也存着 category_id，不清理的话恢复旧版本会带回已删除的分类。
+		if err := tx.Model(&models.DocumentRevision{}).Where("category_id = ?", id).
+			UpdateColumn("category_id", nil).Error; err != nil {
+			return err
+		}
 		return tx.Delete(&category).Error
 	})
 	if err != nil {

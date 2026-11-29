@@ -1,12 +1,16 @@
 package handlers
 
 import (
+	"errors"
+	"log"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type projectInput struct {
@@ -28,7 +32,12 @@ func cleanProjectURL(value string) (string, bool) {
 	if runeLen(value) > 500 {
 		return "", false
 	}
-	if !strings.HasPrefix(value, "http://") && !strings.HasPrefix(value, "https://") {
+	// scheme 按 RFC 3986 大小写不敏感，HTTPS:// 与 https:// 等价。
+	lower := strings.ToLower(value)
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		return "", false
+	}
+	if parsed, err := url.Parse(value); err != nil || parsed.Host == "" {
 		return "", false
 	}
 	return value, true
@@ -117,8 +126,14 @@ func (a *API) ProjectUpdate(c *gin.Context) {
 		return
 	}
 	var project models.Project
-	if err := a.DB.First(&project, id).Error; err != nil {
+	err := a.DB.First(&project, id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		fail(c, http.StatusNotFound, "项目不存在")
+		return
+	}
+	if err != nil {
+		log.Printf("读取项目失败 id=%d: %v", id, err)
+		fail(c, http.StatusInternalServerError, "读取项目失败")
 		return
 	}
 	var in projectInput
