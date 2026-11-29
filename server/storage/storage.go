@@ -197,8 +197,21 @@ func (q *Qiniu) objectKey(key string) string {
 	return q.prefix + "/" + key
 }
 
-func (q *Qiniu) URL(key string) string {
+// resolveKey 统一 Put/URL/Delete 的 key 口径：传不传 prefix 都能指向同一个对象。
+// Put 内部会加 prefix，而调用方可能持久化的是拼好的 Object.Key，两种形式都要能用。
+func (q *Qiniu) resolveKey(key string) string {
 	key = strings.TrimLeft(filepath.ToSlash(key), "/")
+	if key == "" {
+		return ""
+	}
+	if q.prefix == "" || strings.HasPrefix(key, q.prefix+"/") {
+		return key
+	}
+	return q.prefix + "/" + key
+}
+
+func (q *Qiniu) URL(key string) string {
+	key = q.resolveKey(key)
 	if key == "" {
 		return ""
 	}
@@ -290,8 +303,12 @@ func (q *Qiniu) Delete(ctx context.Context, key string) error {
 	if err := q.ensure(); err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		// 七牛 SDK v7.29 的 Delete 不接受 context，只能在这里尽早放弃。
+		return err
+	}
 	manager := storage.NewBucketManager(q.mac, q.cfg)
-	err := manager.Delete(q.bucket, strings.TrimLeft(filepath.ToSlash(key), "/"))
+	err := manager.Delete(q.bucket, q.resolveKey(key))
 	if err == nil {
 		return nil
 	}

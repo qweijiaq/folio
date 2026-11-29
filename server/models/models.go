@@ -184,12 +184,19 @@ type Follow struct {
 
 type Message struct {
 	Base
-	SenderID   uint       `gorm:"index" json:"senderID"`
-	ReceiverID uint       `gorm:"index" json:"receiverID"`
+	SenderID   uint       `gorm:"index;index:idx_message_pair,priority:1" json:"senderID"`
+	ReceiverID uint       `gorm:"index;index:idx_message_pair,priority:2" json:"receiverID"`
 	Type       string     `gorm:"size:16;default:text" json:"type"`
 	Content    string     `gorm:"size:2000" json:"content"`
 	ImageURL   string     `gorm:"size:512" json:"imageURL"`
 	ReadAt     *time.Time `json:"readAt"`
+}
+
+// DocReference 记录正文里的 [[标题]] 引用，供反链查询按索引命中而不是全表 LIKE。
+type DocReference struct {
+	Base
+	SourceID uint   `gorm:"index;not null" json:"sourceID"`
+	Title    string `gorm:"size:200;index;not null" json:"title"`
 }
 
 type Notification struct {

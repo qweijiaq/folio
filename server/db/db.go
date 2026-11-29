@@ -38,6 +38,7 @@ func migrate(gdb *gorm.DB) error {
 		&models.Category{},
 		&models.Document{},
 		&models.DocumentRevision{},
+		&models.DocReference{},
 		&models.Series{},
 		&models.Project{},
 		&models.Like{},

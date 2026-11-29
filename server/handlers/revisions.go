@@ -218,6 +218,7 @@ func (a *API) RevisionRestore(c *gin.Context) {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 	}).Preload("Category").First(&doc, doc.ID)
 	a.logAction(c, "恢复版本", doc.Kind, doc.ID, doc.Title)
+	a.rebuildDocReferences(&doc)
 	a.invalidateVisibility()
 	c.JSON(http.StatusOK, gin.H{"doc": doc})
 }

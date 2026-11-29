@@ -1,13 +1,16 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type docLinkItem struct {
@@ -45,6 +48,47 @@ func (a *API) DocLinks(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "truncated": truncated})
 }
 
+// wikiLinkPattern 匹配正文里的 [[标题]]。
+var wikiLinkPattern = regexp.MustCompile(`\[\[([^\[\]\n]{1,200})\]\]`)
+
+// extractWikiLinks 提取正文里引用的标题（去重、保序、限 200 条）。
+func extractWikiLinks(content string) []string {
+	matches := wikiLinkPattern.FindAllStringSubmatch(content, 200)
+	seen := make(map[string]bool, len(matches))
+	out := make([]string, 0, len(matches))
+	for _, m := range matches {
+		title := strings.TrimSpace(m[1])
+		if title == "" || seen[title] {
+			continue
+		}
+		seen[title] = true
+		out = append(out, title)
+	}
+	return out
+}
+
+// rebuildDocReferences 在内容写入后刷新该文档的引用索引。
+// 失败只记日志：反链查询还有正文 LIKE 兜底，不该让正文保存因此失败。
+func (a *API) rebuildDocReferences(doc *models.Document) {
+	titles := extractWikiLinks(doc.Content)
+	err := a.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("source_id = ?", doc.ID).Delete(&models.DocReference{}).Error; err != nil {
+			return err
+		}
+		if len(titles) == 0 {
+			return nil
+		}
+		rows := make([]models.DocReference, 0, len(titles))
+		for _, title := range titles {
+			rows = append(rows, models.DocReference{SourceID: doc.ID, Title: title})
+		}
+		return tx.Create(&rows).Error
+	})
+	if err != nil {
+		log.Printf("更新内容引用索引失败 doc=%d: %v", doc.ID, err)
+	}
+}
+
 // DocBacklinks 查找正文里出现 [[当前标题]] 的其他已发布内容。
 func (a *API) DocBacklinks(c *gin.Context) {
 	id, ok := paramID(c)
@@ -71,8 +115,20 @@ func (a *API) DocBacklinks(c *gin.Context) {
 		return
 	}
 	q := a.DB.Model(&models.Document{}).
-		Where("status = ? AND id <> ?", models.StatusPublished, doc.ID).
-		Where("content LIKE ? ESCAPE '!'", likePattern("[["+title+"]]"))
+		Where("status = ? AND id <> ?", models.StatusPublished, doc.ID)
+	// 优先走引用索引；老内容还没建索引时退回正文 LIKE，保证反链不丢。
+	var sourceIDs []uint
+	if err := a.DB.Model(&models.DocReference{}).
+		Where("lower(title) = lower(?)", title).
+		Order("source_id DESC").Limit(200).Pluck("source_id", &sourceIDs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取反向链接失败")
+		return
+	}
+	if len(sourceIDs) > 0 {
+		q = q.Where("id IN ?", sourceIDs)
+	} else {
+		q = q.Where("content LIKE ? ESCAPE '!'", likePattern("[["+title+"]]"))
+	}
 	if hidden := a.hiddenDocIDs(viewer); len(hidden) > 0 {
 		q = q.Where("id NOT IN ?", hidden)
 	}
