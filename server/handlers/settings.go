@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -8,14 +10,11 @@ import (
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-// siteSetting 返回当前站点设置；老库还没有记录时回退到环境变量。
-func (a *API) siteSetting() models.SiteSetting {
-	var setting models.SiteSetting
-	if err := a.DB.First(&setting, 1).Error; err == nil && setting.ID != 0 {
-		return setting
-	}
+// defaultSiteSetting 是老库还没有设置行时使用的默认值。
+func (a *API) defaultSiteSetting() models.SiteSetting {
 	return models.SiteSetting{
 		Base:          models.Base{ID: 1},
 		SiteName:      a.Cfg.SiteName,
@@ -24,6 +23,34 @@ func (a *API) siteSetting() models.SiteSetting {
 		AllowRegister: true,
 		LoginCaptcha:  a.Cfg.LoginCaptcha,
 	}
+}
+
+// siteSettingRow 读取设置行用于回写：只有“记录不存在”才回退默认值，
+// 其余读取错误原样返回，避免调用方拿零值结构体整行覆盖库里的开关。
+func (a *API) siteSettingRow() (models.SiteSetting, error) {
+	var setting models.SiteSetting
+	err := a.DB.First(&setting, 1).Error
+	if err == nil && setting.ID != 0 {
+		return setting, nil
+	}
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return models.SiteSetting{}, err
+	}
+	return a.defaultSiteSetting(), nil
+}
+
+// siteSetting 返回当前站点设置；老库还没有记录时回退到环境变量。
+func (a *API) siteSetting() models.SiteSetting {
+	setting, err := a.siteSettingRow()
+	if err != nil {
+		// 读不到设置不等于“没有设置”：这里是注册开关与图形验证码的唯一真相源，
+		// 瞬时故障不能把已经关闭的公开注册重新放开（fail-closed）。
+		log.Printf("读取站点设置失败: %v", err)
+		fallback := a.defaultSiteSetting()
+		fallback.AllowRegister = false
+		return fallback
+	}
+	return setting
 }
 
 func settingText(value, fallback string) string {
@@ -98,7 +125,11 @@ func (a *API) AdminAccessUpdate(c *gin.Context) {
 		bad(c, "请先在环境变量配置 QQ 互联凭据，再开启 QQ 登录")
 		return
 	}
-	setting := a.siteSetting()
+	setting, err := a.siteSettingRow()
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "读取站点设置失败")
+		return
+	}
 	setting.AllowRegister = in.AllowRegister
 	setting.QQLogin = &in.QQLogin
 	if err := a.DB.Save(&setting).Error; err != nil {
@@ -122,7 +153,7 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		SiteDesc      string  `json:"siteDesc"`
 		SiteOwner     string  `json:"siteOwner"`
 		AllowRegister *bool   `json:"allowRegister"`
-		LoginCaptcha  bool    `json:"loginCaptcha"`
+		LoginCaptcha  *bool   `json:"loginCaptcha"`
 		ICPBeian      *string `json:"icpBeian"`
 		PoliceBeian   *string `json:"policeBeian"`
 	}
@@ -160,9 +191,11 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		}
 	}
 
-	var setting models.SiteSetting
-	if err := a.DB.First(&setting, 1).Error; err != nil {
-		setting = models.SiteSetting{Base: models.Base{ID: 1}}
+	// 用库里的基线行回写，避免 First 失败时拿零值结构体把 qq_login 等本接口不管辖的列清空。
+	setting, err := a.siteSettingRow()
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "读取站点设置失败")
+		return
 	}
 	setting.SiteName = in.SiteName
 	setting.SiteDesc = in.SiteDesc
@@ -170,7 +203,9 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	if in.AllowRegister != nil {
 		setting.AllowRegister = *in.AllowRegister
 	}
-	setting.LoginCaptcha = in.LoginCaptcha
+	if in.LoginCaptcha != nil {
+		setting.LoginCaptcha = *in.LoginCaptcha
+	}
 	if in.ICPBeian != nil {
 		setting.ICPBeian = *in.ICPBeian
 	}

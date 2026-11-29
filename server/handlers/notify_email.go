@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/url"
 	"strings"
 	"time"
 
@@ -11,6 +12,23 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+// mailSlots 限制同时进行的通知邮件投递数（SMTP 建连+认证开销大，且会被上游限频）。
+var mailSlots = make(chan struct{}, 4)
+
+// mailBaseURL 返回邮件里可用的站点地址，只认配置值。
+// 没有配置或配置不是合法的 http(s) 地址时返回空串，调用方退化为站内相对路径。
+func (a *API) mailBaseURL() string {
+	site := strings.TrimRight(strings.TrimSpace(a.Cfg.SiteURL), "/")
+	if site == "" {
+		return ""
+	}
+	parsed, err := url.Parse(site)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return ""
+	}
+	return site
+}
 
 func emailSubjectText(value string) string {
 	return strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(value))
@@ -107,15 +125,28 @@ func (a *API) queueNotificationEmail(c *gin.Context, userID, actorID uint, typ s
 	}
 
 	if path != "" {
-		if base := strings.TrimRight(a.publicBaseURL(c), "/"); base != "" {
-			body += "\n\n查看：" + base + path
-		}
+		// 邮件由站点以自身 SMTP 身份发出，链接只能用配置里的站点地址：
+		// 用请求头推导的话，任何登录用户都能借评论/关注让站点发出一封指向自己域名的邮件。
+		body += "\n\n查看：" + a.mailBaseURL() + path
 	}
 	body += "\n\n不想收到这类邮件？可在「我的空间 → 隐私与消息」关闭邮件通知。"
 	subject = "[知微] " + emailSubjectText(subject)
 	to := recipient.Email
 
 	go func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("通知邮件发送 panic user=%d type=%s: %v", userID, typ, rec)
+			}
+		}()
+		// 限制同时进行的 SMTP 投递数量，避免被刷评论时把上游邮箱打到频率封禁。
+		select {
+		case mailSlots <- struct{}{}:
+			defer func() { <-mailSlots }()
+		case <-time.After(30 * time.Second):
+			log.Printf("通知邮件排队超时，跳过 user=%d type=%s", userID, typ)
+			return
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		if err := a.Mail.Send(ctx, to, subject, body); err != nil {

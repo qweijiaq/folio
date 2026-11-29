@@ -184,8 +184,10 @@ func (a *API) ImageList(c *gin.Context) {
 }
 
 func (a *API) removeImageIfUnused(ctx context.Context, provider, path string) {
+	// 对象键只由“月份+内容哈希”决定，local 与 qiniu 可能同 path，
+	// 计数必须带上 provider，否则另一个存储上的记录会挡住清理导致对象泄漏。
 	var count int64
-	a.DB.Model(&models.Image{}).Where("path = ?", path).Count(&count)
+	a.DB.Model(&models.Image{}).Where("provider = ? AND path = ?", provider, path).Count(&count)
 	if count > 0 {
 		return
 	}
@@ -214,7 +216,10 @@ func (a *API) ImageDelete(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "删除失败")
 		return
 	}
-	a.removeImageIfUnused(c.Request.Context(), provider, path)
+	// 记录已删除，清理不能跟着请求生命周期走：客户端断开不该留下永远没人引用的对象。
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 30*time.Second)
+	defer cancel()
+	a.removeImageIfUnused(cleanupCtx, provider, path)
 	a.logAction(c, "删除图片", "image", img.ID, img.Filename)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

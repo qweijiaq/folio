@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"folio/server/models"
@@ -43,14 +45,13 @@ func (a *API) noticesFor(userID uint, limit int) ([]gin.H, int64) {
 }
 
 func (a *API) unreadNoticeCount(userID uint) int64 {
-	var readIDs []uint
-	a.DB.Model(&models.NoticeRead{}).Where("user_id = ?", userID).Pluck("notice_id", &readIDs)
-	query := a.DB.Model(&models.GlobalNotice{})
-	if len(readIDs) > 0 {
-		query = query.Where("id NOT IN ?", readIDs)
-	}
+	// 用子查询交给数据库做反连接：已读记录再多也不会撑爆绑定变量上限。
+	read := a.DB.Model(&models.NoticeRead{}).Select("notice_id").Where("user_id = ?", userID)
 	var unread int64
-	query.Count(&unread)
+	if err := a.DB.Model(&models.GlobalNotice{}).Where("id NOT IN (?)", read).Count(&unread).Error; err != nil {
+		log.Printf("统计未读公告失败: %v", err)
+		return 0
+	}
 	return unread
 }
 
@@ -93,6 +94,23 @@ type noticeInput struct {
 	Link    string `json:"link"`
 }
 
+// noticeLinkAllowed 只放行站内路径与 http(s) 绝对地址。
+// 以 "/" 开头不等价于站内：`//evil.example` 是协议相对地址，
+// `/\evil.example` 在浏览器规范化后同样会跳到站外，两种都要拒绝。
+func noticeLinkAllowed(link string) bool {
+	if strings.HasPrefix(link, "//") || strings.HasPrefix(link, "/\\") {
+		return false
+	}
+	if strings.HasPrefix(link, "/") {
+		return true
+	}
+	if !strings.HasPrefix(link, "http://") && !strings.HasPrefix(link, "https://") {
+		return false
+	}
+	parsed, err := url.Parse(link)
+	return err == nil && parsed.Host != ""
+}
+
 func (a *API) AdminNoticeCreate(c *gin.Context) {
 	var in noticeInput
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -114,10 +132,7 @@ func (a *API) AdminNoticeCreate(c *gin.Context) {
 		bad(c, "公告链接最多 255 个字符")
 		return
 	}
-	if in.Link != "" &&
-		!strings.HasPrefix(in.Link, "/") &&
-		!strings.HasPrefix(in.Link, "https://") &&
-		!strings.HasPrefix(in.Link, "http://") {
+	if in.Link != "" && !noticeLinkAllowed(in.Link) {
 		bad(c, "公告链接需以 / 或 http(s):// 开头")
 		return
 	}

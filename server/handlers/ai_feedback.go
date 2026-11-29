@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"time"
 
 	"folio/server/models"
 
@@ -10,6 +11,11 @@ import (
 
 func (a *API) AIFeedback(c *gin.Context) {
 	me := currentUser(c)
+	// 反馈表只进不出，按用户限流，避免高频刷接口把库撑大。
+	if ok, retry := a.Limiter.Allow(userRateKey("ai-feedback", me.ID), 30, 10*time.Minute); !ok {
+		tooMany(c, retry)
+		return
+	}
 	var in struct {
 		Provider string `json:"provider"`
 		Model    string `json:"model"`

@@ -41,7 +41,9 @@ func BodyLimit(maxUploadMB int) gin.HandlerFunc {
 	uploadLimit := int64(maxUploadMB)*(1<<20) + (1 << 20)
 	return func(c *gin.Context) {
 		limit := jsonLimit
-		if strings.HasPrefix(c.Request.URL.Path, "/api/images") {
+		// 图片与附件都是 multipart 大文件上传，否则附件会被 2MB 硬截断，
+		// handler 里基于 MaxUploadMB 的校验永远触发不到。
+		if p := c.Request.URL.Path; strings.HasPrefix(p, "/api/images") || strings.HasPrefix(p, "/api/attachments") {
 			limit = uploadLimit
 		}
 		if c.Request.ContentLength > limit {

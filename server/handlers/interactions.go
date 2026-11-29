@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"errors"
+	"io"
 	"net/http"
 
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func (a *API) notify(c *gin.Context, userID, actorID uint, typ string, doc *models.Document, content string) {
@@ -45,25 +47,28 @@ func (a *API) notify(c *gin.Context, userID, actorID uint, typ string, doc *mode
 	}
 }
 
-func (a *API) recalcLikes(docID uint) int64 {
+// recalcCounter 按模型重新统计 docID 的互动数并回写 documents 上的冗余计数。
+func (a *API) recalcCounter(model any, column string, docID uint) (int64, error) {
 	var n int64
-	a.DB.Model(&models.Like{}).Where("doc_id = ?", docID).Count(&n)
-	a.DB.Model(&models.Document{}).Where("id = ?", docID).UpdateColumn("like_count", n)
-	return n
+	if err := a.DB.Model(model).Where("doc_id = ?", docID).Count(&n).Error; err != nil {
+		return 0, err
+	}
+	if err := a.DB.Model(&models.Document{}).Where("id = ?", docID).UpdateColumn(column, n).Error; err != nil {
+		return n, err
+	}
+	return n, nil
 }
 
-func (a *API) recalcFavorites(docID uint) int64 {
-	var n int64
-	a.DB.Model(&models.Favorite{}).Where("doc_id = ?", docID).Count(&n)
-	a.DB.Model(&models.Document{}).Where("id = ?", docID).UpdateColumn("favorite_count", n)
-	return n
+func (a *API) recalcLikes(docID uint) (int64, error) {
+	return a.recalcCounter(&models.Like{}, "like_count", docID)
 }
 
-func (a *API) recalcComments(docID uint) int64 {
-	var n int64
-	a.DB.Model(&models.Comment{}).Where("doc_id = ?", docID).Count(&n)
-	a.DB.Model(&models.Document{}).Where("id = ?", docID).UpdateColumn("comment_count", n)
-	return n
+func (a *API) recalcFavorites(docID uint) (int64, error) {
+	return a.recalcCounter(&models.Favorite{}, "favorite_count", docID)
+}
+
+func (a *API) recalcComments(docID uint) (int64, error) {
+	return a.recalcCounter(&models.Comment{}, "comment_count", docID)
 }
 
 func (a *API) visibleDoc(c *gin.Context, id uint) (*models.Document, bool) {
@@ -72,11 +77,12 @@ func (a *API) visibleDoc(c *gin.Context, id uint) (*models.Document, bool) {
 		fail(c, http.StatusNotFound, "内容不存在")
 		return nil, false
 	}
-	if doc.Status != models.StatusPublished && !canEdit(currentUser(c), &doc) {
+	viewer := currentUser(c)
+	if doc.Status != models.StatusPublished && !canEdit(viewer, &doc) {
 		fail(c, http.StatusNotFound, "内容不存在")
 		return nil, false
 	}
-	if !a.canViewDocument(currentUser(c), &doc) {
+	if !a.canViewDocument(viewer, &doc) {
 		fail(c, http.StatusNotFound, "内容不存在")
 		return nil, false
 	}
@@ -94,24 +100,30 @@ func (a *API) DocLike(c *gin.Context) {
 	}
 	viewer := currentUser(c)
 	liked := false
+	var n int64
 	err := a.DB.Transaction(func(tx *gorm.DB) error {
+		// 点赞用“存在即忽略”的幂等写入，取消点赞用 RowsAffected 判断是否真的删掉，
+		// 这样双击/重放不会再撞唯一键把整个事务打回 500。
 		var existing models.Like
 		err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).First(&existing).Error
 		switch {
 		case errors.Is(err, gorm.ErrRecordNotFound):
-			if err := tx.Create(&models.Like{UserID: viewer.ID, DocID: doc.ID}).Error; err != nil {
-				return err
+			res := tx.Clauses(clause.OnConflict{DoNothing: true}).
+				Create(&models.Like{UserID: viewer.ID, DocID: doc.ID})
+			if res.Error != nil {
+				return res.Error
 			}
 			liked = true
 		case err != nil:
 			return err
 		default:
-			if err := tx.Delete(&existing).Error; err != nil {
+			if err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).Delete(&models.Like{}).Error; err != nil {
 				return err
 			}
 		}
-		var n int64
-		tx.Model(&models.Like{}).Where("doc_id = ?", doc.ID).Count(&n)
+		if err := tx.Model(&models.Like{}).Where("doc_id = ?", doc.ID).Count(&n).Error; err != nil {
+			return err
+		}
 		return tx.Model(&models.Document{}).Where("id = ?", doc.ID).UpdateColumn("like_count", n).Error
 	})
 	if err != nil {
@@ -124,7 +136,6 @@ func (a *API) DocLike(c *gin.Context) {
 	} else {
 		a.DB.Where("user_id = ? AND actor_id = ? AND type = ? AND doc_id = ?", doc.AuthorID, viewer.ID, models.NotifyLike, doc.ID).Delete(&models.Notification{})
 	}
-	n := a.recalcLikes(doc.ID)
 	c.JSON(http.StatusOK, gin.H{"liked": liked, "likeCount": n})
 }
 
@@ -141,7 +152,12 @@ func (a *API) DocFavorite(c *gin.Context) {
 	var in struct {
 		FolderID *uint `json:"folderID"`
 	}
-	_ = c.ShouldBindJSON(&in)
+	// 只有“没有请求体”才当作 toggle 取消收藏；body 损坏时不能默默当成 nil，
+	// 否则一次写错的“移动到收藏夹”请求会静默删掉已有收藏。
+	if err := c.ShouldBindJSON(&in); err != nil && !errors.Is(err, io.EOF) {
+		bad(c, "请求参数格式错误")
+		return
+	}
 	defaultFolder, err := a.ensureDefaultFolder(viewer.ID)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "收藏夹不可用")
@@ -159,13 +175,16 @@ func (a *API) DocFavorite(c *gin.Context) {
 
 	favorited := false
 	moved := false
+	var n int64
 	err = a.DB.Transaction(func(tx *gorm.DB) error {
 		var existing models.Favorite
 		err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).First(&existing).Error
 		switch {
 		case errors.Is(err, gorm.ErrRecordNotFound):
-			if err := tx.Create(&models.Favorite{UserID: viewer.ID, DocID: doc.ID, FolderID: folderID}).Error; err != nil {
-				return err
+			res := tx.Clauses(clause.OnConflict{DoNothing: true}).
+				Create(&models.Favorite{UserID: viewer.ID, DocID: doc.ID, FolderID: folderID})
+			if res.Error != nil {
+				return res.Error
 			}
 			favorited = true
 		case err != nil:
@@ -177,19 +196,19 @@ func (a *API) DocFavorite(c *gin.Context) {
 			favorited = true
 			moved = true
 		default:
-			if err := tx.Delete(&existing).Error; err != nil {
+			if err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).Delete(&models.Favorite{}).Error; err != nil {
 				return err
 			}
 		}
-		var n int64
-		tx.Model(&models.Favorite{}).Where("doc_id = ?", doc.ID).Count(&n)
+		if err := tx.Model(&models.Favorite{}).Where("doc_id = ?", doc.ID).Count(&n).Error; err != nil {
+			return err
+		}
 		return tx.Model(&models.Document{}).Where("id = ?", doc.ID).UpdateColumn("favorite_count", n).Error
 	})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "操作失败")
 		return
 	}
-	n := a.recalcFavorites(doc.ID)
 	c.JSON(http.StatusOK, gin.H{
 		"favorited":     favorited,
 		"favoriteCount": n,
