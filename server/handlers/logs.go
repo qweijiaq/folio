@@ -50,15 +50,22 @@ func (a *API) AdminLogs(c *gin.Context) {
 	}
 	if keyword := trim(c.Query("q")); keyword != "" {
 		like := likePattern(keyword)
+		// OR 组不加括号会被 SQL 优先级拆开，绕过上面的 action 过滤。
 		query = query.Where(
-			`username LIKE ? ESCAPE '!' OR action LIKE ? ESCAPE '!' OR detail LIKE ? ESCAPE '!'`,
+			`(username LIKE ? ESCAPE '!' OR action LIKE ? ESCAPE '!' OR detail LIKE ? ESCAPE '!')`,
 			like, like, like,
 		)
 	}
 	var total int64
-	query.Count(&total)
+	if err := query.Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取操作日志失败")
+		return
+	}
 	var logs []models.OperationLog
-	query.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&logs)
+	if err := query.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&logs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取操作日志失败")
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"items":    logs,
 		"total":    total,

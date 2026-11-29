@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -40,6 +41,10 @@ type commentOut struct {
 	Replies     []commentOut `json:"replies"`
 }
 
+// commentReplyLimit 给单页回复总数一个上限：根评论分页了，但每条根评论的回复
+// 之前是全量返回，热门帖子会把整棵回复树一次读进内存。
+const commentReplyLimit = 500
+
 func (a *API) CommentList(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -71,7 +76,7 @@ func (a *API) CommentList(c *gin.Context) {
 	if len(rootIDs) > 0 {
 		a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("parent_id IN ?", rootIDs).Order("id ASC").Find(&replies)
+		}).Where("parent_id IN ?", rootIDs).Order("id ASC").Limit(commentReplyLimit).Find(&replies)
 	}
 	repliesByRoot := map[uint][]models.Comment{}
 	allIDs := append([]uint{}, rootIDs...)
@@ -169,10 +174,19 @@ func (a *API) CommentCreate(c *gin.Context) {
 	a.notify(c, recipient, u.ID, models.NotifyComment, doc, ellipsisRunes(in.Content, 80))
 	names := commentMentionNames(in.Content)
 	if len(names) > 0 {
+		if len(names) > 10 {
+			names = names[:10]
+		}
 		var mentioned []models.User
-		a.DB.Select("id", "username").Where("lower(username) IN ?", names).Find(&mentioned)
+		if err := a.DB.Select("id", "username").Where("lower(username) IN ?", names).Find(&mentioned).Error; err != nil {
+			log.Printf("读取 @ 提及用户失败: %v", err)
+		}
 		for _, target := range mentioned {
 			if target.ID == u.ID || target.ID == recipient {
+				continue
+			}
+			// 被 @ 的人不一定能看这篇文档：没有阅读权限就不该收到含标题与摘要的通知。
+			if !a.canViewDocument(&target, doc) {
 				continue
 			}
 			a.notify(c, target.ID, u.ID, models.NotifyMention, doc, ellipsisRunes(in.Content, 80))
@@ -209,13 +223,22 @@ func (a *API) CommentDelete(c *gin.Context) {
 	ids := []uint{cm.ID}
 	if cm.ParentID == nil {
 		var replyIDs []uint
-		a.DB.Model(&models.Comment{}).Where("parent_id = ?", cm.ID).Pluck("id", &replyIDs)
+		if err := a.DB.Model(&models.Comment{}).Where("parent_id = ?", cm.ID).Pluck("id", &replyIDs).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "删除评论失败")
+			return
+		}
 		ids = append(ids, replyIDs...)
 	}
-	a.DB.Transaction(func(tx *gorm.DB) error {
-		tx.Where("comment_id IN ?", ids).Delete(&models.CommentLike{})
+	// 事务结果必须检查：失败还返回 ok 会让前端以为删掉了。
+	if err := a.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("comment_id IN ?", ids).Delete(&models.CommentLike{}).Error; err != nil {
+			return err
+		}
 		return tx.Where("id IN ?", ids).Delete(&models.Comment{}).Error
-	})
+	}); err != nil {
+		fail(c, http.StatusInternalServerError, "删除评论失败")
+		return
+	}
 	a.recalcComments(cm.DocID)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

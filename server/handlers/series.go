@@ -36,14 +36,48 @@ func (a *API) seriesCount(seriesID uint) int64 {
 	return count
 }
 
+// seriesCounts 一次聚合算出多个合集的已发布文章数，替代每行一次 COUNT。
+func (a *API) seriesCounts(ids []uint) (map[uint]int64, error) {
+	counts := map[uint]int64{}
+	if len(ids) == 0 {
+		return counts, nil
+	}
+	var rows []struct {
+		SeriesID uint
+		Total    int64
+	}
+	if err := a.DB.Model(&models.Document{}).
+		Select("series_id, COUNT(*) AS total").
+		Where("series_id IN ? AND kind = ? AND status = ?", ids, models.KindArticle, models.StatusPublished).
+		Group("series_id").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		counts[row.SeriesID] = row.Total
+	}
+	return counts, nil
+}
+
 func (a *API) SeriesList(c *gin.Context) {
 	var series []models.Series
-	a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
+	if err := a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id, username, nickname, bio, role, created_at")
-	}).Order("created_at DESC, id DESC").Find(&series)
+	}).Order("created_at DESC, id DESC").Find(&series).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取合集失败")
+		return
+	}
+	ids := make([]uint, 0, len(series))
+	for _, item := range series {
+		ids = append(ids, item.ID)
+	}
+	counts, err := a.seriesCounts(ids)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "读取合集失败")
+		return
+	}
 	items := make([]gin.H, 0, len(series))
 	for _, item := range series {
-		items = append(items, a.seriesPayload(item, a.seriesCount(item.ID)))
+		items = append(items, a.seriesPayload(item, counts[item.ID]))
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
@@ -61,10 +95,13 @@ func (a *API) SeriesDetail(c *gin.Context) {
 		return
 	}
 	var articles []models.Document
-	a.DB.Preload("Category").Preload("Series").Preload("Author", func(db *gorm.DB) *gorm.DB {
+	if err := a.DB.Preload("Category").Preload("Series").Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 	}).Where("series_id = ? AND kind = ? AND status = ?", id, models.KindArticle, models.StatusPublished).
-		Order("series_order ASC, COALESCE(published_at, created_at) ASC, id ASC").Find(&articles)
+		Order("series_order ASC, COALESCE(published_at, created_at) ASC, id ASC").Find(&articles).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取合集失败")
+		return
+	}
 	blankContent(articles)
 	c.JSON(http.StatusOK, gin.H{
 		"series": a.seriesPayload(series, int64(len(articles))),
@@ -81,10 +118,22 @@ func (a *API) MySeries(c *gin.Context) {
 	if !isSuperAdmin(me) {
 		query = query.Where("author_id = ?", me.ID)
 	}
-	query.Order("created_at DESC, id DESC").Find(&series)
+	if err := query.Order("created_at DESC, id DESC").Find(&series).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取合集失败")
+		return
+	}
+	ids := make([]uint, 0, len(series))
+	for _, item := range series {
+		ids = append(ids, item.ID)
+	}
+	counts, err := a.seriesCounts(ids)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "读取合集失败")
+		return
+	}
 	items := make([]gin.H, 0, len(series))
 	for _, item := range series {
-		items = append(items, a.seriesPayload(item, a.seriesCount(item.ID)))
+		items = append(items, a.seriesPayload(item, counts[item.ID]))
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
@@ -149,15 +198,20 @@ func (a *API) SeriesUpdate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	series.Title = in.Title
-	series.Description = in.Description
-	if err := a.DB.Save(&series).Error; err != nil {
+	// 只写用户可改的两列：Save 会整行覆盖，把并发修改的字段一起写回去。
+	if err := a.DB.Model(&series).Updates(map[string]any{
+		"title":       in.Title,
+		"description": in.Description,
+	}).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "保存合集失败")
 		return
 	}
-	a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
+	if err := a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id, username, nickname, bio, role, created_at")
-	}).First(&series, series.ID)
+	}).First(&series, series.ID).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "保存合集失败")
+		return
+	}
 	a.logAction(c, "更新合集", "series", series.ID, series.Title)
 	c.JSON(http.StatusOK, gin.H{"series": a.seriesPayload(series, a.seriesCount(series.ID))})
 }

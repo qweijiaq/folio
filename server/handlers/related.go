@@ -35,7 +35,11 @@ func (a *API) RelatedDocs(c *gin.Context) {
 			query = query.Where("id NOT IN ?", hidden)
 		}
 	}
-	query.Order("view_count DESC").Limit(80).Find(&candidates)
+	// 查询失败不能伪装成“没有相关推荐”。
+	if err := query.Order("view_count DESC").Limit(80).Find(&candidates).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取相关内容失败")
+		return
+	}
 
 	currentTags := map[string]bool{}
 	for _, tag := range current.Tags {
