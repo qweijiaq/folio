@@ -95,7 +95,7 @@ type Document struct {
 	SearchHidden  bool         `gorm:"not null;default:false" json:"searchHidden"`
 	PublishAt     *time.Time   `json:"publishAt"`
 	Pinned        bool         `json:"pinned"`
-	OpenComment   bool         `gorm:"not null;default:true" json:"openComment"`
+	OpenComment   bool         `gorm:"not null" json:"openComment"`
 	Sort          int          `json:"sort"`
 	ViewCount     int          `json:"viewCount"`
 	LikeCount     int          `json:"likeCount"`
@@ -318,8 +318,8 @@ type UserSetting struct {
 	OpenPrivateChat    bool   `json:"openPrivateChat"`
 	OpenCommentMessage bool   `json:"openCommentMessage"`
 	OpenDiggMessage    bool   `json:"openDiggMessage"`
-	OpenFollowMessage  bool   `gorm:"not null;default:true" json:"openFollowMessage"`
-	OpenAccessMessage  bool   `gorm:"not null;default:true" json:"openAccessMessage"`
+	OpenFollowMessage  bool   `gorm:"not null" json:"openFollowMessage"`
+	OpenAccessMessage  bool   `gorm:"not null" json:"openAccessMessage"`
 	EmailNotify        bool   `gorm:"not null;default:false" json:"emailNotify"`
 	OpenCollect        bool   `json:"openCollect"`
 	FeaturedDocID      *uint  `gorm:"index" json:"featuredDocID"`

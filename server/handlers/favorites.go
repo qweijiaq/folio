@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -15,6 +16,10 @@ func (a *API) ensureDefaultFolder(userID uint) (*models.FavoriteFolder, error) {
 	err := a.DB.Where("user_id = ? AND is_default = ?", userID, true).First(&folder).Error
 	if err == nil {
 		return &folder, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		// 只有“确实没有默认收藏夹”才走创建分支，数据库故障不能当成空记录。
+		return nil, err
 	}
 	folder = models.FavoriteFolder{UserID: userID, Name: "默认收藏夹", IsDefault: true}
 	if createErr := a.DB.Create(&folder).Error; createErr != nil {
@@ -108,14 +113,20 @@ func (a *API) FavoriteFolderUpdate(c *gin.Context) {
 		return
 	}
 	var exists int64
-	a.DB.Model(&models.FavoriteFolder{}).
+	if err := a.DB.Model(&models.FavoriteFolder{}).
 		Where("user_id = ? AND lower(name) = lower(?) AND id <> ?", me.ID, in.Name, folder.ID).
-		Count(&exists)
+		Count(&exists).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "重命名收藏夹失败")
+		return
+	}
 	if exists > 0 {
 		bad(c, "收藏夹已存在")
 		return
 	}
-	a.DB.Model(&folder).UpdateColumn("name", in.Name)
+	if err := a.DB.Model(&folder).UpdateColumn("name", in.Name).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "重命名收藏夹失败")
+		return
+	}
 	folder.Name = in.Name
 	c.JSON(http.StatusOK, gin.H{"folder": folder})
 }

@@ -74,9 +74,14 @@ func (a *API) docVisibility(viewer *models.User) docVisibilityIndex {
 	approvedGuardians := map[uint]bool{}
 	if viewer != nil {
 		var ids []uint
-		a.DB.Model(&models.DocAccessRequest{}).
+		// 查询失败会让已获批的读者被判为无权访问，必须记下来而不是静默变空。
+		if err := a.DB.Model(&models.DocAccessRequest{}).
 			Where("requester_id = ? AND status = ?", viewer.ID, models.AccessApproved).
-			Pluck("doc_id", &ids)
+			Pluck("doc_id", &ids).Error; err != nil {
+			log.Printf("读取已批准的阅读申请失败 viewer=%d: %v", viewer.ID, err)
+			index.failed = true
+			return index
+		}
 		for _, id := range ids {
 			approvedGuardians[id] = true
 		}

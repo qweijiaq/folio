@@ -854,17 +854,18 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 	for i, sd := range seedDocList(docs) {
 		created := now.AddDate(0, 0, -sd.daysAgo).Add(-time.Duration(i) * 37 * time.Minute)
 		d := models.Document{
-			Base:      models.Base{CreatedAt: created, UpdatedAt: created},
-			Kind:      sd.kind,
-			Title:     sd.title,
-			Abstract:  sd.abstract,
-			Content:   sd.content,
-			AuthorID:  users[sd.author].ID,
-			Tags:      sd.tags,
-			Status:    sd.status,
-			Sort:      sd.sort,
-			ViewCount: sd.views,
-			Pinned:    sd.key == "together",
+			Base:        models.Base{CreatedAt: created, UpdatedAt: created},
+			Kind:        sd.kind,
+			Title:       sd.title,
+			Abstract:    sd.abstract,
+			Content:     sd.content,
+			AuthorID:    users[sd.author].ID,
+			Tags:        sd.tags,
+			Status:      sd.status,
+			Sort:        sd.sort,
+			OpenComment: true,
+			ViewCount:   sd.views,
+			Pinned:      sd.key == "together",
 		}
 		if sd.status == models.StatusPublished {
 			t := created
