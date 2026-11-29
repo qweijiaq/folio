@@ -23,39 +23,90 @@ type conversationOut struct {
 
 func (a *API) Conversations(c *gin.Context) {
 	me := currentUser(c)
-	var msgs []models.Message
-	a.DB.Where("sender_id = ? OR receiver_id = ?", me.ID, me.ID).Order("id DESC").Limit(1000).Find(&msgs)
+	// 每个会话取自己的最近一条消息，而不是全局最近 1000 条：
+	// 否则长会话会把老会话挤出列表，未读数也会被窗口截断，与 Inbox 的口径对不上。
+	type peerLast struct {
+		PeerID uint
+		LastID uint
+	}
+	var sent, received []peerLast
+	if err := a.DB.Model(&models.Message{}).
+		Select("receiver_id AS peer_id, MAX(id) AS last_id").
+		Where("sender_id = ?", me.ID).Group("receiver_id").Scan(&sent).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取会话失败")
+		return
+	}
+	if err := a.DB.Model(&models.Message{}).
+		Select("sender_id AS peer_id, MAX(id) AS last_id").
+		Where("receiver_id = ?", me.ID).Group("sender_id").Scan(&received).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取会话失败")
+		return
+	}
+	lastByPeer := make(map[uint]uint, len(sent)+len(received))
+	for _, row := range append(sent, received...) {
+		if cur, ok := lastByPeer[row.PeerID]; !ok || row.LastID > cur {
+			lastByPeer[row.PeerID] = row.LastID
+		}
+	}
+	if len(lastByPeer) == 0 {
+		c.JSON(http.StatusOK, gin.H{"items": []conversationOut{}})
+		return
+	}
 
-	type agg struct {
-		last   models.Message
-		unread int
+	var unreadRows []struct {
+		PeerID uint
+		Unread int64
 	}
-	byPeer := map[uint]*agg{}
-	order := []uint{}
-	for _, m := range msgs {
-		peer := m.ReceiverID
-		if m.ReceiverID == me.ID {
-			peer = m.SenderID
-		}
-		item, ok := byPeer[peer]
+	if err := a.DB.Model(&models.Message{}).
+		Select("sender_id AS peer_id, COUNT(*) AS unread").
+		Where("receiver_id = ? AND read_at IS NULL", me.ID).Group("sender_id").Scan(&unreadRows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取会话失败")
+		return
+	}
+	unreadByPeer := make(map[uint]int64, len(unreadRows))
+	for _, row := range unreadRows {
+		unreadByPeer[row.PeerID] = row.Unread
+	}
+
+	peerIDs := make([]uint, 0, len(lastByPeer))
+	lastIDs := make([]uint, 0, len(lastByPeer))
+	for peerID, lastID := range lastByPeer {
+		peerIDs = append(peerIDs, peerID)
+		lastIDs = append(lastIDs, lastID)
+	}
+	var lastMsgs []models.Message
+	if err := a.DB.Where("id IN ?", lastIDs).Find(&lastMsgs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取会话失败")
+		return
+	}
+	msgByID := make(map[uint]models.Message, len(lastMsgs))
+	for _, m := range lastMsgs {
+		msgByID[m.ID] = m
+	}
+	// 一次取出全部对端用户，避免每个会话一次查询。
+	var peerUsers []models.User
+	if err := a.DB.Select("id", "username", "nickname", "bio", "role", "created_at").
+		Where("id IN ?", peerIDs).Find(&peerUsers).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取会话失败")
+		return
+	}
+	usersByID := make(map[uint]models.User, len(peerUsers))
+	for _, u := range peerUsers {
+		usersByID[u.ID] = u
+	}
+
+	items := make([]conversationOut, 0, len(peerIDs))
+	for _, peerID := range peerIDs {
+		u, ok := usersByID[peerID]
 		if !ok {
-			item = &agg{last: m}
-			byPeer[peer] = item
-			order = append(order, peer)
-		}
-		if m.ReceiverID == me.ID && m.ReadAt == nil {
-			item.unread++
-		}
-	}
-	items := make([]conversationOut, 0, len(order))
-	for _, peerID := range order {
-		var u models.User
-		if err := a.DB.Select("id", "username", "nickname", "bio", "role", "created_at").First(&u, peerID).Error; err != nil {
 			continue
 		}
-		item := byPeer[peerID]
-		preview := item.last.Content
-		if item.last.Type == models.MessageImage {
+		last, ok := msgByID[lastByPeer[peerID]]
+		if !ok {
+			continue
+		}
+		preview := last.Content
+		if last.Type == models.MessageImage {
 			if preview == "" {
 				preview = "[图片]"
 			} else {
@@ -65,8 +116,8 @@ func (a *API) Conversations(c *gin.Context) {
 		items = append(items, conversationOut{
 			User:        toBrief(u),
 			LastMessage: preview,
-			LastAt:      item.last.CreatedAt,
-			Unread:      item.unread,
+			LastAt:      last.CreatedAt,
+			Unread:      int(unreadByPeer[peerID]),
 		})
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].LastAt.After(items[j].LastAt) })
@@ -89,9 +140,13 @@ func (a *API) MessageThread(c *gin.Context) {
 	if before, _ := strconv.ParseUint(c.Query("before"), 10, 64); before > 0 {
 		q = q.Where("id < ?", before)
 	}
-	var msgs []models.Message
 	const pageSize = 50
-	q.Order("id DESC").Limit(pageSize + 1).Find(&msgs)
+	// 显式初始化成空切片：没有消息时序列化成 []，前端不必为 null 额外兜底。
+	msgs := make([]models.Message, 0, pageSize+1)
+	if err := q.Order("id DESC").Limit(pageSize + 1).Find(&msgs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取消息失败")
+		return
+	}
 	hasMore := len(msgs) > pageSize
 	if hasMore {
 		msgs = msgs[:pageSize]
@@ -182,6 +237,9 @@ func (a *API) MessageSend(c *gin.Context) {
 			bad(c, "图片不存在或不属于你")
 			return
 		}
+		// 归属校验只比对对象键，落库要换成服务端认可的地址，
+		// 否则客户端可以用同一个 path 指向任意第三方主机。
+		in.ImageURL = a.imageURLFor(image)
 	}
 	m := models.Message{
 		SenderID:   me.ID,

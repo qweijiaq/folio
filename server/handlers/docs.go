@@ -126,19 +126,16 @@ func (a *API) checkParent(kind string, parentID *uint, selfID uint) error {
 		return errors.New("上级必须是文档")
 	}
 	if selfID != 0 {
-		cur := parent
-		for i := 0; i < 20; i++ {
-			if cur.ID == selfID {
+		// 用整棵子树判定环：新上级落在自己的后代里就成环。
+		// 只向上走固定层数会在深树里漏判，祖先查询失败也不能当作“校验通过”。
+		subtree, err := a.docAndDescendants(selfID)
+		if err != nil {
+			return errors.New("校验上级文档失败")
+		}
+		for _, id := range subtree {
+			if id == *parentID {
 				return errors.New("不能把文档移动到自身或子文档下")
 			}
-			if cur.ParentID == nil {
-				break
-			}
-			var next models.Document
-			if err := a.DB.Select("id", "parent_id").First(&next, *cur.ParentID).Error; err != nil {
-				break
-			}
-			cur = next
 		}
 	}
 	return nil
@@ -261,9 +258,9 @@ func (a *API) DocList(c *gin.Context) {
 		}
 	}
 	// 搜索隐藏的目录页只保留在文档树里，不出现在公开的文档列表中；
-	// 作者在自己的管理列表里仍然可以看到。
-	if kind == models.KindDoc && !mine && !(viewer != nil && isSuperAdmin(viewer) && status == "all") {
-		q = q.Where("search_hidden = ?", false)
+	// 作者在自己的管理列表里仍然可以看到。混合列表（kind 为空）同样要过滤。
+	if kind != models.KindArticle && !mine && !(viewer != nil && isSuperAdmin(viewer) && status == "all") {
+		q = q.Where("(kind <> ? OR search_hidden = ?)", models.KindDoc, false)
 	}
 
 	var total int64
@@ -665,17 +662,23 @@ func deleteDocumentsTx(tx *gorm.DB, ids []uint) error {
 		return nil
 	}
 	var commentIDs []uint
-	tx.Model(&models.Comment{}).Where("doc_id IN ?", ids).Pluck("id", &commentIDs)
-	if len(commentIDs) > 0 {
-		tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentLike{})
+	if err := tx.Model(&models.Comment{}).Where("doc_id IN ?", ids).Pluck("id", &commentIDs).Error; err != nil {
+		return err
 	}
-	tx.Where("doc_id IN ?", ids).Delete(&models.Comment{})
-	tx.Where("doc_id IN ?", ids).Delete(&models.Like{})
-	tx.Where("doc_id IN ?", ids).Delete(&models.Favorite{})
-	tx.Where("doc_id IN ?", ids).Delete(&models.Notification{})
-	tx.Where("doc_id IN ?", ids).Delete(&models.DocDailyStat{})
-	tx.Where("doc_id IN ?", ids).Delete(&models.DocumentRevision{})
-	tx.Where("doc_id IN ?", ids).Delete(&models.DocAccessRequest{})
+	// GORM 不会因单条语句失败自动回滚，逐个检查错误，避免父表删掉、子表残留。
+	if len(commentIDs) > 0 {
+		if err := tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentLike{}).Error; err != nil {
+			return err
+		}
+	}
+	for _, model := range []any{
+		&models.Comment{}, &models.Like{}, &models.Favorite{}, &models.Notification{},
+		&models.DocDailyStat{}, &models.DocumentRevision{}, &models.DocAccessRequest{},
+	} {
+		if err := tx.Where("doc_id IN ?", ids).Delete(model).Error; err != nil {
+			return err
+		}
+	}
 	return tx.Where("id IN ?", ids).Delete(&models.Document{}).Error
 }
 

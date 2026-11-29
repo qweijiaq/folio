@@ -16,8 +16,16 @@ const prefix = "enc:v1:"
 
 var associatedData = []byte("folio-storage-secret-v1")
 
-func key(secret string) [32]byte {
-	return sha256.Sum256([]byte(strings.TrimSpace(secret)))
+// key 从站点密钥派生 AES-GCM 用密钥。
+// 站点密钥的长度与强度由 config.Validate 保证（非演示模式要求≥32 字符且拒绝示例值，
+// 演示模式使用一次性随机密钥），这里再拒绝空值，避免密钥退化成 sha256("") 这种
+// 人人可算的公开常量后仍然“加密成功”。
+func key(secret string) ([32]byte, error) {
+	s := strings.TrimSpace(secret)
+	if s == "" {
+		return [32]byte{}, errors.New("站点密钥为空，无法加密凭据")
+	}
+	return sha256.Sum256([]byte(s)), nil
 }
 
 // Encrypt 使用站点密钥派生出的 AES-GCM 密钥加密凭据。
@@ -25,7 +33,10 @@ func Encrypt(secret, plaintext string) (string, error) {
 	if plaintext == "" {
 		return "", nil
 	}
-	derived := key(secret)
+	derived, err := key(secret)
+	if err != nil {
+		return "", err
+	}
 	block, err := aes.NewCipher(derived[:])
 	if err != nil {
 		return "", err
@@ -54,7 +65,10 @@ func Decrypt(secret, value string) (string, error) {
 	if err != nil {
 		return "", errors.New("凭据格式损坏")
 	}
-	derived := key(secret)
+	derived, err := key(secret)
+	if err != nil {
+		return "", err
+	}
 	block, err := aes.NewCipher(derived[:])
 	if err != nil {
 		return "", err

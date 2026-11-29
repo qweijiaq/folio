@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]{2,20}$`)
@@ -438,35 +439,59 @@ func (a *API) UserProfile(c *gin.Context) {
 	c.JSON(http.StatusOK, payload)
 }
 
+// peopleList 渲染一页用户关系列表。ids 已由调用方按页从数据库取出，
+// 这里用三次批量查询补齐用户、文档数与关注状态，不再逐个用户发 SQL。
 func (a *API) peopleList(c *gin.Context, ids []uint, total int64) {
 	page, size := pageParams(c)
-	start := (page - 1) * size
-	if start > len(ids) {
-		start = len(ids)
-	}
-	end := start + size
-	if end > len(ids) {
-		end = len(ids)
-	}
-	items := make([]gin.H, 0, end-start)
 	viewer := currentUser(c)
-	for _, id := range ids[start:end] {
-		var u models.User
-		if err := a.DB.Select("id", "username", "nickname", "bio", "role", "created_at").First(&u, id).Error; err != nil {
+	items := make([]gin.H, 0, len(ids))
+	if len(ids) == 0 {
+		c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
+		return
+	}
+	var users []models.User
+	if err := a.DB.Select("id", "username", "nickname", "bio", "role", "created_at").Where("id IN ?", ids).
+		Find(&users).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
+	usersByID := make(map[uint]models.User, len(users))
+	for _, u := range users {
+		usersByID[u.ID] = u
+	}
+	var countRows []struct {
+		AuthorID uint
+		Total    int64
+	}
+	a.DB.Model(&models.Document{}).Select("author_id, COUNT(*) AS total").
+		Where("author_id IN ? AND status = ? AND private = ?", ids, models.StatusPublished, false).
+		Group("author_id").Scan(&countRows)
+	docCounts := make(map[uint]int64, len(countRows))
+	for _, row := range countRows {
+		docCounts[row.AuthorID] = row.Total
+	}
+	following := map[uint]bool{}
+	if viewer != nil {
+		var followeeIDs []uint
+		a.DB.Model(&models.Follow{}).Where("follower_id = ? AND followee_id IN ?", viewer.ID, ids).
+			Pluck("followee_id", &followeeIDs)
+		for _, id := range followeeIDs {
+			following[id] = true
+		}
+	}
+	for _, id := range ids {
+		u, ok := usersByID[id]
+		if !ok {
 			continue
 		}
-		var docs int64
-		a.DB.Model(&models.Document{}).Where("author_id = ? AND status = ? AND private = ?", u.ID, models.StatusPublished, false).Count(&docs)
-		following := false
+		isFollowing := false
 		if viewer != nil && viewer.ID != u.ID {
-			var n int64
-			a.DB.Model(&models.Follow{}).Where("follower_id = ? AND followee_id = ?", viewer.ID, u.ID).Count(&n)
-			following = n > 0
+			isFollowing = following[u.ID]
 		}
 		items = append(items, gin.H{
 			"user":        toBrief(u),
-			"docCount":    docs,
-			"isFollowing": following,
+			"docCount":    docCounts[u.ID],
+			"isFollowing": isFollowing,
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
@@ -484,13 +509,20 @@ func (a *API) Followers(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"items": []gin.H{}, "total": 0, "page": page, "pageSize": size, "hidden": true})
 		return
 	}
-	var rows []models.Follow
-	a.DB.Where("followee_id = ?", u.ID).Order("id DESC").Find(&rows)
-	ids := make([]uint, 0, len(rows))
-	for _, r := range rows {
-		ids = append(ids, r.FollowerID)
+	// 分页与 total 交给数据库，避免把大 V 的全部关系行读进内存。
+	page, size := pageParams(c)
+	var total int64
+	if err := a.DB.Model(&models.Follow{}).Where("followee_id = ?", u.ID).Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
 	}
-	a.peopleList(c, ids, int64(len(ids)))
+	var ids []uint
+	if err := a.DB.Model(&models.Follow{}).Where("followee_id = ?", u.ID).
+		Order("id DESC").Offset((page-1)*size).Limit(size).Pluck("follower_id", &ids).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
+	a.peopleList(c, ids, total)
 }
 
 func (a *API) Following(c *gin.Context) {
@@ -505,13 +537,19 @@ func (a *API) Following(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"items": []gin.H{}, "total": 0, "page": page, "pageSize": size, "hidden": true})
 		return
 	}
-	var rows []models.Follow
-	a.DB.Where("follower_id = ?", u.ID).Order("id DESC").Find(&rows)
-	ids := make([]uint, 0, len(rows))
-	for _, r := range rows {
-		ids = append(ids, r.FolloweeID)
+	page, size := pageParams(c)
+	var total int64
+	if err := a.DB.Model(&models.Follow{}).Where("follower_id = ?", u.ID).Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
 	}
-	a.peopleList(c, ids, int64(len(ids)))
+	var ids []uint
+	if err := a.DB.Model(&models.Follow{}).Where("follower_id = ?", u.ID).
+		Order("id DESC").Offset((page-1)*size).Limit(size).Pluck("followee_id", &ids).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
+	a.peopleList(c, ids, total)
 }
 
 func (a *API) FollowUser(c *gin.Context)   { a.follow(c, true) }
@@ -529,12 +567,17 @@ func (a *API) follow(c *gin.Context, on bool) {
 		return
 	}
 	if on {
-		var existing models.Follow
-		err := a.DB.Where("follower_id = ? AND followee_id = ?", me.ID, target.ID).First(&existing).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			if err := a.DB.Create(&models.Follow{FollowerID: me.ID, FolloweeID: target.ID}).Error; err == nil {
-				a.notify(c, target.ID, me.ID, models.NotifyFollow, nil, "")
-			}
+		// 幂等写入：重复关注不报错、也不重复发通知；真正的写库失败必须让用户看到。
+		res := a.DB.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "follower_id"}, {Name: "followee_id"}},
+			DoNothing: true,
+		}).Create(&models.Follow{FollowerID: me.ID, FolloweeID: target.ID})
+		if res.Error != nil {
+			fail(c, http.StatusInternalServerError, "关注失败")
+			return
+		}
+		if res.RowsAffected > 0 {
+			a.notify(c, target.ID, me.ID, models.NotifyFollow, nil, "")
 		}
 	} else {
 		a.DB.Where("follower_id = ? AND followee_id = ?", me.ID, target.ID).Delete(&models.Follow{})

@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"folio/server/cache"
@@ -15,6 +19,7 @@ import (
 	"folio/server/seed"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func main() {
@@ -22,6 +27,10 @@ func main() {
 	if err := cfg.Validate(); err != nil {
 		log.Fatalf("配置不安全，已拒绝启动: %v", err)
 	}
+	// 收到 SIGINT/SIGTERM 后进入优雅停机：后台维护任务随之退出，
+	// 正在进行的请求（上传、AI 流式回答）有机会收尾。
+	rootCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if !cfg.Demo && cfg.SiteURL == "" {
 		log.Printf("警告：未设置 FOLIO_SITE_URL，RSS、sitemap 和邮件链接可能受请求 Host 影响")
 	}
@@ -71,22 +80,34 @@ func main() {
 	if err := db.CleanupSessions(gdb); err != nil {
 		log.Printf("清理登录会话失败: %v", err)
 	}
+	// runMaintenance 跑一次维护任务：独立超时 + recover，
+	// 单次 panic 或 DB 卡死只影响这一轮，不会带走进程也不会让定时器排队。
+	runMaintenance := func(name string, task func(*gorm.DB) error) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("后台维护任务 panic(%s): %v", name, rec)
+			}
+		}()
+		ctx, cancel := context.WithTimeout(rootCtx, 30*time.Second)
+		defer cancel()
+		if err := task(gdb.WithContext(ctx)); err != nil {
+			log.Printf("%s失败: %v", name, err)
+		}
+	}
 	go func() {
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
 		for tick := 1; ; tick++ {
-			<-ticker.C
-			if err := db.PublishScheduled(gdb); err != nil {
-				log.Printf("发布定时内容失败: %v", err)
+			select {
+			case <-rootCtx.Done():
+				return
+			case <-ticker.C:
 			}
+			runMaintenance("发布定时内容", db.PublishScheduled)
 			// 每小时清理一次过期会话和已不存在内容的统计数据。
 			if tick%60 == 0 {
-				if err := db.CleanupSessions(gdb); err != nil {
-					log.Printf("清理登录会话失败: %v", err)
-				}
-				if err := db.CleanupDailyStats(gdb); err != nil {
-					log.Printf("清理阅读统计失败: %v", err)
-				}
+				runMaintenance("清理登录会话", db.CleanupSessions)
+				runMaintenance("清理阅读统计", db.CleanupDailyStats)
 			}
 		}
 	}()
@@ -119,7 +140,11 @@ func main() {
 	}
 	r.Static("/uploads", uploadDir)
 
-	dist, _ := filepath.Abs(cfg.WebDist)
+	dist, err := filepath.Abs(cfg.WebDist)
+	if err != nil {
+		// 退化成一个相对路径会让 NoRoute 把进程工作目录当成站点根对外提供文件。
+		log.Fatalf("前端目录无效: %v", err)
+	}
 	serveWeb := false
 	if _, err := os.Stat(filepath.Join(dist, "index.html")); err == nil {
 		serveWeb = true
@@ -164,7 +189,25 @@ func main() {
 		displayAddr = "http://" + displayAddr
 	}
 	log.Printf("知微已启动：%s（数据库：%s）", displayAddr, location)
-	if err := r.Run(cfg.Addr); err != nil {
-		log.Fatal(err)
+	// 自建 http.Server：显式连接超时，并支持优雅停机，
+	// 避免 Docker/k8s 发 SIGTERM 时把正在进行的上传和 AI 流式回答直接截断。
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           r,
+		ReadHeaderTimeout: 30 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("HTTP 服务异常退出: %v", err)
+		}
+	}()
+	<-rootCtx.Done()
+	stop()
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelShutdown()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("优雅停机超时，强制退出: %v", err)
+	}
+	log.Printf("知微已停止")
 }
