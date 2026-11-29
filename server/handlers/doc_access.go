@@ -234,6 +234,8 @@ func (a *API) handleAccessRequest(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "保存申请结果失败")
 		return
 	}
+	// 审批结果改变的是"谁能看这篇文档"，可见性缓存必须立即作废。
+	a.invalidateVisibility()
 	if request.Status == models.AccessApproved {
 		a.notify(c, request.RequesterID, me.ID, models.NotifyAccessResult, &doc, "你的私密阅读申请已通过")
 	} else if wasApproved {

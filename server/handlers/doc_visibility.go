@@ -2,6 +2,10 @@ package handlers
 
 import (
 	"log"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"folio/server/models"
 )
@@ -22,10 +26,82 @@ type docVisibilityIndex struct {
 	failed bool
 }
 
-// docVisibility 计算当前查看者能看到的文档集合。
+// 可见性索引要扫全部 kind=doc 的行并做两轮递归，而它出现在首页、搜索、相邻内容、
+// 反链等一串公开端点里（同一个请求常常算两三次）。这里按查看者缓存：
+//   - 任何文档写入都会推进 generation，旧缓存立刻作废；
+//   - TTL 只作为漏掉失效调用时的兜底，保持很短，避免隐私状态长时间陈旧。
+const (
+	visibilityCacheTTL      = 2 * time.Second
+	visibilityCacheMaxItems = 256
+)
+
+var (
+	visibilityGen      atomic.Int64
+	visibilityCacheMu  sync.Mutex
+	visibilityCacheMap = make(map[string]visibilityCacheEntry)
+)
+
+type visibilityCacheEntry struct {
+	gen   int64
+	built time.Time
+	index docVisibilityIndex
+}
+
+// invalidateVisibility 在文档结构/私密状态变化后调用，让所有查看者的缓存失效。
+func (a *API) invalidateVisibility() {
+	visibilityGen.Add(1)
+}
+
+func visibilityViewerKey(viewer *models.User) string {
+	if viewer == nil {
+		return "anon"
+	}
+	return "u:" + strconv.FormatUint(uint64(viewer.ID), 10)
+}
+
+func (a *API) cachedDocVisibility(viewer *models.User) (docVisibilityIndex, bool) {
+	key := visibilityViewerKey(viewer)
+	gen := visibilityGen.Load()
+	visibilityCacheMu.Lock()
+	defer visibilityCacheMu.Unlock()
+	entry, ok := visibilityCacheMap[key]
+	if !ok || entry.gen != gen || time.Since(entry.built) > visibilityCacheTTL {
+		return docVisibilityIndex{}, false
+	}
+	return entry.index, true
+}
+
+func storeDocVisibility(viewer *models.User, index docVisibilityIndex) {
+	visibilityCacheMu.Lock()
+	defer visibilityCacheMu.Unlock()
+	if len(visibilityCacheMap) >= visibilityCacheMaxItems {
+		// 条目数有上限：宁可整体清空，也不让缓存本身变成内存放大面。
+		visibilityCacheMap = make(map[string]visibilityCacheEntry, visibilityCacheMaxItems)
+	}
+	visibilityCacheMap[visibilityViewerKey(viewer)] = visibilityCacheEntry{
+		gen:   visibilityGen.Load(),
+		built: time.Now(),
+		index: index,
+	}
+}
+
+// docVisibility 返回当前查看者能看到的文档集合（带缓存）。
+func (a *API) docVisibility(viewer *models.User) docVisibilityIndex {
+	if index, ok := a.cachedDocVisibility(viewer); ok {
+		return index
+	}
+	index := a.buildDocVisibility(viewer)
+	// 查询失败的索引不缓存，让下一次请求有机会恢复。
+	if !index.failed {
+		storeDocVisibility(viewer, index)
+	}
+	return index
+}
+
+// buildDocVisibility 计算当前查看者能看到的文档集合。
 // 私密标记会向下继承；子文档私密不会反向影响父文档。
 // 审批通过后，申请者可以查看该私密范围及其所有子文档。
-func (a *API) docVisibility(viewer *models.User) docVisibilityIndex {
+func (a *API) buildDocVisibility(viewer *models.User) docVisibilityIndex {
 	var nodes []docVisibilityNode
 	index := docVisibilityIndex{
 		nodes:     make(map[uint]docVisibilityNode, len(nodes)),

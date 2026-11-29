@@ -41,11 +41,29 @@ func (a *API) FavoriteFolderList(c *gin.Context) {
 		return
 	}
 	var folders []models.FavoriteFolder
-	a.DB.Where("user_id = ?", me.ID).Order("is_default DESC, sort ASC, id ASC").Find(&folders)
+	if err := a.DB.Where("user_id = ?", me.ID).Order("is_default DESC, sort ASC, id ASC").Find(&folders).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取收藏夹失败")
+		return
+	}
+	// 一次聚合算条目数，替代每个收藏夹一次 COUNT。
+	type folderCount struct {
+		FolderID uint
+		Total    int64
+	}
+	var rows []folderCount
+	if err := a.DB.Model(&models.Favorite{}).
+		Select("folder_id, COUNT(*) AS total").
+		Where("user_id = ?", me.ID).Group("folder_id").Scan(&rows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取收藏夹失败")
+		return
+	}
+	counts := make(map[uint]int64, len(rows))
+	for _, row := range rows {
+		counts[row.FolderID] = row.Total
+	}
 	items := make([]gin.H, 0, len(folders))
 	for _, folder := range folders {
-		var count int64
-		a.DB.Model(&models.Favorite{}).Where("user_id = ? AND folder_id = ?", me.ID, folder.ID).Count(&count)
+		count := counts[folder.ID]
 		items = append(items, gin.H{
 			"id":        folder.ID,
 			"name":      folder.Name,
@@ -76,7 +94,10 @@ func (a *API) FavoriteFolderCreate(c *gin.Context) {
 		return
 	}
 	var exists int64
-	a.DB.Model(&models.FavoriteFolder{}).Where("user_id = ? AND lower(name) = lower(?)", me.ID, in.Name).Count(&exists)
+	if err := a.DB.Model(&models.FavoriteFolder{}).Where("user_id = ? AND lower(name) = lower(?)", me.ID, in.Name).Count(&exists).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "创建收藏夹失败")
+		return
+	}
 	if exists > 0 {
 		bad(c, "收藏夹已存在")
 		return

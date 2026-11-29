@@ -27,15 +27,22 @@ func (a *API) DocLinks(c *gin.Context) {
 		q = q.Where("id NOT IN ?", hidden)
 	}
 	var docs []models.Document
-	if err := q.Select("id", "kind", "title").Order("title ASC, id ASC").Limit(5000).Find(&docs).Error; err != nil {
+	// 取一条余量用来判断是否被截断：超过上限时前端需要知道 [[标题]] 解析可能不全。
+	const docLinkLimit = 5000
+	if err := q.Select("id", "kind", "title").Order("title ASC, id ASC").Limit(docLinkLimit + 1).Find(&docs).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "读取链接索引失败")
 		return
+	}
+	truncated := false
+	if len(docs) > docLinkLimit {
+		docs = docs[:docLinkLimit]
+		truncated = true
 	}
 	items := make([]docLinkItem, 0, len(docs))
 	for _, doc := range docs {
 		items = append(items, docLinkItem{ID: doc.ID, Kind: doc.Kind, Title: doc.Title})
 	}
-	c.JSON(http.StatusOK, gin.H{"items": items})
+	c.JSON(http.StatusOK, gin.H{"items": items, "truncated": truncated})
 }
 
 // DocBacklinks 查找正文里出现 [[当前标题]] 的其他已发布内容。
