@@ -30,7 +30,10 @@ func (a *API) storedAIKey(userID uint, provider string) (string, bool, error) {
 func (a *API) AIKeys(c *gin.Context) {
 	user := currentUser(c)
 	var rows []models.AIProviderKey
-	a.DB.Select("provider").Where("user_id = ?", user.ID).Find(&rows)
+	if err := a.DB.Select("provider").Where("user_id = ?", user.ID).Find(&rows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取 API Key 列表失败")
+		return
+	}
 	saved := make(map[string]bool, len(rows))
 	for _, row := range rows {
 		saved[row.Provider] = true
@@ -91,6 +94,12 @@ func (a *API) AISaveKey(c *gin.Context) {
 
 func (a *API) AIDeleteKey(c *gin.Context) {
 	provider := strings.ToLower(strings.TrimSpace(c.Param("provider")))
+	// 空 provider 会被 aiProviderByID 兜底成 anthropic，但删除条件用的仍是空串，
+	// 结果既删不掉用户想删的 Key，还可能误删历史脏数据。
+	if provider == "" {
+		bad(c, "不支持这个服务商")
+		return
+	}
 	if _, ok := a.aiProviderByID(provider); !ok {
 		bad(c, "不支持这个服务商")
 		return

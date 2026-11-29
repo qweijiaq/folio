@@ -14,6 +14,13 @@ type rateWindow struct {
 	reset time.Time
 }
 
+// maxRateEntries 给限流条目数一个硬上限：key 里含客户端 IP（甚至可被 X-Forwarded-For 伪造），
+// 无上限增长会在被刷时直接吃光内存。
+const maxRateEntries = 1 << 14
+
+// maxSweepPerPass 限制单次清理最多扫描的条目数，避免在全局锁内做无界遍历。
+const maxSweepPerPass = 512
+
 // rateLimiter 是单进程内的固定窗口限流器。个人站点通常只跑一个实例，
 // 这样不需要额外依赖；多实例部署时可以再换成 Redis 实现。
 type rateLimiter struct {
@@ -37,6 +44,9 @@ func (l *rateLimiter) Allow(key string, limit int, window time.Duration) (bool, 
 
 	entry := l.entries[key]
 	if entry == nil || !now.Before(entry.reset) {
+		if entry == nil {
+			l.ensureRoomLocked(now)
+		}
 		l.entries[key] = &rateWindow{count: 1, reset: now.Add(window)}
 		return true, 0
 	}
@@ -60,14 +70,45 @@ func (l *rateLimiter) Reset(key string) {
 	l.mu.Unlock()
 }
 
+// sweepLocked 做有界的增量清理：每轮最多扫描 maxSweepPerPass 个条目，
+// 避免 map 变大后在临界区内做全表遍历阻塞所有请求。
 func (l *rateLimiter) sweepLocked(now time.Time) {
 	if now.Sub(l.lastSweep) < time.Minute {
 		return
 	}
 	l.lastSweep = now
+	scanned := 0
 	for key, entry := range l.entries {
 		if !now.Before(entry.reset) {
 			delete(l.entries, key)
+		}
+		scanned++
+		if scanned >= maxSweepPerPass {
+			return
+		}
+	}
+}
+
+// ensureRoomLocked 保证 entries 有界：先清过期条目，仍然满时按最坏情况丢弃一小批条目，
+// 让限流器自身不会成为内存放大面。
+func (l *rateLimiter) ensureRoomLocked(now time.Time) {
+	if len(l.entries) < maxRateEntries {
+		return
+	}
+	for key, entry := range l.entries {
+		if !now.Before(entry.reset) {
+			delete(l.entries, key)
+		}
+	}
+	if len(l.entries) < maxRateEntries {
+		return
+	}
+	drop := len(l.entries)/8 + 1
+	for key := range l.entries {
+		delete(l.entries, key)
+		drop--
+		if drop <= 0 {
+			return
 		}
 	}
 }
