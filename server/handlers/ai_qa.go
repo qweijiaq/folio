@@ -484,7 +484,7 @@ func (a *API) prepareQA(c *gin.Context, in qaAskInput) (qaPrepared, int, string)
 		return qaPrepared{}, http.StatusBadRequest, fmt.Sprintf("请填写你自己的 %s API Key，或在问答页勾选「记住 Key」后保存", provider.Name)
 	}
 	history := normalizeQAHistory(in.History)
-	sources := a.retrieveQAContext(qaSearchQuestion(in.Question, history), isStaff(user))
+	sources := a.retrieveQAContext(qaSearchQuestion(in.Question, history), user, isStaff(user))
 	focusNote := ""
 	if in.DocID != nil && *in.DocID > 0 {
 		var focus models.Document

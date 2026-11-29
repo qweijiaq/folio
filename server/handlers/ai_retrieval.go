@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -260,7 +261,8 @@ func qaChunkText(content string, target int) []string {
 }
 
 // retrieveQAContext 把已发布内容和站点帮助切块后按相关度排序，返回合并后的引用来源。
-func (a *API) retrieveQAContext(question string, staff bool) []qaSource {
+// viewer 用于按查看者身份过滤私密文档，需与 focus 分支的 canViewDocument 保持同一套可见性语义。
+func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool) []qaSource {
 	terms := qaTerms(question)
 	if len(terms) == 0 {
 		return nil
@@ -272,10 +274,14 @@ func (a *API) retrieveQAContext(question string, staff bool) []qaSource {
 	docQuery := a.DB.Preload("Category").
 		Where("status = ?", models.StatusPublished).
 		Where("search_hidden = ?", false)
-	if hidden := a.hiddenDocIDs(nil); len(hidden) > 0 {
+	if hidden := a.hiddenDocIDs(viewer); len(hidden) > 0 {
 		docQuery = docQuery.Where("documents.id NOT IN ?", hidden)
 	}
-	docQuery.Order("view_count DESC, id DESC").Limit(500).Find(&docs)
+	if err := docQuery.Order("view_count DESC, id DESC").Limit(500).Find(&docs).Error; err != nil {
+		// 查询失败不能伪装成“站内没有相关资料”。
+		log.Printf("检索问答语料失败: %v", err)
+		return nil
+	}
 	for _, doc := range docs {
 		category := ""
 		if doc.Category != nil {
@@ -363,9 +369,17 @@ func (a *API) retrieveQAContext(question string, staff bool) []qaSource {
 				matched += 1
 			}
 		}
-		phraseMatch := phrase != "" && (strings.Contains(qaNormalize(chunk.Title), phrase) ||
-			strings.Contains(qaNormalize(tags), phrase) ||
-			strings.Contains(qaNormalize(chunk.Text), phrase))
+		// 归一化结果只算一次：正文本就最重，重复归一化会明显放大短请求的开销。
+		var normTitle, normTags, normText string
+		phraseMatch := false
+		if phrase != "" {
+			normTitle = qaNormalize(chunk.Title)
+			normTags = qaNormalize(tags)
+			normText = qaNormalize(chunk.Text)
+			phraseMatch = strings.Contains(normTitle, phrase) ||
+				strings.Contains(normTags, phrase) ||
+				strings.Contains(normText, phrase)
+		}
 		// 中文双字词很容易在无关段落里偶然出现；没有标题/关键词命中时，至少要有两个词命中才保留。
 		if titleHits == 0 && matched < 2 && !phraseMatch {
 			continue
@@ -379,13 +393,13 @@ func (a *API) retrieveQAContext(question string, staff bool) []qaSource {
 			score += qaFieldScore(chunk.Keywords, terms, idf) * 7
 		}
 		if phrase != "" {
-			if strings.Contains(qaNormalize(chunk.Title), phrase) {
+			if strings.Contains(normTitle, phrase) {
 				score += 16
 			}
-			if strings.Contains(qaNormalize(tags), phrase) {
+			if strings.Contains(normTags, phrase) {
 				score += 10
 			}
-			if strings.Contains(qaNormalize(chunk.Text), phrase) {
+			if strings.Contains(normText, phrase) {
 				score += 5
 			}
 		}

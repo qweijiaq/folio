@@ -1420,7 +1420,16 @@ func TestCaptchaDebugMode(t *testing.T) {
 		cfg.LoginCaptcha = true
 		cfg.CaptchaDebug = true
 	})
-	status, data := s.do(t, "GET", "/api/auth/captcha", "", nil)
+	// 调试答案只在回环地址上返回，这里模拟本机访问。
+	req := httptest.NewRequest("GET", "/api/auth/captcha", nil)
+	req.RemoteAddr = "127.0.0.1:23456"
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	status := rec.Code
+	data := map[string]any{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &data); err != nil {
+		t.Fatalf("解析调试验证码响应失败: %v", err)
+	}
 	if status != http.StatusOK {
 		t.Fatalf("读取调试验证码失败: %d", status)
 	}

@@ -183,6 +183,10 @@ func (a *API) SendEmailCode(c *gin.Context) {
 		Order("id DESC").First(&recent).Error; err == nil {
 		fail(c, http.StatusTooManyRequests, "验证码发送太频繁，请稍后再试")
 		return
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		// 查询失败时不能当成“没有近期验证码”，否则冷却检查会被静默绕过。
+		fail(c, http.StatusInternalServerError, "检查发送频率失败")
+		return
 	}
 	var today int64
 	if err := a.DB.Model(&models.EmailCode{}).
@@ -215,7 +219,10 @@ func (a *API) SendEmailCode(c *gin.Context) {
 	subject, body := emailMessage(purpose, code, a.Cfg.SiteName)
 	if err := a.Mail.Send(c.Request.Context(), email, subject, body); err != nil {
 		log.Printf("发送验证码邮件失败: %v", err)
-		a.DB.Delete(&record)
+		if delErr := a.DB.Delete(&record).Error; delErr != nil {
+			// 删除失败时这条没投递出去的验证码会留在表里，挡住 60s 冷却窗口内的重试。
+			log.Printf("回滚未投递的邮箱验证码失败 id=%d: %v", record.ID, delErr)
+		}
 		fail(c, http.StatusBadGateway, "邮件发送失败，请稍后重试")
 		return
 	}
