@@ -131,7 +131,8 @@ func (c Config) Validate() error {
 }
 
 // TrustedProxyList 返回允许携带 X-Forwarded-For 的代理地址。
-// 默认只信任本机与 Docker 私网；公网直连时 Gin 会使用连接本身的 IP。
+// 默认信任本机与 Docker 私网（容器部署下 nginx/边缘代理通常就在私网里）；
+// 注意：私网内任意主机都能伪造客户端 IP，公网直连时应显式收紧该配置。
 func (c Config) TrustedProxyList() []string {
 	raw := strings.TrimSpace(c.TrustedProxies)
 	if raw == "" {
@@ -183,7 +184,8 @@ func Load() Config {
 	driver := strings.ToLower(getenv("FOLIO_DB_DRIVER", "sqlite"))
 	dbPath := getenv("FOLIO_DB", "./data/folio.db")
 
-	if getenv("FOLIO_MEMORY", "0") == "1" || dbPath == ":memory:" {
+	// 与其它开关统一用 envBool 解析：FOLIO_MEMORY=false 不能再被当成开启。
+	if envBool("FOLIO_MEMORY", false) || dbPath == ":memory:" {
 		driver = "memory"
 	}
 	if driver != "mysql" && driver != "memory" {

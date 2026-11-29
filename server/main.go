@@ -34,6 +34,10 @@ func main() {
 	if !cfg.Demo && cfg.SiteURL == "" {
 		log.Printf("警告：未设置 FOLIO_SITE_URL，RSS、sitemap 和邮件链接可能受请求 Host 影响")
 	}
+	if strings.TrimSpace(cfg.TrustedProxies) == "" && !cfg.Demo {
+		// 默认信任整段私网：私网内主机可伪造 X-Forwarded-For 绕过按 IP 的限流。
+		log.Printf("提示：FOLIO_TRUSTED_PROXIES 未设置，默认信任本机与私网段；公网直连请显式收紧为代理地址")
+	}
 	if cfg.StorageProvider != "local" && cfg.StorageProvider != "qiniu" {
 		log.Fatalf("FOLIO_STORAGE 只能是 local 或 qiniu，当前为 %q", cfg.StorageProvider)
 	}
