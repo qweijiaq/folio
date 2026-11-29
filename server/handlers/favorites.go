@@ -188,18 +188,36 @@ func (a *API) PublicFavoriteFolders(c *gin.Context) {
 		return
 	}
 	var folders []models.FavoriteFolder
-	a.DB.Where("user_id = ?", target.ID).Order("is_default DESC, sort ASC, id ASC").Find(&folders)
-	items := make([]gin.H, 0, len(folders))
+	if err := a.DB.Where("user_id = ?", target.ID).Order("is_default DESC, sort ASC, id ASC").Find(&folders).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取收藏夹失败")
+		return
+	}
+	// 一次 JOIN + GROUP BY 算出每个收藏夹的可见条目数，替代每个文件夹一次 COUNT。
 	hidden := a.hiddenDocIDs(viewer)
+	type folderCount struct {
+		FolderID uint
+		Total    int64
+	}
+	var rows []folderCount
+	countQuery := a.DB.Table("favorites").
+		Select("favorites.folder_id AS folder_id, COUNT(*) AS total").
+		Joins("JOIN documents ON documents.id = favorites.doc_id").
+		Where("favorites.user_id = ? AND documents.status = ?", target.ID, models.StatusPublished).
+		Group("favorites.folder_id")
+	if len(hidden) > 0 {
+		countQuery = countQuery.Where("documents.id NOT IN ?", hidden)
+	}
+	if err := countQuery.Scan(&rows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取收藏夹失败")
+		return
+	}
+	counts := make(map[uint]int64, len(rows))
+	for _, row := range rows {
+		counts[row.FolderID] = row.Total
+	}
+	items := make([]gin.H, 0, len(folders))
 	for _, folder := range folders {
-		var count int64
-		query := a.DB.Table("favorites").
-			Joins("JOIN documents ON documents.id = favorites.doc_id").
-			Where("favorites.user_id = ? AND favorites.folder_id = ? AND documents.status = ?", target.ID, folder.ID, models.StatusPublished)
-		if len(hidden) > 0 {
-			query = query.Where("documents.id NOT IN ?", hidden)
-		}
-		query.Count(&count)
+		count := counts[folder.ID]
 		items = append(items, gin.H{
 			"id":        folder.ID,
 			"name":      folder.Name,
