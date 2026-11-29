@@ -176,6 +176,9 @@ func (a *API) Register(c *gin.Context) {
 	}
 	hash, err := hashPassword(in.Password)
 	if err != nil {
+		if passwordHashError(c, err) {
+			return
+		}
 		fail(c, http.StatusInternalServerError, "注册失败")
 		return
 	}
@@ -351,6 +354,9 @@ func (a *API) MePassword(c *gin.Context) {
 	}
 	hash, err := hashPassword(in.NewPassword)
 	if err != nil {
+		if passwordHashError(c, err) {
+			return
+		}
 		fail(c, http.StatusInternalServerError, "修改失败")
 		return
 	}

@@ -81,9 +81,18 @@ func (a *API) AdminInviteCreate(c *gin.Context) {
 	me := currentUser(c)
 	code := ""
 	for attempt := 0; attempt < 20; attempt++ {
-		candidate := randomTokenID()[:16]
+		token, err := randomTokenID()
+		if err != nil || len(token) < 16 {
+			fail(c, http.StatusInternalServerError, "生成邀请码失败")
+			return
+		}
+		candidate := token[:16]
 		var count int64
-		a.DB.Model(&models.InviteCode{}).Where("code = ?", candidate).Count(&count)
+		// 查重失败不能让 count 的零值被当成“未被占用”。
+		if err := a.DB.Model(&models.InviteCode{}).Where("code = ?", candidate).Count(&count).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "生成邀请码失败")
+			return
+		}
 		if count == 0 {
 			code = candidate
 			break
@@ -187,6 +196,9 @@ func (a *API) AdminCreateUser(c *gin.Context) {
 	}
 	hash, err := hashPassword(in.Password)
 	if err != nil {
+		if passwordHashError(c, err) {
+			return
+		}
 		fail(c, http.StatusInternalServerError, "创建用户失败")
 		return
 	}

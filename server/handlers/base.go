@@ -83,24 +83,30 @@ type tokenClaims struct {
 	jwt.RegisteredClaims
 }
 
-func randomTokenID() string {
+// randomTokenID 生成 128 位随机标识，同时用作 JWT jti 与会话标识。
+// 生成失败必须返回错误：退化成时间戳会让这些标识可被猜测。
+func randomTokenID() (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
-		return strconv.FormatInt(time.Now().UnixNano(), 16)
+		return "", err
 	}
-	return hex.EncodeToString(b)
+	return hex.EncodeToString(b), nil
 }
 
 func (a *API) issueToken(c *gin.Context, u *models.User) (string, error) {
 	now := time.Now()
 	expiresAt := now.Add(30 * 24 * time.Hour)
+	tokenID, err := randomTokenID()
+	if err != nil {
+		return "", err
+	}
 	claims := tokenClaims{
 		UserID: u.ID,
 		Role:   u.Role,
 		Epoch:  u.AuthEpoch,
 		Type:   "access",
 		RegisteredClaims: jwt.RegisteredClaims{
-			ID:        randomTokenID(),
+			ID:        tokenID,
 			Subject:   u.Username,
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
@@ -243,7 +249,23 @@ func parseParam(c *gin.Context, name string) (uint, bool) {
 	return uint(id), true
 }
 
+// ErrPasswordTooLong 表示密码超过 bcrypt 的 72 字节上限，属于用户输入问题而非服务端故障。
+var ErrPasswordTooLong = errors.New("密码超过 72 字节上限")
+
+// passwordHashError 把密码哈希错误映射成合适的响应，返回 true 表示已经写过响应。
+func passwordHashError(c *gin.Context, err error) bool {
+	if errors.Is(err, ErrPasswordTooLong) {
+		bad(c, "密码过长，最多 72 字节")
+		return true
+	}
+	return false
+}
+
 func hashPassword(pwd string) (string, error) {
+	// 入口校验按字符数做，25 个汉字就是 75 字节，这里必须再按 bcrypt 的字节上限挡一次。
+	if len(pwd) > 72 {
+		return "", ErrPasswordTooLong
+	}
 	b, err := bcrypt.GenerateFromPassword([]byte(pwd), bcrypt.DefaultCost)
 	return string(b), err
 }

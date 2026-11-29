@@ -47,10 +47,14 @@ func (a *API) QQStatus(c *gin.Context) {
 }
 
 func (a *API) issueQQState() (string, error) {
+	stateID, err := randomTokenID()
+	if err != nil {
+		return "", err
+	}
 	claims := tokenClaims{
 		Type: "qq-state",
 		RegisteredClaims: jwt.RegisteredClaims{
-			ID:        randomTokenID(),
+			ID:        stateID,
 			Subject:   "qq-state",
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(10 * time.Minute)),
@@ -60,12 +64,16 @@ func (a *API) issueQQState() (string, error) {
 }
 
 func (a *API) issueQQTicket(user *models.User) (string, error) {
+	ticketID, err := randomTokenID()
+	if err != nil {
+		return "", err
+	}
 	claims := tokenClaims{
 		UserID: user.ID,
 		Role:   user.Role,
 		Type:   "qq-ticket",
 		RegisteredClaims: jwt.RegisteredClaims{
-			ID:        randomTokenID(),
+			ID:        ticketID,
 			Subject:   "qq-ticket",
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(5 * time.Minute)),
@@ -237,7 +245,12 @@ func (a *API) QQCallback(c *gin.Context) {
 		if total == 0 {
 			role = models.RoleSuperAdmin
 		}
-		password, err := hashPassword(randomTokenID())
+		randomPwd, err := randomTokenID()
+		if err != nil {
+			a.qqRedirectError(c, "创建账号失败")
+			return
+		}
+		password, err := hashPassword(randomPwd)
 		if err != nil {
 			a.qqRedirectError(c, "创建账号失败")
 			return
@@ -308,7 +321,11 @@ func (a *API) QQExchange(c *gin.Context) {
 
 func (a *API) uniqueQQUsername() string {
 	for i := 0; i < 20; i++ {
-		name := "qq_" + randomTokenID()[:8]
+		suffix, err := randomTokenID()
+		if err != nil || len(suffix) < 8 {
+			continue
+		}
+		name := "qq_" + suffix[:8]
 		var count int64
 		a.DB.Model(&models.User{}).Where("lower(username) = lower(?)", name).Count(&count)
 		if count == 0 {

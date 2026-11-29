@@ -343,6 +343,9 @@ func (a *API) ResetPassword(c *gin.Context) {
 	}
 	hash, err := hashPassword(in.Password)
 	if err != nil {
+		if passwordHashError(c, err) {
+			return
+		}
 		fail(c, http.StatusInternalServerError, "重置密码失败")
 		return
 	}
