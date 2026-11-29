@@ -3,10 +3,10 @@ package handlers
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -17,6 +17,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	qiniustorage "github.com/qiniu/go-sdk/v7/storage"
+	"gorm.io/gorm"
 )
 
 type storageConfigInput struct {
@@ -29,17 +30,38 @@ type storageConfigInput struct {
 	QiniuPrefix    string `json:"qiniuPrefix"`
 }
 
-func (a *API) storedStorageSetting() (models.StorageSetting, bool) {
+// redactSecrets 把错误文本里的凭据参数遮掉，用于写日志。
+func redactSecrets(text string) string {
+	re := regexp.MustCompile(`(ak|access_key|accessKey|sk|secret_key|secretKey)=[^&\s]+`)
+	return re.ReplaceAllString(text, "$1=***")
+}
+
+// storedStorageSetting 读取后台保存的存储配置。
+// 只有“记录不存在”才算未配置；其它读取错误必须向上传，否则调用方会拿环境变量
+// 里的 AK/SK 当成“已保存的密钥”回写，把库里的真实凭据覆盖掉。
+func (a *API) storedStorageSetting() (models.StorageSetting, bool, error) {
 	var row models.StorageSetting
-	if err := a.DB.First(&row, 1).Error; err != nil || row.ID == 0 {
-		return row, false
+	err := a.DB.First(&row, 1).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return row, false, nil
 	}
-	return row, true
+	if err != nil {
+		return row, false, err
+	}
+	if row.ID == 0 {
+		return row, false, nil
+	}
+	return row, true, nil
 }
 
 // loadStorageSetting 在启动时把后台保存的存储配置应用到存储管理器。
 func (a *API) loadStorageSetting() {
-	row, ok := a.storedStorageSetting()
+	row, ok, err := a.storedStorageSetting()
+	if err != nil {
+		// 读不到不等于“没配置”，此时保留环境变量配置比用半套配置覆盖更安全。
+		log.Printf("读取后台图片存储配置失败，已保留环境变量配置: %v", err)
+		return
+	}
 	if !ok {
 		return
 	}
@@ -80,7 +102,10 @@ func (a *API) decryptStorageSetting(row models.StorageSetting) (string, string, 
 // effectiveStorageConfig 返回当前实际使用的配置：数据库设置优先，其次是环境变量。
 func (a *API) effectiveStorageConfig() (config.Config, string) {
 	cfg := a.Cfg
-	row, ok := a.storedStorageSetting()
+	row, ok, loadErr := a.storedStorageSetting()
+	if loadErr != nil {
+		log.Printf("读取后台图片存储配置失败，暂时回退环境变量: %v", loadErr)
+	}
 	if !ok {
 		source := "none"
 		if cfg.QiniuEnabled() {
@@ -152,7 +177,12 @@ func (a *API) resolveStorageInput(in storageConfigInput) (config.Config, error) 
 	cfg := a.Cfg
 	existingAccess, existingSecret := cfg.QiniuAccessKey, cfg.QiniuSecretKey
 	var decryptErr error
-	if row, ok := a.storedStorageSetting(); ok {
+	row, hasRow, loadErr := a.storedStorageSetting()
+	if loadErr != nil {
+		// 这里是回写路径：读失败还继续，就会拿环境变量 AK/SK 覆盖库里的真实凭据。
+		return cfg, errors.New("读取已保存的图片存储配置失败，请稍后重试")
+	}
+	if hasRow {
 		cfg.StorageProvider = row.Provider
 		cfg.QiniuBucket = row.QiniuBucket
 		cfg.QiniuDomain = row.QiniuDomain
@@ -287,8 +317,10 @@ func (a *API) AdminStorageTest(c *gin.Context) {
 	defer cancel()
 	qiniu := foliostorage.NewQiniu(cfg)
 	if err := qiniu.Probe(ctx); err != nil {
-		log.Printf("七牛连接测试失败: %v", err)
-		fail(c, http.StatusBadRequest, fmt.Sprintf("连接失败：%v", err))
+		// SDK 的 *url.Error 会把查询 URL（含 ak=...）原样带出来，
+		// 直接回显等于把站点 AccessKey 写进响应体和日志聚合。
+		log.Printf("七牛连接测试失败: %s", redactSecrets(err.Error()))
+		fail(c, http.StatusBadRequest, "连接失败：无法访问七牛，请检查密钥、空间名与区域是否正确")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "message": "连接成功，测试文件已删除"})

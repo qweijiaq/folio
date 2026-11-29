@@ -77,6 +77,25 @@ func (a *API) AIAskStream(c *gin.Context) {
 		answer, err = a.streamOpenAICompatQA(ctx, c, prepared)
 	}
 	if err != nil {
+		switch {
+		case errors.Is(err, context.Canceled):
+			// 客户端主动断开：没人接收事件了，也不该记成服务端故障。
+			return
+		case errors.Is(err, context.DeadlineExceeded):
+			log.Printf("AI 流式问答超时 provider=%s model=%s", prepared.Provider.ID, prepared.Model)
+			if partial := strings.TrimSpace(answer); partial != "" {
+				sseEvent(c, "done", gin.H{"answer": partial, "retrieved": len(prepared.Sources), "truncated": true})
+				return
+			}
+			sseEvent(c, "error", gin.H{"error": "回答生成超时，请缩短问题或稍后重试"})
+			return
+		case errors.Is(err, errAIOutputTruncated):
+			// 触到 max_tokens：已经生成的部分可用，按“被截断”返回而不是报错。
+			if partial := strings.TrimSpace(answer); partial != "" {
+				sseEvent(c, "done", gin.H{"answer": partial, "retrieved": len(prepared.Sources), "truncated": true})
+				return
+			}
+		}
 		log.Printf("AI 流式问答失败 provider=%s model=%s: %v", prepared.Provider.ID, prepared.Model, err)
 		sseEvent(c, "error", gin.H{"error": qaErrorMessage(prepared, err)})
 		return
@@ -111,6 +130,7 @@ func (a *API) streamAnthropicQA(ctx context.Context, c *gin.Context, prepared qa
 	})
 	defer stream.Close()
 	var answer strings.Builder
+	truncated := false
 	for stream.Next() {
 		event := stream.Current()
 		if deltaEvent, ok := event.AsAny().(anthropic.ContentBlockDeltaEvent); ok {
@@ -119,9 +139,18 @@ func (a *API) streamAnthropicQA(ctx context.Context, c *gin.Context, prepared qa
 				sseEvent(c, "delta", gin.H{"text": textDelta.Text})
 			}
 		}
+		// 截断信号在 message_delta 的 stop_reason 里，和非流式路径的 errAIOutputTruncated 对齐。
+		if messageDelta, ok := event.AsAny().(anthropic.MessageDeltaEvent); ok {
+			if messageDelta.Delta.StopReason == anthropic.StopReasonMaxTokens {
+				truncated = true
+			}
+		}
 	}
 	if err := stream.Err(); err != nil {
 		return answer.String(), err
+	}
+	if truncated {
+		return answer.String(), errAIOutputTruncated
 	}
 	return answer.String(), nil
 }
@@ -164,6 +193,7 @@ func (a *API) streamOpenAICompatQA(ctx context.Context, c *gin.Context, prepared
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 2*1024*1024)
 	var answer strings.Builder
+	truncated := false
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if !strings.HasPrefix(line, "data:") {
@@ -181,6 +211,7 @@ func (a *API) streamOpenAICompatQA(ctx context.Context, c *gin.Context, prepared
 				Delta struct {
 					Content string `json:"content"`
 				} `json:"delta"`
+				FinishReason string `json:"finish_reason"`
 			} `json:"choices"`
 			Error *struct {
 				Message string `json:"message"`
@@ -195,6 +226,10 @@ func (a *API) streamOpenAICompatQA(ctx context.Context, c *gin.Context, prepared
 		if len(chunk.Choices) == 0 {
 			continue
 		}
+		if reason := chunk.Choices[0].FinishReason; reason == "length" {
+			// 和非流式路径的契约保持一致：触到 max_tokens 要标记截断。
+			truncated = true
+		}
 		delta := chunk.Choices[0].Delta.Content
 		if delta == "" {
 			continue
@@ -204,6 +239,9 @@ func (a *API) streamOpenAICompatQA(ctx context.Context, c *gin.Context, prepared
 	}
 	if err := scanner.Err(); err != nil {
 		return answer.String(), err
+	}
+	if truncated {
+		return answer.String(), errAIOutputTruncated
 	}
 	return answer.String(), nil
 }

@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -11,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"folio/server/art"
@@ -189,7 +192,10 @@ func (a *API) Sitemap(c *gin.Context) {
 	if hidden := a.hiddenDocIDs(nil); len(hidden) > 0 {
 		docQuery = docQuery.Where("id NOT IN ?", hidden)
 	}
-	docQuery.Order("updated_at DESC").Limit(50000).Find(&docs)
+	if err := docQuery.Order("updated_at DESC").Limit(50000).Find(&docs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "生成 sitemap 失败")
+		return
+	}
 	for _, doc := range docs {
 		section := "articles"
 		priority := "0.8"
@@ -205,8 +211,13 @@ func (a *API) Sitemap(c *gin.Context) {
 		})
 	}
 
+	// 用户页没有内容量上限，且 sitemap 是公开资源：加 Limit 并检查错误，
+	// 否则一次 DB 故障就会静默产出一份“用户页全消失”的 sitemap。
 	var users []models.User
-	a.DB.Select("username", "updated_at").Find(&users)
+	if err := a.DB.Select("username", "updated_at").Order("id ASC").Limit(5000).Find(&users).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "生成 sitemap 失败")
+		return
+	}
 	for _, user := range users {
 		urls = append(urls, sitemapURL{
 			Loc:        base + "/u/" + url.PathEscape(user.Username),
@@ -250,6 +261,40 @@ func (a *API) Robots(c *gin.Context) {
 	c.Data(http.StatusOK, "text/plain; charset=utf-8", []byte(body))
 }
 
+// 分享图是按 seed 现画的 CPU 重活，而 seed 空间无界：既限流，也给缓存设上限。
+const coverCacheLimit = 64
+
+var coverCache = struct {
+	sync.Mutex
+	data  map[string][]byte
+	order []string
+}{data: make(map[string][]byte, coverCacheLimit)}
+
+func coverCacheKey(seed, kind string) string {
+	sum := sha256.Sum256([]byte(seed + "\x00" + kind))
+	return hex.EncodeToString(sum[:16])
+}
+
+func coverCacheGet(key string) []byte {
+	coverCache.Lock()
+	defer coverCache.Unlock()
+	return coverCache.data[key]
+}
+
+func coverCachePut(key string, data []byte) {
+	coverCache.Lock()
+	defer coverCache.Unlock()
+	if _, ok := coverCache.data[key]; ok {
+		return
+	}
+	if len(coverCache.order) >= coverCacheLimit {
+		delete(coverCache.data, coverCache.order[0])
+		coverCache.order = coverCache.order[1:]
+	}
+	coverCache.data[key] = data
+	coverCache.order = append(coverCache.order, key)
+}
+
 func (a *API) CoverPNG(c *gin.Context) {
 	seed := c.Query("seed")
 	if seed == "" {
@@ -261,10 +306,21 @@ func (a *API) CoverPNG(c *gin.Context) {
 	if runeLen(seed) > 120 {
 		seed = string([]rune(seed)[:120])
 	}
-	data, err := art.CoverPNG(seed, c.Query("kind"))
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "生成分享图失败")
+	// 匿名端点 + 无界 seed：不限流的话，随机 seed 就能把 CPU 和内存打满。
+	if ok, retry := a.Limiter.Allow(ipRateKey("cover", c.ClientIP()), 60, time.Minute); !ok {
+		tooMany(c, retry)
 		return
+	}
+	key := coverCacheKey(seed, c.Query("kind"))
+	data := coverCacheGet(key)
+	if data == nil {
+		var err error
+		data, err = art.CoverPNG(seed, c.Query("kind"))
+		if err != nil {
+			fail(c, http.StatusInternalServerError, "生成分享图失败")
+			return
+		}
+		coverCachePut(key, data)
 	}
 	c.Header("Cache-Control", "public, max-age=604800")
 	c.Data(http.StatusOK, "image/png", data)
