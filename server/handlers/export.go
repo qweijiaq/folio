@@ -44,7 +44,11 @@ func (a *API) ExportContent(c *gin.Context) {
 	if hidden := a.hiddenDocIDs(currentUser(c)); len(hidden) > 0 {
 		query = query.Where("id NOT IN ?", hidden)
 	}
-	query.Order("kind ASC, id ASC").Find(&docs)
+	// 导出以“成功即视为备份完成”为前提，查询失败不能静默产出空档案。
+	if err := query.Order("kind ASC, id ASC").Find(&docs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "导出失败")
+		return
+	}
 
 	var buf bytes.Buffer
 	writer := zip.NewWriter(&buf)

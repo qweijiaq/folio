@@ -13,6 +13,10 @@ import (
 	"gorm.io/gorm"
 )
 
+// searchCandidateLimit 是参与打分的候选文档上限；超过它时 total 要按实际候选数收敛，
+// 否则前端会翻到永远为空的页码。
+const searchCandidateLimit = 1200
+
 type searchScoredDoc struct {
 	doc   models.Document
 	score float64
@@ -180,13 +184,23 @@ func (a *API) Search(c *gin.Context) {
 	}
 
 	var articleCount, docCount int64
-	build(models.KindArticle).Count(&articleCount)
-	build(models.KindDoc).Count(&docCount)
+	// count 失败不能伪装成“没有搜索结果”。
+	if err := build(models.KindArticle).Count(&articleCount).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "搜索失败")
+		return
+	}
+	if err := build(models.KindDoc).Count(&docCount).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "搜索失败")
+		return
+	}
 
 	var candidates []models.Document
-	build(kind).Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
+	if err := build(kind).Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-	}).Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(1200).Find(&candidates)
+	}).Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(searchCandidateLimit).Find(&candidates).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "搜索失败")
+		return
+	}
 
 	suggestions := searchTagsFrom(candidates, 10)
 	phrase := qaNormalize(keyword)
@@ -233,6 +247,10 @@ func (a *API) Search(c *gin.Context) {
 		} else {
 			total = docCount
 		}
+	}
+	// 候选集被 Limit 截断时，全量 total 会让前端翻到后面的页码永远是空的。
+	if len(candidates) >= searchCandidateLimit && total > int64(len(scored)) {
+		total = int64(len(scored))
 	}
 	start := (page - 1) * size
 	if start > len(scored) {

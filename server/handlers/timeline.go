@@ -34,7 +34,11 @@ func (a *API) Timeline(c *gin.Context) {
 	}
 
 	var total int64
-	q.Count(&total)
+	// count 失败会让 total 保持 0，而 items 仍可能非空，前端 hasMore 会直接失效。
+	if err := q.Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取时间线失败")
+		return
+	}
 
 	var docs []models.Document
 	err := q.Preload("Category").Preload("Series").Preload("Author", func(db *gorm.DB) *gorm.DB {
