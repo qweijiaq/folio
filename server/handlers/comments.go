@@ -41,9 +41,13 @@ type commentOut struct {
 	Replies     []commentOut `json:"replies"`
 }
 
-// commentReplyLimit 给单页回复总数一个上限：根评论分页了，但每条根评论的回复
+// commentReplyLimit 给单页回复总量一个上限：根评论分页了，但每条根评论的回复
 // 之前是全量返回，热门帖子会把整棵回复树一次读进内存。
-const commentReplyLimit = 500
+const commentReplyLimit = 2000
+
+// commentReplyPerRoot 是每条根评论返回的回复上限。旧写法整页共享一个全局 Limit，
+// 前排的热门根会把额度吃光，后面的根评论整段没有回复；改为逐根取数、逐根截断。
+const commentReplyPerRoot = 50
 
 func (a *API) CommentList(c *gin.Context) {
 	id, ok := paramID(c)
@@ -72,17 +76,26 @@ func (a *API) CommentList(c *gin.Context) {
 	for _, r := range roots {
 		rootIDs = append(rootIDs, r.ID)
 	}
-	var replies []models.Comment
-	if len(rootIDs) > 0 {
-		a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("parent_id IN ?", rootIDs).Order("id ASC").Limit(commentReplyLimit).Find(&replies)
-	}
+	// 逐根取回复：每根最多 commentReplyPerRoot 条，整页总量再受
+	// commentReplyLimit 兜底，单条超热根不会挤掉其它根的回复。
 	repliesByRoot := map[uint][]models.Comment{}
 	allIDs := append([]uint{}, rootIDs...)
-	for _, r := range replies {
-		repliesByRoot[*r.ParentID] = append(repliesByRoot[*r.ParentID], r)
-		allIDs = append(allIDs, r.ID)
+	if len(rootIDs) > 0 {
+		fetchLimit := commentReplyPerRoot * len(rootIDs)
+		if fetchLimit > commentReplyLimit {
+			fetchLimit = commentReplyLimit
+		}
+		var replies []models.Comment
+		a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
+		}).Where("parent_id IN ?", rootIDs).Order("id ASC").Limit(fetchLimit).Find(&replies)
+		for _, r := range replies {
+			if len(repliesByRoot[*r.ParentID]) >= commentReplyPerRoot {
+				continue
+			}
+			repliesByRoot[*r.ParentID] = append(repliesByRoot[*r.ParentID], r)
+			allIDs = append(allIDs, r.ID)
+		}
 	}
 
 	likedSet := map[uint]bool{}

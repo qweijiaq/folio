@@ -4806,3 +4806,60 @@ func TestSearchCandidateKeepsOldTitleHit(t *testing.T) {
 		t.Fatalf("标题命中关键词的老文档应排在第一页首位: %v", items[0])
 	}
 }
+
+func TestCommentReplyCapPerRoot(t *testing.T) {
+	s := newTestAPI(t)
+	token, uid := s.register(t, "replycap")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "doc", "title": "回复限额测试", "content": "正文。", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文档失败: %d %v", status, created)
+	}
+	docID := uint(number(obj(created, "doc")["id"]))
+
+	mkRoot := func(content string) models.Comment {
+		cm := models.Comment{DocID: docID, UserID: uid, Content: content}
+		if err := s.api.DB.Create(&cm).Error; err != nil {
+			t.Fatalf("创建根评论失败: %v", err)
+		}
+		return cm
+	}
+	rootA := mkRoot("根评论甲")
+	rootB := mkRoot("根评论乙")
+	aID, bID := rootA.ID, rootB.ID
+	// 每根 60 条回复，按时间交错写入，绕过评论接口的用户级限流。
+	replies := make([]models.Comment, 0, 120)
+	for i := 0; i < 60; i++ {
+		for _, pair := range []struct {
+			rootID uint
+			text   string
+		}{{aID, "甲的回复"}, {bID, "乙的回复"}} {
+			root := pair.rootID
+			replies = append(replies, models.Comment{
+				DocID: docID, UserID: uid, ParentID: &root,
+				Content: fmt.Sprintf("%s %02d", pair.text, i),
+			})
+		}
+	}
+	if err := s.api.DB.CreateInBatches(&replies, 200).Error; err != nil {
+		t.Fatalf("批量创建回复失败: %v", err)
+	}
+
+	status, data := s.do(t, "GET", "/api/docs/"+itoa(docID)+"/comments?pageSize=10", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取评论失败: %d %v", status, data)
+	}
+	perRoot := map[uint]int{}
+	for _, item := range list(data, "items") {
+		m := item.(map[string]any)
+		perRoot[uint(number(m["id"]))] = len(list(m, "replies"))
+	}
+	// 每根回复各截 50 条：后面的根不再被前排热门根的回复挤光。
+	if got := perRoot[aID]; got != 50 {
+		t.Fatalf("根评论甲的回复应截到每根上限 50，实际 %d", got)
+	}
+	if got := perRoot[bID]; got < 1 || got > 50 {
+		t.Fatalf("根评论乙的回复不应被挤光且应 ≤50，实际 %d", got)
+	}
+}
