@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
     <a class="skip-link" href="#main">跳到正文</a>
     <div class="print-watermark" aria-hidden="true">
       <strong>{{ site.name }} · 原创</strong>
-      <span>{{ site.owner }} · {{ today }}</span>
+      <span>{{ site.owner.name }} · {{ today }}</span>
     </div>
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="container header-inner">
@@ -295,7 +295,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="footer-bottom">
-          <span>© {{ today }} {{ site.name }} · 由 {{ site.owner }} 维护</span>
+          <span>© {{ today }} {{ site.name }} · 由 {{ site.owner.name }} 维护</span>
           <span v-if="site.icpBeian || site.policeBeian" class="footer-filings">
             <a v-if="site.icpBeian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.icpBeian }}</a>
             <a v-if="site.policeBeian" href="https://beian.mps.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.policeBeian }}</a>

@@ -5777,3 +5777,149 @@ func TestHomeConditionalRequestSkipsQueries(t *testing.T) {
 		t.Fatalf("缓存命中的首页仍应直出 hero 骨架: %d", third.Code)
 	}
 }
+
+// 站主身份：后台保存"关于我"后，公开站点信息要原样回读，且 owner 仍是对象
+// （name 与身份字段同处一个 map，前端各处沿用 site.owner.name）。
+func TestOwnerIdentityRoundtrip(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "identityowner")
+
+	status, siteData := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取站点失败: %d", status)
+	}
+	owner := obj(obj(siteData, "site"), "owner")
+	if owner == nil {
+		t.Fatalf("站点信息缺少 owner 对象: %v", siteData)
+	}
+	if owner["name"] != "tester" || owner["bio"] != "" || number(owner["since"]) != 0 {
+		t.Fatalf("站主身份默认值不正确: %v", owner)
+	}
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName":     "测试站",
+		"siteDesc":     "描述",
+		"siteOwner":    "维嘉",
+		"ownerBio":     "独立开发者 · Go / Vue，做自托管的小工具。",
+		"ownerGithub":  "https://github.com/qweijiaq",
+		"ownerEmail":   "hi@example.com",
+		"ownerTwitter": "https://x.com/qweijiaq",
+		"ownerSince":   2021,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存站主身份失败: %d %v", status, updated)
+	}
+
+	status, siteData = s.do(t, "GET", "/api/site", "", nil)
+	owner = obj(obj(siteData, "site"), "owner")
+	if status != http.StatusOK || owner["name"] != "维嘉" ||
+		owner["bio"] != "独立开发者 · Go / Vue，做自托管的小工具。" ||
+		owner["github"] != "https://github.com/qweijiaq" ||
+		owner["email"] != "hi@example.com" ||
+		owner["twitter"] != "https://x.com/qweijiaq" ||
+		number(owner["since"]) != 2021 {
+		t.Fatalf("站主身份未生效: %d %v", status, owner)
+	}
+
+	// 后台回显同一份数据，前端表单据此回填。
+	status, adminData := s.do(t, "GET", "/api/admin/settings", ownerToken, nil)
+	setting := obj(adminData, "settings")
+	if status != http.StatusOK || setting["ownerBio"] != owner["bio"] || number(setting["ownerSince"]) != 2021 {
+		t.Fatalf("后台设置未回显站主身份: %d %v", status, setting)
+	}
+}
+
+// 站主身份的输入校验：非 http(s) 链接清空、超长与非法邮箱直接拒绝。
+func TestOwnerIdentityValidation(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "identityguard")
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName":     "测试站",
+		"siteOwner":    "tester",
+		"ownerGithub":  "javascript:alert(1)",
+		"ownerTwitter": " ftp://example.com/x ",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("危险协议应被清空而不是拒绝: %d %v", status, updated)
+	}
+	status, siteData := s.do(t, "GET", "/api/site", "", nil)
+	owner := obj(obj(siteData, "site"), "owner")
+	if status != http.StatusOK || owner["github"] != "" || owner["twitter"] != "" {
+		t.Fatalf("非 http(s) 链接应存空串: %v", owner)
+	}
+
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerBio": strings.Repeat("身", 501),
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长关于我应返回 400，实际 %d", status)
+	}
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerEmail": "not-an-email",
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("非法邮箱应返回 400，实际 %d", status)
+	}
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerSince": 1800,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("不合理的开始年份应返回 400，实际 %d", status)
+	}
+}
+
+// 用户身份：一句话身份等四项进公开主页 payload，且不夹带站主邮箱等私密信息。
+func TestUserIdentityExposed(t *testing.T) {
+	s := newTestAPI(t)
+	aliceToken, _ := s.register(t, "identityalice")
+	bobToken, _ := s.register(t, "identitybob")
+
+	status, saved := s.do(t, "PUT", "/api/me/settings", aliceToken, map[string]any{
+		"title":     "独立开发者 · Go / Vue",
+		"company":   "一个人的公司",
+		"location":  "杭州",
+		"githubURL": "https://github.com/identityalice",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存用户身份失败: %d %v", status, saved)
+	}
+	// 只带身份字段的请求不能把隐私开关一起清零：隐私开关是整体提交的旧语义，
+	// 而身份字段是增量保存，二者混在一个接口里必须各自独立。
+	if obj(saved, "settings")["openFollow"] != true {
+		t.Fatalf("保存身份不应关闭隐私开关: %v", saved)
+	}
+
+	status, profile := s.do(t, "GET", "/api/users/identityalice", bobToken, nil)
+	identity := obj(profile, "identity")
+	if status != http.StatusOK || identity["title"] != "独立开发者 · Go / Vue" ||
+		identity["company"] != "一个人的公司" || identity["location"] != "杭州" ||
+		identity["githubURL"] != "https://github.com/identityalice" {
+		t.Fatalf("公开主页缺少身份信息: %d %v", status, profile)
+	}
+	if _, exists := profile["owner"]; exists {
+		t.Fatalf("公开主页不应包含站主字段: %v", profile)
+	}
+	settings := obj(profile, "settings")
+	if _, exists := settings["email"]; exists {
+		t.Fatalf("公开主页不应暴露邮箱: %v", settings)
+	}
+
+	// 危险协议在用户侧同样清空，不写入 payload。
+	status, _ = s.do(t, "PUT", "/api/me/settings", aliceToken, map[string]any{
+		"githubURL": "javascript:alert(1)",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存危险链接失败: %d", status)
+	}
+	status, profile = s.do(t, "GET", "/api/users/identityalice", bobToken, nil)
+	if identity = obj(profile, "identity"); status != http.StatusOK || identity["githubURL"] != "" || identity["title"] != "独立开发者 · Go / Vue" {
+		t.Fatalf("用户身份增量保存不正确: %d %v", status, identity)
+	}
+	status, _ = s.do(t, "PUT", "/api/me/settings", aliceToken, map[string]any{
+		"title": strings.Repeat("身", 65),
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长一句话身份应返回 400，实际 %d", status)
+	}
+}

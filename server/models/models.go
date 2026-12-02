@@ -334,6 +334,11 @@ type UserSetting struct {
 	OpenCollect        bool   `json:"openCollect"`
 	FeaturedDocID      *uint  `gorm:"index" json:"featuredDocID"`
 	HomeStyle          string `gorm:"size:16" json:"homeStyle"`
+	// 身份四字段：公开主页与关于页展示用的自我介绍，不含邮箱等联系方式。
+	Title     string `gorm:"size:64" json:"title"`
+	Company   string `gorm:"size:64" json:"company"`
+	Location  string `gorm:"size:64" json:"location"`
+	GithubURL string `gorm:"size:200" json:"githubURL"`
 }
 
 // SiteSetting 是单行站点设置，后台修改后立即生效。
@@ -347,6 +352,12 @@ type SiteSetting struct {
 	QQLogin       *bool  `json:"qqLogin"`
 	ICPBeian      string `gorm:"size:64" json:"icpBeian"`
 	PoliceBeian   string `gorm:"size:64" json:"policeBeian"`
+	// 站主身份：关于页与首页身份行使用。OwnerSince 是开始写作的年份，0 表示按最早内容自动推断。
+	OwnerBio     string `gorm:"size:500" json:"ownerBio"`
+	OwnerGithub  string `gorm:"size:200" json:"ownerGithub"`
+	OwnerEmail   string `gorm:"size:128" json:"ownerEmail"`
+	OwnerTwitter string `gorm:"size:200" json:"ownerTwitter"`
+	OwnerSince   int    `json:"ownerSince"`
 }
 
 // StorageSetting 是单行图片存储设置。密钥加密后保存，接口不会回显。

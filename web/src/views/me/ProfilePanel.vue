@@ -1,5 +1,7 @@
 <script setup>
-// 资料设置面板：挂载即从 auth 用户填充表单并发 loaded（本 tab 无请求）。
+// 资料设置面板：昵称/简介走 /me，身份四字段走 /me/settings。
+// 两个接口分开是因为身份字段是公开信息、隐私开关在另一个面板整体提交，
+// 混在 /me 里会让保存资料时顺手改动隐私。
 import { onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { auth, refreshMe } from '../../stores/auth'
@@ -9,12 +11,27 @@ import UserAvatar from '../../components/UserAvatar.vue'
 const emit = defineEmits(['loaded'])
 
 const profileForm = reactive({ nickname: '', bio: '' })
+const identityForm = reactive({ title: '', company: '', location: '', githubURL: '' })
 const savingProfile = ref(false)
+const savingIdentity = ref(false)
 
 function fillProfile() {
   if (!auth.user) return
   profileForm.nickname = auth.user.nickname || ''
   profileForm.bio = auth.user.bio || ''
+}
+
+async function fillIdentity() {
+  try {
+    const data = await api.get('/me/settings')
+    const setting = data.settings || {}
+    identityForm.title = setting.title || ''
+    identityForm.company = setting.company || ''
+    identityForm.location = setting.location || ''
+    identityForm.githubURL = setting.githubURL || ''
+  } catch (err) {
+    toastError(err)
+  }
 }
 
 async function saveProfile() {
@@ -34,9 +51,34 @@ async function saveProfile() {
   }
 }
 
-onMounted(() => {
+async function saveIdentity() {
+  savingIdentity.value = true
+  try {
+    const data = await api.put('/me/settings', {
+      title: identityForm.title.trim(),
+      company: identityForm.company.trim(),
+      location: identityForm.location.trim(),
+      githubURL: identityForm.githubURL.trim()
+    })
+    // 回填服务端结果：非 http(s) 链接会被清空，界面要跟上而不是留着用户输入。
+    const setting = data.settings || {}
+    identityForm.title = setting.title || ''
+    identityForm.company = setting.company || ''
+    identityForm.location = setting.location || ''
+    identityForm.githubURL = setting.githubURL || ''
+    toast('身份信息已保存')
+  } catch (err) {
+    toastError(err)
+  } finally {
+    savingIdentity.value = false
+  }
+}
+
+onMounted(async () => {
   fillProfile()
   emit('loaded')
+  // 身份字段依赖网络，放在 loaded 之后拉取，避免拖慢首个 tab 的遮罩揭开。
+  await fillIdentity()
 })
 </script>
 
@@ -75,5 +117,37 @@ onMounted(() => {
         </div>
       </form>
     </div>
+
+    <form class="email-bind" @submit.prevent="saveIdentity">
+      <header>
+        <h3>身份</h3>
+        <p>公开主页与「关于」页会展示这些信息。一句话身份比头衔更容易被记住。</p>
+      </header>
+      <div class="field">
+        <label for="me-title">一句话身份</label>
+        <input id="me-title" v-model="identityForm.title" maxlength="64" placeholder="例如：独立开发者 · Go / Vue" />
+        <span class="hint">{{ identityForm.title.length }} / 64</span>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="me-company">在做的事 <span class="hint">可选</span></label>
+          <input id="me-company" v-model="identityForm.company" maxlength="64" placeholder="例如：一个人的公司" />
+        </div>
+        <div class="field">
+          <label for="me-location">所在城市 <span class="hint">可选</span></label>
+          <input id="me-location" v-model="identityForm.location" maxlength="64" placeholder="例如：杭州" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="me-github">GitHub <span class="hint">可选</span></label>
+        <input id="me-github" v-model="identityForm.githubURL" maxlength="200" placeholder="https://github.com/…" />
+        <span class="hint">链接只接受 http:// 或 https:// 开头，其他协议保存时会自动清空。</span>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-sm" type="submit" :disabled="savingIdentity">
+          {{ savingIdentity ? '保存中…' : '保存身份' }}
+        </button>
+      </div>
+    </form>
   </div>
 </template>

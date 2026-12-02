@@ -4,7 +4,8 @@ import { api } from '../api/client'
 export const site = reactive({
   name: '知微',
   description: '一个人的知识花园，存放文章、手册与零散的思考。',
-  owner: 'weijia',
+  // owner 是站主身份对象（服务端 siteInfo 已改成结构），name 供页脚等旧位置取用。
+  owner: { name: 'weijia', bio: '', github: '', email: '', twitter: '', since: 0 },
   allowRegister: true,
   icpBeian: '',
   policeBeian: '',

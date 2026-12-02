@@ -57,7 +57,7 @@ async function nativeShare() {
           <div class="share-card-copy">
             <strong>{{ doc.title }}</strong>
             <p>{{ doc.abstract }}</p>
-            <span>{{ site.name }} · {{ site.owner }}</span>
+            <span>{{ site.name }} · {{ site.owner.name }}</span>
           </div>
 
           <div class="share-card-actions">
