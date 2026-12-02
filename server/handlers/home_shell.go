@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"folio/server/models"
-
 	"github.com/gin-gonic/gin"
 )
 
@@ -54,12 +52,15 @@ func stringOf(v any) string {
 }
 
 // renderHomeShell 输出与 web/src/views/Home.vue hero 段同构的标记。
-// 只渲染 hero（文案、统计、置顶卡）；最近文章/知识库/标签/人物仍由 JS 渲染。
+// 只渲染 hero（身份行、文案、统计、置顶卡）；精选/最近文章/知识库/标签/CTA 仍由 JS 渲染。
 // 所有来自数据库的文本走 html/template 自动转义，避免置顶标题里的标签逃逸。
 func renderHomeShell(payload gin.H) template.HTML {
 	var b bytes.Buffer
 	site := asMap(payload["site"])
 	description := stringOf(site["description"])
+	owner := asMap(site["owner"])
+	ownerName := stringOf(owner["name"])
+	ownerBio := stringOf(owner["bio"])
 
 	stats := asMap(payload["stats"])
 	articles := numberFrom(stats["articles"])
@@ -70,64 +71,141 @@ func renderHomeShell(payload gin.H) template.HTML {
 		startYear = time.Now().Year()
 	}
 
-	var featured *models.Document
-	if doc, ok := payload["featured"].(models.Document); ok {
-		featured = &doc
-	} else if doc, ok := payload["featured"].(*models.Document); ok && doc != nil {
-		featured = doc
-	}
+	featured := asMap(payload["featured"])
 
 	b.WriteString(`<div class="page home-page"><section class="hero container">`)
 	b.WriteString(`<div class="hero-copy">`)
 	b.WriteString(`<p class="eyebrow">一个人的知识花园</p>`)
+	// 身份行必须与前端 hero 同步直出：首屏要立刻回答「这是谁」，
+	// 禁用 JS 的爬虫与首帧用户不该只看到一句 slogan。
+	b.WriteString(renderOwnerLine(owner, ownerName, ownerBio))
 	b.WriteString(`<h1>把零散的思考<br />整理成<span class="hero-accent">可重访<span class="rough-accent rough-accent--underline hero-underline" aria-hidden="true"></span></span>的路径。</h1>`)
 	b.WriteString(`<p class="hero-lede">`)
 	b.WriteString(template.HTMLEscapeString(description))
 	b.WriteString(`</p><div class="hero-actions">`)
 	b.WriteString(`<a href="/articles" class="btn btn-primary">开始阅读<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>`)
 	b.WriteString(`<a href="/docs" class="btn btn-ghost">探索知识库</a>`)
+	b.WriteString(`<a href="/projects" class="btn btn-ghost">项目</a>`)
 	b.WriteString(`</div><dl class="hero-stats">`)
 	fmt.Fprintf(&b, `<div><dt>文章</dt><dd>%d</dd></div>`, articles)
 	fmt.Fprintf(&b, `<div><dt>文档</dt><dd>%d</dd></div>`, docs)
 	fmt.Fprintf(&b, `<div><dt>阅读</dt><dd>%s</dd></div>`, template.HTMLEscapeString(formatCount(views)))
 	fmt.Fprintf(&b, `<div><dt>开始于</dt><dd>%d</dd></div>`, startYear)
-	b.WriteString(`</dl></div>`)
+	b.WriteString(`</dl>`)
+	// 「最近更新」也要直出：它和水印式 stats 一起构成可信度层，禁 JS 时不能只剩三个数字。
+	if updated := shellTimeAgo(stats["lastUpdated"]); updated != "" {
+		fmt.Fprintf(&b, `<p class="hero-updated">最近更新 %s</p>`, template.HTMLEscapeString(updated))
+	}
+	b.WriteString(`</div>`)
 
-	if featured != nil {
+	if len(featured) > 0 {
 		b.WriteString(`<a href="/articles/`)
-		b.WriteString(strconv.FormatUint(uint64(featured.ID), 10))
+		b.WriteString(strconv.FormatUint(uint64(numberFrom(featured["id"])), 10))
 		b.WriteString(`" class="hero-feature">`)
 		b.WriteString(`<div class="hero-feature-cover">`)
 		fmt.Fprintf(&b, `<img class="cover-img" src="/api/art/cover.svg?seed=%d&amp;kind=%s" alt="%s" loading="lazy" decoding="async" />`,
-			featured.ID,
-			template.HTMLEscapeString(featured.Kind),
-			template.HTMLEscapeString(fmt.Sprintf("《%s》的手绘封面", featured.Title)))
+			numberFrom(featured["id"]),
+			template.HTMLEscapeString(stringOf(featured["kind"])),
+			template.HTMLEscapeString(fmt.Sprintf("《%s》的手绘封面", stringOf(featured["title"]))))
 		b.WriteString(`</div><div class="hero-feature-body">`)
 		b.WriteString(`<span class="hero-feature-kicker">置顶文章</span>`)
 		b.WriteString(`<h2>`)
-		b.WriteString(template.HTMLEscapeString(featured.Title))
+		b.WriteString(template.HTMLEscapeString(stringOf(featured["title"])))
 		b.WriteString(`</h2><p>`)
-		b.WriteString(template.HTMLEscapeString(featured.Abstract))
+		b.WriteString(template.HTMLEscapeString(stringOf(featured["abstract"])))
 		b.WriteString(`</p><div class="hero-feature-meta">`)
-		author := featured.Author.Nickname
-		if author == "" {
-			author = featured.Author.Username
+		author := asMap(featured["author"])
+		authorNameValue := stringOf(author["nickname"])
+		if authorNameValue == "" {
+			authorNameValue = stringOf(author["username"])
 		}
 		fmt.Fprintf(&b, `<img class="avatar" src="/api/art/avatar.svg?seed=%s" width="24" height="24" alt="%s" loading="lazy" decoding="async" />`,
-			template.HTMLEscapeString(url.QueryEscape(featured.Author.Username)),
-			template.HTMLEscapeString(fmt.Sprintf("%s的手绘头像", fallbackName(author))))
-		fmt.Fprintf(&b, `<span>%s</span>`, template.HTMLEscapeString(fallbackName(author)))
+			template.HTMLEscapeString(url.QueryEscape(stringOf(author["username"]))),
+			template.HTMLEscapeString(fmt.Sprintf("%s的手绘头像", fallbackName(authorNameValue))))
+		fmt.Fprintf(&b, `<span>%s</span>`, template.HTMLEscapeString(fallbackName(authorNameValue)))
 		b.WriteString(`<span class="meta-dot">·</span><span>`)
-		b.WriteString(template.HTMLEscapeString(shellDate(featured)))
+		b.WriteString(template.HTMLEscapeString(shellCardDate(featured)))
 		b.WriteString(`</span><span class="meta-dot">·</span><span>`)
-		b.WriteString(template.HTMLEscapeString(formatCount(int64(featured.ViewCount))))
-		b.WriteString(` 阅读</span></div></div></a>`)
+		b.WriteString(template.HTMLEscapeString(formatCount(numberFrom(featured["viewCount"]))))
+		b.WriteString(` 阅读</span>`)
+		if minutes := numberFrom(featured["readingMinutes"]); minutes > 0 {
+			b.WriteString(`<span class="meta-dot">·</span><span>`)
+			fmt.Fprintf(&b, `%d 分钟`, minutes)
+			b.WriteString(`</span>`)
+		}
+		b.WriteString(`</div></div></a>`)
 	} else {
 		b.WriteString(`<div class="hero-feature hero-feature--empty">`)
 		b.WriteString(`<p>还没有文章。文章会出现在这里。</p></div>`)
 	}
 	b.WriteString(`</section></div>`)
 	return template.HTML(b.String())
+}
+
+// renderOwnerLine 渲染 hero 里的身份行：站主名 · 一句话身份 + GitHub / 邮箱小链接。
+// bio 为空时整行不渲染（不硬造身份），链接未配置则逐个隐藏。
+func renderOwnerLine(owner map[string]any, name, bio string) string {
+	// 身份行的成立条件是「有一句话身份」：只有站主名不足以回答「这是谁」，
+	// 硬渲染会退化成重复页脚署名的一行噪音。
+	if bio == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(`<div class="hero-identity">`)
+	b.WriteString(`<span class="hero-identity-text">`)
+	if name != "" {
+		b.WriteString(template.HTMLEscapeString(name))
+		b.WriteString(` · `)
+	}
+	b.WriteString(template.HTMLEscapeString(bio))
+	b.WriteString(`</span>`)
+	if github := stringOf(owner["github"]); github != "" {
+		fmt.Fprintf(&b, `<a class="hero-identity-link" href="%s" rel="noopener">GitHub</a>`, template.HTMLEscapeString(github))
+	}
+	if email := stringOf(owner["email"]); email != "" {
+		fmt.Fprintf(&b, `<a class="hero-identity-link" href="mailto:%s">邮箱</a>`, template.HTMLEscapeString(email))
+	}
+	b.WriteString(`</div>`)
+	return b.String()
+}
+
+// shellTimeAgo 把 ISO 时间渲染成与前端 timeAgo 同口径的相对时间，
+// 保证「最近更新 X 天前」在禁 JS 首屏与水合之后是同一句话。
+// 入参可能来自 gin.H（string）或已解析的 time.Time，无法识别时返回空串。
+func shellTimeAgo(v any) string {
+	var at time.Time
+	switch value := v.(type) {
+	case string:
+		parsed, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			return ""
+		}
+		at = parsed
+	case time.Time:
+		at = value
+	default:
+		return ""
+	}
+	if at.IsZero() {
+		return ""
+	}
+	return timeAgoText(time.Since(at), at)
+}
+
+// timeAgoText 与 web/src/utils/format.js 的 timeAgo 分档保持一致：
+// 刚刚 / N 分钟前 / N 小时前 / N 天前，超过 30 天回落 yyyy.mm.dd 短日期。
+func timeAgoText(diff time.Duration, at time.Time) string {
+	switch {
+	case diff < time.Minute:
+		return "刚刚"
+	case diff < time.Hour:
+		return fmt.Sprintf("%d 分钟前", int(diff/time.Minute))
+	case diff < 24*time.Hour:
+		return fmt.Sprintf("%d 小时前", int(diff/time.Hour))
+	case diff < 30*24*time.Hour:
+		return fmt.Sprintf("%d 天前", int(diff/(24*time.Hour)))
+	}
+	return at.Format("2006.01.02")
 }
 
 func fallbackName(value string) string {
@@ -137,11 +215,14 @@ func fallbackName(value string) string {
 	return value
 }
 
-func shellDate(doc *models.Document) string {
-	at := doc.CreatedAt
-	if doc.PublishedAt != nil {
-		at = *doc.PublishedAt
+// shellCardDate 取卡片日期（优先发布时间），与前端 shortDate 的 yyyy.mm.dd 同口径。
+func shellCardDate(card map[string]any) string {
+	if at, ok := card["publishedAt"].(*time.Time); ok && at != nil {
+		if !at.IsZero() {
+			return at.Format("2006.01.02")
+		}
 	}
+	at, _ := card["createdAt"].(time.Time)
 	if at.IsZero() {
 		return ""
 	}

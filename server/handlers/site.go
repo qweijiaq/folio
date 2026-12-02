@@ -20,6 +20,68 @@ type tagCount struct {
 	Count int    `json:"count"`
 }
 
+// readingMinutes 按 400 字/分钟估算阅读时长，最少 1 分钟。
+// 首页卡片需要在 blankContent 之前用正文长度，所以必须在装载阶段算好随卡片带出。
+func readingMinutes(content string) int {
+	// 与 round(runeLen/400) 等价：四舍五入换算成整数除法，避免引入浮点误差。
+	minutes := (runeLen(content) + 200) / 400
+	if minutes < 1 {
+		return 1
+	}
+	return minutes
+}
+
+// homeDocCard 组装首页文档卡片：显式列出前端消费的字段，不直接序列化
+// models.Document。这样正文与附件永远不会进首页 payload，readingMinutes /
+// reason 这类只属于首页的派生字段也有了固定落点。
+func homeDocCard(doc models.Document) gin.H {
+	card := gin.H{
+		"id":             doc.ID,
+		"kind":           doc.Kind,
+		"title":          doc.Title,
+		"abstract":       doc.Abstract,
+		"tags":           doc.Tags,
+		"status":         doc.Status,
+		"private":        doc.Private,
+		"pinned":         doc.Pinned,
+		"createdAt":      doc.CreatedAt,
+		"publishedAt":    doc.PublishedAt,
+		"viewCount":      doc.ViewCount,
+		"commentCount":   doc.CommentCount,
+		"readingMinutes": readingMinutes(doc.Content),
+		"author": gin.H{
+			"id":       doc.Author.ID,
+			"username": doc.Author.Username,
+			"nickname": doc.Author.Nickname,
+		},
+	}
+	if doc.Category != nil && doc.Category.ID != 0 {
+		card["category"] = gin.H{"id": doc.Category.ID, "name": doc.Category.Name}
+	}
+	return card
+}
+
+// curatedReason 是「推荐先读」的一句话理由：优先截取摘要前 60 字；
+// 没有摘要时退回标签拼接（「标签 A · 标签 B」），让每张卡始终有一行可读的推荐语。
+func curatedReason(doc models.Document) string {
+	if reason := clipText(trim(doc.Abstract), 60); reason != "" {
+		return reason
+	}
+	tags := make([]string, 0, len(doc.Tags))
+	for _, tag := range doc.Tags {
+		if trimmed := trim(tag); trimmed != "" {
+			tags = append(tags, trimmed)
+		}
+		if len(tags) == 3 {
+			break
+		}
+	}
+	if len(tags) == 0 {
+		return ""
+	}
+	return "涉及 " + strings.Join(tags, " · ")
+}
+
 // tagStats 统计标签云。hidden 由调用方传入，避免同一请求里重复构建可见性索引。
 func (a *API) tagStats(limit int, kind string, hidden []uint) ([]tagCount, error) {
 	var raw []string
@@ -193,6 +255,19 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 		return nil, err
 	}
 
+	// curated 是「推荐先读」：置顶优先、热度其次，且必须排除已占据 hero 的置顶文章，
+	// 否则首屏与第二屏会重复同一篇。不足 3 篇时如实返回（不补位、不重复）。
+	curatedQuery := a.DB.Preload("Category").Preload("Author", authorSelect).
+		Where("status = ? AND kind = ?", models.StatusPublished, models.KindArticle)
+	if featured.ID != 0 {
+		curatedQuery = curatedQuery.Where("id != ?", featured.ID)
+	}
+	var curatedDocs []models.Document
+	if err := curatedQuery.Order("pinned DESC, view_count DESC, COALESCE(published_at, created_at) DESC, id DESC").
+		Limit(3).Find(&curatedDocs).Error; err != nil {
+		return nil, err
+	}
+
 	var recentDocs []models.Document
 	recentDocQuery := a.DB.Preload("Category").Preload("Author", authorSelect).
 		Where("status = ? AND kind = ? AND search_hidden = ?", models.StatusPublished, models.KindDoc, false)
@@ -204,18 +279,20 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 	if err := recentDocQuery.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(6).Find(&recentDocs).Error; err != nil {
 		return nil, err
 	}
-	blankContent(recent)
-	blankContent(recentDocs)
 
-	var latestUsers []models.User
-	if err := a.DB.Select("id", "username", "nickname", "bio", "role", "created_at").
-		Order("id DESC").Limit(5).Find(&latestUsers).Error; err != nil {
-		return nil, err
+	// 卡片必须在 blankContent 之前组装：readingMinutes 依赖正文长度。
+	// 组装后的卡片不再持有 Content/Attachments，正文不会进首页 payload。
+	recentCards := make([]gin.H, 0, len(recent))
+	for _, doc := range recent {
+		recentCards = append(recentCards, homeDocCard(doc))
 	}
-	people := make([]userBrief, 0, len(latestUsers))
-	for _, u := range latestUsers {
-		people = append(people, toBrief(u))
+	curatedCards := make([]gin.H, 0, len(curatedDocs))
+	for _, doc := range curatedDocs {
+		card := homeDocCard(doc)
+		card["reason"] = curatedReason(doc)
+		curatedCards = append(curatedCards, card)
 	}
+	blankContent(recentDocs)
 
 	// 可见性索引已经在上面算过，标签云直接复用，避免公开首页重复全表扫描。
 	tags, err := a.tagStats(16, "", hiddenDocs)
@@ -226,20 +303,28 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 站主显式填了「开始写作年份」就以它为准；留空（0）才按最早内容推断——
+	// 迁移过来的老站内容年份未必等于作者真正开始写的那一年。
+	site := a.siteInfo()
+	if owner, ok := site["owner"].(gin.H); ok {
+		if since := int(numberFrom(owner["since"])); since > 0 {
+			startYear = since
+		}
+	}
+	// 用户的「最近加入」列表已从首页下线（门面叙事不留社交尾巴），不再查库。
 	payload := gin.H{
-		"site": a.siteInfo(),
+		"site": site,
 		"stats": gin.H{
 			"articles": articles, "docs": docs, "users": users, "views": views,
 			"startYear": startYear, "lastUpdated": lastUpdated,
 		},
-		"recent": recent,
-		"docs":   recentDocs,
-		"tags":   tags,
-		"people": people,
+		"recent":  recentCards,
+		"curated": curatedCards,
+		"docs":    recentDocs,
+		"tags":    tags,
 	}
 	if featured.ID != 0 {
-		featured.Content = ""
-		payload["featured"] = featured
+		payload["featured"] = homeDocCard(featured)
 	} else {
 		payload["featured"] = nil
 	}
