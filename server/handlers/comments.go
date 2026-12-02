@@ -46,7 +46,7 @@ type commentOut struct {
 const commentReplyLimit = 2000
 
 // commentReplyPerRoot 是每条根评论返回的回复上限。旧写法整页共享一个全局 Limit，
-// 前排的热门根会把额度吃光，后面的根评论整段没有回复；改为逐根取数、逐根截断。
+// 前排的热门根会把额度吃光，后面的根评论整段没有回复；改为取数后逐根分桶截断。
 const commentReplyPerRoot = 50
 
 func (a *API) CommentList(c *gin.Context) {
@@ -76,8 +76,8 @@ func (a *API) CommentList(c *gin.Context) {
 	for _, r := range roots {
 		rootIDs = append(rootIDs, r.ID)
 	}
-	// 逐根取回复：每根最多 commentReplyPerRoot 条，整页总量再受
-	// commentReplyLimit 兜底，单条超热根不会挤掉其它根的回复。
+	// 回复整页一次取数后逐根分桶截断：每根最多 commentReplyPerRoot 条，
+	// 取数总量受 commentReplyLimit 兜底，前排热根不再吃掉全部返回额度。
 	repliesByRoot := map[uint][]models.Comment{}
 	allIDs := append([]uint{}, rootIDs...)
 	if len(rootIDs) > 0 {
