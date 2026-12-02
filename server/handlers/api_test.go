@@ -4753,3 +4753,56 @@ func TestDocDeleteCleansHistoryAndReferences(t *testing.T) {
 		t.Fatalf("删除文档后仍残留 %d 条反向引用行", refs)
 	}
 }
+
+func TestSearchCandidateKeepsOldTitleHit(t *testing.T) {
+	s := newTestAPI(t)
+	_, authorID := s.register(t, "candrank")
+
+	// 标题命中的老文档：时间最早，纯时间排序的候选窗口会被下面的发布洪水占满。
+	oldDoc := models.Document{
+		Kind:     models.KindArticle,
+		Title:    "vexquote 老记录",
+		Abstract: "vexquote 相关摘要。",
+		Content:  "记录 vexquote 的旧笔记。",
+		Status:   models.StatusPublished,
+		AuthorID: authorID,
+	}
+	oldDoc.CreatedAt = time.Now().Add(-72 * time.Hour)
+	if err := s.api.DB.Create(&oldDoc).Error; err != nil {
+		t.Fatalf("创建老文档失败: %v", err)
+	}
+	// 2050 篇只在正文提到关键词的新文档，超过候选上限 2000。
+	flood := make([]models.Document, 0, 2050)
+	base := time.Now().Add(-48 * time.Hour)
+	for i := 0; i < 2050; i++ {
+		doc := models.Document{
+			Kind:     models.KindArticle,
+			Title:    fmt.Sprintf("洪水文档 %04d", i),
+			Content:  "正文顺带提到一次 vexquote。",
+			Status:   models.StatusPublished,
+			AuthorID: authorID,
+		}
+		doc.CreatedAt = base.Add(time.Duration(i) * time.Minute)
+		flood = append(flood, doc)
+	}
+	if err := s.api.DB.CreateInBatches(&flood, 400).Error; err != nil {
+		t.Fatalf("批量创建洪水文档失败: %v", err)
+	}
+
+	status, data := s.do(t, "GET", "/api/search?q=vexquote&pageSize=10", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("搜索失败: %d %v", status, data)
+	}
+	// 候选被截断时 total 收敛到实际候选数；同时验证上限已提到 2000。
+	if number(data["total"]) != 2000 {
+		t.Fatalf("候选上限应为 2000，total 应收敛到 2000: %v", data["total"])
+	}
+	items := list(data, "items")
+	if len(items) == 0 {
+		t.Fatalf("搜索无结果: %v", data)
+	}
+	// 修复前：标题命中的老文档被时间排序挤出候选窗口，根本不会出现在结果里。
+	if uint(number(items[0].(map[string]any)["id"])) != oldDoc.ID {
+		t.Fatalf("标题命中关键词的老文档应排在第一页首位: %v", items[0])
+	}
+}

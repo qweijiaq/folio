@@ -11,11 +11,13 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // searchCandidateLimit 是参与打分的候选文档上限；超过它时 total 要按实际候选数收敛，
-// 否则前端会翻到永远为空的页码。
-const searchCandidateLimit = 1200
+// 否则前端会翻到永远为空的页码。配合候选查询里的"标题命中优先"排序，
+// 标题含关键词的老文档不会被最新发布内容的洪水挤出候选窗口。
+const searchCandidateLimit = 2000
 
 type searchScoredDoc struct {
 	doc   models.Document
@@ -195,9 +197,21 @@ func (a *API) Search(c *gin.Context) {
 	}
 
 	var candidates []models.Document
-	if err := build(kind).Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
+	candQuery := build(kind).Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-	}).Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(searchCandidateLimit).Find(&candidates).Error; err != nil {
+	})
+	// SQL 层的相关性近似：标题命中首个检索词的文档排在最前，其余仍按时间倒序。
+	// 纯时间排序会让"最新发布"把命中的老文档挤出 Limit 窗口，Go 端打分再准也看不到它们。
+	// CASE 里的值走占位符；CASE/LIKE ESCAPE/COALESCE 在 SQLite 与 MySQL 方言均可用。
+	if len(terms) > 0 {
+		candQuery = candQuery.Order(clause.OrderBy{Expression: &clause.Expr{
+			SQL:  "CASE WHEN title LIKE ? ESCAPE '!' THEN 0 ELSE 1 END, COALESCE(published_at, created_at) DESC, id DESC",
+			Vars: []any{likePattern(terms[0])},
+		}})
+	} else {
+		candQuery = candQuery.Order("COALESCE(published_at, created_at) DESC, id DESC")
+	}
+	if err := candQuery.Limit(searchCandidateLimit).Find(&candidates).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "搜索失败")
 		return
 	}
