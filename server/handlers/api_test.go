@@ -5778,7 +5778,252 @@ func TestHomeConditionalRequestSkipsQueries(t *testing.T) {
 	}
 }
 
-// 站主身份：后台保存"关于我"后，公开站点信息要原样回读，且 owner 仍是对象
+// TestHomeCurated 验证首页「推荐先读」的取数规则：置顶优先、热度其次、
+// 排除 hero 已占用的置顶文章，且不足 3 篇时如实返回（不补位、不重复）。
+// 同时覆盖 Step 6 的阅读时长：正文越长分钟数越大，空正文也至少 1 分钟。
+func TestHomeCurated(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "curatedowner")
+
+	create := func(body map[string]any) uint {
+		t.Helper()
+		status, data := s.do(t, "POST", "/api/docs", ownerToken, body)
+		if status != http.StatusCreated {
+			t.Fatalf("创建内容失败: %d %v", status, data)
+		}
+		return uint(number(obj(data, "doc")["id"]))
+	}
+
+	// 置顶文章占据 hero，必须从 curated 里排除。
+	pinnedID := create(map[string]any{
+		"kind": "article", "title": "置顶第一篇", "abstract": "这是置顶文章的摘要。",
+		"content": strings.Repeat("正", 800), "status": "published", "pinned": true,
+	})
+	hotID := create(map[string]any{
+		"kind": "article", "title": "高热度文章", "abstract": "热度第二高的文章摘要。",
+		"content": strings.Repeat("文", 1600), "status": "published",
+	})
+	plainID := create(map[string]any{
+		"kind": "article", "title": "普通文章", "tags": []string{"Go", "工程实践"},
+		"content": "短正文。", "status": "published",
+	})
+
+	status, home := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页失败: %d %v", status, home)
+	}
+
+	curated := list(home, "curated")
+	if len(curated) != 2 {
+		t.Fatalf("curated 应如实返回 2 篇（不足 3 篇不补位），实际 %d: %v", len(curated), curated)
+	}
+	ids := []uint{}
+	for _, item := range curated {
+		card := item.(map[string]any)
+		if uint(number(card["id"])) == pinnedID {
+			t.Fatalf("curated 不应包含 hero 的置顶文章: %v", curated)
+		}
+		if _, ok := card["content"]; ok {
+			t.Fatalf("首页卡片不应带正文: %v", card)
+		}
+		if reason, _ := card["reason"].(string); reason == "" {
+			t.Fatalf("curated 每项都应有推荐理由: %v", card)
+		}
+		if minutes := number(card["readingMinutes"]); minutes < 1 {
+			t.Fatalf("阅读时长至少 1 分钟，实际 %v: %v", minutes, card)
+		}
+		ids = append(ids, uint(number(card["id"])))
+	}
+	// 热度排序：无置顶可竞争时，view_count 决定次序；同热度回落时间。这里刚创建，
+	// view_count 都是 0，只断言集合与 pinned 排除，其余由下面的热度用例覆盖。
+	set := map[uint]bool{}
+	for _, id := range ids {
+		set[id] = true
+	}
+	if !set[hotID] || !set[plainID] {
+		t.Fatalf("curated 应包含其余两篇已发布文章，实际 %v", ids)
+	}
+
+	// 阅读时长：800 字 → 2 分钟，1600 字 → 4 分钟，短正文 → 1 分钟。
+	featured := obj(home, "featured")
+	if featured == nil || number(featured["readingMinutes"]) != 2 {
+		t.Fatalf("置顶卡阅读时长应为 2 分钟: %v", featured)
+	}
+	for _, item := range curated {
+		card := item.(map[string]any)
+		switch uint(number(card["id"])) {
+		case hotID:
+			if got := number(card["readingMinutes"]); got != 4 {
+				t.Fatalf("1600 字正文应为 4 分钟，实际 %v", got)
+			}
+		case plainID:
+			if got := number(card["readingMinutes"]); got != 1 {
+				t.Fatalf("短正文应回落为 1 分钟，实际 %v", got)
+			}
+		}
+	}
+}
+
+// TestHomeCuratedRanksByPinnedThenViews 验证排序口径：置顶之外按 view_count DESC，
+// 且热度过高也不能把 hero 的置顶文章再塞回 curated。
+func TestHomeCuratedRanksByPinnedThenViews(t *testing.T) {
+	s := newTestAPI(t)
+	_, authorID := s.register(t, "curatedrank")
+	seed := func(title string, views int, pinned bool) models.Document {
+		doc := models.Document{
+			Kind: models.KindArticle, Title: title, Abstract: title + " 的摘要。",
+			Content: "正文", Tags: []string{}, Status: models.StatusPublished,
+			AuthorID: authorID, ViewCount: views, Pinned: pinned,
+		}
+		if err := s.api.DB.Create(&doc).Error; err != nil {
+			t.Fatalf("创建文章失败: %v", err)
+		}
+		return doc
+	}
+	pinned := seed("置顶且最热", 999, true)
+	second := seed("次热", 50, false)
+	third := seed("第三热", 40, false)
+	seed("冷门", 1, false)
+
+	status, home := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页失败: %d", status)
+	}
+	curated := list(home, "curated")
+	if len(curated) != 3 {
+		t.Fatalf("curated 应取满 3 篇，实际 %d", len(curated))
+	}
+	for i, want := range []uint{second.ID, third.ID} {
+		if got := uint(number(curated[i].(map[string]any)["id"])); got != want {
+			t.Fatalf("curated 第 %d 位应为 %d（按热度倒序），实际 %d", i, want, got)
+		}
+	}
+	for _, item := range curated {
+		if uint(number(item.(map[string]any)["id"])) == pinned.ID {
+			t.Fatalf("置顶文章已在 hero，不应重复出现在 curated")
+		}
+	}
+}
+
+// TestHomeStartYearPrefersOwnerSince 验证「开始于」的口径：站主显式填了开始写作
+// 年份就以它为准，留空（0）才回落到最早文章的发布年。
+// 迁站场景里最早内容的时间常常晚于作者真正开始写作的年份，自动推断会低报。
+func TestHomeStartYearPrefersOwnerSince(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "sinceowner")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "最早的文章", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+	earliestYear := time.Now().Year()
+
+	startYearOf := func() int {
+		t.Helper()
+		status, home := s.do(t, "GET", "/api/site", "", nil)
+		if status != http.StatusOK {
+			t.Fatalf("读取首页失败: %d", status)
+		}
+		return int(number(obj(home, "stats")["startYear"]))
+	}
+
+	// 未配置 ownerSince：按最早文章推断。
+	if got := startYearOf(); got != earliestYear {
+		t.Fatalf("未配置时「开始于」应回落到最早文章年 %d，实际 %d", earliestYear, got)
+	}
+
+	// 显式配置 2015 后，以站主填写的年份为准而不是最早文章年。
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerSince": 2015,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存开始年份失败: %d %v", status, updated)
+	}
+	if got := startYearOf(); got != 2015 {
+		t.Fatalf("配置 ownerSince 后「开始于」应为 2015，实际 %d", got)
+	}
+
+	// 清回 0：重新回落到最早文章年，而不是停留在上一次的显式值。
+	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerSince": 0,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("清空开始年份失败: %d %v", status, updated)
+	}
+	if got := startYearOf(); got != earliestYear {
+		t.Fatalf("清空 ownerSince 后应回落到 %d，实际 %d", earliestYear, got)
+	}
+}
+
+// TestHomeSSRShellIdentity 验证壳里的身份行与「最近更新」也直出：
+// 禁 JS 的首屏必须能回答「这是谁、最近还写不写」，而不是只有三组数字。
+// 身份行的成立条件是 bio：只配站主名不渲染整行（页脚已有署名）。
+func TestHomeSSRShellIdentity(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "shellidentity")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "身份行测试文章", "abstract": "摘要", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+	engine := homeTestEngine(t, s)
+	render := func() string {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("首页应返回 200，实际 %d", rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	// 只有站主名（默认值）时不应渲染身份行。
+	if page := render(); strings.Contains(page, "hero-identity") {
+		t.Fatalf("未配置 bio 时不应渲染身份行: %s", page)
+	}
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉",
+		"ownerBio":    "独立开发者 · 做自托管的小工具。",
+		"ownerGithub": "https://github.com/qweijiaq", "ownerEmail": "hi@example.com",
+		"ownerSince": 2015,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存站主身份失败: %d %v", status, updated)
+	}
+
+	page := render()
+	if !strings.Contains(page, "维嘉 · 独立开发者 · 做自托管的小工具。") {
+		t.Fatalf("身份行应直出站主名与一句话身份: %s", page)
+	}
+	if !strings.Contains(page, `href="https://github.com/qweijiaq"`) {
+		t.Fatalf("身份行应直出 GitHub 链接: %s", page)
+	}
+	if !strings.Contains(page, `href="mailto:hi@example.com"`) {
+		t.Fatalf("身份行应直出邮箱链接: %s", page)
+	}
+	if !strings.Contains(page, "<dt>开始于</dt><dd>2015</dd>") {
+		t.Fatalf("「开始于」应采用 ownerSince: %s", page)
+	}
+	if !strings.Contains(page, `class="hero-updated"`) || !strings.Contains(page, "最近更新") {
+		t.Fatalf("首屏应直出「最近更新」: %s", page)
+	}
+	// 身份行的文本必须转义，不能把可执行标记带进首屏。
+	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉", "ownerBio": `恶意<img src=x onerror=alert(1)>`,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存身份文本失败: %d %v", status, updated)
+	}
+	if page := render(); strings.Contains(page, "<img src=x") {
+		t.Fatalf("身份行文本必须被转义: %s", page)
+	}
+}
+
+// TestOwnerIdentityRoundtrip 站主身份：后台保存"关于我"后，公开站点信息要原样回读，且 owner 仍是对象
 // （name 与身份字段同处一个 map，前端各处沿用 site.owner.name）。
 func TestOwnerIdentityRoundtrip(t *testing.T) {
 	s := newTestAPI(t)
