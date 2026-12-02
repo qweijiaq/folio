@@ -86,6 +86,34 @@ export async function logout() {
 }
 
 export function logoutLocal() {
+  clearUserData(auth.user?.id)
   auth.user = null
   auth.unread = { messages: 0, notifications: 0, notices: 0 }
+}
+
+// 登出时清掉该用户在本机的数据缓存（base64 图片、草稿、搜索历史）与 AI 密钥；
+// 设备偏好（folio.theme、folio.ai.provider、阅读设置等）保留不动。
+export function clearUserData(uid) {
+  try {
+    const ls = globalThis.localStorage
+    if (ls && uid !== undefined && uid !== null) {
+      const marker = String(uid)
+      ls.removeItem(`folio.publish.images.v1.${marker}`)
+      ls.removeItem(`folio.search.history.${marker}`)
+      const draftPrefix = `folio.draft:${marker}:`
+      for (let i = ls.length - 1; i >= 0; i -= 1) {
+        const key = ls.key(i)
+        if (key && key.startsWith(draftPrefix)) ls.removeItem(key)
+      }
+    }
+    const ss = globalThis.sessionStorage
+    if (ss) {
+      for (let i = ss.length - 1; i >= 0; i -= 1) {
+        const key = ss.key(i)
+        if (key && key.startsWith('folio.ai.key.')) ss.removeItem(key)
+      }
+    }
+  } catch {
+    /* 隐私模式等存储不可用时静默跳过 */
+  }
 }
