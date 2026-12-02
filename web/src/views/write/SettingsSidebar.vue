@@ -1,6 +1,6 @@
 <script setup>
 // 编辑器左侧设置栏：标题/摘要/类型/分类/合集/标签/附件/定时发布/文档归属等。
-// 契约：form 是壳层的 reactive 表单引用，字段就地双向绑定；tagsUI 也是壳层
+// 契约：form 是壳层的 reactive 表单引用，字段就地双向绑定；tagsUi 也是壳层
 // reactive（保存时要 flush 输入框残留，故不能只放本组件内）；parentItems/
 // seriesOptions 由壳层 load() 拉取（保持原请求时机），只读；新建合集通过
 // series-created 事件交回壳层写入列表。collapsed/toggle 由壳层持有，因为
@@ -21,7 +21,7 @@ const props = defineProps({
   editingId: { type: Number, default: 0 },
   parentItems: { type: Array, default: () => [] },
   seriesOptions: { type: Array, default: () => [] },
-  tagsUI: { type: Object, required: true },
+  tagsUi: { type: Object, required: true },
   collapsed: { type: Boolean, default: false }
 })
 const emit = defineEmits(['toggle', 'series-created'])
@@ -119,7 +119,7 @@ async function createSeriesInline() {
 }
 
 function addTag() {
-  flushTagInput(form, props.tagsUI)
+  flushTagInput(form, props.tagsUi)
 }
 
 function onTagKey(event) {
@@ -127,7 +127,7 @@ function onTagKey(event) {
     event.preventDefault()
     addTag()
   }
-  if (event.key === 'Backspace' && !props.tagsUI.input && form.tags.length) {
+  if (event.key === 'Backspace' && !props.tagsUi.input && form.tags.length) {
     form.tags.pop()
   }
 }
@@ -136,7 +136,7 @@ function onTagPaste(event) {
   const text = event.clipboardData?.getData('text') || ''
   if (!/[、,，;；\n]/.test(text)) return
   event.preventDefault()
-  props.tagsUI.input = `${props.tagsUI.input}${text}`
+  props.tagsUi.input = `${props.tagsUi.input}${text}`
   addTag()
 }
 
@@ -219,7 +219,7 @@ function removeTag(tag) {
           </button>
         </span>
         <input
-          v-model="tagsUI.input"
+          v-model="tagsUi.input"
           maxlength="200"
           placeholder="回车或逗号添加，可一次粘贴多个"
           @keydown.enter.prevent="addTag"
