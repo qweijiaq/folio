@@ -10,6 +10,13 @@ import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { realtimeConnected } from '../composables/useRealtime'
+import { useGuardedAsync } from '../composables/useRequest'
+import {
+  createClickOutsideHandler,
+  createFailureGate,
+  mergeMessagesById,
+  shouldResetThreadOnFailure
+} from '../utils/messages'
 
 const route = useRoute()
 const router = useRouter()
@@ -60,56 +67,85 @@ const emojis = ['😀', '😄', '🙂', '😉', '😍', '🤔', '😎', '😢', 
 let pollTimer = null
 let searchTimer = null
 
+// 竞态守卫：切人/切筛选/轮询交叠时，旧响应不得覆盖新状态，同时在途请求统一 abort。
+const threadGuard = useGuardedAsync()
+const olderGuard = useGuardedAsync()
+const convGuard = useGuardedAsync()
+const notifGuard = useGuardedAsync()
+// 轮询连续失败的门控：只在故障首次出现时提示一次，恢复后重新计数。
+const threadPollGate = createFailureGate()
+const notifPollGate = createFailureGate()
+// 最近一次 loadThread 的 auto 标志：manual 请求被轮询接管（stale）时据此收尾加载态。
+let threadLatestAuto = false
+
 async function loadConversations() {
-  try {
-    const data = await api.get('/messages/conversations')
-    conversations.value = data.items
-  } catch (err) {
-    /* 未登录由路由拦截 */
-  } finally {
-    loadingConv.value = false
+  const { stale, value: data, error: err } = await convGuard.run(({ signal }) =>
+    api.get('/messages/conversations', null, { signal })
+  )
+  if (stale) return
+  loadingConv.value = false
+  if (err) {
+    /* 静默保数据：未登录由路由拦截，轮询失败保留旧列表 */
+    return
   }
+  conversations.value = data.items
 }
 
 async function loadThread(auto = false) {
+  // 调用方只应传布尔；归一化防御模板误绑事件对象时 event 恒真误判为轮询。
+  auto = auto === true
   if (!withUser.value) {
+    threadGuard.abort()
     peer.value = null
     messages.value = []
+    hasMore.value = false
+    loadingThread.value = false
     return
   }
   const el = threadBody.value
   const atBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 90
+  const user = withUser.value
   if (!auto) loadingThread.value = true
-  try {
-    const data = await api.get(`/messages/with/${withUser.value}`)
-    peer.value = data.peer
-    if (auto && messages.value.length) {
-      const existing = new Set(messages.value.map((message) => message.id))
-      const merged = [...messages.value]
-      for (const message of data.items) {
-        if (!existing.has(message.id)) merged.push(message)
-      }
-      merged.sort((a, b) => a.id - b.id)
-      messages.value = merged
-    } else {
-      messages.value = data.items
-      hasMore.value = Boolean(data.hasMore)
+  threadLatestAuto = auto
+  const { stale, value: data, error: err } = await threadGuard.run(({ signal }) =>
+    api.get(`/messages/with/${user}`, null, { signal })
+  )
+  if (stale) {
+    // 被更新的请求接管：同为手动加载时加载态归它清；
+    // 接管方是轮询（不会动这个标志）才在此兜底，避免加载态悬挂。
+    if (!auto && threadLatestAuto !== auto) loadingThread.value = false
+    return
+  }
+  if (!auto) loadingThread.value = false
+  if (err) {
+    // 清屏判定（审计高4）与提示门控：仅手动加载失败清空重开；
+    // 轮询/WS 触发的刷新失败保留 peer/messages，连续故障只弹首次提示。
+    if (!shouldResetThreadOnFailure(auto)) {
+      if (threadPollGate.onFailure()) toastError(err)
+      return
     }
-    if (!auto || atBottom) {
-      await nextTick()
-      scrollBottom()
-    }
-    const current = conversations.value.find((item) => item.user.username === withUser.value)
-    if (current) current.unread = 0
-    await Promise.all([loadConversations(), refreshInbox()])
-  } catch (err) {
     toastError(err)
     peer.value = null
     messages.value = []
     hasMore.value = false
-  } finally {
-    loadingThread.value = false
+    return
   }
+  threadPollGate.onSuccess()
+  peer.value = data.peer
+  if (auto && messages.value.length) {
+    // 增量合并按 message.id 判重（服务端为准、不丢已渲染条目），WS 刷新与 10 秒轮询交叠也不双份。
+    messages.value = mergeMessagesById(messages.value, data.items)
+  } else {
+    messages.value = data.items
+    hasMore.value = Boolean(data.hasMore)
+  }
+  if (!auto || atBottom) {
+    await nextTick()
+    scrollBottom()
+  }
+  const current = conversations.value.find((item) => item.user.username === withUser.value)
+  if (current) current.unread = 0
+  await Promise.all([loadConversations(), refreshInbox()])
 }
 
 async function loadOlder() {
@@ -117,39 +153,50 @@ async function loadOlder() {
   const el = threadBody.value
   const previousHeight = el?.scrollHeight || 0
   const previousTop = el?.scrollTop || 0
+  const user = peer.value.username
   loadingOlder.value = true
-  try {
-    const data = await api.get(`/messages/with/${peer.value.username}`, { before: messages.value[0].id })
-    const existing = new Set(messages.value.map((message) => message.id))
-    const older = data.items.filter((message) => !existing.has(message.id))
-    messages.value = [...older, ...messages.value]
-    hasMore.value = Boolean(data.hasMore)
-    await nextTick()
-    if (el) el.scrollTop = previousTop + (el.scrollHeight - previousHeight)
-  } catch (err) {
+  const { stale, value: data, error: err } = await olderGuard.run(({ signal }) =>
+    api.get(`/messages/with/${user}`, { before: messages.value[0].id }, { signal })
+  )
+  loadingOlder.value = false
+  // 守卫之外再核对会话对象：切人后旧的分页响应不能拼进新会话。
+  if (stale || user !== withUser.value) return
+  if (err) {
     toastError(err)
-  } finally {
-    loadingOlder.value = false
+    return
   }
+  messages.value = mergeMessagesById(data.items, messages.value)
+  hasMore.value = Boolean(data.hasMore)
+  await nextTick()
+  if (el) el.scrollTop = previousTop + (el.scrollHeight - previousHeight)
 }
 
-async function loadNotifications() {
+async function loadNotifications(auto = false) {
+  auto = auto === true
   notifLoading.value = true
-  try {
-    const data = await api.get('/notifications', {
+  const { stale, value: data, error: err } = await notifGuard.run(({ signal }) =>
+    api.get('/notifications', {
       type: notifFilter.value === 'all' ? undefined : notifFilter.value,
       unread: notifUnreadOnly.value ? '1' : undefined
-    })
-    notifications.value = data.items || []
-    notices.value = data.notices || []
-    notifCounts.value = data.counts || {}
-    noticeUnread.value = data.noticeUnread || 0
-    notifUnread.value = (data.unread || 0) + noticeUnread.value
-  } catch (err) {
-    toastError(err)
-  } finally {
-    notifLoading.value = false
+    }, { signal })
+  )
+  if (stale) return
+  notifLoading.value = false
+  if (err) {
+    // 轮询失败静默保数据（notifications/notices 不动），连续故障只弹首次；手动操作照常提示。
+    if (shouldResetThreadOnFailure(auto)) {
+      toastError(err)
+    } else if (notifPollGate.onFailure()) {
+      toastError(err)
+    }
+    return
   }
+  notifPollGate.onSuccess()
+  notifications.value = data.items || []
+  notices.value = data.notices || []
+  notifCounts.value = data.counts || {}
+  noticeUnread.value = data.noticeUnread || 0
+  notifUnread.value = (data.unread || 0) + noticeUnread.value
 }
 
 function setNotifFilter(key) {
@@ -228,6 +275,20 @@ function insertEmoji(emoji) {
     const pos = start + emoji.length
     el.setSelectionRange(pos, pos)
   })
+}
+
+// 表情面板外点/Esc 收起：文档级监听常驻，面板未开时处理器直接返回；
+// 触发按钮与面板都在 .compose-emoji-wrap 内，closest 命中不收起，
+// 不会误伤 insertEmoji 的 textarea 焦点恢复。
+const onDocClick = createClickOutsideHandler({
+  selector: '.compose-emoji-wrap',
+  isActive: () => emojiOpen.value,
+  close: () => {
+    emojiOpen.value = false
+  }
+})
+function onDocKeydown(event) {
+  if (event.key === 'Escape' && emojiOpen.value) emojiOpen.value = false
 }
 
 function onImagePick(event) {
@@ -332,6 +393,11 @@ watch(
   () => [route.query.tab, route.query.with],
   () => {
     if (tab.value === 'notifications') {
+      // 切 tab 弃掉私信在途请求并收尾加载态，旧响应不得再回写会话。
+      threadGuard.abort()
+      olderGuard.abort()
+      loadingThread.value = false
+      loadingOlder.value = false
       loadNotifications()
     } else {
       loadThread()
@@ -356,19 +422,23 @@ onMounted(async () => {
     await router.replace({ path: '/messages', query: { tab: 'notifications' } })
   }
   window.addEventListener('folio:ws', onRealtimeEvent)
+  document.addEventListener('click', onDocClick)
+  document.addEventListener('keydown', onDocKeydown)
   pollTimer = window.setInterval(() => {
     if (document.visibilityState === 'hidden') return
     if (tab.value === 'messages') {
       loadConversations()
       if (withUser.value) loadThread(true)
     } else {
-      loadNotifications()
+      loadNotifications(true)
     }
   }, 10000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('folio:ws', onRealtimeEvent)
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('keydown', onDocKeydown)
   if (pollTimer) window.clearInterval(pollTimer)
   if (searchTimer) window.clearTimeout(searchTimer)
 })
@@ -497,7 +567,18 @@ onBeforeUnmount(() => {
 
               <form class="thread-compose" @submit.prevent="send">
                 <div class="thread-compose-tools">
-                  <button class="compose-tool" type="button" title="表情" @click="emojiOpen = !emojiOpen">😊</button>
+                  <div class="compose-emoji-wrap">
+                    <button
+                      class="compose-tool"
+                      type="button"
+                      title="表情"
+                      :aria-expanded="emojiOpen ? 'true' : 'false'"
+                      @click="emojiOpen = !emojiOpen"
+                    >😊</button>
+                    <div v-if="emojiOpen" class="emoji-panel">
+                      <button v-for="emoji in emojis" :key="emoji" type="button" @click="insertEmoji(emoji)">{{ emoji }}</button>
+                    </div>
+                  </div>
                   <button class="compose-tool" type="button" title="发送图片" :disabled="uploadingImage" @click="imageInput?.click()">
                     <Icon name="image" :size="16" />
                     {{ uploadingImage ? '上传中…' : '图片' }}
@@ -505,9 +586,6 @@ onBeforeUnmount(() => {
                   <span class="compose-status" :class="{ online: wsConnected }">
                     {{ wsConnected ? '实时连接' : '每 10 秒同步' }}
                   </span>
-                  <div v-if="emojiOpen" class="emoji-panel">
-                    <button v-for="emoji in emojis" :key="emoji" type="button" @click="insertEmoji(emoji)">{{ emoji }}</button>
-                  </div>
                 </div>
                 <textarea
                   ref="composeTextarea"
@@ -559,7 +637,7 @@ onBeforeUnmount(() => {
                 </button>
               </div>
               <label class="notif-unread-toggle">
-                <input v-model="notifUnreadOnly" type="checkbox" @change="loadNotifications" />
+                <input v-model="notifUnreadOnly" type="checkbox" @change="loadNotifications()" />
                 只看未读
               </label>
             </div>
