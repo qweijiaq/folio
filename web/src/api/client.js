@@ -8,7 +8,93 @@ export class ApiError extends Error {
 
 // 会话令牌存在服务端下发的 httpOnly Cookie 里，前端不再接触 token；
 // fetch 统一带 same-origin 凭据，401 通过 folio:unauthorized 事件收敛处理。
-async function request(path, { method = 'GET', body, query } = {}) {
+const DEFAULT_TIMEOUT = 20000
+// 页面加载时常见多个请求同时撞 401（并发探活 + 列表），1 秒窗口内只派发一次，
+// 避免重复弹 toast/跳转；下一个周期的失效会重新派发。
+const UNAUTHORIZED_DEDUP_MS = 1000
+
+let lastUnauthorizedDispatchAt = 0
+
+export function handleUnauthorized() {
+  const now = Date.now()
+  if (now - lastUnauthorizedDispatchAt < UNAUTHORIZED_DEDUP_MS) return
+  lastUnauthorizedDispatchAt = now
+  window.dispatchEvent(new Event('folio:unauthorized'))
+}
+
+// 超时用内部 AbortController；外部 signal 优先走 AbortSignal.any，
+// 环境不支持时手动转发 abort（组件卸载/竞态取消共用这条链路）。
+function linkSignal(external, controller) {
+  if (!external) return null
+  if (external.aborted) {
+    controller.abort(external.reason)
+    return null
+  }
+  if (typeof AbortSignal.any === 'function') {
+    try {
+      return { combined: AbortSignal.any([external, controller.signal]), listener: null }
+    } catch {
+      /* 组合失败时退回手动转发 */
+    }
+  }
+  const listener = () => controller.abort(external.reason)
+  external.addEventListener('abort', listener, { once: true })
+  return { combined: controller.signal, listener, source: external }
+}
+
+function abortError() {
+  const err = new ApiError('请求已取消', 0)
+  err.aborted = true
+  return err
+}
+
+// 所有请求（含上传）的唯一内核：负责 fetch、超时/取消、错误解析与 401 收敛。
+async function send(url, { method = 'GET', headers, body, signal, timeout = DEFAULT_TIMEOUT, fallback = '请求失败' }) {
+  const controller = new AbortController()
+  const link = linkSignal(signal, controller)
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort(new DOMException('request timeout', 'TimeoutError'))
+  }, timeout)
+  const fetchSignal = link?.combined || controller.signal
+
+  let res
+  try {
+    res = await fetch(url, { method, headers, credentials: 'same-origin', body, signal: fetchSignal })
+  } catch (err) {
+    if (timedOut) throw new ApiError('请求超时，请重试', 0)
+    if (signal?.aborted || err?.name === 'AbortError') throw abortError()
+    throw new ApiError('网络连接失败，请确认服务已启动', 0)
+  } finally {
+    clearTimeout(timer)
+    if (link?.listener) link.source.removeEventListener('abort', link.listener)
+  }
+
+  if (!res.ok) {
+    let message = fallback
+    try {
+      const data = await res.json()
+      message = data.error || data.message || message
+    } catch {
+      /* 非 JSON 错误体，用默认文案 */
+    }
+    if (res.status === 401) handleUnauthorized()
+    throw new ApiError(message, res.status)
+  }
+
+  if (res.status === 204) return null
+  const type = res.headers.get('content-type') || ''
+  try {
+    return type.includes('application/json') ? await res.json() : await res.text()
+  } catch {
+    if (timedOut) throw new ApiError('请求超时，请重试', 0)
+    if (signal?.aborted) throw abortError()
+    throw new ApiError('响应解析失败', 0)
+  }
+}
+
+function buildUrl(path, query) {
   const url = new URL('/api' + path, window.location.origin)
   if (query) {
     Object.entries(query).forEach(([key, value]) => {
@@ -17,81 +103,42 @@ async function request(path, { method = 'GET', body, query } = {}) {
       }
     })
   }
-  const headers = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  return url
+}
 
-  let res
-  try {
-    res = await fetch(url, {
-      method,
-      headers,
-      credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body)
-    })
-  } catch {
-    throw new ApiError('网络连接失败，请确认服务已启动', 0)
+async function request(path, { method = 'GET', body, query, signal, timeout } = {}) {
+  const options = { method, signal, fallback: '请求失败' }
+  if (Number.isFinite(timeout)) options.timeout = timeout
+  if (body !== undefined) {
+    options.headers = { Accept: 'application/json', 'Content-Type': 'application/json' }
+    options.body = JSON.stringify(body)
+  } else {
+    options.headers = { Accept: 'application/json' }
   }
-
-  if (!res.ok) {
-    let message = '请求失败'
-    try {
-      const data = await res.json()
-      message = data.error || data.message || message
-    } catch {
-      /* ignore */
-    }
-    if (res.status === 401) {
-      window.dispatchEvent(new Event('folio:unauthorized'))
-    }
-    throw new ApiError(message, res.status)
-  }
-
-  if (res.status === 204) return null
-  const type = res.headers.get('content-type') || ''
-  return type.includes('application/json') ? res.json() : res.text()
+  return send(buildUrl(path, query), options)
 }
 
 export const api = {
-  get: (path, query) => request(path, { query }),
-  post: (path, body) => request(path, { method: 'POST', body }),
-  put: (path, body) => request(path, { method: 'PUT', body }),
-  del: (path) => request(path, { method: 'DELETE' }),
-  uploadImage: (file) => uploadImage(file),
-  uploadAttachment: (file) => uploadAttachment(file)
+  get: (path, query, extra) => request(path, { query, ...extra }),
+  post: (path, body, extra) => request(path, { method: 'POST', body, ...extra }),
+  put: (path, body, extra) => request(path, { method: 'PUT', body, ...extra }),
+  del: (path, extra) => request(path, { method: 'DELETE', ...extra }),
+  uploadImage: (file, extra) => uploadFile('/api/images', file, '图片上传失败', 'image', extra),
+  uploadAttachment: (file, extra) => uploadFile('/api/attachments', file, '附件上传失败', 'attachment', extra)
 }
 
-async function uploadImage(file) {
-  return uploadFile('/api/images', file, '图片上传失败', 'image')
-}
-
-async function uploadAttachment(file) {
-  return uploadFile('/api/attachments', file, '附件上传失败', 'attachment')
-}
-
-async function uploadFile(endpoint, file, fallbackMessage, key) {
+// 上传走同一内核，只放宽默认超时（大文件 20 秒容易误伤）。
+async function uploadFile(endpoint, file, fallbackMessage, key, extra = {}) {
   const form = new FormData()
   form.append('file', file)
-  const headers = { Accept: 'application/json' }
-
-  let res
-  try {
-    res = await fetch(endpoint, { method: 'POST', headers, credentials: 'same-origin', body: form })
-  } catch {
-    throw new ApiError(`${fallbackMessage}，请检查网络`, 0)
+  const options = {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    body: form,
+    fallback: fallbackMessage,
+    timeout: 120000,
+    ...extra
   }
-  if (!res.ok) {
-    let message = fallbackMessage
-    try {
-      const data = await res.json()
-      message = data.error || message
-    } catch {
-      /* ignore */
-    }
-    if (res.status === 401) {
-      window.dispatchEvent(new Event('folio:unauthorized'))
-    }
-    throw new ApiError(message, res.status)
-  }
-  const data = await res.json()
-  return data[key]
+  const data = await send(new URL(endpoint, window.location.origin), options)
+  return data?.[key]
 }
