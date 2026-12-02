@@ -6821,12 +6821,21 @@
 }
 
 @media (max-width: 640px) {
-  /* 触控目标补足：附件图片操作小按钮视觉仍 22px，伪元素把命中区撑到 44x44 */
+  /* 触控目标补足：附件图片操作小按钮视觉仍 22px，伪元素把命中区纵向撑到 44px 高。
+     横向以"不越界到相邻按钮"为准：中部钮仅向 1px gap 各扩 1px（后画兄弟会整体盖先画兄弟，
+     横向对扩会让 ↑/↓ 的右半命中区被 × 吞掉，制造误删路径）；
+     组左缘 first 向左、组右缘 last 向右（远离兄弟方向）横向补到 44px 等效命中。 */
   .attachment-editor-actions button::after {
     content: "";
     position: absolute;
-    inset: -11px;
+    inset: -11px -1px;
     border-radius: 4px;
+  }
+  .attachment-editor-actions button:first-child::after {
+    inset: -11px -1px -11px -22px;
+  }
+  .attachment-editor-actions button:last-child::after {
+    inset: -11px -21px -11px -1px;
   }
 }
 
