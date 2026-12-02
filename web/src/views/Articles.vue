@@ -11,13 +11,16 @@ import SelectBox from '../components/SelectBox.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useGuardedAsync } from '../composables/useRequest'
 
 const route = useRoute()
 const router = useRouter()
+const { run: guardedRun } = useGuardedAsync()
 
 const docs = ref([])
 const total = ref(0)
-const page = ref(1)
+// 页码以 URL 为唯一事实源：翻页写 route.query.page，由 watch 统一触发加载。
+const page = computed(() => Number(route.query.page) || 1)
 const pageSize = 9
 const loading = ref(true)
 const tags = ref([])
@@ -44,24 +47,27 @@ usePageMeta(() => ({
 
 async function load() {
   loading.value = true
-  try {
-    const data = await api.get('/docs', {
-      kind: 'article',
-      page: page.value,
-      pageSize,
-      tag: activeTag.value || undefined,
-      categoryID: activeCategory.value || undefined,
-      sort: sort.value,
-      q: keyword.value || undefined,
-      author: author.value || undefined
-    })
-    docs.value = data.items
-    total.value = data.total
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/docs',
+      {
+        kind: 'article',
+        page: page.value,
+        pageSize,
+        tag: activeTag.value || undefined,
+        categoryID: activeCategory.value || undefined,
+        sort: sort.value,
+        q: keyword.value || undefined,
+        author: author.value || undefined
+      },
+      { signal }
+    )
+  )
+  if (stale) return
+  loading.value = false
+  if (error) return toastError(error)
+  docs.value = value.items
+  total.value = value.total
 }
 
 async function loadTags() {
@@ -84,6 +90,7 @@ async function loadCategories() {
 
 function setTag(name) {
   const query = { ...route.query }
+  delete query.page
   if (!name) delete query.tag
   else query.tag = name
   router.push({ name: 'articles', query })
@@ -92,6 +99,7 @@ function setTag(name) {
 function setCategory(value) {
   value = String(value || '')
   const query = { ...route.query }
+  delete query.page
   if (!value) delete query.category
   else query.category = value
   router.push({ name: 'articles', query })
@@ -99,24 +107,22 @@ function setCategory(value) {
 
 function setSort(value) {
   const query = { ...route.query }
+  delete query.page
   if (value === 'latest') delete query.sort
   else query.sort = value
   router.push({ name: 'articles', query })
 }
 
 function changePage(p) {
-  page.value = p
-  load()
+  const query = { ...route.query }
+  if (p > 1) query.page = String(p)
+  else delete query.page
+  router.replace({ query })
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-watch(
-  () => route.query,
-  () => {
-    page.value = 1
-    load()
-  }
-)
+// 筛选/页码统一由 URL 驱动：route.query 变化即重新加载（守卫会取消旧请求）。
+watch(() => route.query, load)
 
 onMounted(() => {
   load()

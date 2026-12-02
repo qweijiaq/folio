@@ -11,9 +11,11 @@ import DocCard from '../components/DocCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useGuardedAsync } from '../composables/useRequest'
 
 const route = useRoute()
 const router = useRouter()
+const { run: guardedRun } = useGuardedAsync()
 
 const profile = ref(null)
 const loading = ref(true)
@@ -87,18 +89,20 @@ const tabs = computed(() => {
 async function loadProfile() {
   loading.value = true
   notFound.value = false
-  try {
-    const data = await api.get(`/users/${username.value}`)
-    profile.value = data
-    isFollowing.value = data.isFollowing
-    tab.value = 'articles'
-    await loadTab()
-  } catch (err) {
-    if (err.status === 404) notFound.value = true
-    else toastError(err)
-  } finally {
-    loading.value = false
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(`/users/${username.value}`, undefined, { signal })
+  )
+  if (stale) return
+  loading.value = false
+  if (error) {
+    if (error.status === 404) notFound.value = true
+    else toastError(error)
+    return
   }
+  profile.value = value
+  isFollowing.value = value.isFollowing
+  tab.value = 'articles'
+  await loadTab()
 }
 
 async function loadTab() {
@@ -109,13 +113,17 @@ async function loadTab() {
   peopleHidden.value = false
   collectionDocs.value = []
   collectionHidden.value = false
-  try {
+  const { stale, error } = await guardedRun(async ({ signal }) => {
     if (tab.value === 'articles' || tab.value === 'docs') {
-      const data = await api.get('/docs', {
-        author: username.value,
-        kind: tab.value === 'articles' ? 'article' : 'doc',
-        pageSize: 12
-      })
+      const data = await api.get(
+        '/docs',
+        {
+          author: username.value,
+          kind: tab.value === 'articles' ? 'article' : 'doc',
+          pageSize: 12
+        },
+        { signal }
+      )
       if (tab.value === 'articles' && profile.value.topDoc) {
         const filtered = data.items.filter((doc) => doc.id !== profile.value.topDoc.id)
         docs.value = filtered.length ? filtered : data.items
@@ -123,21 +131,20 @@ async function loadTab() {
         docs.value = data.items
       }
     } else if (tab.value === 'collections') {
-      await loadCollections()
+      await loadCollections({ signal })
     } else {
-      const data = await api.get(`/users/${username.value}/${tab.value}`, { pageSize: 24 })
+      const data = await api.get(`/users/${username.value}/${tab.value}`, { pageSize: 24 }, { signal })
       people.value = data.items
       peopleHidden.value = Boolean(data.hidden)
     }
-  } catch (err) {
-    toastError(err)
-  } finally {
-    tabLoading.value = false
-  }
+  })
+  if (stale) return
+  tabLoading.value = false
+  if (error) toastError(error)
 }
 
-async function loadCollections() {
-  const folderData = await api.get(`/users/${username.value}/favorite-folders`)
+async function loadCollections({ signal } = {}) {
+  const folderData = await api.get(`/users/${username.value}/favorite-folders`, undefined, { signal })
   if (folderData.hidden) {
     collectionHidden.value = true
     collectionFolders.value = []
@@ -152,22 +159,20 @@ async function loadCollections() {
   if (!collectionFolders.value.some((folder) => folder.id === collectionFolderID.value)) {
     collectionFolderID.value = (collectionFolders.value.find((folder) => folder.isDefault) || collectionFolders.value[0]).id
   }
-  await loadCollectionDocs(collectionFolderID.value)
+  await loadCollectionDocs(collectionFolderID.value, { signal })
 }
 
-async function loadCollectionDocs(folderID) {
-  const data = await api.get(`/users/${username.value}/favorites`, { folderID, pageSize: 24 })
+async function loadCollectionDocs(folderID, { signal } = {}) {
+  const data = await api.get(`/users/${username.value}/favorites`, { folderID, pageSize: 24 }, { signal })
   collectionHidden.value = Boolean(data.hidden)
   collectionDocs.value = data.items || []
 }
 
 async function selectCollectionFolder(folder) {
   collectionFolderID.value = folder.id
-  try {
-    await loadCollectionDocs(folder.id)
-  } catch (err) {
-    toastError(err)
-  }
+  const { stale, error } = await guardedRun(({ signal }) => loadCollectionDocs(folder.id, { signal }))
+  if (stale) return
+  if (error) toastError(error)
 }
 
 function setTab(key) {

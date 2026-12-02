@@ -13,6 +13,7 @@ import RevisionHistory from '../components/RevisionHistory.vue'
 import { formatBytes } from '../utils/format'
 import SelectBox from '../components/SelectBox.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useGuardedAsync } from '../composables/useRequest'
 
 const route = useRoute()
 const router = useRouter()
@@ -322,15 +323,16 @@ const parentOptions = computed(() => {
   return parentItems.value.filter((item) => !blocked.has(item.id))
 })
 
-async function load() {
+async function load({ signal } = {}) {
   loading.value = true
   try {
     const [treeData, mine, categoryData, seriesData] = await Promise.all([
-      api.get('/doc-tree'),
-      api.get('/me/docs', { kind: 'doc', pageSize: 50 }),
-      api.get('/categories'),
-      api.get('/me/series')
+      api.get('/doc-tree', undefined, { signal }),
+      api.get('/me/docs', { kind: 'doc', pageSize: 50 }, { signal }),
+      api.get('/categories', undefined, { signal }),
+      api.get('/me/series', undefined, { signal })
     ])
+    if (signal?.aborted) return
     categories.value = categoryData.items
     seriesOptions.value = seriesData.items || []
     api.get('/ai/status').then((data) => {
@@ -343,7 +345,8 @@ async function load() {
     parentItems.value = flattenTree(buildTree([...map.values()]))
 
     if (isEdit.value) {
-      const data = await api.get(`/docs/${editingId.value}/edit`)
+      const data = await api.get(`/docs/${editingId.value}/edit`, undefined, { signal })
+      if (signal?.aborted) return
       doc.value = data.doc
       form.kind = data.doc.kind
       form.title = data.doc.title
@@ -364,13 +367,23 @@ async function load() {
       form.sort = data.doc.sort || 0
     }
   } catch (err) {
+    // 被更新的编辑对象取消的旧加载：静默丢弃，不弹错也不覆盖表单。
+    if (err.aborted || signal?.aborted) return
     toastError(err)
     if (err.status === 403 || err.status === 404) router.replace('/me')
   } finally {
-    loading.value = false
-    savedSnapshot.value = snapshot()
-    loadLocalDraft()
+    if (!signal?.aborted) {
+      loading.value = false
+      savedSnapshot.value = snapshot()
+      loadLocalDraft()
+    }
   }
+}
+
+// editingId 快速切换时防止旧响应覆盖表单与 savedSnapshot。
+const { run: guardedRun } = useGuardedAsync()
+function reload() {
+  return guardedRun(({ signal }) => load({ signal }))
 }
 
 function addTag() {
@@ -804,10 +817,10 @@ function onKeydown(event) {
   }
 }
 
-watch(editingId, load)
+watch(editingId, reload)
 
 onMounted(() => {
-  load()
+  reload()
   autoSaveTimer = window.setInterval(autoSaveLocalDraft, 3000)
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('beforeunload', onBeforeUnload)
