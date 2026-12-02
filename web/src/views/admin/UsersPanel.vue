@@ -4,6 +4,7 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { shortDate } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
 import UserAvatar from '../../components/UserAvatar.vue'
 import Icon from '../../components/Icon.vue'
 import PasswordInput from '../../components/PasswordInput.vue'
@@ -12,6 +13,8 @@ import Pagination from '../../components/Pagination.vue'
 import { LIST_PAGE_SIZE, reloadAfterRemove } from './shared'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const users = ref([])
@@ -29,20 +32,26 @@ const roleOptions = [
 
 async function loadUsers(page = userPage.value) {
   userPage.value = page
-  try {
-    const data = await api.get('/admin/users', {
-      page,
-      q: userQuery.value.trim() || undefined,
-      pageSize: LIST_PAGE_SIZE
-    })
-    users.value = data.items
-    userTotal.value = data.total
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/admin/users',
+      {
+        page,
+        q: userQuery.value.trim() || undefined,
+        pageSize: LIST_PAGE_SIZE
+      },
+      { signal }
+    )
+  )
+  if (stale) return
+  if (error) {
+    toastError(error)
+  } else {
+    users.value = value.items
+    userTotal.value = value.total
   }
+  loading.value = false
+  emit('loaded')
 }
 
 function searchUsers() {

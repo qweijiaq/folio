@@ -6,6 +6,7 @@ import { auth, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
 import { roleLabel } from '../utils/format'
+import { useGuardedAsync } from '../composables/useRequest'
 import UserAvatar from '../components/UserAvatar.vue'
 import Icon from '../components/Icon.vue'
 import PasswordInput from '../components/PasswordInput.vue'
@@ -63,6 +64,11 @@ function onPanelLoaded() {
   loading.value = false
 }
 
+// 每个壳层 loader 一个守卫实例：它们会在 tab 切换/首屏时并发，互不应取消对方。
+const statsGuard = useGuardedAsync()
+const accessRequestsGuard = useGuardedAsync()
+const aiSummaryGuard = useGuardedAsync()
+
 const aiProvider = computed(() => (aiSummaryInfo.providers || []).find((item) => item.id === aiSummaryForm.provider) || null)
 const aiSourceLabel = computed(() => ({
   database: '网页设置',
@@ -113,33 +119,30 @@ const tabs = computed(() => {
 })
 
 async function loadStats() {
-  try {
-    stats.value = await api.get('/admin/stats')
-  } catch (err) {
-    toastError(err)
-  }
+  const { stale, value, error } = await statsGuard.run(({ signal }) => api.get('/admin/stats', undefined, { signal }))
+  if (stale) return
+  if (error) toastError(error)
+  else stats.value = value
 }
 
 async function loadAccessRequests() {
-  try {
-    const data = await api.get('/me/access-requests')
-    accessRequests.value = data.items || []
-  } catch (err) {
-    toastError(err)
-  }
+  const { stale, value, error } = await accessRequestsGuard.run(({ signal }) =>
+    api.get('/me/access-requests', undefined, { signal })
+  )
+  if (stale) return
+  if (error) toastError(error)
+  else accessRequests.value = value.items || []
 }
 
 async function loadAISummary() {
-  try {
-    const data = await api.get('/admin/ai-summary')
-    Object.assign(aiSummaryInfo, data)
-    aiSummaryForm.enabled = Boolean(data.enabled)
-    aiSummaryForm.provider = data.provider || 'anthropic'
-    aiSummaryForm.model = data.model || data.providers?.[0]?.models?.[0]?.id || ''
-    aiSummaryForm.apiKey = ''
-  } catch (err) {
-    toastError(err)
-  }
+  const { stale, value, error } = await aiSummaryGuard.run(({ signal }) => api.get('/admin/ai-summary', undefined, { signal }))
+  if (stale) return
+  if (error) return toastError(error)
+  Object.assign(aiSummaryInfo, value)
+  aiSummaryForm.enabled = Boolean(value.enabled)
+  aiSummaryForm.provider = value.provider || 'anthropic'
+  aiSummaryForm.model = value.model || value.providers?.[0]?.models?.[0]?.id || ''
+  aiSummaryForm.apiKey = ''
 }
 
 function onAIProviderChange(id) {

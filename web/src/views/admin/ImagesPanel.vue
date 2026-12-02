@@ -5,12 +5,15 @@ import { auth } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { formatBytes, shortDate } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
 import Pagination from '../../components/Pagination.vue'
 import { LIST_PAGE_SIZE, reloadAfterRemove } from './shared'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const images = ref([])
@@ -24,20 +27,26 @@ const isSuper = computed(() => auth.user?.role === 'super_admin')
 
 async function loadImages(page = imagePage.value) {
   imagePage.value = page
-  try {
-    const data = await api.get('/images', {
-      page,
-      q: imageQuery.value.trim() || undefined,
-      pageSize: LIST_PAGE_SIZE
-    })
-    images.value = data.items
-    imageTotal.value = data.total
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/images',
+      {
+        page,
+        q: imageQuery.value.trim() || undefined,
+        pageSize: LIST_PAGE_SIZE
+      },
+      { signal }
+    )
+  )
+  if (stale) return
+  if (error) {
+    toastError(error)
+  } else {
+    images.value = value.items
+    imageTotal.value = value.total
   }
+  loading.value = false
+  emit('loaded')
 }
 
 function searchImages() {

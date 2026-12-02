@@ -3,9 +3,12 @@ import { onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
+import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const projectList = ref([])
@@ -23,15 +26,12 @@ const editingProject = ref(0)
 const savingProject = ref(false)
 
 async function loadProjectsAdmin() {
-  try {
-    const data = await api.get('/admin/projects')
-    projectList.value = data.items || []
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) => api.get('/admin/projects', undefined, { signal }))
+  if (stale) return
+  if (error) toastError(error)
+  else projectList.value = value.items || []
+  loading.value = false
+  emit('loaded')
 }
 
 function resetProjectForm() {

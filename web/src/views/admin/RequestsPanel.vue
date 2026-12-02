@@ -4,27 +4,27 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { shortDate } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
 import UserAvatar from '../../components/UserAvatar.vue'
 import EmptyState from '../../components/EmptyState.vue'
 
 const emit = defineEmits(['loaded', 'sync'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const accessRequests = ref([])
 const handlingRequest = ref(0)
 
 async function loadAccessRequests() {
-  try {
-    const data = await api.get('/me/access-requests')
-    accessRequests.value = data.items || []
-  } catch (err) {
-    toastError(err)
-  } finally {
-    // 侧栏「阅读申请」角标与面板共用同一份列表：同步给壳层。
-    emit('sync', accessRequests.value)
-    loading.value = false
-    emit('loaded')
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) => api.get('/me/access-requests', undefined, { signal }))
+  if (stale) return
+  if (error) toastError(error)
+  else accessRequests.value = value.items || []
+  // 侧栏「阅读申请」角标与面板共用同一份列表：同步给壳层。
+  emit('sync', accessRequests.value)
+  loading.value = false
+  emit('loaded')
 }
 
 function accessRequestStatusLabel(status) {

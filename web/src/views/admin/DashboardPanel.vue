@@ -3,11 +3,14 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { auth } from '../../stores/auth'
 import { toastError } from '../../stores/toast'
+import { useGuardedAsync } from '../../composables/useRequest'
 import { formatBytes, shortDate } from '../../utils/format'
 import EmptyState from '../../components/EmptyState.vue'
 import TrendChart from '../../components/TrendChart.vue'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const dashboard = ref(null)
@@ -27,14 +30,14 @@ const dashboardMetrics = [
 ]
 
 async function loadDashboard() {
-  try {
-    dashboard.value = await api.get('/admin/dashboard', { range: dashboardRange.value })
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get('/admin/dashboard', { range: dashboardRange.value }, { signal })
+  )
+  if (stale) return
+  if (error) toastError(error)
+  else dashboard.value = value
+  loading.value = false
+  emit('loaded')
 }
 
 function setDashboardRange(range) {

@@ -5,9 +5,14 @@ import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { mergeSite } from '../../stores/site'
 import { shortDate } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
 import SelectBox from '../../components/SelectBox.vue'
 
 const emit = defineEmits(['loaded'])
+
+// loadAccess 与 loadInvites 并发跑，各自一个守卫实例，互不取消。
+const accessGuard = useGuardedAsync()
+const invitesGuard = useGuardedAsync()
 
 const loading = ref(true)
 const invites = ref([])
@@ -26,23 +31,19 @@ const savingAccess = ref(false)
 const inviteDayOptions = [1, 7, 30, 90].map((days) => ({ value: days, label: `${days} 天` }))
 
 async function loadAccess() {
-  try {
-    const data = await api.get('/admin/access')
-    accessForm.allowRegister = Boolean(data.allowRegister)
-    accessForm.qqLogin = Boolean(data.qqLogin)
-    accessInfo.qqConfigured = Boolean(data.qqConfigured)
-  } catch (err) {
-    toastError(err)
-  }
+  const { stale, value, error } = await accessGuard.run(({ signal }) => api.get('/admin/access', undefined, { signal }))
+  if (stale) return
+  if (error) return toastError(error)
+  accessForm.allowRegister = Boolean(value.allowRegister)
+  accessForm.qqLogin = Boolean(value.qqLogin)
+  accessInfo.qqConfigured = Boolean(value.qqConfigured)
 }
 
 async function loadInvites() {
-  try {
-    const data = await api.get('/admin/invites')
-    invites.value = data.items
-  } catch (err) {
-    toastError(err)
-  }
+  const { stale, value, error } = await invitesGuard.run(({ signal }) => api.get('/admin/invites', undefined, { signal }))
+  if (stale) return
+  if (error) return toastError(error)
+  invites.value = value.items
 }
 
 async function loadAll() {

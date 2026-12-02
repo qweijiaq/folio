@@ -3,9 +3,12 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { auth } from '../../stores/auth'
 import { toastError } from '../../stores/toast'
+import { useGuardedAsync } from '../../composables/useRequest'
 import Icon from '../../components/Icon.vue'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const stats = ref(null)
@@ -15,14 +18,12 @@ const siteStats = computed(() => stats.value?.site || {})
 const myStats = computed(() => stats.value?.mine || {})
 
 async function loadStats() {
-  try {
-    stats.value = await api.get('/admin/stats')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) => api.get('/admin/stats', undefined, { signal }))
+  if (stale) return
+  if (error) toastError(error)
+  else stats.value = value
+  loading.value = false
+  emit('loaded')
 }
 
 onMounted(loadStats)

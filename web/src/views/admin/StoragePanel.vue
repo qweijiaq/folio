@@ -2,10 +2,13 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
+import { useGuardedAsync } from '../../composables/useRequest'
 import PasswordInput from '../../components/PasswordInput.vue'
 import SelectBox from '../../components/SelectBox.vue'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const savingStorage = ref(false)
@@ -79,15 +82,12 @@ function applyStorageInfo(storage = {}) {
 
 async function loadStorage() {
   storageTestResult.value = { ok: null, message: '' }
-  try {
-    const data = await api.get('/admin/storage')
-    applyStorageInfo(data.storage)
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) => api.get('/admin/storage', undefined, { signal }))
+  if (stale) return
+  if (error) toastError(error)
+  else applyStorageInfo(value.storage)
+  loading.value = false
+  emit('loaded')
 }
 
 function storagePayload() {

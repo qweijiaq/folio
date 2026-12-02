@@ -7,12 +7,15 @@ import { confirmDialog } from '../../stores/confirm'
 import { invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
 import { invalidateDocLinks } from '../../composables/useDocLinks'
 import { shortDate } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
 import Pagination from '../../components/Pagination.vue'
 import { LIST_PAGE_SIZE, reloadAfterRemove } from './shared'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const exporting = ref(false)
@@ -26,21 +29,27 @@ const isSuper = computed(() => auth.user?.role === 'super_admin')
 
 async function loadDocs(page = docPage.value) {
   docPage.value = page
-  try {
-    const data = await api.get('/admin/docs', {
-      page,
-      pageSize: LIST_PAGE_SIZE,
-      status: statusFilter.value || undefined,
-      kind: kindFilter.value || undefined
-    })
-    docs.value = data.items
-    docTotal.value = data.total
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/admin/docs',
+      {
+        page,
+        pageSize: LIST_PAGE_SIZE,
+        status: statusFilter.value || undefined,
+        kind: kindFilter.value || undefined
+      },
+      { signal }
+    )
+  )
+  if (stale) return
+  if (error) {
+    toastError(error)
+  } else {
+    docs.value = value.items
+    docTotal.value = value.total
   }
+  loading.value = false
+  emit('loaded')
 }
 
 async function applyDocFilter() {

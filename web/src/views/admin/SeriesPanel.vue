@@ -4,9 +4,12 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { shortDate } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const seriesList = ref([])
@@ -15,15 +18,12 @@ const editingSeries = ref(0)
 const savingSeries = ref(false)
 
 async function loadSeriesAdmin() {
-  try {
-    const data = await api.get('/me/series')
-    seriesList.value = data.items || []
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) => api.get('/me/series', undefined, { signal }))
+  if (stale) return
+  if (error) toastError(error)
+  else seriesList.value = value.items || []
+  loading.value = false
+  emit('loaded')
 }
 
 function resetSeriesForm() {

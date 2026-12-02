@@ -4,10 +4,13 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { shortDate } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const notices = ref([])
@@ -15,15 +18,12 @@ const newNotice = reactive({ title: '', content: '', link: '' })
 const creatingNotice = ref(false)
 
 async function loadNotices() {
-  try {
-    const data = await api.get('/admin/notices')
-    notices.value = data.items
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) => api.get('/admin/notices', undefined, { signal }))
+  if (stale) return
+  if (error) toastError(error)
+  else notices.value = value.items
+  loading.value = false
+  emit('loaded')
 }
 
 async function createNotice() {

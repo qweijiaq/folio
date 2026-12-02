@@ -3,10 +3,13 @@ import { onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { toastError } from '../../stores/toast'
 import { dateTimeShort } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Pagination from '../../components/Pagination.vue'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const logs = ref([])
@@ -17,20 +20,26 @@ const logPageSize = 30
 
 async function loadLogs(page = logPage.value) {
   logPage.value = page
-  try {
-    const data = await api.get('/admin/logs', {
-      page,
-      pageSize: logPageSize,
-      q: logQuery.value.trim() || undefined
-    })
-    logs.value = data.items
-    logTotal.value = data.total
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/admin/logs',
+      {
+        page,
+        pageSize: logPageSize,
+        q: logQuery.value.trim() || undefined
+      },
+      { signal }
+    )
+  )
+  if (stale) return
+  if (error) {
+    toastError(error)
+  } else {
+    logs.value = value.items
+    logTotal.value = value.total
   }
+  loading.value = false
+  emit('loaded')
 }
 
 function searchLogs() {

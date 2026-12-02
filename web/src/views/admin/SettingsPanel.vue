@@ -3,8 +3,11 @@ import { onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { mergeSite } from '../../stores/site'
+import { useGuardedAsync } from '../../composables/useRequest'
 
 const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const savingSettings = ref(false)
@@ -18,21 +21,21 @@ const settingsForm = reactive({
 })
 
 async function loadSettings() {
-  try {
-    const data = await api.get('/admin/settings')
-    const setting = data.settings || {}
+  const { stale, value, error } = await guardedRun(({ signal }) => api.get('/admin/settings', undefined, { signal }))
+  if (stale) return
+  if (error) {
+    toastError(error)
+  } else {
+    const setting = value.settings || {}
     settingsForm.siteName = setting.siteName || ''
     settingsForm.siteDesc = setting.siteDesc || ''
     settingsForm.siteOwner = setting.siteOwner || ''
     settingsForm.loginCaptcha = Boolean(setting.loginCaptcha)
     settingsForm.icpBeian = setting.icpBeian || ''
     settingsForm.policeBeian = setting.policeBeian || ''
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    emit('loaded')
   }
+  loading.value = false
+  emit('loaded')
 }
 
 async function saveSettings() {
