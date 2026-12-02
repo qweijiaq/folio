@@ -124,6 +124,13 @@ func (a *API) MeSettingsUpdate(c *gin.Context) {
 		}
 	}
 	if in.GithubURL != nil {
+		*in.GithubURL = trim(*in.GithubURL)
+		// 先判长度再清洗协议：超长链接要 400（MySQL 严格模式会 1406），
+		// 不能因为协议不合格被清成空串就顺手放行。
+		if !validIdentityText(*in.GithubURL, identityLinkLimit) {
+			bad(c, "GitHub 链接最多 200 个字符")
+			return
+		}
 		*in.GithubURL = cleanLink(*in.GithubURL)
 	}
 

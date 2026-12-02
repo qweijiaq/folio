@@ -215,13 +215,30 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 			return
 		}
 	}
-	for _, link := range []*string{in.OwnerGithub, in.OwnerTwitter} {
-		if link != nil {
-			*link = cleanLink(*link)
+	// 长度上限先于 cleanLink 判定：319 字符的合法 https 链接同样要拦成 400，
+	// 而不是先被协议清洗成空串再"成功"保存。
+	if in.OwnerGithub != nil {
+		*in.OwnerGithub = trim(*in.OwnerGithub)
+		if !validIdentityText(*in.OwnerGithub, identityLinkLimit) {
+			bad(c, "GitHub 链接最多 200 个字符")
+			return
 		}
+		*in.OwnerGithub = cleanLink(*in.OwnerGithub)
+	}
+	if in.OwnerTwitter != nil {
+		*in.OwnerTwitter = trim(*in.OwnerTwitter)
+		if !validIdentityText(*in.OwnerTwitter, identityLinkLimit) {
+			bad(c, "X / Twitter 链接最多 200 个字符")
+			return
+		}
+		*in.OwnerTwitter = cleanLink(*in.OwnerTwitter)
 	}
 	if in.OwnerEmail != nil {
 		*in.OwnerEmail = trim(*in.OwnerEmail)
+		if !validIdentityText(*in.OwnerEmail, identityEmailLimit) {
+			bad(c, "邮箱最多 128 个字符")
+			return
+		}
 		if !validEmail(*in.OwnerEmail) {
 			bad(c, "联系邮箱格式不正确")
 			return

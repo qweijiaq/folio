@@ -5867,6 +5867,42 @@ func TestOwnerIdentityValidation(t *testing.T) {
 	if status != http.StatusBadRequest {
 		t.Fatalf("不合理的开始年份应返回 400，实际 %d", status)
 	}
+
+	// 列宽上限：三个链接/邮箱字段超过 models 里的 size（200/200/128）必须 400 而不是
+	// 静默截断——SQLite 不校验 VARCHAR(n)，MySQL 8 严格模式会直接 1406 变 500。
+	longLink := "https://github.com/" + strings.Repeat("a", 300)
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerGithub": longLink,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长 GitHub 链接应返回 400，实际 %d", status)
+	}
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerTwitter": longLink,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长 Twitter 链接应返回 400，实际 %d", status)
+	}
+	// 合法但超宽的邮箱（129 字符）：格式校验会放行，只有 runeLen 上限能拦住。
+	longEmail := strings.Repeat("a", 117) + "@example.com"
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerEmail": longEmail,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长邮箱（%d 字符）应返回 400，实际 %d", len(longEmail), status)
+	}
+
+	// 上限内的长链接仍然要能保存，别把校验写成"长一点就拒"。
+	limitLink := "https://github.com/" + strings.Repeat("a", 200-len("https://github.com/"))
+	if len(limitLink) != 200 {
+		t.Fatalf("构造的边界链接长度应为 200，实际 %d", len(limitLink))
+	}
+	status, updated = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerGithub": limitLink,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("200 字符的 GitHub 链接应可保存: %d %v", status, updated)
+	}
 }
 
 // 用户身份：一句话身份等四项进公开主页 payload，且不夹带站主邮箱等私密信息。
@@ -5921,5 +5957,12 @@ func TestUserIdentityExposed(t *testing.T) {
 	})
 	if status != http.StatusBadRequest {
 		t.Fatalf("超长一句话身份应返回 400，实际 %d", status)
+	}
+	// GithubURL 列宽是 200：超宽的合法 https 链接必须在入库前拦成 400。
+	status, _ = s.do(t, "PUT", "/api/me/settings", aliceToken, map[string]any{
+		"githubURL": "https://github.com/" + strings.Repeat("a", 300),
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长 GitHub 链接应返回 400，实际 %d", status)
 	}
 }
