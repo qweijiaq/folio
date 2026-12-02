@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { auth, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
-import { dateTimeShort, formatBytes, roleLabel, shortDate } from '../utils/format'
+import { dateTimeShort, roleLabel, shortDate } from '../utils/format'
 import { mergeSite } from '../stores/site'
 import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -19,6 +19,7 @@ import ContentsPanel from './admin/ContentsPanel.vue'
 import CategoriesPanel from './admin/CategoriesPanel.vue'
 import SeriesPanel from './admin/SeriesPanel.vue'
 import ProjectsPanel from './admin/ProjectsPanel.vue'
+import ImagesPanel from './admin/ImagesPanel.vue'
 import { LIST_PAGE_SIZE, reloadAfterRemove } from './admin/shared'
 import { usePageMeta } from '../composables/usePageMeta'
 
@@ -40,12 +41,8 @@ const inviteDays = ref(7)
 const creatingInvite = ref(false)
 const creatingUser = ref(false)
 const newUser = reactive({ username: '', nickname: '', email: '', password: '', role: 'user' })
-const images = ref([])
 const userQuery = ref('')
-const imageQuery = ref('')
 const savingRole = ref(0)
-const imageUploading = ref(false)
-const imageInput = ref(null)
 const savingSettings = ref(false)
 const notices = ref([])
 const newNotice = reactive({ title: '', content: '', link: '' })
@@ -116,13 +113,11 @@ const logPageSize = 30
 // 用户/图片 tab 的页码状态；分页常量与空页回退逻辑见 ./admin/shared。
 const userPage = ref(1)
 const userTotal = ref(0)
-const imagePage = ref(1)
-const imageTotal = ref(0)
 
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects'])
+const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images'])
 
 function onPanelLoaded() {
   loading.value = false
@@ -314,26 +309,6 @@ async function createUser() {
   } finally {
     creatingUser.value = false
   }
-}
-
-async function loadImages(page = imagePage.value) {
-  imagePage.value = page
-  try {
-    const data = await api.get('/images', {
-      page,
-      q: imageQuery.value.trim() || undefined,
-      pageSize: LIST_PAGE_SIZE
-    })
-    images.value = data.items
-    imageTotal.value = data.total
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-function searchImages() {
-  imagePage.value = 1
-  loadImages(1)
 }
 
 async function loadNotices() {
@@ -663,44 +638,6 @@ function logTime(value) {
   return dateTimeShort(value)
 }
 
-async function onImagePick(event) {
-  const files = Array.from(event.target.files || [])
-  event.target.value = ''
-  if (!files.length) return
-  imageUploading.value = true
-  try {
-    for (const file of files) {
-      await api.uploadImage(file)
-    }
-    toast(`已上传 ${files.length} 张图片`)
-    await loadImages()
-  } catch (err) {
-    toastError(err)
-  } finally {
-    imageUploading.value = false
-  }
-}
-
-async function copyImage(image) {
-  try {
-    await navigator.clipboard.writeText(new URL(image.url, window.location.origin).href)
-    toast('图片链接已复制')
-  } catch {
-    toast('复制失败', 'error')
-  }
-}
-
-async function removeImage(image) {
-  if (!(await confirmDialog({ title: '删除图片', message: `删除图片「${image.filename}」？引用它的文章可能显示失败。`, confirmText: '删除', danger: true }))) return
-  try {
-    await api.del(`/images/${image.id}`)
-    await reloadAfterRemove(images, imagePage, loadImages)
-    toast('图片已删除')
-  } catch (err) {
-    toastError(err)
-  }
-}
-
 function normalizeTab() {
   if (!tabs.value.some((item) => item.key === tab.value)) tab.value = 'overview'
 }
@@ -711,10 +648,6 @@ async function loadTab() {
   tabLoading.value = true
   try {
     if (tab.value === 'requests') await loadAccessRequests()
-    else if (tab.value === 'images') {
-      imagePage.value = 1
-      await loadImages(1)
-    }
     else if (tab.value === 'notices') await loadNotices()
     else if (tab.value === 'users') {
       if (!isSuper.value) {
@@ -886,62 +819,7 @@ onMounted(async () => {
 
         <ProjectsPanel v-else-if="tab === 'projects'" @loaded="onPanelLoaded" />
 
-        <div v-else-if="tab === 'images'" class="panel">
-          <header class="panel-head panel-head--row">
-            <div>
-              <h2>图片管理</h2>
-              <p>{{ isSuper ? '全站上传的图片，可以复制链接、下载或删除。' : '你上传的图片，可以复制链接、下载或删除。' }}</p>
-            </div>
-            <div class="admin-actions">
-              <form class="admin-search" @submit.prevent="searchImages">
-                <input v-model="imageQuery" type="search" placeholder="搜索文件名" />
-                <button class="btn btn-ghost btn-sm" type="submit">搜索</button>
-              </form>
-              <button class="btn btn-primary btn-sm" type="button" :disabled="imageUploading" @click="imageInput?.click()">
-                <Icon name="plus" :size="15" />
-                {{ imageUploading ? '上传中…' : '上传图片' }}
-              </button>
-              <input
-                ref="imageInput"
-                class="hidden-file"
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                multiple
-                @change="onImagePick"
-              />
-            </div>
-          </header>
-
-          <p v-if="tabLoading" class="muted loading-line">正在加载…</p>
-          <EmptyState
-            v-else-if="!images.length"
-            icon="image"
-            title="还没有图片"
-            description="上传的图片会出现在这里，也可以直接粘进文章或文档。"
-          >
-            <button class="btn btn-primary btn-sm" type="button" @click="imageInput?.click()">上传第一张</button>
-          </EmptyState>
-          <div v-else class="image-grid">
-            <article v-for="image in images" :key="image.id" class="image-card">
-              <a :href="image.url" target="_blank" rel="noopener" class="image-thumb">
-                <img :src="image.url" :alt="image.filename" loading="lazy" />
-              </a>
-              <div class="image-info">
-                <strong :title="image.filename">{{ image.filename }}</strong>
-                <span>{{ formatBytes(image.size) }} · {{ shortDate(image.createdAt) }}</span>
-                <span v-if="isSuper">@{{ image.user?.username }} · {{ image.user?.nickname }}</span>
-              </div>
-              <div class="image-actions">
-                <button class="btn btn-ghost btn-sm" type="button" @click="copyImage(image)">复制链接</button>
-                <a class="btn btn-ghost btn-sm" :href="image.url" :download="image.filename">下载</a>
-                <button class="icon-btn danger" type="button" aria-label="删除图片" @click="removeImage(image)">
-                  <Icon name="trash" :size="16" />
-                </button>
-              </div>
-            </article>
-          </div>
-          <Pagination v-if="!tabLoading" :page="imagePage" :total="imageTotal" :page-size="LIST_PAGE_SIZE" @change="loadImages" />
-        </div>
+        <ImagesPanel v-else-if="tab === 'images'" @loaded="onPanelLoaded" />
 
         <div v-else-if="tab === 'requests'" class="panel">
           <header class="panel-head">
