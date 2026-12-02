@@ -36,6 +36,23 @@ type docInput struct {
 	Pinned       *bool                `json:"pinned"`
 	OpenComment  *bool                `json:"openComment"`
 	Sort         int                  `json:"sort"`
+	Dedupe       string               `json:"dedupe"`
+}
+
+// sanitizeDedupeKey 校验批量发布的幂等键：仅接受 1-64 位的字母数字和连字符，
+// 非法或超长一律忽略（视为未传），避免把任意用户输入写进索引列。
+func sanitizeDedupeKey(raw string) string {
+	if raw == "" || len(raw) > 64 {
+		return ""
+	}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' {
+			continue
+		}
+		return ""
+	}
+	return raw
 }
 
 func validateSchedule(status string, publishAt, current *time.Time) error {
@@ -418,6 +435,19 @@ func (a *API) DocCreate(c *gin.Context) {
 		return
 	}
 	u := currentUser(c)
+	// 幂等续传：批量发布重试会带同一 dedupe 键，命中则直接返回已建文档（200 + deduped），
+	// 不重复创建。尽力幂等，见 sanitizeDedupeKey 与 Document.DedupeKey 注释。
+	dedupe := sanitizeDedupeKey(in.Dedupe)
+	if dedupe != "" {
+		var existing models.Document
+		if err := a.DB.Where("author_id = ? AND dedupe_key = ?", u.ID, dedupe).First(&existing).Error; err == nil {
+			a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
+				return db.Select("id", "username", "nickname", "bio", "role", "created_at")
+			}).First(&existing, existing.ID)
+			c.JSON(http.StatusOK, gin.H{"doc": existing, "deduped": true})
+			return
+		}
+	}
 	if in.Kind == "" {
 		in.Kind = models.KindArticle
 	}
@@ -495,6 +525,7 @@ func (a *API) DocCreate(c *gin.Context) {
 		Private:      in.Kind == models.KindDoc && in.Private != nil && *in.Private,
 		SearchHidden: in.Kind == models.KindDoc && in.SearchHidden != nil && *in.SearchHidden,
 		OpenComment:  openComment,
+		DedupeKey:    dedupe,
 		Sort:         in.Sort,
 	}
 	if in.Pinned != nil && *in.Pinned {

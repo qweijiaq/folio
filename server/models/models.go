@@ -96,6 +96,7 @@ type Document struct {
 	PublishAt     *time.Time   `json:"publishAt"`
 	Pinned        bool         `json:"pinned"`
 	OpenComment   bool         `gorm:"not null" json:"openComment"`
+	DedupeKey     string       `gorm:"size:64;index" json:"-"` // 批量发布幂等键，尽力去重，见 handlers.sanitizeDedupeKey
 	Sort          int          `json:"sort"`
 	ViewCount     int          `json:"viewCount"`
 	LikeCount     int          `json:"likeCount"`

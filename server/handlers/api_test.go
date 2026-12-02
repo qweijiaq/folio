@@ -4635,6 +4635,87 @@ func TestDocParentOwnershipAndAuthorVisibility(t *testing.T) {
 	}
 }
 
+func TestDocCreateDedupeKey(t *testing.T) {
+	s := newTestAPI(t)
+	rootToken, rootID := s.register(t, "deduperoot") // 首位注册用户是超级管理员
+	staffToken, staffID := s.register(t, "dedupestaff")
+	if status, _ := s.do(t, "PUT", "/api/admin/users/"+itoa(staffID)+"/role", rootToken, map[string]any{"role": "admin"}); status != http.StatusOK {
+		t.Fatalf("提升员工失败: %d", status)
+	}
+	countDedupe := func(authorID uint, key string) int64 {
+		t.Helper()
+		var n int64
+		if err := s.api.DB.Model(&models.Document{}).Where("author_id = ? AND dedupe_key = ?", authorID, key).Count(&n).Error; err != nil {
+			t.Fatalf("统计 dedupe 行数失败: %v", err)
+		}
+		return n
+	}
+
+	// 同键两次 POST：第二次直接返回已建文档（200 + deduped），库里只落一行。
+	status, first := s.do(t, "POST", "/api/docs", rootToken, map[string]any{
+		"kind": "doc", "title": "续传章节", "content": "正文一。", "status": "published", "dedupe": "batch-7-2",
+	})
+	if status != http.StatusCreated || first["deduped"] == true {
+		t.Fatalf("首次带键创建应 201 且非 deduped: %d %v", status, first)
+	}
+	firstID := uint(number(obj(first, "doc")["id"]))
+	status, second := s.do(t, "POST", "/api/docs", rootToken, map[string]any{
+		"kind": "doc", "title": "续传章节改名", "content": "正文二。", "status": "published", "dedupe": "batch-7-2",
+	})
+	if status != http.StatusOK || second["deduped"] != true {
+		t.Fatalf("重复键应 200 并标记 deduped: %d %v", status, second)
+	}
+	if got := uint(number(obj(second, "doc")["id"])); got != firstID {
+		t.Fatalf("重复键应返回同一文档: want %d got %d", firstID, got)
+	}
+	if obj(second, "doc")["title"] != "续传章节" {
+		t.Fatalf("dedupe 应返回首次创建的文档而非新载荷: %v", second)
+	}
+	if n := countDedupe(rootID, "batch-7-2"); n != 1 {
+		t.Fatalf("同键应只有 1 行，实际 %d", n)
+	}
+
+	// 不带 dedupe：正常各建一行，互不合并。
+	ids := map[uint]bool{}
+	for i := 0; i < 2; i++ {
+		status, data := s.do(t, "POST", "/api/docs", staffToken, map[string]any{
+			"kind": "doc", "title": "无键文档", "content": "正文。", "status": "published",
+		})
+		if status != http.StatusCreated || data["deduped"] == true {
+			t.Fatalf("无键创建应 201: %d %v", status, data)
+		}
+		ids[uint(number(obj(data, "doc")["id"]))] = true
+	}
+	if len(ids) != 2 {
+		t.Fatalf("无键两次创建应为不同文档: %v", ids)
+	}
+
+	// 非法键（含非法字符/超长）被忽略，照常创建且不落键。
+	for i := 0; i < 2; i++ {
+		status, data := s.do(t, "POST", "/api/docs", staffToken, map[string]any{
+			"kind": "doc", "title": "脏键文档", "content": "正文。", "status": "published",
+			"dedupe": "bad key!" + strings.Repeat("x", 64),
+		})
+		if status != http.StatusCreated || data["deduped"] == true {
+			t.Fatalf("非法键应被忽略并正常创建: %d %v", status, data)
+		}
+	}
+	if n := countDedupe(staffID, "bad key!"+strings.Repeat("x", 64)); n != 0 {
+		t.Fatalf("非法键不应写入 dedupe_key: %d", n)
+	}
+
+	// 不同作者同键互不影响。
+	status, other := s.do(t, "POST", "/api/docs", staffToken, map[string]any{
+		"kind": "doc", "title": "员工同键", "content": "正文。", "status": "published", "dedupe": "batch-7-2",
+	})
+	if status != http.StatusCreated || other["deduped"] == true {
+		t.Fatalf("他人同键不应命中幂等: %d %v", status, other)
+	}
+	if uint(number(obj(other, "doc")["id"])) == firstID {
+		t.Fatalf("他人同键不应返回他人文档")
+	}
+}
+
 func TestReprivatizeRevokesApprovedAccess(t *testing.T) {
 	s := newTestAPI(t)
 	ownerToken, _ := s.register(t, "reprivowner")

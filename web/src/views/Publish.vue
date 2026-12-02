@@ -1,11 +1,19 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import JSZip from 'jszip'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
+import {
+  beginBatchRun,
+  chapterDedupeKey,
+  createBatchCursor,
+  finishBatchRun,
+  markChapterCreated,
+  markChapterFailed,
+} from '../utils/batch'
 import MarkdownView from '../components/MarkdownView.vue'
 import SelectBox from '../components/SelectBox.vue'
 import Icon from '../components/Icon.vue'
@@ -55,6 +63,24 @@ const searchHidden = ref(false)
 const perspective = ref('god')
 const removeAIFlavor = ref(true)
 const batchPublish = ref(false)
+// 批量发布续传游标：batchId 每轮确认发布时生成，失败后重试沿用同批 dedupe 键。
+const batchCursor = reactive(createBatchCursor())
+
+function newBatchId() {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `b-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+const batchRetryLabel = computed(() =>
+  batchPublish.value && chapters.value.length > 1 && batchCursor.batchId && batchCursor.failedAt >= 0
+    ? `从第 ${batchCursor.failedAt + 1} 章重试`
+    : ''
+)
+
+// 章节结构（数量或标题）一变，旧批次即作废：防止新导入的章节撞上旧 dedupe 键被
+// 错误合并成旧文档；图片替换等仅改正文的操作不影响续传。
+watch(() => chapters.value.map((item) => item.title).join('\u0000'), () => finishBatchRun(batchCursor))
 
 const perspectiveOptions = [
   { value: 'god', label: '上帝视角（不用我/你）' },
@@ -661,20 +687,29 @@ async function publish() {
       const sectionId = autoTree.value && sectionTitle.value.trim()
         ? await ensureDoc(sectionTitle.value, rootId)
         : rootId
-      let created = 0
-      for (const chapter of chapters.value) {
-        await api.post('/docs', {
-          ...base,
-          kind: targetKind.value,
-          title: chapter.title || '未命名章节',
-          content: chapter.content,
-          parentID: targetKind.value === 'doc' ? sectionId : null,
-          categoryID: targetKind.value === 'article' ? categoryID.value : null,
-          searchHidden: targetKind.value === 'doc' ? searchHidden.value : false
-        })
-        created += 1
+      const from = beginBatchRun(batchCursor, newBatchId)
+      for (let index = from; index < chapters.value.length; index += 1) {
+        const chapter = chapters.value[index]
+        try {
+          const data = await api.post('/docs', {
+            ...base,
+            kind: targetKind.value,
+            title: chapter.title || '未命名章节',
+            content: chapter.content,
+            parentID: targetKind.value === 'doc' ? sectionId : null,
+            categoryID: targetKind.value === 'article' ? categoryID.value : null,
+            searchHidden: targetKind.value === 'doc' ? searchHidden.value : false,
+            dedupe: chapterDedupeKey(batchCursor, index)
+          })
+          markChapterCreated(batchCursor, data)
+        } catch (err) {
+          markChapterFailed(batchCursor, index)
+          toast(`第 ${index + 1} 章创建失败（${err?.message || '请求未成功'}），已建章节保留，点「从第 ${index + 1} 章重试」继续`)
+          return
+        }
       }
-      toast(`已创建 ${created} 篇内容`)
+      toast(`已创建 ${batchCursor.created} 篇内容`)
+      finishBatchRun(batchCursor)
       router.push(targetKind.value === 'doc' ? '/me?tab=docs' : '/me?tab=articles')
       return
     }
@@ -746,7 +781,7 @@ onMounted(async () => {
             {{ reviewing ? '审校中…' : 'AI 审校' }}
           </button>
           <button class="btn btn-primary btn-sm" type="button" :disabled="publishing || !canPublish" @click="publish">
-            {{ publishing ? '创建中…' : '创建草稿 / 发布' }}
+            {{ publishing ? '创建中…' : batchRetryLabel || '创建草稿 / 发布' }}
           </button>
         </div>
       </header>
