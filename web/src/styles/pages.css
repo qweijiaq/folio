@@ -3815,9 +3815,60 @@
   margin-top: 0;
 }
 
-@media (max-width: 640px) { /* 断点收敛：原 700 */
-  .admin-logs-table {
-    overflow-x: auto;
+/* 后台表格移动端（审计中 22 末项）：640 以下堆叠卡片。
+   桌面端 .admin-table / .admin-users-table / .admin-logs-table 的
+   grid 多列 + min-width(680/780/760) + 外层横向滚动在此全部撤销。
+   说明：两张表均为 div 网格而非原生 table，故等效方案为
+   head 隐藏 + 行转单列 + 单元格 ::before 读 data-label。
+   此块必须位于上述复合选择器之后，靠同特异度后出现获胜。 */
+@media (max-width: 640px) {
+  .admin-table {
+    overflow-x: visible;
+  }
+
+  .admin-table-head {
+    display: none;
+  }
+
+  .admin-table-row,
+  .admin-users-table .admin-table-row,
+  .admin-logs-table .admin-table-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    min-width: 0;
+    margin-bottom: 12px;
+    padding: 14px 16px;
+    border: 1.2px dashed var(--line-strong);
+    border-radius: var(--sketch-sm);
+  }
+
+  /* 列名标签：与被隐藏的表头文案一一对应（data-label 由模板提供） */
+  .admin-table-row > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--ink-faint);
+    font-family: var(--hand);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+
+  /* 用户/角色单元格本身是横向 flex，堆叠后让标签独占一行 */
+  .admin-table-row > .admin-user,
+  .admin-table-row > .admin-role-cell {
+    flex-wrap: wrap;
+  }
+
+  .admin-table-row > .admin-user::before,
+  .admin-table-row > .admin-role-cell::before {
+    width: 100%;
+  }
+
+  /* 操作列与桌面表头一致无列名；删除按钮/所有者提示右对齐成行 */
+  .admin-table-row > .icon-btn,
+  .admin-table-row > .hint {
+    justify-self: end;
   }
 }
 

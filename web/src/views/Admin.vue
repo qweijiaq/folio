@@ -1814,15 +1814,15 @@ onMounted(async () => {
               <span></span>
             </div>
             <div v-for="user in users" :key="user.id" class="admin-table-row">
-              <RouterLink :to="`/u/${user.username}`" class="admin-user">
+              <RouterLink :to="`/u/${user.username}`" class="admin-user" data-label="用户">
                 <UserAvatar :username="user.username" :nickname="user.nickname" :size="34" />
                 <span>
                   <strong>{{ user.nickname }}</strong>
                   <span>@{{ user.username }}</span>
                 </span>
               </RouterLink>
-              <span class="admin-email">{{ user.email || '—' }}</span>
-              <span class="admin-role-cell">
+              <span class="admin-email" data-label="邮箱">{{ user.email || '—' }}</span>
+              <span class="admin-role-cell" data-label="角色">
                 <template v-if="user.role === 'super_admin'">
                   <span class="badge badge-admin">超级管理员</span>
                 </template>
@@ -1836,8 +1836,8 @@ onMounted(async () => {
                   />
                 </template>
               </span>
-              <span>{{ user.articles }} 文章 / {{ user.docs }} 文档</span>
-              <span>{{ shortDate(user.createdAt) }}</span>
+              <span data-label="内容">{{ user.articles }} 文章 / {{ user.docs }} 文档</span>
+              <span data-label="加入时间">{{ shortDate(user.createdAt) }}</span>
               <button
                 v-if="user.role !== 'super_admin'"
                 class="icon-btn danger"
@@ -2210,16 +2210,16 @@ onMounted(async () => {
               <span>IP</span>
             </div>
             <div v-for="entry in logs" :key="entry.id" class="admin-table-row">
-              <span class="log-time">{{ logTime(entry.createdAt) }}</span>
-              <span class="log-user">@{{ entry.username || '匿名' }}</span>
-              <span><span class="badge">{{ entry.action }}</span></span>
-              <span class="log-detail">
+              <span class="log-time" data-label="时间">{{ logTime(entry.createdAt) }}</span>
+              <span class="log-user" data-label="用户">@{{ entry.username || '匿名' }}</span>
+              <span data-label="动作"><span class="badge">{{ entry.action }}</span></span>
+              <span class="log-detail" data-label="详情">
                 {{ entry.detail || '—' }}
                 <span v-if="entry.targetType" class="log-target">
                   {{ targetLabel(entry.targetType) }}#{{ entry.targetID }}
                 </span>
               </span>
-              <span class="log-ip">{{ entry.ip || '—' }}</span>
+              <span class="log-ip" data-label="IP">{{ entry.ip || '—' }}</span>
             </div>
           </div>
 
