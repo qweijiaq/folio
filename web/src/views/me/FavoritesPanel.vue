@@ -185,7 +185,7 @@ onMounted(init)
       <div v-if="currentFolder && !currentFolder.isDefault" class="folder-manage">
         <template v-if="editingFolderID === currentFolder.id">
           <input v-model="folderNameDraft" class="folder-name-input" maxlength="20" :disabled="renamingFolder" />
-          <button class="btn btn-ghost btn-sm" type="button" :disabled="renamingFolder" :aria-busy="renamingFolder || undefined">
+          <button class="btn btn-ghost btn-sm" type="button" :disabled="renamingFolder" :aria-busy="renamingFolder || undefined" @click="saveFolderName(currentFolder)">
             {{ renamingFolder ? '保存中…' : '保存' }}
           </button>
           <button class="btn btn-ghost btn-sm" type="button" :disabled="renamingFolder" @click="cancelRenameFolder">取消</button>
