@@ -42,7 +42,7 @@ async function finishQQLogin(ticket) {
   try {
     await loginWithQQTicket(ticket)
     toast('QQ 登录成功')
-    router.replace('/')
+    router.replace(redirect.value)
   } catch (err) {
     error.value = err.message || 'QQ 登录失败'
     router.replace({ path: '/login' })
