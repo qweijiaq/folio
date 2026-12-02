@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
@@ -36,6 +37,12 @@ func qaErrorMessage(prepared qaPrepared, err error) string {
 
 // AIAskStream 用 SSE 先返回检索到的来源，再流式输出回答。
 func (a *API) AIAskStream(c *gin.Context) {
+	// 与非流式共用 ai-ask 限流桶，切到流式不能绕过配额（路由在 authed 组内，me 必非空）。
+	me := currentUser(c)
+	if ok, retry := a.Limiter.Allow(userRateKey("ai-ask", me.ID), 20, 5*time.Minute); !ok {
+		tooMany(c, retry)
+		return
+	}
 	var in qaAskInput
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "请求格式错误")
