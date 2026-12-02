@@ -14,7 +14,9 @@ import (
 func CORS(cfg config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if origin := strings.TrimSpace(c.GetHeader("Origin")); origin != "" {
-			c.Header("Vary", "Origin")
+			// 用追加而不是覆盖：Gzip 中间件也会往 Vary 里写 Accept-Encoding，
+			// 覆盖掉它会让缓存把压缩过的响应发给不支持 gzip 的客户端。
+			appendVary(c.Writer.Header(), "Origin")
 			if originAllowed(cfg, origin) {
 				c.Header("Access-Control-Allow-Origin", origin)
 				c.Header("Access-Control-Allow-Credentials", "true")

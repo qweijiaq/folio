@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -5286,5 +5287,190 @@ func TestSiteAndRelatedUseTimeOrder(t *testing.T) {
 	items := list(related, "items")
 	if len(items) != 1 || uint(number(items[0].(map[string]any)["id"])) != target.ID {
 		t.Fatalf("0 浏览的同标签新文档应进入按时间取的相关候选池: %v", items)
+	}
+}
+
+// TestGzipCompressesJSON 验证文本响应在客户端声明 gzip 时被压缩，且解压后仍是合法 JSON。
+func TestGzipCompressesJSON(t *testing.T) {
+	s := newTestAPI(t)
+	// 首页 JSON 必须有足够体积（>1KB）才会触发压缩阈值，先用几篇长摘要文档把响应撑大。
+	token, _ := s.register(t, "gzipowner")
+	longAbstract := strings.Repeat("用于触发压缩阈值的摘要文本。", 40)
+	for i := 0; i < 4; i++ {
+		status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+			"kind": "doc", "title": fmt.Sprintf("压缩测试文档 %d", i), "abstract": longAbstract,
+			"content": "正文", "status": "published",
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("创建压缩测试文档失败: %d %v", status, created)
+		}
+	}
+	req := httptest.NewRequest("GET", "/api/site", nil)
+	req.Host = "example.com"
+	req.Header.Set("Accept-Encoding", "gzip")
+	// 走真实路由 + gzip 中间件，确保 Content-Type 由 handler 侧写出。
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	s.api.Routes(engine)
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+
+	if got := rec.Header().Get("Content-Encoding"); got != "gzip" {
+		t.Fatalf("文本响应应被 gzip 压缩，实际 Content-Encoding=%q", got)
+	}
+	if got := rec.Header().Get("Vary"); !strings.Contains(got, "Accept-Encoding") {
+		t.Fatalf("压缩响应必须带 Vary: Accept-Encoding，实际 %q", got)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(rec.Body.Bytes()))
+	if err != nil {
+		t.Fatalf("响应体不是合法 gzip: %v", err)
+	}
+	defer zr.Close()
+	raw, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatalf("解压失败: %v", err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatalf("解压后不是合法 JSON: %v (%s)", err, raw)
+	}
+}
+
+// TestGzipSkipsSmall 验证小于 1KB 的文本响应不压缩：压缩后的头开销反而更大。
+func TestGzipSkipsSmall(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	engine.GET("/tiny", func(c *gin.Context) {
+		c.String(http.StatusOK, "ok")
+	})
+	req := httptest.NewRequest("GET", "/tiny", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if got := rec.Header().Get("Content-Encoding"); got != "" {
+		t.Fatalf("小响应不应压缩，实际 Content-Encoding=%q", got)
+	}
+	if rec.Body.String() != "ok" {
+		t.Fatalf("小响应正文被破坏: %q", rec.Body.String())
+	}
+}
+
+// TestGzipSkipsStreams 验证 WS 与 SSE 路径不压缩也不缓冲。
+func TestGzipSkipsStreams(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	written := func(c *gin.Context) { c.String(http.StatusOK, "stream") }
+	engine.GET("/api/ws", written)
+	engine.POST("/api/ai/ask/stream", written)
+	for _, path := range []string{"/api/ws", "/api/ai/ask/stream"} {
+		method := "GET"
+		if path != "/api/ws" {
+			method = "POST"
+		}
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Content-Encoding"); got != "" {
+			t.Fatalf("%s 不应压缩，实际 Content-Encoding=%q", path, got)
+		}
+		if rec.Body.String() != "stream" {
+			t.Fatalf("%s 正文被破坏: %q", path, rec.Body.String())
+		}
+	}
+}
+
+// TestGzipSkipsUnsupported 验证未声明 gzip 的客户端拿到原样响应。
+func TestGzipSkipsUnsupported(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	engine.GET("/big", func(c *gin.Context) {
+		c.String(http.StatusOK, strings.Repeat("文本", 2000))
+	})
+	req := httptest.NewRequest("GET", "/big", nil)
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if got := rec.Header().Get("Content-Encoding"); got != "" {
+		t.Fatalf("未声明 Accept-Encoding 不应压缩，实际 %q", got)
+	}
+}
+
+// TestAssetsImmutableCache 验证 /assets 下的构建产物带一年不可变缓存头，且缺失文件仍是 404。
+func TestAssetsImmutableCache(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "app-abc123.js"), []byte("console.log(1)"), 0o644); err != nil {
+		t.Fatalf("写入测试静态文件失败: %v", err)
+	}
+	engine := gin.New()
+	engine.GET("/assets/*filepath", handlers.StaticAssets(dir))
+
+	req := httptest.NewRequest("GET", "/assets/app-abc123.js", nil)
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("静态资源应返回 200，实际 %d", rec.Code)
+	}
+	if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "immutable") || !strings.Contains(got, "max-age=31536000") {
+		t.Fatalf("静态资源应带长缓存头，实际 %q", got)
+	}
+	if body := rec.Body.String(); body != "console.log(1)" {
+		t.Fatalf("静态资源正文异常: %q", body)
+	}
+
+	missing := httptest.NewRequest("GET", "/assets/nope.js", nil)
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, missing)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("缺失静态资源应返回 404，实际 %d", rec.Code)
+	}
+}
+
+// TestIndexETag304 验证首页 ETag 稳定，且命中 If-None-Match 时返回 304 无正文。
+func TestIndexETag304(t *testing.T) {
+	s := newTestAPI(t)
+	dist := t.TempDir()
+	index := `<!doctype html><html><head><!--folio:meta--><title>旧标题</title></head><body></body></html>`
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte(index), 0o644); err != nil {
+		t.Fatalf("写入测试 index.html 失败: %v", err)
+	}
+	// 用真实引擎驱动：gin 在 handler 返回后才补写状态行，304 无正文依赖这一行为。
+	engine := gin.New()
+	engine.GET("/", func(c *gin.Context) { s.api.ServeIndex(c, dist) })
+	fetch := func(etag string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Host = "example.com"
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		engine.ServeHTTP(rec, req)
+		return rec
+	}
+
+	first := fetch("")
+	etag := first.Header().Get("ETag")
+	if first.Code != http.StatusOK || etag == "" {
+		t.Fatalf("首页应返回 200 且带 ETag，实际 %d ETag=%q", first.Code, etag)
+	}
+	if !strings.HasPrefix(etag, `"`) || !strings.HasSuffix(etag, `"`) {
+		t.Fatalf("ETag 必须用双引号包裹，实际 %q", etag)
+	}
+	if got := first.Header().Get("Cache-Control"); !strings.Contains(got, "no-cache") {
+		t.Fatalf("首页仍需 no-cache，实际 %q", got)
+	}
+
+	second := fetch(etag)
+	if second.Code != http.StatusNotModified {
+		t.Fatalf("If-None-Match 命中应返回 304，实际 %d", second.Code)
+	}
+	if second.Body.Len() != 0 {
+		t.Fatalf("304 响应不应带正文，实际 %q", second.Body.String())
+	}
+	if got := second.Header().Get("ETag"); got != etag {
+		t.Fatalf("304 的 ETag 应与首次一致，实际 %q != %q", got, etag)
 	}
 }

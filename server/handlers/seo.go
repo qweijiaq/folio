@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -572,6 +573,42 @@ func (a *API) ServeIndex(c *gin.Context, dist string) {
 		title = title + " · " + name
 	}
 	page := injectPageMeta(string(raw), meta.tagsHTML(name), title)
+	body := []byte(page)
+	etag := etagFor(body)
+	c.Header("ETag", etag)
+	// 页面每次都随站点数据变化，只能协商缓存：ETag 命中省掉整个 HTML 的传输。
+	// 304 也要带缓存策略，否则浏览器会把"不缓存"理解为下次必须重新下载整套元信息。
 	c.Header("Cache-Control", "no-cache")
-	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(page))
+	if matchesETag(c.GetHeader("If-None-Match"), etag) {
+		c.Status(http.StatusNotModified)
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", body)
+}
+
+// etagFor 用 body 的 SHA1 生成强 ETag。注入 SEO 元信息之后的内容参与计算，
+// 标题、摘要变了 ETag 就变，浏览器不会拿到旧页面。
+func etagFor(body []byte) string {
+	sum := sha1.Sum(body)
+	return `"` + hex.EncodeToString(sum[:]) + `"`
+}
+
+// matchesETag 处理 If-None-Match：支持逗号分隔列表、W/ 弱校验前缀与 *。
+func matchesETag(header, etag string) bool {
+	for _, raw := range strings.Split(header, ",") {
+		candidate := strings.TrimSpace(raw)
+		if candidate == "" {
+			continue
+		}
+		if candidate == "*" {
+			return true
+		}
+		if strings.HasPrefix(candidate, "W/") {
+			candidate = strings.TrimSpace(candidate[2:])
+		}
+		if candidate == etag {
+			return true
+		}
+	}
+	return false
 }
