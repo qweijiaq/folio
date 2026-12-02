@@ -35,6 +35,8 @@ type API struct {
 	Hub     *wsHub
 	Storage *storage.Manager
 	Limiter *rateLimiter
+	// home 是匿名首页数据的短 TTL 缓存（见 site.go 的 homeCache）。
+	home homeCache
 }
 
 func New(db *gorm.DB, cfg config.Config, rc *cache.Cache) *API {

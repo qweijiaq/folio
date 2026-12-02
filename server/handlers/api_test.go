@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	"gorm.io/gorm"
 )
 
 type testAPI struct {
@@ -5587,5 +5589,64 @@ func TestHomeShellInjectable(t *testing.T) {
 	}
 	if strings.Contains(body, "hero-copy") || strings.Contains(body, `id="folio-boot"`) {
 		t.Fatalf("非首页不应注入首屏骨架: %s", body)
+	}
+}
+
+// TestHomeConditionalRequestSkipsQueries 验证回访的 304 路径不再查库：
+// 首页数据 10 秒缓存命中后，条件请求只剩「渲染 → 比对 ETag」。
+func TestHomeConditionalRequestSkipsQueries(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "condowner")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "条件请求文章", "abstract": "摘要", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+
+	engine := homeTestEngine(t, s)
+	fetch := func(etag string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Host = "example.com"
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		engine.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 只统计 documents 表的查询：那是首页数据的主体（统计、置顶、最近、标签、时间跨度）。
+	// site_setting 的两次读取属于 SEO 元信息，不在本次缓存范围内。
+	var queries atomic.Int64
+	countDoc := func(db *gorm.DB) {
+		if _, ok := db.Statement.Model.(*models.Document); ok {
+			queries.Add(1)
+		}
+	}
+	s.api.DB.Callback().Query().Before("gorm:query").Register("test:count_home_query", countDoc)
+	s.api.DB.Callback().Row().Before("gorm:row").Register("test:count_home_row", countDoc)
+
+	first := fetch("")
+	etag := first.Header().Get("ETag")
+	if first.Code != http.StatusOK || etag == "" {
+		t.Fatalf("首次首页应 200 且带 ETag，实际 %d ETag=%q", first.Code, etag)
+	}
+	warm := queries.Load()
+	if warm == 0 {
+		t.Fatal("首次首页应产生查询（确认计数器有效）")
+	}
+
+	second := fetch(etag)
+	if second.Code != http.StatusNotModified {
+		t.Fatalf("条件请求应 304，实际 %d", second.Code)
+	}
+	if got := queries.Load(); got != warm {
+		t.Fatalf("缓存命中时条件请求不应新增查询: %d -> %d", warm, got)
+	}
+	// 数据仍然完整：304 只是省传输，页面内容由缓存渲染后比对 ETag。
+	third := fetch("")
+	if third.Code != http.StatusOK || !strings.Contains(third.Body.String(), "hero-copy") {
+		t.Fatalf("缓存命中的首页仍应直出 hero 骨架: %d", third.Code)
 	}
 }

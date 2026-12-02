@@ -137,6 +137,8 @@ func (a *API) AdminAccessUpdate(c *gin.Context) {
 		return
 	}
 	a.logAction(c, "更新注册设置", "site", setting.ID, "更新公开注册与 QQ 登录开关")
+	// allowRegister 也随站点信息进首页 payload，开关变更要让首页立刻跟上。
+	a.home.invalidate()
 	c.JSON(http.StatusOK, gin.H{
 		"access": gin.H{
 			"allowRegister": setting.AllowRegister,
@@ -217,5 +219,8 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		return
 	}
 	a.logAction(c, "更新设置", "site", setting.ID, "更新站点名称、注册开关或图形验证码")
+	// 站点设置会出现在首页 payload 的 site 里：管理员改名/关注册后期望立刻看到，
+	// 不能等 10 秒 TTL 自然过期。内容写入不失效（个人站可接受 10 秒内的陈旧）。
+	a.home.invalidate()
 	c.JSON(http.StatusOK, gin.H{"settings": setting, "site": a.siteInfo()})
 }

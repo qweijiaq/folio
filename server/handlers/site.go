@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"folio/server/models"
@@ -76,9 +77,83 @@ func (a *API) Tags(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// 首页数据缓存时长。首页是公开的高频端点：浏览器条件请求（If-None-Match → 304）
+// 与爬虫每次都要重算整页，而一次 homeData 是十余条查询。10 秒是「个人站可接受的
+// 陈旧度」与「回访/爬虫几乎全命中」的折中。
+const homeCacheTTL = 10 * time.Second
+
+// homeCache 缓存匿名视图的首页数据。payload 命中后由调用方共享读取：
+// SiteHome 只做序列化、首屏直出只做渲染与 json.Marshal，任何调用方都不得改写
+// get 返回的 map（包括其中的切片和结构体），否则会污染其它请求看到的首页。
+type homeCache struct {
+	mu      sync.Mutex
+	payload gin.H
+	at      time.Time
+	// now 仅供测试注入时钟，nil 时使用 time.Now。
+	now func() time.Time
+}
+
+func (h *homeCache) clock() time.Time {
+	if h.now != nil {
+		return h.now()
+	}
+	return time.Now()
+}
+
+// get 返回未过期的首页数据。
+func (h *homeCache) get() (gin.H, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.payload == nil {
+		return nil, false
+	}
+	if h.clock().Sub(h.at) >= homeCacheTTL {
+		return nil, false
+	}
+	return h.payload, true
+}
+
+// put 记录一次成功的装载结果。
+func (h *homeCache) put(payload gin.H) {
+	if payload == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.payload = payload
+	h.at = h.clock()
+}
+
+// invalidate 丢弃缓存，让下一次读取重新查询。
+func (h *homeCache) invalidate() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.payload = nil
+}
+
 // homeData 装载首页全部数据。SiteHome（JSON）与首屏直出（home_shell.go）共用，
 // 两者的错误语义完全一致：任何一次关键查询失败都向上返回，由调用方决定回落方式。
+// 匿名视图（viewer == nil）走 10 秒缓存：回访的 304 请求因此不再产生任何查询；
+// 登录视图取决于查看者的可见性，命中率低，直接查库。
 func (a *API) homeData(viewer *models.User) (gin.H, error) {
+	if viewer == nil {
+		if cached, ok := a.home.get(); ok {
+			return cached, nil
+		}
+	}
+	payload, err := a.loadHomeData(viewer)
+	if err != nil {
+		// 失败不写缓存：数据库瞬时故障不应被缓存成 10 秒的「站点没有内容」。
+		return nil, err
+	}
+	if viewer == nil {
+		a.home.put(payload)
+	}
+	return payload, nil
+}
+
+// loadHomeData 是未缓存的装载实现。
+func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 	var articles, docs, users, views int64
 	hiddenDocs := a.hiddenDocIDs(viewer)
 	if err := a.DB.Model(&models.Document{}).Where("status = ? AND kind = ?", models.StatusPublished, models.KindArticle).Count(&articles).Error; err != nil {
