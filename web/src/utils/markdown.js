@@ -61,6 +61,9 @@ md.renderer.rules.wiki_link = (tokens, idx, options, env) => {
 md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   const token = tokens[idx]
   const info = (token.info || '').trim()
+  // 只对显式的 html-book 围栏放行原始 HTML；其他内容仍按 html:false 转义。
+  // 这个围栏只应该出现在受信任的编辑内容里（图解书导出）。
+  if (info === 'html-book') return token.content
   const lang = info.split(/\s+/)[0] || ''
   let body
   if (lang && hljs.getLanguage(lang)) {
