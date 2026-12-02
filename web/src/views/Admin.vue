@@ -22,7 +22,7 @@ import ProjectsPanel from './admin/ProjectsPanel.vue'
 import ImagesPanel from './admin/ImagesPanel.vue'
 import RequestsPanel from './admin/RequestsPanel.vue'
 import NoticesPanel from './admin/NoticesPanel.vue'
-import { LIST_PAGE_SIZE, reloadAfterRemove } from './admin/shared'
+import UsersPanel from './admin/UsersPanel.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const route = useRoute()
@@ -34,16 +34,11 @@ const tab = ref(String(route.query.tab || 'overview'))
 const loading = ref(true)
 const tabLoading = ref(false)
 const stats = ref(null)
-const users = ref([])
 const invites = ref([])
 const accessRequests = ref([])
 const inviteNote = ref('')
 const inviteDays = ref(7)
 const creatingInvite = ref(false)
-const creatingUser = ref(false)
-const newUser = reactive({ username: '', nickname: '', email: '', password: '', role: 'user' })
-const userQuery = ref('')
-const savingRole = ref(0)
 const savingSettings = ref(false)
 const settingsForm = reactive({
   siteName: '',
@@ -108,14 +103,11 @@ const logTotal = ref(0)
 const logPage = ref(1)
 const logQuery = ref('')
 const logPageSize = 30
-// 用户/图片 tab 的页码状态；分页常量与空页回退逻辑见 ./admin/shared。
-const userPage = ref(1)
-const userTotal = ref(0)
 
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'notices'])
+const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'notices', 'users'])
 
 function onPanelLoaded() {
   loading.value = false
@@ -140,10 +132,6 @@ const aiModelOptions = computed(() => {
   }
   return list
 })
-const roleOptions = [
-  { value: 'user', label: '读者' },
-  { value: 'admin', label: '管理员' }
-]
 const inviteDayOptions = [1, 7, 30, 90].map((days) => ({ value: days, label: `${days} 天` }))
 const storageProviderOptions = [
   { value: 'local', label: '本地磁盘' },
@@ -202,26 +190,6 @@ async function loadStats() {
   }
 }
 
-async function loadUsers(page = userPage.value) {
-  userPage.value = page
-  try {
-    const data = await api.get('/admin/users', {
-      page,
-      q: userQuery.value.trim() || undefined,
-      pageSize: LIST_PAGE_SIZE
-    })
-    users.value = data.items
-    userTotal.value = data.total
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-function searchUsers() {
-  userPage.value = 1
-  loadUsers(1)
-}
-
 async function loadInvites() {
   try {
     const data = await api.get('/admin/invites')
@@ -274,39 +242,6 @@ async function removeInvite(invite) {
 
 function inviteStatusLabel(status) {
   return { active: '可邀请', used: '已使用', expired: '已过期' }[status] || status
-}
-
-async function createUser() {
-  const username = newUser.username.trim()
-  if (!/^[A-Za-z0-9_]{2,20}$/.test(username)) {
-    toast('用户名需为 2-20 位字母、数字或下划线')
-    return
-  }
-  if (newUser.password.length < 6) {
-    toast('密码至少 6 位')
-    return
-  }
-  creatingUser.value = true
-  try {
-    await api.post('/admin/users', {
-      username,
-      nickname: newUser.nickname.trim() || username,
-      email: newUser.email.trim(),
-      password: newUser.password,
-      role: newUser.role
-    })
-    newUser.username = ''
-    newUser.nickname = ''
-    newUser.email = ''
-    newUser.password = ''
-    newUser.role = 'user'
-    await loadUsers()
-    toast('用户已创建')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    creatingUser.value = false
-  }
 }
 
 async function loadSettings() {
@@ -582,15 +517,7 @@ async function loadTab() {
   if (selfLoadedTabs.has(tab.value)) return
   tabLoading.value = true
   try {
-    if (tab.value === 'users') {
-      if (!isSuper.value) {
-        tab.value = 'overview'
-        await loadStats()
-      } else {
-        userPage.value = 1
-        await loadUsers(1)
-      }
-    } else if (tab.value === 'access') {
+    if (tab.value === 'access') {
       if (!isSuper.value) {
         tab.value = 'overview'
         await loadStats()
@@ -636,34 +563,6 @@ function setTab(key) {
   tab.value = key
   router.replace({ path: '/admin', query: { tab: key } })
   loadTab()
-}
-
-async function updateRole(user, role) {
-  const next = role
-  if (!next || next === user.role) return
-  savingRole.value = user.id
-  try {
-    await api.put(`/admin/users/${user.id}/role`, { role: next })
-    user.role = next
-    toast(next === 'admin' ? `已将 ${user.nickname} 设为管理员` : `已取消 ${user.nickname} 的管理员权限`)
-  } catch (err) {
-    toastError(err)
-    await loadUsers()
-  } finally {
-    savingRole.value = 0
-  }
-}
-
-async function removeUser(user) {
-  if (!(await confirmDialog({ title: '删除用户', message: `删除用户 @${user.username} 及其全部内容？这个操作不可撤销。`, confirmText: '永久删除', danger: true }))) return
-  try {
-    await api.del(`/admin/users/${user.id}`)
-    await reloadAfterRemove(users, userPage, loadUsers)
-    await loadStats()
-    toast('用户已删除')
-  } catch (err) {
-    toastError(err)
-  }
 }
 
 watch(
@@ -756,111 +655,7 @@ onMounted(async () => {
 
         <RequestsPanel v-else-if="tab === 'requests'" @loaded="onPanelLoaded" @sync="accessRequests = $event" />
 
-        <div v-else-if="tab === 'users' && isSuper" class="panel">
-          <header class="panel-head panel-head--row">
-            <div>
-              <h2>用户与权限</h2>
-              <p>超级管理员可以设置管理员。管理员可以发布内容，但不能管理用户。</p>
-            </div>
-            <form class="admin-search" @submit.prevent="searchUsers">
-              <input v-model="userQuery" type="search" placeholder="搜索用户名、昵称或邮箱" />
-              <button class="btn btn-ghost btn-sm" type="submit">搜索</button>
-            </form>
-          </header>
-
-          <div class="admin-user-tools admin-user-tools--single">
-            <section class="admin-tool-card">
-              <header class="admin-tool-head">
-                <div>
-                  <h3>直接创建用户</h3>
-                  <p>不需要邮箱验证，适合帮朋友开账号。</p>
-                </div>
-              </header>
-              <form class="create-user-form" @submit.prevent="createUser">
-                <div class="form-row">
-                  <div class="field">
-                    <label for="new-user-name">用户名</label>
-                    <input id="new-user-name" v-model="newUser.username" maxlength="20" placeholder="字母、数字或下划线" />
-                  </div>
-                  <div class="field">
-                    <label for="new-user-nick">昵称</label>
-                    <input id="new-user-nick" v-model="newUser.nickname" maxlength="24" placeholder="可选" />
-                  </div>
-                </div>
-                <div class="form-row">
-                  <div class="field">
-                    <label for="new-user-email">邮箱</label>
-                    <input id="new-user-email" v-model="newUser.email" type="email" placeholder="可选" />
-                  </div>
-                  <div class="field">
-                    <label for="new-user-password">初始密码</label>
-                    <PasswordInput id="new-user-password" v-model="newUser.password" autocomplete="new-password" placeholder="至少 6 位" />
-                  </div>
-                </div>
-                <div class="form-row">
-                  <div class="field">
-                    <label for="new-user-role">角色</label>
-                    <SelectBox id="new-user-role" v-model="newUser.role" :options="roleOptions" />
-                  </div>
-                  <div class="form-actions">
-                    <button class="btn btn-primary btn-sm" type="submit" :disabled="creatingUser">
-                      {{ creatingUser ? '创建中…' : '创建用户' }}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </section>
-          </div>
-
-          <p v-if="tabLoading" class="muted loading-line">正在加载…</p>
-          <div v-else class="admin-table admin-users-table">
-            <div class="admin-table-head">
-              <span>用户</span>
-              <span>邮箱</span>
-              <span>角色</span>
-              <span>内容</span>
-              <span>加入时间</span>
-              <span></span>
-            </div>
-            <div v-for="user in users" :key="user.id" class="admin-table-row">
-              <RouterLink :to="`/u/${user.username}`" class="admin-user" data-label="用户">
-                <UserAvatar :username="user.username" :nickname="user.nickname" :size="34" />
-                <span>
-                  <strong>{{ user.nickname }}</strong>
-                  <span>@{{ user.username }}</span>
-                </span>
-              </RouterLink>
-              <span class="admin-email" data-label="邮箱">{{ user.email || '—' }}</span>
-              <span class="admin-role-cell" data-label="角色">
-                <template v-if="user.role === 'super_admin'">
-                  <span class="badge badge-admin">超级管理员</span>
-                </template>
-                <template v-else>
-                  <SelectBox
-                    class="role-select"
-                    :model-value="user.role"
-                    :options="roleOptions"
-                    :disabled="savingRole === user.id"
-                    @update:model-value="updateRole(user, $event)"
-                  />
-                </template>
-              </span>
-              <span data-label="内容">{{ user.articles }} 文章 / {{ user.docs }} 文档</span>
-              <span data-label="加入时间">{{ shortDate(user.createdAt) }}</span>
-              <button
-                v-if="user.role !== 'super_admin'"
-                class="icon-btn danger"
-                type="button"
-                aria-label="删除用户"
-                @click="removeUser(user)"
-              >
-                <Icon name="trash" :size="17" />
-              </button>
-              <span v-else class="hint">当前站点所有者</span>
-            </div>
-          </div>
-          <Pagination v-if="!tabLoading" :page="userPage" :total="userTotal" :page-size="LIST_PAGE_SIZE" @change="loadUsers" />
-        </div>
+        <UsersPanel v-else-if="tab === 'users' && isSuper" @loaded="onPanelLoaded" />
 
         <NoticesPanel v-else-if="tab === 'notices'" @loaded="onPanelLoaded" />
 
