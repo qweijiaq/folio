@@ -14,7 +14,12 @@ import { usePageMeta } from '../composables/usePageMeta'
 const tree = ref([])
 const docs = ref([])
 const loading = ref(true)
+const loadingMore = ref(false)
+const total = ref(0)
+const page = ref(1)
+const pageSize = 12
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
+const hasMore = computed(() => docs.value.length < total.value)
 
 usePageMeta(() => ({
   title: '文档',
@@ -27,16 +32,35 @@ onMounted(async () => {
   try {
     const [treeData, docData] = await Promise.all([
       api.get('/doc-tree'),
-      api.get('/docs', { kind: 'doc', sort: 'popular', pageSize: 12 })
+      api.get('/docs', { kind: 'doc', sort: 'popular', pageSize })
     ])
     tree.value = buildTree(treeData.items)
     docs.value = docData.items
+    total.value = docData.total || 0
+    page.value = 1
   } catch (err) {
     toastError(err)
   } finally {
     loading.value = false
   }
 })
+
+async function loadMore() {
+  if (loadingMore.value || !hasMore.value) return
+  loadingMore.value = true
+  try {
+    const data = await api.get('/docs', { kind: 'doc', sort: 'popular', page: page.value + 1, pageSize })
+    // 翻页期间新文档会把旧页整体后移，追加时按 id 去重防重复渲染。
+    const seen = new Set(docs.value.map((doc) => doc.id))
+    docs.value = [...docs.value, ...(data.items || []).filter((doc) => !seen.has(doc.id))]
+    page.value = Number(data.page) || page.value + 1
+    total.value = data.total || 0
+  } catch (err) {
+    toastError(err)
+  } finally {
+    loadingMore.value = false
+  }
+}
 </script>
 
 <template>
@@ -79,6 +103,12 @@ onMounted(async () => {
           </div>
           <div class="doc-grid">
             <DocCard v-for="doc in docs" :key="doc.id" :doc="doc" />
+          </div>
+          <div v-if="hasMore" class="docs-more">
+            <button class="btn btn-ghost" type="button" :disabled="loadingMore" @click="loadMore">
+              {{ loadingMore ? '加载中…' : '加载更多' }}
+              <Icon v-if="!loadingMore" name="chevronDown" :size="15" />
+            </button>
           </div>
         </template>
       </div>

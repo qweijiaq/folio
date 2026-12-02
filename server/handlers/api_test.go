@@ -1209,6 +1209,70 @@ func TestSiteSettingsAndLogs(t *testing.T) {
 	}
 }
 
+// 后台列表分页：前端 Admin.vue 三个 tab 按 page/pageSize 取数并展示 Pagination，
+// 需要断言翻页不重叠、total 正确。
+func TestAdminListPagination(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "listpageowner")
+	for i := 0; i < 3; i++ {
+		status, _ := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
+			"kind": "article", "title": fmt.Sprintf("分页文章 %d", i+1), "content": "正文", "status": "published",
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("创建第 %d 篇失败: %d", i+1, status)
+		}
+	}
+
+	status, p1 := s.do(t, "GET", "/api/admin/docs?page=1&pageSize=2", ownerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取后台内容第 1 页失败: %d", status)
+	}
+	if total, _ := p1["total"].(float64); int(total) != 3 {
+		t.Fatalf("后台内容 total 应为 3: %v", p1)
+	}
+	items1 := list(p1, "items")
+	if len(items1) != 2 {
+		t.Fatalf("后台内容第 1 页应有 2 条: %v", items1)
+	}
+	status, p2 := s.do(t, "GET", "/api/admin/docs?page=2&pageSize=2", ownerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取后台内容第 2 页失败: %d", status)
+	}
+	items2 := list(p2, "items")
+	if len(items2) != 1 {
+		t.Fatalf("后台内容第 2 页应有 1 条: %v", items2)
+	}
+	seen := map[string]bool{}
+	for _, item := range items1 {
+		row, _ := item.(map[string]any)
+		seen[fmt.Sprint(row["id"])] = true
+	}
+	for _, item := range items2 {
+		row, _ := item.(map[string]any)
+		if seen[fmt.Sprint(row["id"])] {
+			t.Fatalf("后台内容第 2 页与第 1 页重复: %v", row["id"])
+		}
+	}
+
+	for _, name := range []string{"listpagefan1", "listpagefan2"} {
+		s.register(t, name)
+	}
+	status, up1 := s.do(t, "GET", "/api/admin/users?page=1&pageSize=2", ownerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取后台用户第 1 页失败: %d", status)
+	}
+	if total, _ := up1["total"].(float64); int(total) != 3 {
+		t.Fatalf("后台用户 total 应为 3: %v", up1)
+	}
+	if got := len(list(up1, "items")); got != 2 {
+		t.Fatalf("后台用户第 1 页应有 2 条: %v", up1)
+	}
+	status, up2 := s.do(t, "GET", "/api/admin/users?page=2&pageSize=2", ownerToken, nil)
+	if status != http.StatusOK || len(list(up2, "items")) != 1 {
+		t.Fatalf("后台用户第 2 页应有 1 条: %d %v", status, up2)
+	}
+}
+
 func TestCommentToggle(t *testing.T) {
 	s := newTestAPI(t)
 	token, _ := s.register(t, "commentowner")

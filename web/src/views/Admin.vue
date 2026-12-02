@@ -13,6 +13,7 @@ import Icon from '../components/Icon.vue'
 import PasswordInput from '../components/PasswordInput.vue'
 import TrendChart from '../components/TrendChart.vue'
 import SelectBox from '../components/SelectBox.vue'
+import Pagination from '../components/Pagination.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const route = useRoute()
@@ -133,6 +134,14 @@ const logTotal = ref(0)
 const logPage = ref(1)
 const logQuery = ref('')
 const logPageSize = 30
+// 内容/用户/图片三个 tab 的页码状态；后端 pageParams 上限 50，此前传 100 会被静默截成 12。
+const listPageSize = 20
+const docPage = ref(1)
+const docTotal = ref(0)
+const userPage = ref(1)
+const userTotal = ref(0)
+const imagePage = ref(1)
+const imageTotal = ref(0)
 
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
@@ -289,29 +298,46 @@ async function exportContent() {
   }
 }
 
-async function loadDocs() {
+async function loadDocs(page = docPage.value) {
+  docPage.value = page
   try {
     const data = await api.get('/admin/docs', {
-      pageSize: 100,
+      page,
+      pageSize: listPageSize,
       status: statusFilter.value || undefined,
       kind: kindFilter.value || undefined
     })
     docs.value = data.items
+    docTotal.value = data.total
   } catch (err) {
     toastError(err)
   }
 }
 
-async function loadUsers() {
+// 删除后当前页可能被清空：本页只剩这一条且不是第 1 页时，回退一页再刷新。
+async function reloadAfterRemove(list, pageRef, loader) {
+  if (list.value.length <= 1 && pageRef.value > 1) await loader(pageRef.value - 1)
+  else await loader()
+}
+
+async function loadUsers(page = userPage.value) {
+  userPage.value = page
   try {
     const data = await api.get('/admin/users', {
+      page,
       q: userQuery.value.trim() || undefined,
-      pageSize: 100
+      pageSize: listPageSize
     })
     users.value = data.items
+    userTotal.value = data.total
   } catch (err) {
     toastError(err)
   }
+}
+
+function searchUsers() {
+  userPage.value = 1
+  loadUsers(1)
 }
 
 async function loadInvites() {
@@ -401,16 +427,24 @@ async function createUser() {
   }
 }
 
-async function loadImages() {
+async function loadImages(page = imagePage.value) {
+  imagePage.value = page
   try {
     const data = await api.get('/images', {
+      page,
       q: imageQuery.value.trim() || undefined,
-      pageSize: 50
+      pageSize: listPageSize
     })
     images.value = data.items
+    imageTotal.value = data.total
   } catch (err) {
     toastError(err)
   }
+}
+
+function searchImages() {
+  imagePage.value = 1
+  loadImages(1)
 }
 
 async function loadNotices() {
@@ -997,7 +1031,7 @@ async function removeImage(image) {
   if (!(await confirmDialog({ title: '删除图片', message: `删除图片「${image.filename}」？引用它的文章可能显示失败。`, confirmText: '删除', danger: true }))) return
   try {
     await api.del(`/images/${image.id}`)
-    await loadImages()
+    await reloadAfterRemove(images, imagePage, loadImages)
     toast('图片已删除')
   } catch (err) {
     toastError(err)
@@ -1014,19 +1048,26 @@ async function loadTab() {
   try {
     if (tab.value === 'overview') await loadStats()
     else if (tab.value === 'dashboard') await loadDashboard()
-    else if (tab.value === 'content') await loadDocs()
+    else if (tab.value === 'content') {
+      docPage.value = 1
+      await loadDocs(1)
+    }
     else if (tab.value === 'requests') await loadAccessRequests()
     else if (tab.value === 'categories') await loadCategories()
     else if (tab.value === 'series') await loadSeriesAdmin()
     else if (tab.value === 'projects') await loadProjectsAdmin()
-    else if (tab.value === 'images') await loadImages()
+    else if (tab.value === 'images') {
+      imagePage.value = 1
+      await loadImages(1)
+    }
     else if (tab.value === 'notices') await loadNotices()
     else if (tab.value === 'users') {
       if (!isSuper.value) {
         tab.value = 'overview'
         await loadStats()
       } else {
-        await loadUsers()
+        userPage.value = 1
+        await loadUsers(1)
       }
     } else if (tab.value === 'access') {
       if (!isSuper.value) {
@@ -1077,7 +1118,8 @@ function setTab(key) {
 }
 
 async function applyDocFilter() {
-  await loadDocs()
+  docPage.value = 1
+  await loadDocs(1)
 }
 
 async function updateRole(user, role) {
@@ -1100,7 +1142,7 @@ async function removeUser(user) {
   if (!(await confirmDialog({ title: '删除用户', message: `删除用户 @${user.username} 及其全部内容？这个操作不可撤销。`, confirmText: '永久删除', danger: true }))) return
   try {
     await api.del(`/admin/users/${user.id}`)
-    await loadUsers()
+    await reloadAfterRemove(users, userPage, loadUsers)
     await loadStats()
     toast('用户已删除')
   } catch (err) {
@@ -1112,7 +1154,7 @@ async function removeDoc(doc) {
   if (!(await confirmDialog({ title: '删除内容', message: `删除「${doc.title}」？文档的子文档和所有互动也会一并删除。`, confirmText: '删除', danger: true }))) return
   try {
     await api.del(`/docs/${doc.id}`)
-    await loadDocs()
+    await reloadAfterRemove(docs, docPage, loadDocs)
     await loadStats()
     toast('已删除')
   } catch (err) {
@@ -1438,6 +1480,7 @@ onMounted(async () => {
               </div>
             </article>
           </div>
+          <Pagination v-if="!tabLoading" :page="docPage" :total="docTotal" :page-size="listPageSize" @change="loadDocs" />
         </div>
 
         <div v-else-if="tab === 'categories'" class="panel">
@@ -1615,7 +1658,7 @@ onMounted(async () => {
               <p>{{ isSuper ? '全站上传的图片，可以复制链接、下载或删除。' : '你上传的图片，可以复制链接、下载或删除。' }}</p>
             </div>
             <div class="admin-actions">
-              <form class="admin-search" @submit.prevent="loadImages">
+              <form class="admin-search" @submit.prevent="searchImages">
                 <input v-model="imageQuery" type="search" placeholder="搜索文件名" />
                 <button class="btn btn-ghost btn-sm" type="submit">搜索</button>
               </form>
@@ -1662,6 +1705,7 @@ onMounted(async () => {
               </div>
             </article>
           </div>
+          <Pagination v-if="!tabLoading" :page="imagePage" :total="imageTotal" :page-size="listPageSize" @change="loadImages" />
         </div>
 
         <div v-else-if="tab === 'requests'" class="panel">
@@ -1709,7 +1753,7 @@ onMounted(async () => {
               <h2>用户与权限</h2>
               <p>超级管理员可以设置管理员。管理员可以发布内容，但不能管理用户。</p>
             </div>
-            <form class="admin-search" @submit.prevent="loadUsers">
+            <form class="admin-search" @submit.prevent="searchUsers">
               <input v-model="userQuery" type="search" placeholder="搜索用户名、昵称或邮箱" />
               <button class="btn btn-ghost btn-sm" type="submit">搜索</button>
             </form>
@@ -1806,6 +1850,7 @@ onMounted(async () => {
               <span v-else class="hint">当前站点所有者</span>
             </div>
           </div>
+          <Pagination v-if="!tabLoading" :page="userPage" :total="userTotal" :page-size="listPageSize" @change="loadUsers" />
         </div>
 
         <div v-else-if="tab === 'notices'" class="panel">
@@ -2179,9 +2224,8 @@ onMounted(async () => {
           </div>
 
           <div v-if="logTotal > logPageSize" class="log-pager">
-            <button class="btn btn-ghost btn-sm" type="button" :disabled="logPage <= 1" @click="loadLogs(logPage - 1)">上一页</button>
             <span>{{ logPage }} / {{ logPages() }} · 共 {{ logTotal }} 条</span>
-            <button class="btn btn-ghost btn-sm" type="button" :disabled="logPage >= logPages()" @click="loadLogs(logPage + 1)">下一页</button>
+            <Pagination :page="logPage" :total="logTotal" :page-size="logPageSize" @change="loadLogs" />
           </div>
         </div>
       </section>

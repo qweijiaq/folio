@@ -3800,6 +3800,15 @@
   font-size: 12px;
 }
 
+/* 后台面板内嵌分页：收紧全局 .pagination 的 48px 上边距。 */
+.admin-page .pagination {
+  margin-top: 24px;
+}
+
+.log-pager .pagination {
+  margin-top: 0;
+}
+
 @media (max-width: 700px) {
   .admin-logs-table {
     overflow-x: auto;

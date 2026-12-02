@@ -375,6 +375,7 @@ watch(
             :pending-like="pendingLike"
             :pending-fav="pendingFav"
             layout="inline"
+            show-message
             @like="toggleLike"
             @favorite="toggleFavorite"
             @share="share"
@@ -405,6 +406,7 @@ watch(
             :pending-like="pendingLike"
             :pending-fav="pendingFav"
             layout="aside"
+            show-message
             @like="toggleLike"
             @favorite="toggleFavorite"
             @share="share"
