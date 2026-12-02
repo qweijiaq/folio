@@ -173,7 +173,7 @@ func (a *API) RevisionRestore(c *gin.Context) {
 	}
 	// 恢复历史版本也要过一遍与保存新版本相同的校验，
 	// 否则旧快照里的 parent_id / category_id / series_id 能造出非法结构。
-	if err := a.checkParent(doc.Kind, revision.ParentID, doc.ID); err != nil {
+	if err := a.checkParent(doc.Kind, revision.ParentID, doc.ID, doc.AuthorID, isSuperAdmin(editor)); err != nil {
 		bad(c, err.Error())
 		return
 	}

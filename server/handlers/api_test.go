@@ -3227,12 +3227,19 @@ func TestNestedPrivateAccessApprovals(t *testing.T) {
 	})
 	cID := create(yiToken, map[string]any{
 		"kind": "doc", "title": "乙的嵌套私密文档", "content": "乙的私密内容。", "status": "published",
-		"parentID": bID, "private": true,
+		"private": true,
 	})
 	dID := create(yiToken, map[string]any{
 		"kind": "doc", "title": "私密树下的公开文档", "content": "乙的公开内容。", "status": "published",
 		"parentID": cID,
 	})
+	// 跨作者挂载只对超管开放（普通作者被归属校验挡住），这里由甲把乙的私密树挪到自己私密文档下。
+	if status, data := s.do(t, "PUT", "/api/docs/"+itoa(cID), jiaToken, map[string]any{
+		"kind": "doc", "title": "乙的嵌套私密文档", "content": "乙的私密内容。", "status": "published",
+		"private": true, "parentID": bID,
+	}); status != http.StatusOK {
+		t.Fatalf("超管把乙的文档挂到甲的私密文档下应放行: %d %v", status, data)
+	}
 
 	assertStatus := func(token string, id uint, want int) {
 		t.Helper()
@@ -4267,5 +4274,101 @@ func TestAISummaryAdminConfiguration(t *testing.T) {
 	status, data = s.do(t, "DELETE", "/api/admin/ai-summary", ownerToken, nil)
 	if status != http.StatusOK || data["source"] != "none" || data["enabled"] != false {
 		t.Fatalf("清除 AI 摘要配置失败: %d %v", status, data)
+	}
+}
+
+func TestDocParentOwnershipAndAuthorVisibility(t *testing.T) {
+	s := newTestAPI(t)
+	rootToken, _ := s.register(t, "root") // 首位注册用户是超级管理员
+	aliceToken, aliceID := s.register(t, "ownalice")
+	bobToken, bobID := s.register(t, "ownbob")
+	readerToken, _ := s.register(t, "ownreader")
+	for _, id := range []uint{aliceID, bobID} {
+		if status, _ := s.do(t, "PUT", "/api/admin/users/"+itoa(id)+"/role", rootToken, map[string]any{"role": "admin"}); status != http.StatusOK {
+			t.Fatalf("提升文档作者失败: %d", status)
+		}
+	}
+	createDoc := func(token, title string, extra map[string]any) uint {
+		t.Helper()
+		body := map[string]any{"kind": "doc", "title": title, "content": "正文内容。", "status": "published"}
+		for k, v := range extra {
+			body[k] = v
+		}
+		status, data := s.do(t, "POST", "/api/docs", token, body)
+		if status != http.StatusCreated {
+			t.Fatalf("创建文档 %s 失败: %d %v", title, status, data)
+		}
+		return uint(number(obj(data, "doc")["id"]))
+	}
+
+	aID := createDoc(aliceToken, "甲的文档", nil)
+	bID := createDoc(bobToken, "乙的私密文档", map[string]any{"private": true})
+
+	// 作者视角：正常路径下就能看见自己的文档。
+	status, detail := s.do(t, "GET", "/api/docs/"+itoa(aID), aliceToken, nil)
+	var data map[string]any
+	if status != http.StatusOK {
+		t.Fatalf("作者读取自己的文档失败: %d %v", status, detail)
+	}
+	// 乙把自己的文档设为私密，甲不受影响。
+	if status, _ := s.do(t, "PUT", "/api/docs/"+itoa(bID), bobToken, map[string]any{
+		"title": "乙的私密文档", "content": "正文内容。", "status": "published", "private": true,
+	}); status != http.StatusOK {
+		t.Fatalf("乙设置私密失败: %d", status)
+	}
+
+	// 跨用户挂载被拒：甲不能把自有文档挂到乙的文档下。
+	status, data = s.do(t, "PUT", "/api/docs/"+itoa(aID), aliceToken, map[string]any{
+		"title": "甲的文档", "content": "正文内容。", "status": "published", "parentID": bID,
+	})
+	if status != http.StatusBadRequest || data["error"] != "不能把内容挂到他人文档下" {
+		t.Fatalf("挂载他人文档应 400 并给出归属提示: %d %v", status, data)
+	}
+	// 创建时同样被拒。
+	status, data = s.do(t, "POST", "/api/docs", aliceToken, map[string]any{
+		"kind": "doc", "title": "甲的新文档", "content": "正文内容。", "status": "published", "parentID": bID,
+	})
+	if status != http.StatusBadRequest || data["error"] != "不能把内容挂到他人文档下" {
+		t.Fatalf("创建时挂他人文档下应 400: %d %v", status, data)
+	}
+	// 超管豁免：与 canEdit 能编辑他人文档的语义一致。
+	gID := createDoc(rootToken, "超管的文档", nil)
+	if status, _ := s.do(t, "PUT", "/api/docs/"+itoa(gID), rootToken, map[string]any{
+		"title": "超管的文档", "content": "正文内容。", "status": "published", "parentID": bID,
+	}); status != http.StatusOK {
+		t.Fatalf("超管挂载他人文档下应放行: %d", status)
+	}
+	// 合法挂载不受影响：同作者父级、以及挂回根。
+	hID := createDoc(aliceToken, "甲的另一篇", nil)
+	if status, _ := s.do(t, "PUT", "/api/docs/"+itoa(hID), aliceToken, map[string]any{
+		"title": "甲的另一篇", "content": "正文内容。", "status": "published", "parentID": aID,
+	}); status != http.StatusOK {
+		t.Fatalf("挂到同作者文档下应放行: %d", status)
+	}
+	if status, _ := s.do(t, "PUT", "/api/docs/"+itoa(hID), aliceToken, map[string]any{
+		"title": "甲的另一篇", "content": "正文内容。", "status": "published",
+	}); status != http.StatusOK {
+		t.Fatalf("挂回根目录应放行: %d", status)
+	}
+
+	// 历史数据模拟：绕过接口直接改库，把甲的文档挂到乙的私密文档之下（修复前的漏洞产物）。
+	if err := s.api.DB.Model(&models.Document{}).Where("id = ?", aID).
+		Update("parent_id", bID).Error; err != nil {
+		t.Fatalf("构造历史数据失败: %v", err)
+	}
+	// 自我失踪修复：作者仍能看到自己的文档详情。
+	status, detail = s.do(t, "GET", "/api/docs/"+itoa(aID), aliceToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("挂在他人私密父级下的历史文档，作者应仍可见: %d %v", status, detail)
+	}
+	// 作者的"我的文档"也不该把自己藏起来。
+	status, mine := s.do(t, "GET", "/api/me/docs", aliceToken, nil)
+	if status != http.StatusOK || !containsDoc(list(mine, "items"), aID) {
+		t.Fatalf("我的文档应包含作者自己的历史数据文档: %d %v", status, mine)
+	}
+	// 无关读者依然被乙的私密祖先挡住：作者短路不是越权泄漏。
+	status, _ = s.do(t, "GET", "/api/docs/"+itoa(aID), readerToken, nil)
+	if status != http.StatusForbidden {
+		t.Fatalf("无关读者不应看到他人私密子树内的文档，实际 %d", status)
 	}
 }

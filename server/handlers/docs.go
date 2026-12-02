@@ -108,7 +108,7 @@ func tagPattern(s string) string {
 	return `%"` + s + `"%`
 }
 
-func (a *API) checkParent(kind string, parentID *uint, selfID uint) error {
+func (a *API) checkParent(kind string, parentID *uint, selfID uint, authorID uint, isSuper bool) error {
 	if kind != models.KindDoc {
 		if parentID != nil {
 			return errors.New("文章不能设置上级文档")
@@ -124,6 +124,12 @@ func (a *API) checkParent(kind string, parentID *uint, selfID uint) error {
 	}
 	if parent.Kind != models.KindDoc {
 		return errors.New("上级必须是文档")
+	}
+	// 归属校验：普通用户不能把内容挂到他人文档下（尤其他人私密子树），
+	// 否则可见性链上会出现未授权的私密节点，作者自己反而会被索引判为不可见（"自我失踪"）。
+	// 超管豁免，与 canEdit 可编辑他人文档的语义保持一致。
+	if parent.AuthorID != authorID && !isSuper {
+		return errors.New("不能把内容挂到他人文档下")
 	}
 	if selfID != 0 {
 		// 用整棵子树判定环：新上级落在自己的后代里就成环。
@@ -438,7 +444,7 @@ func (a *API) DocCreate(c *gin.Context) {
 		bad(c, err.Error())
 		return
 	}
-	if err := a.checkParent(in.Kind, in.ParentID, 0); err != nil {
+	if err := a.checkParent(in.Kind, in.ParentID, 0, u.ID, isSuperAdmin(u)); err != nil {
 		bad(c, err.Error())
 		return
 	}
@@ -562,7 +568,7 @@ func (a *API) DocUpdate(c *gin.Context) {
 		bad(c, err.Error())
 		return
 	}
-	if err := a.checkParent(doc.Kind, in.ParentID, doc.ID); err != nil {
+	if err := a.checkParent(doc.Kind, in.ParentID, doc.ID, doc.AuthorID, isSuperAdmin(u)); err != nil {
 		bad(c, err.Error())
 		return
 	}

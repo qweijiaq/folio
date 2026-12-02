@@ -230,6 +230,11 @@ func (a *API) canViewDocument(viewer *models.User, doc *models.Document) bool {
 	if doc == nil || doc.Kind != models.KindDoc {
 		return true
 	}
+	if viewer != nil && doc.AuthorID == viewer.ID {
+		// 作者永远可见自己的文档：即使可见性索引构建失败（fail-closed），
+		// 也不能让历史数据里挂在他人私密父级下的作者看不见自己的内容。
+		return true
+	}
 	index := a.docVisibility(viewer)
 	if index.failed {
 		// 索引不可用时一律拒绝，避免私密文档在异常路径下被放出来。
