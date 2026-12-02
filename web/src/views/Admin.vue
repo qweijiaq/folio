@@ -20,6 +20,7 @@ import CategoriesPanel from './admin/CategoriesPanel.vue'
 import SeriesPanel from './admin/SeriesPanel.vue'
 import ProjectsPanel from './admin/ProjectsPanel.vue'
 import ImagesPanel from './admin/ImagesPanel.vue'
+import RequestsPanel from './admin/RequestsPanel.vue'
 import { LIST_PAGE_SIZE, reloadAfterRemove } from './admin/shared'
 import { usePageMeta } from '../composables/usePageMeta'
 
@@ -35,7 +36,6 @@ const stats = ref(null)
 const users = ref([])
 const invites = ref([])
 const accessRequests = ref([])
-const handlingRequest = ref(0)
 const inviteNote = ref('')
 const inviteDays = ref(7)
 const creatingInvite = ref(false)
@@ -117,7 +117,7 @@ const userTotal = ref(0)
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images'])
+const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests'])
 
 function onPanelLoaded() {
   loading.value = false
@@ -432,27 +432,6 @@ async function loadAccessRequests() {
   }
 }
 
-function accessRequestStatusLabel(status) {
-  return { pending: '待处理', approved: '已通过', denied: '已拒绝', cancelled: '已撤回' }[status] || status
-}
-
-async function handleAccessRequest(item, action) {
-  let verb = action === 'approve' ? '通过' : '拒绝'
-  if (action === 'approve' && item.status === 'denied') verb = '重新通过'
-  if (action === 'deny' && item.status === 'approved') verb = '撤销访问'
-  if (!(await confirmDialog({ title: `${verb}阅读权限`, message: `${verb}「${item.requester?.nickname || '读者'}」阅读《${item.doc?.title || '私密文档'}》的权限？`, confirmText: verb, danger: action === 'deny' }))) return
-  handlingRequest.value = item.id
-  try {
-    await api.put(`/access-requests/${item.id}`, { action })
-    await loadAccessRequests()
-    toast(action === 'approve' ? '已通过阅读申请' : verb === '撤销访问' ? '已撤销阅读权限' : '已拒绝阅读申请')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    handlingRequest.value = 0
-  }
-}
-
 function applyStorageInfo(storage = {}) {
   Object.assign(storageInfo, {
     provider: storage.provider || 'local',
@@ -647,8 +626,7 @@ async function loadTab() {
   if (selfLoadedTabs.has(tab.value)) return
   tabLoading.value = true
   try {
-    if (tab.value === 'requests') await loadAccessRequests()
-    else if (tab.value === 'notices') await loadNotices()
+    if (tab.value === 'notices') await loadNotices()
     else if (tab.value === 'users') {
       if (!isSuper.value) {
         tab.value = 'overview'
@@ -821,44 +799,7 @@ onMounted(async () => {
 
         <ImagesPanel v-else-if="tab === 'images'" @loaded="onPanelLoaded" />
 
-        <div v-else-if="tab === 'requests'" class="panel">
-          <header class="panel-head">
-            <h2>阅读申请</h2>
-            <p>读者申请阅读你的私密文档时会出现在这里。通过后，该读者可以阅读这篇文档及其私密范围下的子文档。</p>
-          </header>
-
-          <p v-if="tabLoading" class="muted loading-line">正在加载阅读申请…</p>
-          <EmptyState
-            v-else-if="!accessRequests.length"
-            icon="lock"
-            title="还没有阅读申请"
-            description="当有人申请阅读你的私密文档时，会在这里显示，并发送一条站内通知。"
-          />
-          <div v-else class="access-request-list">
-            <article v-for="item in accessRequests" :key="item.id" class="access-request-row" :class="`is-${item.status}`">
-              <UserAvatar :username="item.requester?.username" :nickname="item.requester?.nickname" :size="38" />
-              <div class="access-request-main">
-                <p class="access-request-line">
-                  <strong>{{ item.requester?.nickname }}</strong>
-                  <span>@{{ item.requester?.username }}</span>
-                  申请阅读
-                  <RouterLink :to="`/docs/${item.doc?.id}`" class="text-link">《{{ item.doc?.title || '私密文档' }}》</RouterLink>
-                </p>
-                <p v-if="item.note" class="access-request-note">{{ item.note }}</p>
-                <span class="access-request-time">{{ shortDate(item.createdAt) }}<template v-if="item.handledAt"> · 处理于 {{ shortDate(item.handledAt) }}</template></span>
-              </div>
-              <span class="badge" :class="item.status === 'approved' ? 'badge-live' : item.status === 'denied' ? 'access-badge-denied' : ''">
-                {{ accessRequestStatusLabel(item.status) }}
-              </span>
-              <div v-if="item.status === 'pending' || item.status === 'approved' || item.status === 'denied'" class="access-request-actions">
-                <button v-if="item.status === 'pending'" class="btn btn-primary btn-sm" type="button" :disabled="handlingRequest === item.id" @click="handleAccessRequest(item, 'approve')">通过</button>
-                <button v-if="item.status === 'pending'" class="btn btn-ghost btn-sm" type="button" :disabled="handlingRequest === item.id" @click="handleAccessRequest(item, 'deny')">拒绝</button>
-                <button v-if="item.status === 'approved'" class="btn btn-ghost btn-sm access-revoke-btn" type="button" :disabled="handlingRequest === item.id" @click="handleAccessRequest(item, 'deny')">撤销访问</button>
-                <button v-if="item.status === 'denied'" class="btn btn-ghost btn-sm" type="button" :disabled="handlingRequest === item.id" @click="handleAccessRequest(item, 'approve')">重新通过</button>
-              </div>
-            </article>
-          </div>
-        </div>
+        <RequestsPanel v-else-if="tab === 'requests'" @loaded="onPanelLoaded" @sync="accessRequests = $event" />
 
         <div v-else-if="tab === 'users' && isSuper" class="panel">
           <header class="panel-head panel-head--row">
