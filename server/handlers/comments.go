@@ -171,7 +171,8 @@ func (a *API) CommentCreate(c *gin.Context) {
 		return
 	}
 	a.recalcComments(doc.ID)
-	a.notify(c, recipient, u.ID, models.NotifyComment, doc, ellipsisRunes(in.Content, 80))
+	// 评论/提及通知带上 comment_id：删评论时可精确清理，不必按"最后一条"猜测。
+	a.notifyWithComment(c, recipient, u.ID, models.NotifyComment, doc, ellipsisRunes(in.Content, 80), cm.ID)
 	names := commentMentionNames(in.Content)
 	if len(names) > 0 {
 		if len(names) > 10 {
@@ -189,7 +190,7 @@ func (a *API) CommentCreate(c *gin.Context) {
 			if !a.canViewDocument(&target, doc) {
 				continue
 			}
-			a.notify(c, target.ID, u.ID, models.NotifyMention, doc, ellipsisRunes(in.Content, 80))
+			a.notifyWithComment(c, target.ID, u.ID, models.NotifyMention, doc, ellipsisRunes(in.Content, 80), cm.ID)
 		}
 	}
 	a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
@@ -232,6 +233,10 @@ func (a *API) CommentDelete(c *gin.Context) {
 	// 事务结果必须检查：失败还返回 ok 会让前端以为删掉了。
 	if err := a.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("comment_id IN ?", ids).Delete(&models.CommentLike{}).Error; err != nil {
+			return err
+		}
+		// ids 已含根评论被级联删除的回复，按其清理通知，避免角标指向已不存在的评论。
+		if err := tx.Where("comment_id IN ?", ids).Delete(&models.Notification{}).Error; err != nil {
 			return err
 		}
 		return tx.Where("id IN ?", ids).Delete(&models.Comment{}).Error

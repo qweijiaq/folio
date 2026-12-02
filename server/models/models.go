@@ -201,15 +201,17 @@ type DocReference struct {
 
 type Notification struct {
 	Base
-	UserID   uint   `gorm:"index" json:"userID"` // 接收者
-	ActorID  uint   `gorm:"index" json:"actorID"`
-	Actor    User   `gorm:"foreignKey:ActorID" json:"actor"`
-	Type     string `gorm:"size:16" json:"type"`
-	DocID    *uint  `json:"docID"`
-	DocKind  string `gorm:"size:16" json:"docKind"`
-	DocTitle string `gorm:"size:200" json:"docTitle"`
-	Content  string `gorm:"size:300" json:"content"`
-	Read     bool   `gorm:"index" json:"read"`
+	UserID  uint   `gorm:"index" json:"userID"` // 接收者
+	ActorID uint   `gorm:"index" json:"actorID"`
+	Actor   User   `gorm:"foreignKey:ActorID" json:"actor"`
+	Type    string `gorm:"size:16" json:"type"`
+	DocID   *uint  `json:"docID"`
+	// CommentID 仅评论/提及通知写入：删评论时按它连带清理通知，避免点开已不存在的评论。
+	CommentID *uint  `gorm:"index" json:"commentID"`
+	DocKind   string `gorm:"size:16" json:"docKind"`
+	DocTitle  string `gorm:"size:200" json:"docTitle"`
+	Content   string `gorm:"size:300" json:"content"`
+	Read      bool   `gorm:"index" json:"read"`
 }
 
 // Image 记录上传到本站的图片。文件本身存放在 UploadDir 下，

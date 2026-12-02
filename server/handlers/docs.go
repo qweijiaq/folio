@@ -619,12 +619,15 @@ func (a *API) DocUpdate(c *gin.Context) {
 	doc.SeriesID = seriesID
 	doc.SeriesOrder = maxInt(0, in.SeriesOrder)
 	doc.Sort = in.Sort
+	reprivatize := false
 	fields := []string{"title", "abstract", "content", "tags", "status", "publish_at", "parent_id", "category_id", "series_id", "series_order", "sort"}
 	if in.Attachments != nil {
 		doc.Attachments = attachments
 		fields = append(fields, "attachments")
 	}
 	if doc.Kind == models.KindDoc && in.Private != nil {
+		// 需在赋值前留存旧值：只有本次由公开转私密才回收授权。
+		reprivatize = !doc.Private && *in.Private
 		doc.Private = *in.Private
 		fields = append(fields, "private")
 	}
@@ -645,9 +648,35 @@ func (a *API) DocUpdate(c *gin.Context) {
 		doc.PublishedAt = &now
 		fields = append(fields, "published_at")
 	}
-	if err := a.DB.Model(&doc).Select(fields).Updates(doc).Error; err != nil {
+	// 重新私密与撤销授权必须同事务提交，避免出现"已私密但仍持有 approved 行"的窗口。
+	var revokedRequests []models.DocAccessRequest
+	if err := a.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&doc).Select(fields).Updates(doc).Error; err != nil {
+			return err
+		}
+		if !reprivatize {
+			return nil
+		}
+		if err := tx.Where("doc_id = ? AND status = ?", doc.ID, models.AccessApproved).
+			Find(&revokedRequests).Error; err != nil {
+			return err
+		}
+		if len(revokedRequests) == 0 {
+			return nil
+		}
+		requestIDs := make([]uint, 0, len(revokedRequests))
+		for _, r := range revokedRequests {
+			requestIDs = append(requestIDs, r.ID)
+		}
+		now := time.Now()
+		return tx.Model(&models.DocAccessRequest{}).Where("id IN ?", requestIDs).
+			Updates(map[string]any{"status": models.AccessCancelled, "handled_at": now}).Error
+	}); err != nil {
 		fail(c, http.StatusInternalServerError, "保存失败")
 		return
+	}
+	for _, r := range revokedRequests {
+		a.notify(c, r.RequesterID, u.ID, models.NotifyAccessResult, &doc, "文档已重新设为私密，原授权已失效")
 	}
 	a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
@@ -692,10 +721,15 @@ func deleteDocumentsTx(tx *gorm.DB, ids []uint) error {
 	for _, model := range []any{
 		&models.Comment{}, &models.Like{}, &models.Favorite{}, &models.Notification{},
 		&models.DocDailyStat{}, &models.DocumentRevision{}, &models.DocAccessRequest{},
+		&models.ViewHistory{},
 	} {
 		if err := tx.Where("doc_id IN ?", ids).Delete(model).Error; err != nil {
 			return err
 		}
+	}
+	// 反向引用表的外键列是 source_id，不在上面的 doc_id 清单里，需单独清理。
+	if err := tx.Where("source_id IN ?", ids).Delete(&models.DocReference{}).Error; err != nil {
+		return err
 	}
 	return tx.Where("id IN ?", ids).Delete(&models.Document{}).Error
 }
@@ -789,9 +823,11 @@ func (a *API) MyFavorites(c *gin.Context) {
 	items := make([]models.Document, 0, len(ids))
 	if len(ids) > 0 {
 		var docs []models.Document
+		// 与公开侧收藏列表口径一致：转草稿/下架的他人文档不再展示（点开必 404），
+		// 但作者收藏自己的草稿仍可见。total 仍按收藏表计数，可能大于过滤后的条数。
 		a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("id IN ?", ids).Find(&docs)
+		}).Where("id IN ? AND (status = ? OR author_id = ?)", ids, models.StatusPublished, u.ID).Find(&docs)
 		byID := map[uint]models.Document{}
 		for _, d := range docs {
 			byID[d.ID] = d

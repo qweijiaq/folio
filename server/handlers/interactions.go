@@ -13,6 +13,12 @@ import (
 )
 
 func (a *API) notify(c *gin.Context, userID, actorID uint, typ string, doc *models.Document, content string) {
+	a.notifyWithComment(c, userID, actorID, typ, doc, content, 0)
+}
+
+// notifyWithComment 是 notify 的主体；commentID 非 0 时写入通知的评论关联，
+// 供删除评论时按 comment_id 连带清理通知。
+func (a *API) notifyWithComment(c *gin.Context, userID, actorID uint, typ string, doc *models.Document, content string, commentID uint) {
 	if userID == 0 || userID == actorID {
 		return
 	}
@@ -41,6 +47,10 @@ func (a *API) notify(c *gin.Context, userID, actorID uint, typ string, doc *mode
 		n.DocKind = doc.Kind
 		n.DocTitle = doc.Title
 	}
+	if commentID != 0 {
+		id := commentID
+		n.CommentID = &id
+	}
 	if err := a.DB.Create(&n).Error; err != nil {
 		return
 	}
@@ -57,6 +67,7 @@ func (a *API) notify(c *gin.Context, userID, actorID uint, typ string, doc *mode
 			"actor":     toBrief(actor),
 			"type":      n.Type,
 			"docID":     n.DocID,
+			"commentID": n.CommentID,
 			"docKind":   n.DocKind,
 			"docTitle":  n.DocTitle,
 			"content":   n.Content,

@@ -4372,3 +4372,186 @@ func TestDocParentOwnershipAndAuthorVisibility(t *testing.T) {
 		t.Fatalf("无关读者不应看到他人私密子树内的文档，实际 %d", status)
 	}
 }
+
+func TestReprivatizeRevokesApprovedAccess(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "reprivowner")
+	readerToken, readerID := s.register(t, "reprivreader")
+
+	status, created := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
+		"kind": "doc", "title": "重新私密撤销测试", "content": "私密内容。", "status": "published", "private": true,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建私密文档失败: %d %v", status, created)
+	}
+	docID := uint(number(obj(created, "doc")["id"]))
+
+	if status, _ := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/access-requests", readerToken, map[string]string{"note": "想阅读"}); status != http.StatusOK {
+		t.Fatalf("提交阅读申请失败: %d", status)
+	}
+	_, listData := s.do(t, "GET", "/api/me/access-requests", ownerToken, nil)
+	requestID := uint(number(list(listData, "items")[0].(map[string]any)["id"]))
+	if status, _ := s.do(t, "PUT", "/api/access-requests/"+itoa(requestID), ownerToken, map[string]string{"action": "approve"}); status != http.StatusOK {
+		t.Fatalf("通过申请失败: %d", status)
+	}
+	if status, _ := s.do(t, "GET", "/api/docs/"+itoa(docID), readerToken, nil); status != http.StatusOK {
+		t.Fatalf("获批读者此时应能访问，实际 %d", status)
+	}
+
+	// 先转公开再收回私密，走本次 false→true 的回收路径。
+	setPrivate := func(private bool) {
+		t.Helper()
+		if status, data := s.do(t, "PUT", "/api/docs/"+itoa(docID), ownerToken, map[string]any{
+			"kind": "doc", "title": "重新私密撤销测试", "content": "私密内容。", "status": "published", "private": private,
+		}); status != http.StatusOK {
+			t.Fatalf("更新 private=%v 失败: %d %v", private, status, data)
+		}
+	}
+	setPrivate(false)
+	if status, _ := s.do(t, "GET", "/api/docs/"+itoa(docID), readerToken, nil); status != http.StatusOK {
+		t.Fatalf("文档公开期间应可访问，实际 %d", status)
+	}
+	setPrivate(true)
+
+	if status, _ := s.do(t, "GET", "/api/docs/"+itoa(docID), readerToken, nil); status != http.StatusForbidden {
+		t.Fatalf("重新私密后原获批读者应返回 403，实际 %d", status)
+	}
+	var request models.DocAccessRequest
+	if err := s.api.DB.First(&request, requestID).Error; err != nil || request.Status != models.AccessCancelled || request.HandledAt == nil {
+		t.Fatalf("重新私密后 approved 申请应变为 cancelled 并落处理时间: %v %+v", err, request)
+	}
+	var notice models.Notification
+	if err := s.api.DB.Where("type = ? AND user_id = ?", models.NotifyAccessResult, readerID).Order("id DESC").First(&notice).Error; err != nil {
+		t.Fatalf("读者没有收到授权失效通知: %v", err)
+	}
+	if !strings.Contains(notice.Content, "原授权已失效") {
+		t.Fatalf("失效通知文案不正确: %+v", notice)
+	}
+}
+
+func TestFavoritesSkipUnpublishedDocs(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "favdraftowner")
+	readerToken, _ := s.register(t, "favdraftreader")
+
+	status, created := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
+		"kind": "doc", "title": "收藏口径测试", "content": "正文内容。", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文档失败: %d %v", status, created)
+	}
+	docID := uint(number(obj(created, "doc")["id"]))
+	if status, _ := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/favorite", readerToken, map[string]any{}); status != http.StatusOK {
+		t.Fatalf("读者收藏失败: %d", status)
+	}
+	if status, data := s.do(t, "PUT", "/api/docs/"+itoa(docID), ownerToken, map[string]any{
+		"kind": "doc", "title": "收藏口径测试", "content": "正文内容。", "status": "draft",
+	}); status != http.StatusOK {
+		t.Fatalf("文档转草稿失败: %d %v", status, data)
+	}
+
+	// 他人收藏：草稿不再出现在列表（点开必 404）；total 保持收藏表口径。
+	status, data := s.do(t, "GET", "/api/me/favorites", readerToken, nil)
+	if status != http.StatusOK || len(list(data, "items")) != 0 || number(data["total"]) != 1 {
+		t.Fatalf("他人收藏不应返回草稿: %d %v", status, data)
+	}
+	// 作者自己收藏自己的草稿仍可见。
+	if status, _ := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/favorite", ownerToken, map[string]any{}); status != http.StatusOK {
+		t.Fatalf("作者收藏自己的草稿失败: %d", status)
+	}
+	status, data = s.do(t, "GET", "/api/me/favorites", ownerToken, nil)
+	if status != http.StatusOK || !containsDoc(list(data, "items"), docID) {
+		t.Fatalf("作者收藏应仍包含自己的草稿: %d %v", status, data)
+	}
+}
+
+func TestCommentDeleteCleansNotifications(t *testing.T) {
+	s := newTestAPI(t)
+	authorToken, _ := s.register(t, "cdelauthor")
+	oneToken, _ := s.register(t, "cdelone")
+	twoToken, _ := s.register(t, "cdeltwo")
+
+	status, created := s.do(t, "POST", "/api/docs", authorToken, map[string]any{
+		"kind": "article", "title": "删评论清通知测试", "content": "正文内容。", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+	docID := uint(number(obj(created, "doc")["id"]))
+
+	status, root := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/comments", oneToken, map[string]any{"content": "根评论"})
+	if status != http.StatusCreated {
+		t.Fatalf("发根评论失败: %d %v", status, root)
+	}
+	rootID := uint(number(obj(root, "comment")["id"]))
+	status, reply := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/comments", twoToken, map[string]any{"content": "回复评论", "parentID": rootID})
+	if status != http.StatusCreated {
+		t.Fatalf("回复评论失败: %d %v", status, reply)
+	}
+	replyID := uint(number(obj(reply, "comment")["id"]))
+
+	// 评论通知落库时带 comment_id：作者收到的根评论通知、根评论作者收到的回复通知各自对应本条评论。
+	var rootNotice models.Notification
+	if err := s.api.DB.Where("type = ? AND comment_id = ?", models.NotifyComment, rootID).First(&rootNotice).Error; err != nil {
+		t.Fatalf("作者没有收到带 comment_id 的评论通知: %v", err)
+	}
+	var replyNotice models.Notification
+	if err := s.api.DB.Where("type = ? AND comment_id = ?", models.NotifyComment, replyID).First(&replyNotice).Error; err != nil {
+		t.Fatalf("根评论作者没有收到带 comment_id 的回复通知: %v", err)
+	}
+
+	// 删根评论会级联删回复，两条评论对应的通知也必须清零。
+	if status, _ := s.do(t, "DELETE", "/api/comments/"+itoa(rootID), oneToken, nil); status != http.StatusOK {
+		t.Fatalf("删除根评论失败: %d", status)
+	}
+	var left int64
+	s.api.DB.Model(&models.Notification{}).Where("comment_id IN ?", []uint{rootID, replyID}).Count(&left)
+	if left != 0 {
+		t.Fatalf("删除评论后仍残留 %d 条关联通知", left)
+	}
+}
+
+func TestDocDeleteCleansHistoryAndReferences(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "deldocowner")
+	readerToken, _ := s.register(t, "deldocreader")
+
+	if status, data := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
+		"kind": "article", "title": "被引的文章", "content": "正文内容。", "status": "published",
+	}); status != http.StatusCreated {
+		t.Fatalf("创建被引文章失败: %d %v", status, data)
+	}
+	status, created := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
+		"kind": "article", "title": "引用的文章", "content": "详见 [[被引的文章]]。", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建引用文章失败: %d %v", status, created)
+	}
+	sourceID := uint(number(obj(created, "doc")["id"]))
+
+	// 读者浏览生成浏览历史，正文 [[标题]] 生成反向引用行。
+	if status, _ := s.do(t, "GET", "/api/docs/"+itoa(sourceID), readerToken, nil); status != http.StatusOK {
+		t.Fatalf("读者浏览文档失败: %d", status)
+	}
+	var refs int64
+	if err := s.api.DB.Model(&models.DocReference{}).Where("source_id = ?", sourceID).Count(&refs).Error; err != nil || refs == 0 {
+		t.Fatalf("前提：应已生成反向引用行: %v refs=%d", err, refs)
+	}
+	var views int64
+	s.api.DB.Model(&models.ViewHistory{}).Where("doc_id = ?", sourceID).Count(&views)
+	if views == 0 {
+		t.Fatalf("前提：应已生成浏览历史记录")
+	}
+
+	if status, _ := s.do(t, "DELETE", "/api/docs/"+itoa(sourceID), ownerToken, nil); status != http.StatusOK {
+		t.Fatalf("删除文档失败: %d", status)
+	}
+	s.api.DB.Model(&models.ViewHistory{}).Where("doc_id = ?", sourceID).Count(&views)
+	if views != 0 {
+		t.Fatalf("删除文档后仍残留 %d 条浏览历史", views)
+	}
+	s.api.DB.Model(&models.DocReference{}).Where("source_id = ?", sourceID).Count(&refs)
+	if refs != 0 {
+		t.Fatalf("删除文档后仍残留 %d 条反向引用行", refs)
+	}
+}
