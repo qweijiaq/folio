@@ -110,4 +110,60 @@ describe('useDocInteractions', () => {
     expect(favorited.value).toBe(false)
     expect(doc.value.favoriteCount).toBe(0)
   })
+
+  it('切档后新文档按钮立即可点，旧档在途不误锁、不污染新档', async () => {
+    const doc = makeDoc()
+    const { pendingLike, toggleLike, setInteractions } = useDocInteractions(doc)
+    const resolvers = []
+    api.post.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve)
+        })
+    )
+    const first = toggleLike()
+    doc.value = { id: 8, likeCount: 0, favoriteCount: 0 }
+    setInteractions({ liked: false, favorited: false })
+    expect(pendingLike.value).toBe(false) // 不被旧档 20s 在途误锁
+    const second = toggleLike()
+    expect(api.post).toHaveBeenCalledTimes(2)
+    expect(api.post).toHaveBeenNthCalledWith(2, '/docs/8/like')
+    resolvers[1]({ liked: true, likeCount: 1 })
+    await second
+    expect(pendingLike.value).toBe(false)
+    resolvers[0]({ liked: true, likeCount: 99 })
+    await first
+    expect(doc.value.likeCount).toBe(1) // 旧响应落地不写新档
+    expect(pendingLike.value).toBe(false)
+  })
+
+  it('A→B→A 回跳：旧 A 响应迟到既不覆盖新状态，也不误清新一轮 pending', async () => {
+    const doc = makeDoc()
+    const { liked, pendingLike, toggleLike, setInteractions } = useDocInteractions(doc)
+    const resolvers = []
+    api.post.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve)
+        })
+    )
+    const first = toggleLike() // A 在途
+    doc.value = { id: 8, likeCount: 0, favoriteCount: 0 }
+    setInteractions({ liked: false, favorited: false }) // B
+    doc.value = { id: 7, likeCount: 3, favoriteCount: 1 }
+    setInteractions({ liked: false, favorited: false }) // 回到 A，新 GET 落地
+    expect(pendingLike.value).toBe(false) // 旧 A 请求不锁回跳后的 A
+    const second = toggleLike() // 新 A 请求应放行
+    expect(api.post).toHaveBeenCalledTimes(2)
+    resolvers[0]({ liked: true, likeCount: 99 }) // 旧 A 响应迟到
+    await first
+    expect(liked.value).toBe(false) // 不覆盖新 GET 的值
+    expect(doc.value.likeCount).toBe(3)
+    expect(pendingLike.value).toBe(true) // 旧 finally 不误清新请求的锁
+    resolvers[1]({ liked: true, likeCount: 4 })
+    await second
+    expect(liked.value).toBe(true)
+    expect(doc.value.likeCount).toBe(4)
+    expect(pendingLike.value).toBe(false)
+  })
 })

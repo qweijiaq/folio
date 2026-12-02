@@ -428,7 +428,7 @@
   transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 
-.action-btn:hover {
+.action-btn:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -2812,7 +2812,7 @@
   background: transparent;
 }
 
-.action-btn:hover {
+.action-btn:hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--accent);
 }

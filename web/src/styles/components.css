@@ -499,7 +499,7 @@
   cursor: pointer;
 }
 
-.comment-actions button:hover {
+.comment-actions button:hover:not(:disabled) {
   color: var(--ink);
 }
 
