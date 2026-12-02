@@ -241,14 +241,14 @@
   color: var(--ink-faint);
 }
 
-/* ---------- 代码块 ---------- */
+/* ---------- 代码块（配色统一走 --code-… 与 --hl-… 变量，见下方主题定义块） ---------- */
 
 .code-block {
   margin: 1.7em 0;
   overflow: hidden;
-  border: 1px solid #2f2c27;
+  border: 1px solid var(--code-border);
   border-radius: 12px;
-  background: #1e1c19;
+  background: var(--code-bg);
 }
 
 .code-head {
@@ -256,9 +256,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 14px;
-  border-bottom: 1px solid #332f29;
-  background: #26231f;
-  color: #9d968a;
+  border-bottom: 1px solid var(--code-border);
+  background: var(--code-head-bg);
+  color: var(--code-head-text);
   font-size: 11px;
 }
 
@@ -266,193 +266,6 @@
   font-family: var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.code-copy {
-  padding: 3px 10px;
-  border: 1px solid #3a352e;
-  border-radius: 999px;
-  background: transparent;
-  color: #b8b0a2;
-  font-family: var(--sans);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.code-copy:hover {
-  border-color: #5a5246;
-  color: #fff;
-}
-
-.prose pre {
-  margin: 0;
-  padding: 18px 20px;
-  overflow-x: auto;
-  border-radius: 0;
-  background: #1e1c19;
-  color: #e7e0d2;
-  font-size: 13px;
-  line-height: 1.75;
-}
-
-.prose pre code {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: inherit;
-}
-
-/* ---------- 高亮配色（手写） ---------- */
-
-.hljs-comment,
-.hljs-quote {
-  color: #7f786c;
-  font-style: italic;
-}
-
-.hljs-keyword,
-.hljs-selector-tag,
-.hljs-literal,
-.hljs-section,
-.hljs-link,
-.hljs-doctag {
-  color: #e58e73;
-}
-
-.hljs-string,
-.hljs-attribute,
-.hljs-symbol,
-.hljs-bullet,
-.hljs-addition,
-.hljs-regexp {
-  color: #a9c18f;
-}
-
-.hljs-number,
-.hljs-meta,
-.hljs-built_in,
-.hljs-builtin-name,
-.hljs-params {
-  color: #d9b26a;
-}
-
-.hljs-title,
-.hljs-name,
-.hljs-selector-id,
-.hljs-selector-class {
-  color: #8fb3c9;
-}
-
-.hljs-type,
-.hljs-class .hljs-title,
-.hljs-title.class_ {
-  color: #c9a3c0;
-}
-
-.hljs-variable,
-.hljs-template-variable,
-.hljs-attr {
-  color: #d7c6a3;
-}
-
-.hljs-tag {
-  color: #9aa6b2;
-}
-
-.hljs-deletion {
-  color: #d97b6c;
-}
-
-.hljs-emphasis {
-  font-style: italic;
-}
-
-.hljs-strong {
-  font-weight: 700;
-}
-
-@media (max-width: 640px) {
-  .prose {
-    font-size: 16.5px;
-    line-height: 1.95;
-  }
-
-  .prose h2 {
-    font-size: 1.35rem;
-  }
-
-  .prose h3 {
-    font-size: 1.15rem;
-  }
-
-  .prose pre {
-    padding: 14px 16px;
-    font-size: 12.5px;
-  }
-
-  .code-head {
-    padding: 7px 12px;
-  }
-}
-
-/* ---------- 代码块主题与折叠 ---------- */
-
-:root {
-  --code-bg: #ffffff;
-  --code-head-bg: #f6f4ed;
-  --code-border: #d7d4c9;
-  --code-head-text: #6f6d62;
-  --code-text: #1e1e1a;
-  --code-button-border: #d7d4c9;
-  --code-button-text: #56554d;
-  --code-button-hover: #2f4f9e;
-  --hl-comment: #807a6e;
-  --hl-keyword: #a64232;
-  --hl-string: #3f6b57;
-  --hl-number: #8a5a1f;
-  --hl-title: #2f4f9e;
-  --hl-type: #7b4f7a;
-  --hl-variable: #57564f;
-  --hl-tag: #4f5d6b;
-  --hl-deletion: #a64232;
-}
-
-html[data-theme="dark"] {
-  --code-bg: #1e1c19;
-  --code-head-bg: #26231f;
-  --code-border: #2f2c27;
-  --code-head-text: #9d968a;
-  --code-text: #e7e0d2;
-  --code-button-border: #3a352e;
-  --code-button-text: #b8b0a2;
-  --code-button-hover: #e7e0d2;
-  --hl-comment: #7f786c;
-  --hl-keyword: #e58e73;
-  --hl-string: #a9c18f;
-  --hl-number: #d9b26a;
-  --hl-title: #8fb3c9;
-  --hl-type: #c9a3c0;
-  --hl-variable: #d7c6a3;
-  --hl-tag: #9aa6b2;
-  --hl-deletion: #d97b6c;
-}
-
-.code-block {
-  border-color: var(--code-border);
-  background: var(--code-bg);
-}
-
-.code-head {
-  border-bottom-color: var(--code-border);
-  background: var(--code-head-bg);
-  color: var(--code-head-text);
-}
-
-.code-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .code-copy,
@@ -473,22 +286,31 @@ html[data-theme="dark"] {
   color: var(--code-button-hover);
 }
 
-.code-block.is-collapsed pre {
-  display: none;
-}
-
-.code-block.is-collapsed .code-head {
-  border-bottom-color: transparent;
-}
-
 .prose pre {
+  margin: 0;
+  padding: 18px 20px;
+  overflow-x: auto;
+  border-radius: 0;
   background: var(--code-bg);
   color: var(--code-text);
+  font-size: 13px;
+  line-height: 1.75;
 }
+
+.prose pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* ---------- 高亮配色（hljs token → --hl-* 变量） ---------- */
 
 .hljs-comment,
 .hljs-quote {
   color: var(--hl-comment);
+  font-style: italic;
 }
 
 .hljs-keyword,
@@ -542,6 +364,95 @@ html[data-theme="dark"] {
 
 .hljs-deletion {
   color: var(--hl-deletion);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .prose {
+    font-size: 16.5px;
+    line-height: 1.95;
+  }
+
+  .prose h2 {
+    font-size: 1.35rem;
+  }
+
+  .prose h3 {
+    font-size: 1.15rem;
+  }
+
+  .prose pre {
+    padding: 14px 16px;
+    font-size: 12.5px;
+  }
+
+  .code-head {
+    padding: 7px 12px;
+  }
+}
+
+/* ---------- 代码块主题与折叠（--code-… 与 --hl-… 为代码区唯一色源，暗色值即原手写配色） ---------- */
+
+:root {
+  --code-bg: #ffffff;
+  --code-head-bg: #f6f4ed;
+  --code-border: #d7d4c9;
+  --code-head-text: #6f6d62;
+  --code-text: #1e1e1a;
+  --code-button-border: #d7d4c9;
+  --code-button-text: #56554d;
+  --code-button-hover: #2f4f9e;
+  /* 浅色值均对 --code-bg 达 ≥4.5:1（comment 由 #807a6e/4.26 加深为 #6f6a5e/5.39） */
+  --hl-comment: #6f6a5e;
+  --hl-keyword: #a64232;
+  --hl-string: #3f6b57;
+  --hl-number: #8a5a1f;
+  --hl-title: #2f4f9e;
+  --hl-type: #7b4f7a;
+  --hl-variable: #57564f;
+  --hl-tag: #4f5d6b;
+  --hl-deletion: #a64232;
+}
+
+html[data-theme="dark"] {
+  --code-bg: #1e1c19;
+  --code-head-bg: #26231f;
+  --code-border: #2f2c27;
+  --code-head-text: #9d968a;
+  --code-text: #e7e0d2;
+  --code-button-border: #3a352e;
+  --code-button-text: #b8b0a2;
+  --code-button-hover: #e7e0d2;
+  --hl-comment: #7f786c;
+  --hl-keyword: #e58e73;
+  --hl-string: #a9c18f;
+  --hl-number: #d9b26a;
+  --hl-title: #8fb3c9;
+  --hl-type: #c9a3c0;
+  --hl-variable: #d7c6a3;
+  --hl-tag: #9aa6b2;
+  --hl-deletion: #d97b6c;
+}
+
+.code-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.code-block.is-collapsed pre {
+  display: none;
+}
+
+.code-block.is-collapsed .code-head {
+  border-bottom-color: transparent;
 }
 
 .prose img {
@@ -807,7 +718,7 @@ body.reading-focus .docs-article {
   .print-watermark {
     position: fixed;
     inset: 0;
-    z-index: 9999;
+    z-index: var(--z-lightbox, 9999);
     display: flex;
     align-items: center;
     justify-content: center;
