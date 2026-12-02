@@ -1619,7 +1619,7 @@
 .confirm-danger {
   border-color: var(--danger);
   background: var(--danger);
-  color: #fff;
+  color: var(--paper);
 }
 
 .confirm-danger:hover {

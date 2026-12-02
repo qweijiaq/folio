@@ -13,7 +13,7 @@
   --surface-3: #e4e2d9;
   --ink: #1e1e1a;
   --ink-soft: #56554d;
-  --ink-faint: #6f6d62;
+  --ink-faint: #5f5d51;
   --line: #d7d4c9;
   --line-strong: #b6b2a4;
   --accent: #2f4f9e;
@@ -834,7 +834,7 @@ button.tag {
 .toast--error {
   border-color: var(--danger);
   background: var(--danger);
-  color: #fff;
+  color: var(--paper);
 }
 
 .toast-enter-active,

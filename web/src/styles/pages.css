@@ -1563,7 +1563,7 @@
   padding: 0 4px;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--paper);
   font-size: 10px;
 }
 
@@ -3608,7 +3608,7 @@
   overflow: hidden;
   border: 1.2px dashed var(--line-strong);
   border-radius: var(--sketch-sm);
-  background: #f6f3ea;
+  background: var(--surface-2);
   color: var(--ink-faint);
   font-size: 12px;
   cursor: pointer;
