@@ -237,7 +237,10 @@ func (a *API) handleAccessRequest(c *gin.Context) {
 	// 审批结果改变的是"谁能看这篇文档"，可见性缓存必须立即作废。
 	a.invalidateVisibility()
 	if request.Status == models.AccessApproved {
-		a.notify(c, request.RequesterID, me.ID, models.NotifyAccessResult, &doc, "你的私密阅读申请已通过")
+		// 重复批准是幂等操作：状态没变就不再补发"已通过"通知。
+		if !wasApproved {
+			a.notify(c, request.RequesterID, me.ID, models.NotifyAccessResult, &doc, "你的私密阅读申请已通过")
+		}
 	} else if wasApproved {
 		a.notify(c, request.RequesterID, me.ID, models.NotifyAccessResult, nil, "你的私密阅读权限已被作者撤销")
 	} else {

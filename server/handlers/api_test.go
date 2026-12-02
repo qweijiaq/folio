@@ -3201,6 +3201,129 @@ func TestAccessRequestWithdrawAndRevoke(t *testing.T) {
 	}
 }
 
+func TestNestedPrivateAccessApprovals(t *testing.T) {
+	s := newTestAPI(t)
+	jiaToken, _ := s.register(t, "chainjia")
+	yiToken, yiID := s.register(t, "chainyi")
+	readerToken, readerID := s.register(t, "chainreader")
+	// 首位注册用户是超级管理员（甲）；乙需要管理员角色才能发布内容。
+	if status, _ := s.do(t, "PUT", "/api/admin/users/"+itoa(yiID)+"/role", jiaToken, map[string]any{"role": "admin"}); status != http.StatusOK {
+		t.Fatalf("提升乙为管理员失败: %d", status)
+	}
+
+	create := func(token string, body map[string]any) uint {
+		status, data := s.do(t, "POST", "/api/docs", token, body)
+		if status != http.StatusCreated {
+			t.Fatalf("创建链上文档失败: %d %v", status, data)
+		}
+		return uint(number(obj(data, "doc")["id"]))
+	}
+	aID := create(jiaToken, map[string]any{
+		"kind": "doc", "title": "链顶公开文档", "content": "甲的公开内容。", "status": "published",
+	})
+	bID := create(jiaToken, map[string]any{
+		"kind": "doc", "title": "甲的私密文档", "content": "甲的私密内容。", "status": "published",
+		"parentID": aID, "private": true,
+	})
+	cID := create(yiToken, map[string]any{
+		"kind": "doc", "title": "乙的嵌套私密文档", "content": "乙的私密内容。", "status": "published",
+		"parentID": bID, "private": true,
+	})
+	dID := create(yiToken, map[string]any{
+		"kind": "doc", "title": "私密树下的公开文档", "content": "乙的公开内容。", "status": "published",
+		"parentID": cID,
+	})
+
+	assertStatus := func(token string, id uint, want int) {
+		t.Helper()
+		status, data := s.do(t, "GET", fmt.Sprintf("/api/docs/%d", id), token, nil)
+		if status != want {
+			t.Fatalf("访问文档 %d 期望 %d，实际 %d: %v", id, want, status, data)
+		}
+	}
+	// 初始状态：读者只见链顶公开文档。
+	assertStatus(readerToken, aID, http.StatusOK)
+	for _, id := range []uint{bID, cID, dID} {
+		assertStatus(readerToken, id, http.StatusForbidden)
+	}
+	// 作者本人不受链上他人私密节点影响。
+	assertStatus(jiaToken, bID, http.StatusOK)
+	assertStatus(yiToken, cID, http.StatusOK)
+	assertStatus(yiToken, dID, http.StatusOK)
+
+	// 甲批准对 B 的申请后，读者可见 A/B，但绝不能连带看到乙的嵌套私密 C/D——
+	// 这是修复前的核心泄漏：顶层 guardian 一次批准放行整棵链。
+	status, _ := s.do(t, "POST", fmt.Sprintf("/api/docs/%d/access-requests", bID), readerToken, map[string]string{"note": "想读甲的内容"})
+	if status != http.StatusOK {
+		t.Fatalf("申请 B 失败: %d", status)
+	}
+	status, listData := s.do(t, "GET", "/api/me/access-requests", jiaToken, nil)
+	if status != http.StatusOK || len(list(listData, "items")) != 1 {
+		t.Fatalf("甲的申请列表不正确: %d %v", status, listData)
+	}
+	bRequestID := uint(number(list(listData, "items")[0].(map[string]any)["id"]))
+	status, result := s.do(t, "PUT", fmt.Sprintf("/api/access-requests/%d", bRequestID), jiaToken, map[string]string{"action": "approve"})
+	if status != http.StatusOK || result["status"] != models.AccessApproved {
+		t.Fatalf("甲批准 B 失败: %d %v", status, result)
+	}
+	assertStatus(readerToken, aID, http.StatusOK)
+	assertStatus(readerToken, bID, http.StatusOK)
+	assertStatus(readerToken, cID, http.StatusForbidden)
+	assertStatus(readerToken, dID, http.StatusForbidden)
+
+	// C 的阻塞点是它自己（最近私密祖先），access 信息展示的 owner 应是乙。
+	status, info := s.do(t, "GET", fmt.Sprintf("/api/docs/%d/access", cID), readerToken, nil)
+	if status != http.StatusOK || info["private"] != true || info["canView"] != false ||
+		obj(info, "owner")["username"] != "chainyi" {
+		t.Fatalf("C 的申请目标应为最近私密祖先且 owner 是乙: %d %v", status, info)
+	}
+
+	// 对链尾公开 D 发起申请，同样应挂到就近的 C 上，由乙处理。
+	status, _ = s.do(t, "POST", fmt.Sprintf("/api/docs/%d/access-requests", dID), readerToken, map[string]string{"note": "想读乙的内容"})
+	if status != http.StatusOK {
+		t.Fatalf("申请 D 失败: %d", status)
+	}
+	var request models.DocAccessRequest
+	if err := s.api.DB.Where("doc_id = ? AND requester_id = ?", cID, readerID).First(&request).Error; err != nil {
+		t.Fatalf("对 D 的申请应挂到最近私密祖先 C 上: %v", err)
+	}
+	if request.OwnerID != yiID {
+		t.Fatalf("申请的处理人应为乙: %v", request)
+	}
+	status, yiList := s.do(t, "GET", "/api/me/access-requests", yiToken, nil)
+	if status != http.StatusOK || len(list(yiList, "items")) != 1 {
+		t.Fatalf("乙的申请列表不正确: %d %v", status, yiList)
+	}
+	cRequestID := uint(number(list(yiList, "items")[0].(map[string]any)["id"]))
+	status, result = s.do(t, "PUT", fmt.Sprintf("/api/access-requests/%d", cRequestID), yiToken, map[string]string{"action": "approve"})
+	if status != http.StatusOK || result["status"] != models.AccessApproved {
+		t.Fatalf("乙批准 C 失败: %d %v", status, result)
+	}
+	assertStatus(readerToken, cID, http.StatusOK)
+	assertStatus(readerToken, dID, http.StatusOK)
+
+	// 重复 approve 幂等：不再补发第二条结果通知。
+	var notifyCount int64
+	if err := s.api.DB.Model(&models.Notification{}).
+		Where("type = ? AND user_id = ?", models.NotifyAccessResult, readerID).Count(&notifyCount).Error; err != nil {
+		t.Fatalf("统计审批结果通知失败: %v", err)
+	}
+	if notifyCount != 2 {
+		t.Fatalf("两次批准应各产生一条结果通知，实际 %d 条", notifyCount)
+	}
+	status, result = s.do(t, "PUT", fmt.Sprintf("/api/access-requests/%d", cRequestID), yiToken, map[string]string{"action": "approve"})
+	if status != http.StatusOK || result["status"] != models.AccessApproved {
+		t.Fatalf("重复批准应回显已通过状态: %d %v", status, result)
+	}
+	if err := s.api.DB.Model(&models.Notification{}).
+		Where("type = ? AND user_id = ?", models.NotifyAccessResult, readerID).Count(&notifyCount).Error; err != nil {
+		t.Fatalf("统计审批结果通知失败: %v", err)
+	}
+	if notifyCount != 2 {
+		t.Fatalf("重复批准不应产生新通知，实际 %d 条", notifyCount)
+	}
+}
+
 func TestSearchRankingAndPrivacy(t *testing.T) {
 	s := newTestAPI(t)
 	ownerToken, _ := s.register(t, "searchowner")
