@@ -37,22 +37,29 @@ func toBrief(u models.User) userBrief {
 }
 
 func (a *API) countsFor(u *models.User) gin.H {
-	return a.countsForUser(u, true)
+	return a.countsForUser(u, true, nil)
 }
 
 // countsForUser 对访客隐藏私密文档及其收藏数量；作者本人和超管仍然看到完整计数。
-func (a *API) countsForUser(u *models.User, includePrivate bool) gin.H {
+// 非本人视角除了直接私密的文档，还要按列表页同款的 hiddenDocIDs 口径排除
+// "挂在私密父级下继承不可见"的公开子文档；可见性索引失败时 hiddenDocIDs
+// 返回全部文档（fail-closed），计数相应归零——宁可少报也不泄漏私密规模。
+func (a *API) countsForUser(u *models.User, includePrivate bool, viewer *models.User) gin.H {
 	var articles, docs, favorites, followers, following int64
 	a.DB.Model(&models.Document{}).Where("author_id = ? AND kind = ? AND status = ?", u.ID, models.KindArticle, models.StatusPublished).Count(&articles)
 	docQuery := a.DB.Model(&models.Document{}).Where("author_id = ? AND kind = ? AND status = ?", u.ID, models.KindDoc, models.StatusPublished)
-	if !includePrivate {
-		docQuery = docQuery.Where("private = ?", false)
-	}
-	docQuery.Count(&docs)
 	favQuery := a.DB.Model(&models.Favorite{}).Where("user_id = ?", u.ID)
 	if !includePrivate {
+		hidden := a.hiddenDocIDs(viewer)
+		docQuery = docQuery.Where("private = ?", false)
+		if len(hidden) > 0 {
+			docQuery = docQuery.Where("id NOT IN ?", hidden)
+			favQuery = favQuery.Where("doc_id NOT IN ?", hidden)
+		}
+		// 索引彻底失败到 hidden 为空时，仍要挡住直接私密的收藏对象。
 		favQuery = favQuery.Where("doc_id NOT IN (?)", a.DB.Model(&models.Document{}).Select("id").Where("private = ?", true))
 	}
+	docQuery.Count(&docs)
 	favQuery.Count(&favorites)
 	a.DB.Model(&models.Follow{}).Where("followee_id = ?", u.ID).Count(&followers)
 	a.DB.Model(&models.Follow{}).Where("follower_id = ?", u.ID).Count(&following)
@@ -411,7 +418,7 @@ func (a *API) UserProfile(c *gin.Context) {
 		isFollowing = n > 0
 	}
 	setting := a.userSetting(u.ID)
-	counts := a.countsForUser(&u, isSelf || isSuperAdmin(viewer))
+	counts := a.countsForUser(&u, isSelf || isSuperAdmin(viewer), viewer)
 	if !isSelf && !isSuperAdmin(viewer) {
 		if !setting.OpenFollow {
 			counts["following"] = int64(0)

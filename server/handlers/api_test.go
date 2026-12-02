@@ -4863,3 +4863,121 @@ func TestCommentReplyCapPerRoot(t *testing.T) {
 		t.Fatalf("根评论乙的回复不应被挤光且应 ≤50，实际 %d", got)
 	}
 }
+
+func TestProfileCountsHideInheritedPrivateDocs(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "cntowner")
+	viewerToken, _ := s.register(t, "cntviewer")
+
+	create := func(body map[string]any) uint {
+		status, data := s.do(t, "POST", "/api/docs", ownerToken, body)
+		if status != http.StatusCreated {
+			t.Fatalf("创建计数测试文档失败: %d %v", status, data)
+		}
+		return uint(number(obj(data, "doc")["id"]))
+	}
+	privateID := create(map[string]any{
+		"kind": "doc", "title": "私密父页", "content": "私密内容。", "status": "published", "private": true,
+	})
+	inheritedID := create(map[string]any{
+		"kind": "doc", "title": "私密下的公开页", "content": "公开内容。", "status": "published", "parentID": privateID,
+	})
+	publicID := create(map[string]any{
+		"kind": "doc", "title": "普通公开页", "content": "公开内容。", "status": "published",
+	})
+
+	if status, data := s.do(t, "PUT", "/api/me/settings", ownerToken, map[string]any{"openCollect": true}); status != http.StatusOK {
+		t.Fatalf("打开收藏展示失败: %d %v", status, data)
+	}
+	for _, id := range []uint{inheritedID, publicID} {
+		if status, data := s.do(t, "POST", "/api/docs/"+itoa(id)+"/favorite", ownerToken, nil); status != http.StatusOK {
+			t.Fatalf("收藏失败: %d %v", status, data)
+		}
+	}
+
+	status, profileData := s.do(t, "GET", "/api/users/cntowner", viewerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取主页失败: %d %v", status, profileData)
+	}
+	counts := obj(profileData, "counts")
+	// 访客视角与列表页同口径：私密父级下继承不可见的公开子页既不计入文档数，也不计入收藏数。
+	if number(counts["docs"]) != 1 {
+		t.Fatalf("访客看到的文档计数应只含普通公开页: %v", counts)
+	}
+	if number(counts["favorites"]) != 1 {
+		t.Fatalf("访客看到的收藏计数应排除隐藏文档: %v", counts)
+	}
+
+	status, selfData := s.do(t, "GET", "/api/users/cntowner", ownerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取作者主页失败: %d %v", status, selfData)
+	}
+	selfCounts := obj(selfData, "counts")
+	if number(selfCounts["docs"]) != 3 || number(selfCounts["favorites"]) != 2 {
+		t.Fatalf("作者本人应看到完整计数: %v", selfCounts)
+	}
+}
+
+func TestSiteAndRelatedUseTimeOrder(t *testing.T) {
+	s := newTestAPI(t)
+	_, authorID := s.register(t, "timeorder")
+
+	// 90 篇高浏览老文档：旧口径 view_count DESC 会把首页小部件和相关候选池钉死在它们身上。
+	base := time.Now().Add(-24 * time.Hour)
+	fillers := make([]models.Document, 0, 90)
+	for i := 0; i < 90; i++ {
+		doc := models.Document{
+			Kind:      models.KindDoc,
+			Title:     fmt.Sprintf("热门旧档 %02d", i),
+			Content:   "无关内容。",
+			Tags:      []string{"无关标签"},
+			Status:    models.StatusPublished,
+			AuthorID:  authorID,
+			ViewCount: 1000 + i,
+		}
+		doc.CreatedAt = base.Add(time.Duration(i) * time.Minute)
+		fillers = append(fillers, doc)
+	}
+	if err := s.api.DB.CreateInBatches(&fillers, 100).Error; err != nil {
+		t.Fatalf("批量创建填充文档失败: %v", err)
+	}
+	target := models.Document{
+		Kind: models.KindDoc, Title: "同标签新档", Content: "与当前文档共享标签。",
+		Tags: []string{"关联锚点"}, Status: models.StatusPublished, AuthorID: authorID, ViewCount: 0,
+	}
+	target.CreatedAt = base.Add(2 * time.Hour)
+	if err := s.api.DB.Create(&target).Error; err != nil {
+		t.Fatalf("创建目标文档失败: %v", err)
+	}
+	current := models.Document{
+		Kind: models.KindDoc, Title: "当前文档", Content: "相关推荐的锚点页。",
+		Tags: []string{"关联锚点"}, Status: models.StatusPublished, AuthorID: authorID, ViewCount: 0,
+	}
+	current.CreatedAt = base.Add(3 * time.Hour)
+	if err := s.api.DB.Create(&current).Error; err != nil {
+		t.Fatalf("创建当前文档失败: %v", err)
+	}
+
+	status, home := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取站点首页失败: %d %v", status, home)
+	}
+	homeDocs := list(home, "docs")
+	if len(homeDocs) < 2 {
+		t.Fatalf("首页文档小部件应有内容: %v", homeDocs)
+	}
+	// 首页「最近更新」按时间倒序：最新两篇压过高浏览老档。
+	if uint(number(homeDocs[0].(map[string]any)["id"])) != current.ID ||
+		uint(number(homeDocs[1].(map[string]any)["id"])) != target.ID {
+		t.Fatalf("首页文档应按时间倒序取: %v", homeDocs[:min(3, len(homeDocs))])
+	}
+
+	status, related := s.do(t, "GET", "/api/docs/"+itoa(current.ID)+"/related", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取相关推荐失败: %d %v", status, related)
+	}
+	items := list(related, "items")
+	if len(items) != 1 || uint(number(items[0].(map[string]any)["id"])) != target.ID {
+		t.Fatalf("0 浏览的同标签新文档应进入按时间取的相关候选池: %v", items)
+	}
+}
