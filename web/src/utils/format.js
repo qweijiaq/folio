@@ -14,6 +14,15 @@ export function shortDate(value) {
   return `${d.getFullYear()}.${m}.${day}`
 }
 
+export function dateTimeShort(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${shortDate(value)} ${hh}:${mm}`
+}
+
 export function timeAgo(value) {
   if (!value) return ''
   const d = new Date(value)

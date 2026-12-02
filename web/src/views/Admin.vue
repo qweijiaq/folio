@@ -7,7 +7,7 @@ import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
 import { categories, invalidate as invalidateTaxonomy, loadCategories as loadTaxonomyCategories } from '../stores/taxonomy'
 import { invalidateDocLinks } from '../composables/useDocLinks'
-import { formatBytes, roleLabel, shortDate } from '../utils/format'
+import { dateTimeShort, formatBytes, roleLabel, shortDate } from '../utils/format'
 import { mergeSite } from '../stores/site'
 import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -932,12 +932,7 @@ function targetLabel(type) {
 }
 
 function logTime(value) {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
-  return `${shortDate(value)} ${hh}:${mm}`
+  return dateTimeShort(value)
 }
 
 // 分类读写走 taxonomy 共享缓存：读命中不发请求；CRUD 成功后失效并重取。

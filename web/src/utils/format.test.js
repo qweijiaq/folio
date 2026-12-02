@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { formatBytes, formatDate, formatNumber, readingTime, roleLabel, shortDate, timeAgo } from './format'
+import { dateTimeShort, formatBytes, formatDate, formatNumber, readingTime, roleLabel, shortDate, timeAgo } from './format'
 
 describe('format utilities', () => {
   it('formats dates and invalid values', () => {
@@ -7,6 +7,14 @@ describe('format utilities', () => {
     expect(shortDate('2024-03-05T12:00:00')).toBe('2024.03.05')
     expect(formatDate('not-a-date')).toBe('')
     expect(shortDate('')).toBe('')
+  })
+
+  it('formats short date-time with padded clock', () => {
+    expect(dateTimeShort('2024-03-05T09:07:00')).toBe('2024.03.05 09:07')
+    expect(dateTimeShort('2024-03-05T12:00:00')).toBe('2024.03.05 12:00')
+    expect(dateTimeShort('not-a-date')).toBe('')
+    expect(dateTimeShort('')).toBe('')
+    expect(dateTimeShort(null)).toBe('')
   })
 
   it('describes relative time', () => {

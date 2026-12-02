@@ -12,7 +12,7 @@ import CoverImage from '../components/CoverImage.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import Icon from '../components/Icon.vue'
 import RevisionHistory from '../components/RevisionHistory.vue'
-import { formatBytes, shortDate, timeAgo } from '../utils/format'
+import { dateTimeShort, formatBytes, timeAgo } from '../utils/format'
 import SelectBox from '../components/SelectBox.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
@@ -739,7 +739,7 @@ async function save(status = 'draft') {
         /* ignore */
       }
       draftSavedAt.value = 0
-      toast(form.status === 'scheduled' ? `已安排在 ${shortDate(form.publishAt)} 发布` : form.status === 'published' ? '已发布' : '草稿已保存')
+      toast(form.status === 'scheduled' ? `已安排在 ${dateTimeShort(form.publishAt)} 发布` : form.status === 'published' ? '已发布' : '草稿已保存')
       if (form.status === 'published') {
         router.push(`/${form.kind === 'doc' ? 'docs' : 'articles'}/${data.doc.id}`)
       } else {
@@ -984,7 +984,7 @@ onBeforeUnmount(() => {
             <label for="editor-publish-at">定时发布 <span class="hint">可选</span></label>
             <input id="editor-publish-at" v-model="form.publishAt" type="datetime-local" :min="minPublishAt" />
             <p v-if="form.publishAt && form.status !== 'published'" class="hint">
-              点击「{{ form.status === 'scheduled' ? '更新定时' : '定时发布' }}」后，内容会在 {{ shortDate(form.publishAt) }} 自动公开。
+              点击「{{ form.status === 'scheduled' ? '更新定时' : '定时发布' }}」后，内容会在 {{ dateTimeShort(form.publishAt) }} 自动公开。
             </p>
             <p v-else class="hint">留空则点击发布时立即公开。</p>
           </div>
