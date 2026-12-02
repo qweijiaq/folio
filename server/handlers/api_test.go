@@ -4837,10 +4837,11 @@ func TestFavoritesSkipUnpublishedDocs(t *testing.T) {
 		t.Fatalf("文档转草稿失败: %d %v", status, data)
 	}
 
-	// 他人收藏：草稿不再出现在列表（点开必 404）；total 保持收藏表口径。
+	// 他人收藏：草稿不再出现在列表（点开必 404），且 total 与列表同口径归零，
+	// 否则收藏角标数会大于实际条数、翻到第二页是空页。
 	status, data := s.do(t, "GET", "/api/me/favorites", readerToken, nil)
-	if status != http.StatusOK || len(list(data, "items")) != 0 || number(data["total"]) != 1 {
-		t.Fatalf("他人收藏不应返回草稿: %d %v", status, data)
+	if status != http.StatusOK || len(list(data, "items")) != 0 || number(data["total"]) != 0 {
+		t.Fatalf("他人收藏不应返回草稿且 total 应归零: %d %v", status, data)
 	}
 	// 作者自己收藏自己的草稿仍可见。
 	if status, _ := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/favorite", ownerToken, map[string]any{}); status != http.StatusOK {
@@ -4849,6 +4850,123 @@ func TestFavoritesSkipUnpublishedDocs(t *testing.T) {
 	status, data = s.do(t, "GET", "/api/me/favorites", ownerToken, nil)
 	if status != http.StatusOK || !containsDoc(list(data, "items"), docID) {
 		t.Fatalf("作者收藏应仍包含自己的草稿: %d %v", status, data)
+	}
+	if number(data["total"]) != float64(len(list(data, "items"))) {
+		t.Fatalf("作者视角 total 应与条数一致: %v", data["total"])
+	}
+}
+
+// 收藏多篇后把其中一篇转草稿：/me/favorites 的 total 与 items 条数必须一致，
+// 且最后一页不出现空页（分页口径与列表口径一致）。
+func TestMyFavoritesTotalMatchesItemsAfterUnpublish(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "favpageowner")
+	readerToken, _ := s.register(t, "favpagereader")
+
+	ids := make([]uint, 0, 5)
+	for i := 0; i < 5; i++ {
+		status, created := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
+			"kind": "doc", "title": "分页收藏 " + itoa(uint(i)), "content": "正文内容。", "status": "published",
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("创建文档 %d 失败: %d %v", i, status, created)
+		}
+		id := uint(number(obj(created, "doc")["id"]))
+		ids = append(ids, id)
+		if status, data := s.do(t, "POST", "/api/docs/"+itoa(id)+"/favorite", readerToken, map[string]any{}); status != http.StatusOK {
+			t.Fatalf("收藏文档 %d 失败: %d %v", i, status, data)
+		}
+	}
+	// 最新收藏的最后一篇转草稿：旧口径下它仍计入 total，导致第二页（pageSize=4）只剩 0 条。
+	if status, data := s.do(t, "PUT", "/api/docs/"+itoa(ids[len(ids)-1]), ownerToken, map[string]any{
+		"kind": "doc", "title": "分页收藏 4", "content": "正文内容。", "status": "draft",
+	}); status != http.StatusOK {
+		t.Fatalf("文档转草稿失败: %d %v", status, data)
+	}
+
+	status, page1 := s.do(t, "GET", "/api/me/favorites?page=1&pageSize=4", readerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取收藏第一页失败: %d %v", status, page1)
+	}
+	total := number(page1["total"])
+	if total != 4 {
+		t.Fatalf("他人收藏转草稿后 total 应为 4，实际 %v", total)
+	}
+	// pageSize=3、total=4：第二页应有且仅有 1 条，旧口径（total=5）会多出一页空页。
+	status, page1 = s.do(t, "GET", "/api/me/favorites?page=1&pageSize=3", readerToken, nil)
+	if status != http.StatusOK || len(list(page1, "items")) != 3 {
+		t.Fatalf("第一页应满 3 条: %d %v", status, page1)
+	}
+	if got := number(page1["total"]); got != 4 {
+		t.Fatalf("第一页 total 应为 4，实际 %v", got)
+	}
+	status, page2 := s.do(t, "GET", "/api/me/favorites?page=2&pageSize=3", readerToken, nil)
+	if status != http.StatusOK || len(list(page2, "items")) != 1 {
+		t.Fatalf("第二页应有剩余 1 条而非空页: %d %v", status, page2)
+	}
+	if got := number(page2["total"]); got != 4 {
+		t.Fatalf("第二页 total 应与第一页一致为 4，实际 %v", got)
+	}
+	if !containsDoc(list(page2, "items"), ids[0]) {
+		t.Fatalf("第二页应是最早收藏的文档 %d: %v", ids[0], page2)
+	}
+}
+
+// 访客看主页：favorites 计数必须等于公开收藏列表里能看到的条数。
+func TestProfileFavoriteCountMatchesPublicList(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "favcountowner")
+	viewerToken, _ := s.register(t, "favcountviewer")
+
+	create := func(title, status string) uint {
+		code, data := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
+			"kind": "doc", "title": title, "content": "正文内容。", "status": status,
+		})
+		if code != http.StatusCreated {
+			t.Fatalf("创建文档失败: %d %v", code, data)
+		}
+		return uint(number(obj(data, "doc")["id"]))
+	}
+	publishedID := create("公开收藏目标", models.StatusPublished)
+	draftID := create("草稿收藏目标", models.StatusPublished)
+	if code, data := s.do(t, "POST", "/api/docs/"+itoa(publishedID)+"/favorite", ownerToken, nil); code != http.StatusOK {
+		t.Fatalf("收藏公开文档失败: %d %v", code, data)
+	}
+	if code, data := s.do(t, "POST", "/api/docs/"+itoa(draftID)+"/favorite", ownerToken, nil); code != http.StatusOK {
+		t.Fatalf("收藏待转草稿失败: %d %v", code, data)
+	}
+	if code, data := s.do(t, "PUT", "/api/docs/"+itoa(draftID), ownerToken, map[string]any{
+		"kind": "doc", "title": "草稿收藏目标", "content": "正文内容。", "status": models.StatusDraft,
+	}); code != http.StatusOK {
+		t.Fatalf("文档转草稿失败: %d %v", code, data)
+	}
+	if code, data := s.do(t, "PUT", "/api/me/settings", ownerToken, map[string]any{"openCollect": true}); code != http.StatusOK {
+		t.Fatalf("打开公开收藏失败: %d %v", code, data)
+	}
+
+	status, profileData := s.do(t, "GET", "/api/users/favcountowner", viewerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取主页失败: %d %v", status, profileData)
+	}
+	count := number(obj(profileData, "counts")["favorites"])
+	if count != 1 {
+		t.Fatalf("访客收藏计数应只含已发布文档，实际 %v", count)
+	}
+
+	status, folders := s.do(t, "GET", "/api/users/favcountowner/favorite-folders", viewerToken, nil)
+	if status != http.StatusOK || len(list(folders, "items")) == 0 {
+		t.Fatalf("读取公开收藏夹失败: %d %v", status, folders)
+	}
+	folderID := uint(number(list(folders, "items")[0].(map[string]any)["id"]))
+	status, favorites := s.do(t, "GET", "/api/users/favcountowner/favorites?folderID="+itoa(folderID)+"&pageSize=50", viewerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取公开收藏列表失败: %d %v", status, favorites)
+	}
+	if got := number(favorites["total"]); got != count {
+		t.Fatalf("主页收藏计数 %v 与公开列表 total %v 不一致", count, got)
+	}
+	if got := len(list(favorites, "items")); got != int(count) {
+		t.Fatalf("公开收藏列表条数 %d 与主页计数 %v 不一致", got, count)
 	}
 }
 

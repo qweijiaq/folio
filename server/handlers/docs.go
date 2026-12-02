@@ -905,6 +905,11 @@ func (a *API) MyFavorites(c *gin.Context) {
 	if hidden := a.hiddenDocIDs(u); len(hidden) > 0 {
 		q = q.Where("doc_id NOT IN ?", hidden)
 	}
+	// 计数与列表同口径：只算"已发布或本人作者"的收藏对象。若只在 items 查询里过滤，
+	// 他人收藏转草稿后 total 仍计它，会出现角标数≠列表条数、翻页翻到空页。
+	visibleDocs := a.DB.Model(&models.Document{}).Select("id").
+		Where("status = ? OR author_id = ?", models.StatusPublished, u.ID)
+	q = q.Where("doc_id IN (?)", visibleDocs)
 	var total int64
 	q.Count(&total)
 	var favs []models.Favorite
@@ -916,8 +921,8 @@ func (a *API) MyFavorites(c *gin.Context) {
 	items := make([]models.Document, 0, len(ids))
 	if len(ids) > 0 {
 		var docs []models.Document
-		// 与公开侧收藏列表口径一致：转草稿/下架的他人文档不再展示（点开必 404），
-		// 但作者收藏自己的草稿仍可见。total 仍按收藏表计数，可能大于过滤后的条数。
+		// 与 total 同口径：转草稿/下架的他人文档不再展示（点开必 404），
+		// 但作者收藏自己的草稿仍可见。
 		a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 		}).Where("id IN ? AND (status = ? OR author_id = ?)", ids, models.StatusPublished, u.ID).Find(&docs)

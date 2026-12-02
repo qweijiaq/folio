@@ -52,6 +52,10 @@ func (a *API) countsForUser(u *models.User, includePrivate bool, viewer *models.
 	if !includePrivate {
 		hidden := a.hiddenDocIDs(viewer)
 		docQuery = docQuery.Where("private = ?", false)
+		// 收藏计数与公开收藏列表（PublicFavorites）同口径：列表 JOIN documents 时要求
+		// status = published，这里用同样的 IN 子查询收窄，避免"收藏了但已转草稿/下架"的
+		// 文档让主页角标数大于访客实际能看到的条数。
+		favQuery = favQuery.Where("doc_id IN (?)", a.DB.Model(&models.Document{}).Select("id").Where("status = ?", models.StatusPublished))
 		if len(hidden) > 0 {
 			docQuery = docQuery.Where("id NOT IN ?", hidden)
 			favQuery = favQuery.Where("doc_id NOT IN ?", hidden)
