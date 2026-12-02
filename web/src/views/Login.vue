@@ -34,17 +34,30 @@ const isDev = import.meta.env.DEV
 
 const redirect = computed(() => {
   const value = String(route.query.redirect || '')
-  return value.startsWith('/') ? value : '/'
+  // 协议相对地址（'//' 开头）会跳出本站，与普通登录/pushState 路径统一挡掉。
+  return value.startsWith('/') && !value.startsWith('//') ? value : '/'
 })
+
+// QQ 登录是整页跳转，授权回跳后 ?redirect= 查询参数会丢失（服务端授权 URL 不携带），
+// 开跳前把回跳目标放进 sessionStorage 桥接。再校验一次协议相对地址（'//' 开头）防外跳。
+const QQ_REDIRECT_KEY = 'folio.login.redirect'
+function safeQQRedirect() {
+  const value = redirect.value
+  return value.startsWith('/') && !value.startsWith('//') ? value : ''
+}
 
 async function finishQQLogin(ticket) {
   submitting.value = true
+  const stored = String(sessionStorage.getItem(QQ_REDIRECT_KEY) || '')
   try {
     await loginWithQQTicket(ticket)
     toast('QQ 登录成功')
-    router.replace('/')
+    sessionStorage.removeItem(QQ_REDIRECT_KEY)
+    const target = stored.startsWith('/') && !stored.startsWith('//') ? stored : '/'
+    router.replace(target)
   } catch (err) {
     error.value = err.message || 'QQ 登录失败'
+    sessionStorage.removeItem(QQ_REDIRECT_KEY)
     router.replace({ path: '/login' })
   } finally {
     submitting.value = false
@@ -56,6 +69,7 @@ async function startQQ() {
   error.value = ''
   try {
     const data = await api.get('/auth/qq/url')
+    sessionStorage.setItem(QQ_REDIRECT_KEY, safeQQRedirect())
     window.location.href = data.url
   } catch (err) {
     error.value = err.message || 'QQ 登录暂不可用'

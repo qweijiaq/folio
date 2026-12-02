@@ -41,9 +41,13 @@ type commentOut struct {
 	Replies     []commentOut `json:"replies"`
 }
 
-// commentReplyLimit 给单页回复总数一个上限：根评论分页了，但每条根评论的回复
+// commentReplyLimit 给单页回复总量一个上限：根评论分页了，但每条根评论的回复
 // 之前是全量返回，热门帖子会把整棵回复树一次读进内存。
-const commentReplyLimit = 500
+const commentReplyLimit = 2000
+
+// commentReplyPerRoot 是每条根评论返回的回复上限。旧写法整页共享一个全局 Limit，
+// 前排的热门根会把额度吃光，后面的根评论整段没有回复；改为取数后逐根分桶截断。
+const commentReplyPerRoot = 50
 
 func (a *API) CommentList(c *gin.Context) {
 	id, ok := paramID(c)
@@ -72,17 +76,26 @@ func (a *API) CommentList(c *gin.Context) {
 	for _, r := range roots {
 		rootIDs = append(rootIDs, r.ID)
 	}
-	var replies []models.Comment
-	if len(rootIDs) > 0 {
-		a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("parent_id IN ?", rootIDs).Order("id ASC").Limit(commentReplyLimit).Find(&replies)
-	}
+	// 回复整页一次取数后逐根分桶截断：每根最多 commentReplyPerRoot 条，
+	// 取数总量受 commentReplyLimit 兜底，前排热根不再吃掉全部返回额度。
 	repliesByRoot := map[uint][]models.Comment{}
 	allIDs := append([]uint{}, rootIDs...)
-	for _, r := range replies {
-		repliesByRoot[*r.ParentID] = append(repliesByRoot[*r.ParentID], r)
-		allIDs = append(allIDs, r.ID)
+	if len(rootIDs) > 0 {
+		fetchLimit := commentReplyPerRoot * len(rootIDs)
+		if fetchLimit > commentReplyLimit {
+			fetchLimit = commentReplyLimit
+		}
+		var replies []models.Comment
+		a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
+		}).Where("parent_id IN ?", rootIDs).Order("id ASC").Limit(fetchLimit).Find(&replies)
+		for _, r := range replies {
+			if len(repliesByRoot[*r.ParentID]) >= commentReplyPerRoot {
+				continue
+			}
+			repliesByRoot[*r.ParentID] = append(repliesByRoot[*r.ParentID], r)
+			allIDs = append(allIDs, r.ID)
+		}
 	}
 
 	likedSet := map[uint]bool{}
@@ -171,7 +184,8 @@ func (a *API) CommentCreate(c *gin.Context) {
 		return
 	}
 	a.recalcComments(doc.ID)
-	a.notify(c, recipient, u.ID, models.NotifyComment, doc, ellipsisRunes(in.Content, 80))
+	// 评论/提及通知带上 comment_id：删评论时可精确清理，不必按"最后一条"猜测。
+	a.notifyWithComment(c, recipient, u.ID, models.NotifyComment, doc, ellipsisRunes(in.Content, 80), cm.ID)
 	names := commentMentionNames(in.Content)
 	if len(names) > 0 {
 		if len(names) > 10 {
@@ -189,7 +203,7 @@ func (a *API) CommentCreate(c *gin.Context) {
 			if !a.canViewDocument(&target, doc) {
 				continue
 			}
-			a.notify(c, target.ID, u.ID, models.NotifyMention, doc, ellipsisRunes(in.Content, 80))
+			a.notifyWithComment(c, target.ID, u.ID, models.NotifyMention, doc, ellipsisRunes(in.Content, 80), cm.ID)
 		}
 	}
 	a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
@@ -232,6 +246,10 @@ func (a *API) CommentDelete(c *gin.Context) {
 	// 事务结果必须检查：失败还返回 ok 会让前端以为删掉了。
 	if err := a.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("comment_id IN ?", ids).Delete(&models.CommentLike{}).Error; err != nil {
+			return err
+		}
+		// ids 已含根评论被级联删除的回复，按其清理通知，避免角标指向已不存在的评论。
+		if err := tx.Where("comment_id IN ?", ids).Delete(&models.Notification{}).Error; err != nil {
 			return err
 		}
 		return tx.Where("id IN ?", ids).Delete(&models.Comment{}).Error

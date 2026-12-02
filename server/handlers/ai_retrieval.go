@@ -260,6 +260,11 @@ func qaChunkText(content string, target int) []string {
 	return chunks
 }
 
+// qaMatchTermLimit 限制候选过滤 LIKE 的词数：中文双词切分很容易超过十个词，
+// 每个词要拼四列 LIKE，截断到前 8 个（原词优先，同义词在尾部）够覆盖问题主干，
+// 也避免长问题在 MySQL longtext 上拼出过多无索引扫描条件。
+const qaMatchTermLimit = 8
+
 // retrieveQAContext 把已发布内容和站点帮助切块后按相关度排序，返回合并后的引用来源。
 // viewer 用于按查看者身份过滤私密文档，需与 focus 分支的 canViewDocument 保持同一套可见性语义。
 func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool) []qaSource {
@@ -277,7 +282,29 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 	if hidden := a.hiddenDocIDs(viewer); len(hidden) > 0 {
 		docQuery = docQuery.Where("documents.id NOT IN ?", hidden)
 	}
-	if err := docQuery.Order("view_count DESC, id DESC").Limit(500).Find(&docs).Error; err != nil {
+	// 候选必须先按命中词过滤再截断：只按浏览数取前 500 条，
+	// 新发布、零浏览的内容永远进不了问答语料，用户会误以为“站内没资料”。
+	matchTerms := terms
+	if len(matchTerms) > qaMatchTermLimit {
+		matchTerms = matchTerms[:qaMatchTermLimit]
+	}
+	if len(matchTerms) > 0 {
+		// 拼法与 search.go 的 build 保持一致（likePattern + ESCAPE '!'）。
+		// OR 组外层必须显式加括号（同 logs.go / admin.go 的立规）：
+		// 去掉后按 SQL 优先级，后面的 OR 分支会绕过 status/search_hidden/NOT IN，
+		// 把私密或已隐藏文档泄进问答语料。
+		parts := make([]string, 0, len(matchTerms))
+		args := make([]any, 0, len(matchTerms)*4)
+		for _, term := range matchTerms {
+			like := likePattern(term)
+			parts = append(parts, `(title LIKE ? ESCAPE '!' OR abstract LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')`)
+			args = append(args, like, like, like, like)
+		}
+		docQuery = docQuery.Where("("+strings.Join(parts, " OR ")+")", args...)
+	}
+	// 与列表/搜索同一时间排序（docs.go、search.go）：命中集仍超 500 时，
+	// 热度排序会把低浏览的新文档再挤出去，复现按 view_count 截断的原 bug。
+	if err := docQuery.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(500).Find(&docs).Error; err != nil {
 		// 查询失败不能伪装成“站内没有相关资料”。
 		log.Printf("检索问答语料失败: %v", err)
 		return nil

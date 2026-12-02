@@ -132,7 +132,9 @@ func (a *API) SiteHome(c *gin.Context) {
 	if len(hiddenDocs) > 0 {
 		recentDocQuery = recentDocQuery.Where("documents.id NOT IN ?", hiddenDocs)
 	}
-	if err := recentDocQuery.Order("view_count DESC, id DESC").Limit(6).Find(&recentDocs).Error; err != nil {
+	// "最近更新"小部件按时间倒序取（与文档列表同口径）；旧的 view_count DESC
+	// 语义是热度，会把陈旧但高阅读的内容长期钉在首页。
+	if err := recentDocQuery.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(6).Find(&recentDocs).Error; err != nil {
 		loadFailed()
 		return
 	}

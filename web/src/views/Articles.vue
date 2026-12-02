@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toastError } from '../stores/toast'
+import { categories, loadCategories, loadTags } from '../stores/taxonomy'
 import DocCard from '../components/DocCard.vue'
 import DocCardSkeleton from '../components/DocCardSkeleton.vue'
 import Pagination from '../components/Pagination.vue'
@@ -11,17 +12,19 @@ import SelectBox from '../components/SelectBox.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useGuardedAsync } from '../composables/useRequest'
 
 const route = useRoute()
 const router = useRouter()
+const { run: guardedRun } = useGuardedAsync()
 
 const docs = ref([])
 const total = ref(0)
-const page = ref(1)
+// 页码以 URL 为唯一事实源：翻页写 route.query.page，由 watch 统一触发加载。
+const page = computed(() => Number(route.query.page) || 1)
 const pageSize = 9
 const loading = ref(true)
 const tags = ref([])
-const categories = ref([])
 
 const activeTag = computed(() => (route.query.tag ? String(route.query.tag) : ''))
 const activeCategory = computed(() => (route.query.category ? String(route.query.category) : ''))
@@ -44,46 +47,37 @@ usePageMeta(() => ({
 
 async function load() {
   loading.value = true
-  try {
-    const data = await api.get('/docs', {
-      kind: 'article',
-      page: page.value,
-      pageSize,
-      tag: activeTag.value || undefined,
-      categoryID: activeCategory.value || undefined,
-      sort: sort.value,
-      q: keyword.value || undefined,
-      author: author.value || undefined
-    })
-    docs.value = data.items
-    total.value = data.total
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-  }
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/docs',
+      {
+        kind: 'article',
+        page: page.value,
+        pageSize,
+        tag: activeTag.value || undefined,
+        categoryID: activeCategory.value || undefined,
+        sort: sort.value,
+        q: keyword.value || undefined,
+        author: author.value || undefined
+      },
+      { signal }
+    )
+  )
+  if (stale) return
+  loading.value = false
+  if (error) return toastError(error)
+  docs.value = value.items
+  total.value = value.total
 }
 
-async function loadTags() {
-  try {
-    const data = await api.get('/tags', { kind: 'article' })
-    tags.value = data.items.slice(0, 14)
-  } catch {
-    /* ignore */
-  }
-}
-
-async function loadCategories() {
-  try {
-    const data = await api.get('/categories')
-    categories.value = data.items
-  } catch {
-    /* ignore */
-  }
+async function loadTaxonomy() {
+  const [tagItems] = await Promise.all([loadTags(false, 'article'), loadCategories()])
+  if (tagItems) tags.value = tagItems.slice(0, 14)
 }
 
 function setTag(name) {
   const query = { ...route.query }
+  delete query.page
   if (!name) delete query.tag
   else query.tag = name
   router.push({ name: 'articles', query })
@@ -92,6 +86,7 @@ function setTag(name) {
 function setCategory(value) {
   value = String(value || '')
   const query = { ...route.query }
+  delete query.page
   if (!value) delete query.category
   else query.category = value
   router.push({ name: 'articles', query })
@@ -99,29 +94,26 @@ function setCategory(value) {
 
 function setSort(value) {
   const query = { ...route.query }
+  delete query.page
   if (value === 'latest') delete query.sort
   else query.sort = value
   router.push({ name: 'articles', query })
 }
 
 function changePage(p) {
-  page.value = p
-  load()
+  const query = { ...route.query }
+  if (p > 1) query.page = String(p)
+  else delete query.page
+  router.replace({ query })
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-watch(
-  () => route.query,
-  () => {
-    page.value = 1
-    load()
-  }
-)
+// 筛选/页码统一由 URL 驱动：route.query 变化即重新加载（守卫会取消旧请求）。
+watch(() => route.query, load)
 
 onMounted(() => {
   load()
-  loadTags()
-  loadCategories()
+  loadTaxonomy()
 })
 </script>
 

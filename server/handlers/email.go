@@ -306,6 +306,7 @@ func (a *API) EmailLogin(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "登录失败")
 		return
 	}
+	a.setAuthCookie(c, token)
 	c.JSON(http.StatusOK, gin.H{"token": token, "user": a.mePayload(&u)})
 }
 

@@ -1,0 +1,178 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { api } from '../../api/client'
+import { auth } from '../../stores/auth'
+import { toast, toastError } from '../../stores/toast'
+import { confirmDialog } from '../../stores/confirm'
+import { invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
+import { invalidateDocLinks } from '../../composables/useDocLinks'
+import { shortDate } from '../../utils/format'
+import { useGuardedAsync } from '../../composables/useRequest'
+import EmptyState from '../../components/EmptyState.vue'
+import Icon from '../../components/Icon.vue'
+import Pagination from '../../components/Pagination.vue'
+import { LIST_PAGE_SIZE, reloadAfterRemove } from './shared'
+
+const emit = defineEmits(['loaded'])
+
+const { run: guardedRun } = useGuardedAsync()
+
+const loading = ref(true)
+const exporting = ref(false)
+const docs = ref([])
+const statusFilter = ref('')
+const kindFilter = ref('')
+const docPage = ref(1)
+const docTotal = ref(0)
+
+const isSuper = computed(() => auth.user?.role === 'super_admin')
+
+async function loadDocs(page = docPage.value) {
+  docPage.value = page
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/admin/docs',
+      {
+        page,
+        pageSize: LIST_PAGE_SIZE,
+        status: statusFilter.value || undefined,
+        kind: kindFilter.value || undefined
+      },
+      { signal }
+    )
+  )
+  if (stale) return
+  if (error) {
+    toastError(error)
+  } else {
+    docs.value = value.items
+    docTotal.value = value.total
+  }
+  loading.value = false
+  emit('loaded')
+}
+
+async function applyDocFilter() {
+  docPage.value = 1
+  await loadDocs(1)
+}
+
+async function exportContent() {
+  exporting.value = true
+  try {
+    const response = await fetch('/api/admin/export', {
+      headers: { Accept: 'application/zip' },
+      credentials: 'same-origin'
+    })
+    if (!response.ok) {
+      let message = '导出失败'
+      try {
+        const data = await response.json()
+        message = data.error || message
+      } catch {
+        /* ignore */
+      }
+      toast(message, 'error')
+      return
+    }
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `folio-export-${new Date().toISOString().slice(0, 10)}.zip`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    toast('导出已开始')
+  } catch {
+    toast('导出失败，请检查网络', 'error')
+  } finally {
+    exporting.value = false
+  }
+}
+
+async function removeDoc(doc) {
+  if (!(await confirmDialog({ title: '删除内容', message: `删除「${doc.title}」？文档的子文档和所有互动也会一并删除。`, confirmText: '删除', danger: true }))) return
+  try {
+    await api.del(`/docs/${doc.id}`)
+    await reloadAfterRemove(docs, docPage, loadDocs)
+    // 删除文档会动到分类/标签计数与交叉链接：共享缓存一并失效。
+    invalidateTaxonomy()
+    invalidateDocLinks()
+    toast('已删除')
+  } catch (err) {
+    toastError(err)
+  }
+}
+
+function docHref(doc) {
+  return `/${doc.kind === 'doc' ? 'docs' : 'articles'}/${doc.id}`
+}
+
+onMounted(() => loadDocs(1))
+</script>
+
+<template>
+  <div class="panel">
+    <header class="panel-head panel-head--row">
+      <div>
+        <h2>内容管理</h2>
+        <p>{{ isSuper ? '全站内容都在这里，可以编辑或删除。' : '这里只显示你创建的内容。' }}</p>
+      </div>
+      <div class="admin-actions">
+        <button class="btn btn-ghost btn-sm" type="button" :disabled="exporting" @click="exportContent">
+          {{ exporting ? '导出中…' : '导出 Markdown' }}
+        </button>
+        <RouterLink to="/write" class="btn btn-ghost btn-sm">写文章</RouterLink>
+        <RouterLink to="/write?kind=doc" class="btn btn-primary btn-sm">新建文档</RouterLink>
+      </div>
+    </header>
+
+    <div class="admin-filters">
+      <div class="tag-row">
+        <button class="tag" :class="{ 'tag--active': statusFilter === '' }" type="button" @click="statusFilter = ''; applyDocFilter()">全部状态</button>
+        <button class="tag" :class="{ 'tag--active': statusFilter === 'published' }" type="button" @click="statusFilter = 'published'; applyDocFilter()">已发布</button>
+        <button class="tag" :class="{ 'tag--active': statusFilter === 'scheduled' }" type="button" @click="statusFilter = 'scheduled'; applyDocFilter()">定时发布</button>
+        <button class="tag" :class="{ 'tag--active': statusFilter === 'draft' }" type="button" @click="statusFilter = 'draft'; applyDocFilter()">草稿</button>
+      </div>
+      <div class="tag-row">
+        <button class="tag" :class="{ 'tag--active': kindFilter === '' }" type="button" @click="kindFilter = ''; applyDocFilter()">全部类型</button>
+        <button class="tag" :class="{ 'tag--active': kindFilter === 'article' }" type="button" @click="kindFilter = 'article'; applyDocFilter()">文章</button>
+        <button class="tag" :class="{ 'tag--active': kindFilter === 'doc' }" type="button" @click="kindFilter = 'doc'; applyDocFilter()">文档</button>
+      </div>
+    </div>
+
+    <p v-if="loading" class="muted loading-line">正在加载…</p>
+    <EmptyState v-else-if="!docs.length" icon="edit" title="还没有内容" description="写一篇文章，或创建一篇文档。">
+      <RouterLink to="/write" class="btn btn-primary btn-sm">开始写作</RouterLink>
+    </EmptyState>
+    <div v-else class="content-list">
+      <article v-for="doc in docs" :key="doc.id" class="content-row">
+        <div class="content-row-main">
+          <RouterLink :to="docHref(doc)" class="content-row-title">{{ doc.title }}</RouterLink>
+          <div class="content-row-meta">
+            <span class="badge" :class="doc.status === 'draft' ? 'badge-draft' : doc.status === 'scheduled' ? 'badge-scheduled' : 'badge-live'">
+              {{ doc.status === 'draft' ? '草稿' : doc.status === 'scheduled' ? '定时发布' : '已发布' }}
+            </span>
+            <span>{{ doc.kind === 'doc' ? '文档' : '文章' }}</span>
+            <span v-if="doc.category">{{ doc.category.name }}</span>
+            <span v-if="isSuper" class="admin-author">
+              @{{ doc.author?.username }} · {{ doc.author?.nickname }}
+            </span>
+            <span>{{ shortDate(doc.updatedAt) }} 更新</span>
+            <span>{{ doc.viewCount }} 阅读</span>
+            <span v-if="doc.commentCount">{{ doc.commentCount }} 评论</span>
+          </div>
+        </div>
+        <div class="content-row-actions">
+          <RouterLink :to="`/write/${doc.id}`" class="btn btn-ghost btn-sm">编辑</RouterLink>
+          <button class="icon-btn danger" type="button" aria-label="删除" @click="removeDoc(doc)">
+            <Icon name="trash" :size="17" />
+          </button>
+        </div>
+      </article>
+    </div>
+    <Pagination v-if="!loading" :page="docPage" :total="docTotal" :page-size="LIST_PAGE_SIZE" @change="loadDocs" />
+  </div>
+</template>

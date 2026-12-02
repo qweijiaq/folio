@@ -197,22 +197,25 @@ func wsProtocolToken(r *http.Request) string {
 		}
 	}
 	// 不再把“任意单个子协议”当成 token：业务子协议（如 "chat"）会被误当凭据，
-	// 真正需要的兼容路径已有 ?token= 与 Authorization 兜底。
+	// 真正需要的兼容路径已有 Authorization 头与 folio_token Cookie 兜底。
 	return ""
 }
 
-// WebSocket 建立实时连接。浏览器无法设置 Authorization 头，因此 token 放在
-// Sec-WebSocket-Protocol 子协议里；同时保留 ?token= 和 Authorization 作为兼容回退。
+// WebSocket 建立实时连接。浏览器无法设置 Authorization 头，凭据走 httpOnly 的
+// folio_token Cookie；子协议与 Authorization 头保留给脚本与旧客户端兼容。
+// 不支持 ?token= 查询串：令牌会出现在 URL、访问日志和代理日志里。
 func (a *API) WebSocket(c *gin.Context) {
 	token := wsProtocolToken(c.Request)
-	if token == "" {
-		token = c.Query("token")
-	}
 	if token == "" {
 		header := c.GetHeader("Authorization")
 		token = header
 		if len(header) > 7 && header[:7] == "Bearer " {
 			token = header[7:]
+		}
+	}
+	if token == "" {
+		if cookie, err := c.Request.Cookie(authTokenCookie); err == nil {
+			token = cookie.Value
 		}
 	}
 	user, claims := a.userFromToken(token, c.Request.Context())

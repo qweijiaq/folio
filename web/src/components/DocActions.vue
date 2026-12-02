@@ -7,6 +7,8 @@ const props = defineProps({
   doc: { type: Object, required: true },
   liked: { type: Boolean, default: false },
   favorited: { type: Boolean, default: false },
+  pendingLike: { type: Boolean, default: false },
+  pendingFav: { type: Boolean, default: false },
   layout: { type: String, default: 'inline' },
   showMessage: { type: Boolean, default: false }
 })
@@ -26,6 +28,8 @@ const canMessage = computed(() => {
       :class="{ active: liked }"
       type="button"
       :aria-pressed="liked"
+      :aria-busy="pendingLike || undefined"
+      :disabled="pendingLike"
       @click="$emit('like')"
     >
       <Icon name="heart" :size="17" />
@@ -37,6 +41,8 @@ const canMessage = computed(() => {
       :class="{ active: favorited }"
       type="button"
       :aria-pressed="favorited"
+      :aria-busy="pendingFav || undefined"
+      :disabled="pendingFav"
       @click="$emit('favorite')"
     >
       <Icon name="bookmark" :size="17" />

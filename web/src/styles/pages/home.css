@@ -1,0 +1,194 @@
+/* ============================================================
+   知微 · 页面布局
+   ============================================================ */
+
+/* ---------- 首页 ---------- */
+
+.home-page {
+  background-image:
+    radial-gradient(ellipse 60% 42% at 8% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+    radial-gradient(ellipse 48% 38% at 96% 6%, color-mix(in srgb, var(--success) 5%, transparent), transparent 70%);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 70px;
+  align-items: center;
+  padding-top: 74px;
+  padding-bottom: 30px;
+}
+
+.hero-copy h1 {
+  margin-top: 18px;
+  font-size: clamp(2.7rem, 5.2vw, 4.4rem);
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+}
+
+.hero-copy h1 em {
+  background: linear-gradient(transparent 66%, var(--accent-soft) 66%);
+  color: var(--accent);
+  font-style: normal;
+}
+
+.hero-lede {
+  max-width: 520px;
+  margin-top: 24px;
+  color: var(--ink-soft);
+  font-size: 16.5px;
+  line-height: 1.85;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.hero-stats {
+  display: flex;
+  gap: 40px;
+  margin: 36px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.hero-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hero-stats dt {
+  color: var(--ink-faint);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hero-stats dd {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.65rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-feature {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: transform 0.24s ease, box-shadow 0.24s ease;
+}
+
+.hero-feature:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-md);
+  color: inherit;
+}
+
+.hero-feature-cover {
+  aspect-ratio: 16 / 8.4;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.hero-feature-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px 28px 28px;
+}
+
+.hero-feature-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.hero-feature-body h2 {
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  line-height: 1.35;
+}
+
+.hero-feature-body p {
+  color: var(--ink-soft);
+  font-size: 13.8px;
+  line-height: 1.75;
+}
+
+.hero-feature-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.hero-feature--empty {
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 340px;
+  padding: 40px;
+  border-style: dashed;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.hero-feature--empty p {
+  max-width: 320px;
+  font-size: 14.5px;
+  line-height: 1.8;
+}
+
+.hero-feature--empty a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 64px;
+  align-items: start;
+}
+
+.home-aside {
+  padding-top: 4px;
+}
+
+.home-quote {
+  margin-top: 100px;
+  padding: 60px 24px 20px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+
+.home-quote blockquote {
+  max-width: 780px;
+  margin: 0 auto;
+  font-family: var(--serif);
+  font-size: clamp(1.3rem, 2.4vw, 1.75rem);
+  line-height: 1.6;
+}
+
+.home-quote span {
+  display: block;
+  margin-top: 16px;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+}
+

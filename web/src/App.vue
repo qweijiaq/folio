@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getToken } from './api/client'
 import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/auth'
+import { createRealtimeLoginSync } from './composables/useRealtime'
 import { loadSite, site } from './stores/site'
 import { applyTheme, toggleTheme, ui } from './stores/ui'
 import { toast } from './stores/toast'
@@ -62,20 +62,42 @@ function onKeydown(event) {
     ui.searchOpen = true
   }
   if (event.key === 'Escape') {
-    ui.searchOpen = false
+    // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
+    // 此处不再无条件清 searchOpen，避免灯箱等上层浮层可见时 Esc 误关下层面板。
     mobileOpen.value = false
     menuOpen.value = false
   }
 }
 
 function onUnauthorized() {
-  if (!getToken()) return
+  // 未登录时的 401（比如首屏探活）不打扰用户；只有登录态失效才提示并跳登录。
+  if (!auth.user) return
   logoutLocal()
   toast('登录状态已失效，请重新登录', 'error')
   if (route.path !== '/login') {
     router.push({ path: '/login', query: { redirect: route.fullPath } })
   }
 }
+
+function onRealtimeEvent(event) {
+  // App 只管未读角标：收到服务端推送的任何 inbox 相关事件就刷一次计数。
+  // 私信内容的渲染归 Messages 页自己监听处理，避免双份逻辑。
+  const data = event.detail || {}
+  if (data.type === 'notification' || data.type === 'message' || data.type === 'notice') {
+    refreshInbox()
+  }
+}
+
+// 单条 App 级 WS 连接随登录态起落（未登录时握手只会 401，不必空转重试）。
+// 注意 watch 源必须是 `!!auth.user` 的布尔边沿：refreshMe 每次成功都会给
+// auth.user 赋一个新的相等对象，若直接监听对象本身会被电平触发反复 +1，
+// 登出时只 -1 一次 → socket 不断开、401 重连无限循环。syncRealtime 自身
+// 幂等，watch 分支与 onMounted 直调（首屏守卫先探活完成）合计也只 +1。
+const syncRealtime = createRealtimeLoginSync()
+watch(
+  () => !!auth.user,
+  syncRealtime
+)
 
 watch(
   () => route.fullPath,
@@ -95,16 +117,25 @@ onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('folio:unauthorized', onUnauthorized)
+  window.addEventListener('folio:ws', onRealtimeEvent)
   document.addEventListener('click', onDocumentClick)
-  inboxTimer = window.setInterval(refreshInbox, 60000)
+  syncRealtime(Boolean(auth.user))
+  // WS 是主通道，这里的固定轮询只做兜底（断线窗口内角标最多滞后 60s）；
+  // 页面不可见时跳过，回到前台先由路由切换触发刷新。
+  inboxTimer = window.setInterval(() => {
+    if (document.visibilityState === 'hidden') return
+    refreshInbox()
+  }, 60000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('folio:unauthorized', onUnauthorized)
+  window.removeEventListener('folio:ws', onRealtimeEvent)
   document.removeEventListener('click', onDocumentClick)
   if (inboxTimer) window.clearInterval(inboxTimer)
+  syncRealtime(false)
 })
 </script>
 

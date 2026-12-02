@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { api, getToken, setToken } from '../api/client'
+import { api } from '../api/client'
 
 export const auth = reactive({
   user: null,
@@ -7,22 +7,31 @@ export const auth = reactive({
   unread: { messages: 0, notifications: 0, notices: 0 }
 })
 
+// 登录状态由服务端会话（httpOnly Cookie）驱动：refreshMe 探活成功即已登录，
+// 401 即未登录。前端不再持久化任何令牌。
 export function loggedIn() {
-  return Boolean(getToken())
+  return Boolean(auth.user)
 }
 
-export async function refreshMe() {
-  if (!getToken()) {
-    auth.user = null
-    auth.ready = true
-    return null
+let meInFlight = null
+
+// 首屏时路由守卫与 App 挂载会同时探活，合并为一次 /me 请求。
+export function refreshMe() {
+  if (!meInFlight) {
+    meInFlight = loadMe().finally(() => {
+      meInFlight = null
+    })
   }
+  return meInFlight
+}
+
+async function loadMe() {
   try {
     const data = await api.get('/me')
     auth.user = data.user
     await refreshInbox()
-  } catch (err) {
-    if (err?.status === 401) setToken('')
+  } catch {
+    // 401 视为未登录；其他错误也保持原有行为清空用户态。
     auth.user = null
   } finally {
     auth.ready = true
@@ -31,7 +40,7 @@ export async function refreshMe() {
 }
 
 export async function refreshInbox() {
-  if (!getToken()) return
+  if (!loggedIn()) return
   try {
     auth.unread = await api.get('/inbox')
   } catch {
@@ -41,7 +50,6 @@ export async function refreshInbox() {
 
 export async function login(username, password, captcha = {}) {
   const data = await api.post('/auth/login', { username, password, ...captcha })
-  setToken(data.token)
   auth.user = data.user
   await refreshInbox()
   return data.user
@@ -49,7 +57,6 @@ export async function login(username, password, captcha = {}) {
 
 export async function loginWithEmail(email, code) {
   const data = await api.post('/auth/email/login', { email, code })
-  setToken(data.token)
   auth.user = data.user
   await refreshInbox()
   return data.user
@@ -57,7 +64,6 @@ export async function loginWithEmail(email, code) {
 
 export async function loginWithQQTicket(ticket) {
   const data = await api.post('/auth/qq/exchange', { ticket })
-  setToken(data.token)
   auth.user = data.user
   await refreshInbox()
   return data.user
@@ -65,7 +71,6 @@ export async function loginWithQQTicket(ticket) {
 
 export async function register(payload) {
   const data = await api.post('/auth/register', payload)
-  setToken(data.token)
   auth.user = data.user
   await refreshInbox()
   return data.user
@@ -81,7 +86,39 @@ export async function logout() {
 }
 
 export function logoutLocal() {
-  setToken('')
+  clearUserData(auth.user?.id)
   auth.user = null
   auth.unread = { messages: 0, notifications: 0, notices: 0 }
+}
+
+// 登出时清掉该用户在本机的数据缓存（base64 图片、草稿、搜索历史）与 AI 密钥；
+// 设备偏好（folio.theme、folio.ai.provider、阅读设置等）保留不动。
+export function clearUserData(uid) {
+  try {
+    const ls = globalThis.localStorage
+    if (ls) {
+      // 遗留键：搜索历史命名空间化（folio.search.history.<uid>）之前的旧全局键。
+      // Search.vue 已不再读写它，登出时一次性清掉，避免升级用户的旧数据永久残留。
+      ls.removeItem('folio.search.history')
+    }
+    if (ls && uid !== undefined && uid !== null) {
+      const marker = String(uid)
+      ls.removeItem(`folio.publish.images.v1.${marker}`)
+      ls.removeItem(`folio.search.history.${marker}`)
+      const draftPrefix = `folio.draft:${marker}:`
+      for (let i = ls.length - 1; i >= 0; i -= 1) {
+        const key = ls.key(i)
+        if (key && key.startsWith(draftPrefix)) ls.removeItem(key)
+      }
+    }
+    const ss = globalThis.sessionStorage
+    if (ss) {
+      for (let i = ss.length - 1; i >= 0; i -= 1) {
+        const key = ss.key(i)
+        if (key && key.startsWith('folio.ai.key.')) ss.removeItem(key)
+      }
+    }
+  } catch {
+    /* 隐私模式等存储不可用时静默跳过 */
+  }
 }

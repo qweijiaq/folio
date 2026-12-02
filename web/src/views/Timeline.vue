@@ -5,6 +5,7 @@ import { toastError } from '../stores/toast'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useGuardedAsync } from '../composables/useRequest'
 
 usePageMeta(() => ({
   title: '时间线',
@@ -20,6 +21,10 @@ usePageMeta(() => ({
 }))
 
 const PAGE_SIZE = 30
+const { run: guardedRun } = useGuardedAsync()
+// 最近一次 load 的模式（'reset' | 'more'）：stale 返回时据此判断加载标志归属，
+// 同标志由同模式的最新请求收尾，旧请求不得越权清理。
+let latestMode = null
 const kind = ref('all')
 const items = ref([])
 const total = ref(0)
@@ -72,6 +77,8 @@ function docLink(item) {
 }
 
 async function load(reset = false) {
+  const mode = reset ? 'reset' : 'more'
+  latestMode = mode
   if (reset) {
     page.value = 1
     items.value = []
@@ -79,20 +86,34 @@ async function load(reset = false) {
   } else {
     loadingMore.value = true
   }
-  try {
-    const data = await api.get('/timeline', {
-      kind: kind.value === 'all' ? '' : kind.value,
-      page: page.value,
-      pageSize: PAGE_SIZE
-    })
-    items.value = reset ? data.items || [] : [...items.value, ...(data.items || [])]
-    total.value = data.total || 0
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-    loadingMore.value = false
+  // 守卫：切筛选（reset）会取消在途的“加载更多”，但已成功的页数据保持不清空；
+  // 追加页失败只弹提示，items 不动。
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/timeline',
+      {
+        kind: kind.value === 'all' ? '' : kind.value,
+        page: page.value,
+        pageSize: PAGE_SIZE
+      },
+      { signal }
+    )
+  )
+  if (stale) {
+    // 与其他守卫点一致：先判 stale 再清标志。被 abort 的旧 reset 若在这里直接清
+    // loading，会关掉新 reset 刚置起的加载态；但最新请求若是另一种模式（不会清
+    // 本标志），则需兜底清理，避免加载态悬挂。
+    if (mode !== latestMode) {
+      if (reset) loading.value = false
+      else loadingMore.value = false
+    }
+    return
   }
+  if (reset) loading.value = false
+  else loadingMore.value = false
+  if (error) return toastError(error)
+  items.value = reset ? value.items || [] : [...items.value, ...(value.items || [])]
+  total.value = value.total || 0
 }
 
 function changeKind(value) {

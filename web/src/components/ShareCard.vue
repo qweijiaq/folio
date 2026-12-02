@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { site } from '../stores/site'
 import { toast } from '../stores/toast'
+import { useModal } from '../composables/useModal'
 import CoverImage from './CoverImage.vue'
 import Icon from './Icon.vue'
 
@@ -11,6 +12,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['close'])
 const canNativeShare = ref(typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+const panel = ref(null)
+
+// 父级 v-if 挂载即开：滚动锁/Esc/焦点陷阱/回焦统一交给 useModal
+useModal(ref(true), { containerRef: panel, onClose: () => emit('close') })
 
 const shareURL = computed(() => props.url || window.location.href)
 const shareTitle = computed(() => `${props.doc.title} · ${site.name}`)
@@ -32,27 +37,13 @@ async function nativeShare() {
     /* 用户取消 */
   }
 }
-
-function onKeydown(event) {
-  if (event.key === 'Escape') emit('close')
-}
-
-onMounted(() => {
-  document.body.style.overflow = 'hidden'
-  window.addEventListener('keydown', onKeydown)
-})
-
-onBeforeUnmount(() => {
-  document.body.style.overflow = ''
-  window.removeEventListener('keydown', onKeydown)
-})
 </script>
 
 <template>
   <Teleport to="body">
     <Transition name="share-card" appear>
       <div class="share-overlay" @mousedown.self="emit('close')">
-        <section class="share-card" role="dialog" aria-modal="true" aria-label="分享卡片">
+        <section ref="panel" class="share-card" role="dialog" aria-modal="true" aria-label="分享卡片" tabindex="-1">
           <header class="share-card-head">
             <span class="eyebrow">分享</span>
             <button class="icon-btn" type="button" aria-label="关闭分享卡片" @click="emit('close')">

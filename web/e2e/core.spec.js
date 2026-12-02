@@ -227,3 +227,47 @@ test('shows the current login session in account security', async ({ page }) => 
   await expect(page.locator('.session-row').first()).toBeVisible()
   await expect(page.getByText('当前设备', { exact: true })).toBeVisible()
 })
+
+test('receives a new DM in real time over the app-level websocket', async ({ page, request }) => {
+  await login(page, 'chen')
+  await page.goto('/messages?tab=messages&with=weijia')
+  // “实时连接”出现，说明 App 单例连接已建立、服务端 Hub 已登记这条连接。
+  await expect(page.locator('.compose-status')).toHaveText('实时连接', { timeout: 8000 })
+  const senderToken = await apiLogin(request)
+  const text = `实时私信 ${Date.now()}`
+  const res = await request.post('/api/messages/with/chen', { headers: authHeader(senderToken), data: { content: text } })
+  expect(res.status()).toBe(201)
+  await expect(page.locator('.message').last().locator('.message-bubble')).toHaveText(text)
+})
+
+test('increments the unread badge in real time when an article gets liked', async ({ page, request }) => {
+  // 建文档需要创作角色（StaffOnly），演示站里 lin 是管理员且与 weijia 已有会话。
+  const authorToken = await apiLogin(request, 'lin')
+  const created = await request.post('/api/docs', {
+    headers: authHeader(authorToken),
+    data: { kind: 'article', title: `E2E 实时点赞 ${Date.now()}`, content: '用来验证实时通知角标的文章。', status: 'published' }
+  })
+  expect(created.status()).toBe(201)
+  const docID = (await created.json()).doc.id
+  try {
+    // 先清掉演示数据给 lin 的未读，让角标断言变成纯粹的“0 → 1”。
+    await request.get('/api/messages/with/weijia', { headers: authHeader(authorToken) })
+    await request.post('/api/notifications/read', { headers: authHeader(authorToken) })
+    const inbox = await (await request.get('/api/inbox', { headers: authHeader(authorToken) })).json()
+    expect(inbox.messages + inbox.notifications + inbox.notices).toBe(0)
+
+    await login(page, 'lin')
+    await page.goto('/messages?tab=messages&with=weijia')
+    await expect(page.locator('.compose-status')).toHaveText('实时连接', { timeout: 8000 })
+    await page.goto('/')
+    await expect(page.locator('.nav-badge')).toHaveCount(0)
+
+    const weijiaToken = await apiLogin(request)
+    const like = await request.post(`/api/docs/${docID}/like`, { headers: authHeader(weijiaToken) })
+    expect(like.status()).toBe(200)
+    // 角标只可能来自 WS 推送（60 秒兜底轮询还没到、期间没有路由切换）。
+    await expect(page.locator('.nav-badge')).toHaveText('1', { timeout: 8000 })
+  } finally {
+    await request.delete(`/api/docs/${docID}`, { headers: authHeader(authorToken) })
+  }
+})

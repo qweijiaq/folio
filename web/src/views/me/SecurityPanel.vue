@@ -1,0 +1,270 @@
+<script setup>
+// 账号安全面板：改密、绑定邮箱、登录设备与最近登录记录，挂载即加载并 emit loaded。
+// emailEnabled 仍由壳层在 onMounted 拉取（保持原请求时机），以 prop 传入。
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { api } from '../../api/client'
+import { auth, logoutLocal, refreshMe } from '../../stores/auth'
+import { toast, toastError } from '../../stores/toast'
+import { confirmDialog } from '../../stores/confirm'
+import { timeAgo } from '../../utils/format'
+import EmailCode from '../../components/EmailCode.vue'
+import PasswordInput from '../../components/PasswordInput.vue'
+
+const props = defineProps({
+  emailEnabled: { type: Boolean, default: false }
+})
+const emit = defineEmits(['loaded'])
+
+const router = useRouter()
+
+const passwordForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
+const emailForm = reactive({ email: '', code: '' })
+const savingPassword = ref(false)
+const savingEmail = ref(false)
+const loginRecords = ref([])
+const sessions = ref([])
+const sessionsLoading = ref(false)
+const sessionBusy = ref(0)
+
+const otherSessions = computed(() => sessions.value.filter((session) => !session.current).length)
+
+async function loadLoginRecords() {
+  try {
+    const data = await api.get('/me/login-records')
+    loginRecords.value = data.items
+  } catch (err) {
+    toastError(err)
+  }
+}
+
+async function loadSessions() {
+  sessionsLoading.value = true
+  try {
+    const data = await api.get('/me/sessions')
+    sessions.value = data.items || []
+  } catch (err) {
+    toastError(err)
+  } finally {
+    sessionsLoading.value = false
+  }
+}
+
+async function changePassword() {
+  if (!passwordForm.oldPassword || !passwordForm.newPassword) {
+    toast('请填写原密码和新密码')
+    return
+  }
+  if (passwordForm.newPassword !== passwordForm.confirm) {
+    toast('两次输入的新密码不一致')
+    return
+  }
+  if (passwordForm.newPassword.length < 6) {
+    toast('新密码至少 6 位')
+    return
+  }
+  savingPassword.value = true
+  try {
+    await api.put('/me/password', {
+      oldPassword: passwordForm.oldPassword,
+      newPassword: passwordForm.newPassword
+    })
+    passwordForm.oldPassword = ''
+    passwordForm.newPassword = ''
+    passwordForm.confirm = ''
+    toast('密码已更新')
+  } catch (err) {
+    toastError(err)
+  } finally {
+    savingPassword.value = false
+  }
+}
+
+async function bindEmail() {
+  const email = emailForm.email.trim()
+  if (!email) {
+    toast('请填写要绑定的邮箱')
+    return
+  }
+  if (!emailForm.code.trim()) {
+    toast('请填写邮箱验证码')
+    return
+  }
+  savingEmail.value = true
+  try {
+    await api.put('/me/email', { email, code: emailForm.code.trim() })
+    await refreshMe()
+    emailForm.email = ''
+    emailForm.code = ''
+    toast('邮箱已绑定')
+  } catch (err) {
+    toastError(err)
+  } finally {
+    savingEmail.value = false
+  }
+}
+
+async function revokeSession(session) {
+  const label = session.device || '该设备'
+  const question = session.current ? '退出当前设备后需要重新登录，继续？' : `退出「${label}」这个登录会话？`
+  if (!(await confirmDialog({ title: '退出登录设备', message: question, confirmText: '退出', danger: true }))) return
+  sessionBusy.value = session.id
+  try {
+    const data = await api.del(`/me/sessions/${session.id}`)
+    if (data?.current) {
+      logoutLocal()
+      toast('已退出当前设备')
+      router.push('/login')
+      return
+    }
+    await loadSessions()
+    toast('已退出该设备')
+  } catch (err) {
+    toastError(err)
+  } finally {
+    sessionBusy.value = 0
+  }
+}
+
+async function revokeOtherSessions() {
+  if (!otherSessions.value) return
+  if (!(await confirmDialog({ title: '退出其他设备', message: `退出其他 ${otherSessions.value} 个登录会话？`, confirmText: '退出', danger: true }))) return
+  try {
+    const data = await api.post('/me/sessions/revoke-others')
+    await loadSessions()
+    toast(`已退出 ${data?.revoked || 0} 个设备`)
+  } catch (err) {
+    toastError(err)
+  }
+}
+
+async function revokeAllSessions() {
+  if (!(await confirmDialog({ title: '退出所有设备', message: '退出所有设备后需要重新登录，确定继续？', confirmText: '退出所有设备', danger: true }))) return
+  try {
+    await api.post('/me/sessions/revoke-all')
+    logoutLocal()
+    toast('已退出所有设备')
+    router.push('/login')
+  } catch (err) {
+    toastError(err)
+  }
+}
+
+// 原 loadTab 的 security 分支：两个列表并发拉取，全部结束（含失败）才揭开遮罩。
+onMounted(async () => {
+  await Promise.all([loadLoginRecords(), loadSessions()])
+  emit('loaded')
+})
+</script>
+
+<template>
+  <div class="panel">
+    <header class="panel-head">
+      <h2>账号安全</h2>
+      <p>修改密码后当前设备保持登录，其他设备会退出。发现异常登录时可以立即撤销会话。</p>
+    </header>
+    <form class="security-form" @submit.prevent="changePassword">
+      <div class="field">
+        <label for="pwd-old">原密码</label>
+        <PasswordInput id="pwd-old" v-model="passwordForm.oldPassword" autocomplete="current-password" />
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="pwd-new">新密码</label>
+          <PasswordInput id="pwd-new" v-model="passwordForm.newPassword" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="pwd-confirm">确认新密码</label>
+          <PasswordInput id="pwd-confirm" v-model="passwordForm.confirm" autocomplete="new-password" />
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-sm" type="submit" :disabled="savingPassword">
+          {{ savingPassword ? '更新中…' : '更新密码' }}
+        </button>
+      </div>
+    </form>
+
+    <section class="email-bind">
+      <header>
+        <h3>邮箱</h3>
+        <p>绑定邮箱后可以用验证码登录，也可以自助找回密码。更换邮箱同样需要验证。</p>
+      </header>
+      <p v-if="auth.user.email" class="email-current">
+        当前邮箱：<strong>{{ auth.user.email }}</strong>
+      </p>
+      <p v-else class="email-current muted">还没有绑定邮箱。</p>
+      <template v-if="emailEnabled">
+        <div class="form-row email-bind-row">
+          <div class="field">
+            <label for="me-email">新邮箱</label>
+            <input id="me-email" v-model="emailForm.email" type="email" autocomplete="email" placeholder="you@example.com" />
+          </div>
+          <div class="field">
+            <label>验证码</label>
+            <EmailCode v-model="emailForm.code" :email="emailForm.email" purpose="bind" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-sm" type="button" :disabled="savingEmail" @click="bindEmail">
+            {{ savingEmail ? '绑定中…' : auth.user.email ? '更换邮箱' : '绑定邮箱' }}
+          </button>
+        </div>
+      </template>
+      <p v-else class="hint">站点未配置邮件服务，暂时不能绑定或验证邮箱。</p>
+    </section>
+
+    <section class="session-manager">
+      <header>
+        <h3>登录设备</h3>
+        <p>每次登录都会生成一个会话。撤销后该设备的登录 token 立即失效。</p>
+      </header>
+      <p v-if="sessionsLoading" class="muted loading-line">正在加载登录设备…</p>
+      <p v-else-if="!sessions.length" class="muted">还没有可管理的登录会话。</p>
+      <ul v-else class="session-list">
+        <li v-for="session in sessions" :key="session.id" class="session-row">
+          <div class="session-main">
+            <div class="session-device">
+              <strong>{{ session.device || '未知设备' }}</strong>
+              <span v-if="session.current" class="badge badge-live">当前设备</span>
+            </div>
+            <span class="session-meta">{{ session.ip || '未知 IP' }} · 最近活跃 {{ timeAgo(session.lastSeenAt) }}</span>
+            <span class="session-ua">{{ session.userAgent || '没有浏览器信息' }}</span>
+          </div>
+          <button
+            class="btn btn-ghost btn-sm"
+            type="button"
+            :disabled="sessionBusy === session.id"
+            @click="revokeSession(session)"
+          >
+            {{ sessionBusy === session.id ? '退出中…' : '退出' }}
+          </button>
+        </li>
+      </ul>
+      <div v-if="sessions.length" class="session-actions">
+        <button v-if="otherSessions" class="btn btn-ghost btn-sm" type="button" @click="revokeOtherSessions">
+          退出其他设备
+        </button>
+        <button class="btn btn-ghost btn-sm session-danger" type="button" @click="revokeAllSessions">
+          退出所有设备
+        </button>
+      </div>
+    </section>
+
+    <section class="login-records">
+      <header>
+        <h3>最近登录与安全动作</h3>
+        <p>只记录你自己的登录、注册、改密与绑定邮箱，保留最近的 12 条。</p>
+      </header>
+      <p v-if="!loginRecords.length" class="muted">还没有记录。</p>
+      <ul v-else>
+        <li v-for="record in loginRecords" :key="record.id">
+          <span class="login-record-action">{{ record.action }}</span>
+          <span class="login-record-detail">{{ record.detail || '—' }}</span>
+          <span class="login-record-ip">{{ record.ip || '—' }}</span>
+          <time>{{ timeAgo(record.createdAt) }}</time>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>

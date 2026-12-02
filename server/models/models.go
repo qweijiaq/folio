@@ -96,6 +96,7 @@ type Document struct {
 	PublishAt     *time.Time   `json:"publishAt"`
 	Pinned        bool         `json:"pinned"`
 	OpenComment   bool         `gorm:"not null" json:"openComment"`
+	DedupeKey     string       `gorm:"size:64;index" json:"-"` // 批量发布幂等键，尽力去重，见 handlers.sanitizeDedupeKey
 	Sort          int          `json:"sort"`
 	ViewCount     int          `json:"viewCount"`
 	LikeCount     int          `json:"likeCount"`
@@ -201,15 +202,17 @@ type DocReference struct {
 
 type Notification struct {
 	Base
-	UserID   uint   `gorm:"index" json:"userID"` // 接收者
-	ActorID  uint   `gorm:"index" json:"actorID"`
-	Actor    User   `gorm:"foreignKey:ActorID" json:"actor"`
-	Type     string `gorm:"size:16" json:"type"`
-	DocID    *uint  `json:"docID"`
-	DocKind  string `gorm:"size:16" json:"docKind"`
-	DocTitle string `gorm:"size:200" json:"docTitle"`
-	Content  string `gorm:"size:300" json:"content"`
-	Read     bool   `gorm:"index" json:"read"`
+	UserID  uint   `gorm:"index" json:"userID"` // 接收者
+	ActorID uint   `gorm:"index" json:"actorID"`
+	Actor   User   `gorm:"foreignKey:ActorID" json:"actor"`
+	Type    string `gorm:"size:16" json:"type"`
+	DocID   *uint  `json:"docID"`
+	// CommentID 仅评论/提及通知写入：删评论时按它连带清理通知，避免点开已不存在的评论。
+	CommentID *uint  `gorm:"index" json:"commentID"`
+	DocKind   string `gorm:"size:16" json:"docKind"`
+	DocTitle  string `gorm:"size:200" json:"docTitle"`
+	Content   string `gorm:"size:300" json:"content"`
+	Read      bool   `gorm:"index" json:"read"`
 }
 
 // Image 记录上传到本站的图片。文件本身存放在 UploadDir 下，
@@ -388,8 +391,10 @@ type OperationLog struct {
 	UserAgent  string `gorm:"size:255" json:"userAgent"`
 }
 
-// DocAccessRequest 是读者对私密文档（或其私密父级范围）发起的阅读申请。
-// DocID 指向该私密范围的最高父级，审批通过后整个子树对该读者可见。
+// DocAccessRequest 是读者对私密文档（或私密范围内的子文档）发起的阅读申请。
+// DocID 指向该文档最近的私密祖先（含自身），即就近的私密阻塞点；
+// 审批仅覆盖该节点自身子树中无更内层私密阻塞点的部分，
+// 链上每个他人私密节点都需各自的已批准申请，逐级放行。
 type DocAccessRequest struct {
 	Base
 	DocID       uint       `gorm:"uniqueIndex:idx_access_doc_user;not null;index" json:"docID"`

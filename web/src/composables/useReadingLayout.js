@@ -33,5 +33,11 @@ export function useReadingLayout() {
     writeFlag(RIGHT_KEY, rightCollapsed.value)
   }
 
-  return { leftCollapsed, rightCollapsed, toggleLeft, toggleRight }
+  // ReadingTools 统一事件（载荷 {side}）的分发入口。
+  function toggleSide(side) {
+    if (side === 'left') toggleLeft()
+    else if (side === 'right') toggleRight()
+  }
+
+  return { leftCollapsed, rightCollapsed, toggleLeft, toggleRight, toggleSide }
 }

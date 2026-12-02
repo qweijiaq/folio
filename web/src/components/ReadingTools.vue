@@ -7,7 +7,7 @@ defineProps({
   leftCollapsed: { type: Boolean, default: false },
   rightCollapsed: { type: Boolean, default: false }
 })
-defineEmits(['toggle-left', 'toggle-right'])
+defineEmits(['toggle'])
 
 const SIZE_KEY = 'folio.reading.fontSize'
 const WIDTH_KEY = 'folio.reading.width'
@@ -110,7 +110,7 @@ onBeforeUnmount(() => {
       type="button"
       class="layout-toggle"
       :aria-pressed="!leftCollapsed"
-      @click="$emit('toggle-left')"
+      @click="$emit('toggle', { side: 'left' })"
     >
       {{ leftCollapsed ? '展开目录' : '收起目录' }}
     </button>
@@ -119,7 +119,7 @@ onBeforeUnmount(() => {
       type="button"
       class="layout-toggle"
       :aria-pressed="!rightCollapsed"
-      @click="$emit('toggle-right')"
+      @click="$emit('toggle', { side: 'right' })"
     >
       {{ rightCollapsed ? '展开侧栏' : '收起侧栏' }}
     </button>

@@ -2,27 +2,37 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
+import { auth } from '../stores/auth'
 import { toastError } from '../stores/toast'
+import { tags as allTags, loadTags } from '../stores/taxonomy'
 import DocCard from '../components/DocCard.vue'
 import DocCardSkeleton from '../components/DocCardSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import Pagination from '../components/Pagination.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useGuardedAsync } from '../composables/useRequest'
 
-const HISTORY_KEY = 'folio.search.history'
 const route = useRoute()
 const router = useRouter()
+const { run: guardedRun } = useGuardedAsync()
+
+// 搜索历史按用户命名空间存（登出清理依赖该前缀）；旧全局 key 不再读写。
+function historyKey() {
+  return `folio.search.history.${auth.user?.id || 'anon'}`
+}
 
 const query = ref(String(route.query.q || ''))
 const tab = ref('all')
-const page = ref(1)
+// 页码以 URL 为唯一事实源，翻页写 route.query.page 后由 watch 统一触发。
+const page = computed(() => Number(route.query.page) || 1)
 const pageSize = 12
 const items = ref([])
 const total = ref(0)
 const counts = reactive({ all: 0, article: 0, doc: 0 })
 const relatedTags = ref([])
-const popularTags = ref([])
+// 热门标签走 taxonomy store 的全量桶，仅在本页截前 14 个。
+const popularTags = computed(() => allTags.value.slice(0, 14))
 const history = ref(readHistory())
 const loading = ref(false)
 const searched = ref(false)
@@ -40,7 +50,7 @@ usePageMeta(() => ({
 
 function readHistory() {
   try {
-    const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
+    const value = JSON.parse(localStorage.getItem(historyKey()) || '[]')
     return Array.isArray(value) ? value.slice(0, 8) : []
   } catch {
     return []
@@ -52,7 +62,7 @@ function rememberSearch(value) {
   if (!text) return
   history.value = [text, ...history.value.filter((item) => item !== text)].slice(0, 8)
   try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(history.value))
+    localStorage.setItem(historyKey(), JSON.stringify(history.value))
   } catch {
     /* ignore */
   }
@@ -67,58 +77,59 @@ async function run() {
   }
   loading.value = true
   searched.value = true
-  try {
-    const data = await api.get('/search', {
-      q: keyword.value || undefined,
-      tag: activeTag.value || undefined,
-      kind: tab.value === 'all' ? undefined : tab.value,
-      page: page.value,
-      pageSize
-    })
-    items.value = data.items || []
-    total.value = data.total || 0
-    Object.assign(counts, { all: 0, article: 0, doc: 0 }, data.counts || {})
-    relatedTags.value = data.tags || []
-    if (keyword.value) {
-      rememberSearch(keyword.value)
-    }
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
+      '/search',
+      {
+        q: keyword.value || undefined,
+        tag: activeTag.value || undefined,
+        kind: tab.value === 'all' ? undefined : tab.value,
+        page: page.value,
+        pageSize
+      },
+      { signal }
+    )
+  )
+  if (stale) return
+  loading.value = false
+  if (error) return toastError(error)
+  items.value = value.items || []
+  total.value = value.total || 0
+  Object.assign(counts, { all: 0, article: 0, doc: 0 }, value.counts || {})
+  relatedTags.value = value.tags || []
+  if (keyword.value) {
+    rememberSearch(keyword.value)
   }
 }
 
-async function loadPopularTags() {
-  try {
-    const data = await api.get('/tags')
-    popularTags.value = (data.items || []).slice(0, 14)
-  } catch {
-    popularTags.value = []
-  }
+// URL 里只保留 page>1；返回 false 表示目标与当前 query 相同（watch 不会触发，需自行 run）。
+function applyQuery(next, { replace = false } = {}) {
+  const query = { ...next }
+  if (query.page === undefined || query.page === null || Number(query.page) <= 1) delete query.page
+  const same = JSON.stringify(query) === JSON.stringify(route.query)
+  if (!same) (replace ? router.replace : router.push)({ name: 'search', query })
+  return same
 }
 
 function submit() {
   const value = query.value.trim()
   if (!value) return
   if (keyword.value === value && !activeTag.value) {
-    page.value = 1
-    run()
+    if (applyQuery(route.query, { replace: true })) run()
   } else {
-    router.push({ name: 'search', query: { q: value } })
+    applyQuery({ q: value })
   }
 }
 
 function setTab(value) {
   if (tab.value === value) return
   tab.value = value
-  page.value = 1
-  run()
+  // 切 tab 回第一页：URL 里有 page 就交给 watch，否则直接跑一次。
+  if (applyQuery({ ...route.query, page: undefined }, { replace: true })) run()
 }
 
 function changePage(value) {
-  page.value = value
-  run()
+  applyQuery({ ...route.query, page: value }, { replace: true })
   document.querySelector('.search-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
@@ -138,24 +149,24 @@ function clearSearch() {
 function clearHistory() {
   history.value = []
   try {
-    localStorage.removeItem(HISTORY_KEY)
+    localStorage.removeItem(historyKey())
   } catch {
     /* ignore */
   }
 }
 
 watch(
-  () => [route.query.q, route.query.tag],
-  () => {
+  () => [String(route.query.q || ''), String(route.query.tag || ''), String(route.query.page || '')],
+  ([q, tag], prev) => {
     query.value = keyword.value
-    tab.value = 'all'
-    page.value = 1
+    // q/tag 变化视为新检索：回到全部 tab（page 变化只翻页，不重置 tab）。
+    if (!prev || prev[0] !== q || prev[1] !== tag) tab.value = 'all'
     run()
   },
   { immediate: true }
 )
 
-onMounted(loadPopularTags)
+onMounted(() => loadTags())
 </script>
 
 <template>

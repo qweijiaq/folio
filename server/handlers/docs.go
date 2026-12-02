@@ -36,6 +36,75 @@ type docInput struct {
 	Pinned       *bool                `json:"pinned"`
 	OpenComment  *bool                `json:"openComment"`
 	Sort         int                  `json:"sort"`
+	Dedupe       string               `json:"dedupe"`
+}
+
+// sanitizeDedupeKey 校验批量发布的幂等键：仅接受 1-64 位的字母数字和连字符，
+// 非法或超长一律忽略（视为未传），避免把任意用户输入写进索引列。
+func sanitizeDedupeKey(raw string) string {
+	if raw == "" || len(raw) > 64 {
+		return ""
+	}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' {
+			continue
+		}
+		return ""
+	}
+	return raw
+}
+
+// mergeDedupePayload 处理 dedupe 命中时的载荷差异：trim 后的标题或正文与已建文档
+// 不一致时，按 DocCreate 首发装配的同一字段集（title/abstract/content/tags，
+// attachments/open_comment 仅在显式携带时）用本次请求覆盖旧文档；author/kind/parent
+// 保持不变。返回是否发生了覆盖写入；载荷非法（标题越界、清空已发布正文等）时不覆盖，
+// 维持旧文档，行为与修复前一致。
+func (a *API) mergeDedupePayload(doc *models.Document, in docInput) (bool, error) {
+	newTitle := trim(in.Title)
+	if runeLen(newTitle) < 1 || runeLen(newTitle) > 120 {
+		return false, nil
+	}
+	newContent := in.Content
+	if trim(newContent) == "" && (doc.Status == models.StatusPublished || doc.Status == models.StatusScheduled) {
+		return false, nil
+	}
+	if newTitle == trim(doc.Title) && trim(newContent) == trim(doc.Content) {
+		return false, nil
+	}
+	abstract := trim(in.Abstract)
+	if abstract == "" {
+		abstract = plainText(newContent)
+	}
+	// 摘要列是 varchar(500)：超长在 MySQL 严格模式下会直接写入失败，这里按字符截断。
+	if runeLen(abstract) > 500 {
+		abstract = string([]rune(abstract)[:500])
+	}
+	fields := []string{"title", "abstract", "content", "tags"}
+	doc.Title = newTitle
+	doc.Abstract = abstract
+	doc.Content = newContent
+	doc.Tags = normalizeTags(in.Tags)
+	if in.Attachments != nil {
+		attachments, err := normalizeAttachments(*in.Attachments)
+		if err != nil {
+			log.Printf("dedupe 续传载荷附件非法，跳过覆盖 doc=%d: %v", doc.ID, err)
+			return false, nil
+		}
+		doc.Attachments = attachments
+		fields = append(fields, "attachments")
+	}
+	if in.OpenComment != nil {
+		doc.OpenComment = *in.OpenComment
+		fields = append(fields, "open_comment")
+	}
+	// 显式刷新 updated_at：Select 指定字段写入时不依赖 GORM 自动时间戳行为。
+	doc.UpdatedAt = time.Now()
+	fields = append(fields, "updated_at")
+	if err := a.DB.Model(doc).Select(fields).Updates(doc).Error; err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func validateSchedule(status string, publishAt, current *time.Time) error {
@@ -108,7 +177,7 @@ func tagPattern(s string) string {
 	return `%"` + s + `"%`
 }
 
-func (a *API) checkParent(kind string, parentID *uint, selfID uint) error {
+func (a *API) checkParent(kind string, parentID *uint, selfID uint, authorID uint, isSuper bool) error {
 	if kind != models.KindDoc {
 		if parentID != nil {
 			return errors.New("文章不能设置上级文档")
@@ -124,6 +193,12 @@ func (a *API) checkParent(kind string, parentID *uint, selfID uint) error {
 	}
 	if parent.Kind != models.KindDoc {
 		return errors.New("上级必须是文档")
+	}
+	// 归属校验：普通用户不能把内容挂到他人文档下（尤其他人私密子树），
+	// 否则可见性链上会出现未授权的私密节点，作者自己反而会被索引判为不可见（"自我失踪"）。
+	// 超管豁免，与 canEdit 可编辑他人文档的语义保持一致。
+	if parent.AuthorID != authorID && !isSuper {
+		return errors.New("不能把内容挂到他人文档下")
 	}
 	if selfID != 0 {
 		// 用整棵子树判定环：新上级落在自己的后代里就成环。
@@ -412,6 +487,29 @@ func (a *API) DocCreate(c *gin.Context) {
 		return
 	}
 	u := currentUser(c)
+	// 幂等续传：批量发布重试会带同一 dedupe 键，命中则返回已建文档（200 + deduped）；
+	// 命中载荷改了标题/正文时先用本次内容覆盖旧文档再返回，避免编辑被静默丢弃。
+	// 尽力幂等，见 sanitizeDedupeKey 与 Document.DedupeKey 注释。
+	dedupe := sanitizeDedupeKey(in.Dedupe)
+	if dedupe != "" {
+		var existing models.Document
+		if err := a.DB.Where("author_id = ? AND dedupe_key = ?", u.ID, dedupe).First(&existing).Error; err == nil {
+			changed, err := a.mergeDedupePayload(&existing, in)
+			if err != nil {
+				fail(c, http.StatusInternalServerError, "保存失败")
+				return
+			}
+			a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
+				return db.Select("id", "username", "nickname", "bio", "role", "created_at")
+			}).First(&existing, existing.ID)
+			if changed {
+				a.rebuildDocReferences(&existing)
+				a.logAction(c, "更新内容", existing.Kind, existing.ID, existing.Title+"（续传覆盖）")
+			}
+			c.JSON(http.StatusOK, gin.H{"doc": existing, "deduped": true})
+			return
+		}
+	}
 	if in.Kind == "" {
 		in.Kind = models.KindArticle
 	}
@@ -438,7 +536,7 @@ func (a *API) DocCreate(c *gin.Context) {
 		bad(c, err.Error())
 		return
 	}
-	if err := a.checkParent(in.Kind, in.ParentID, 0); err != nil {
+	if err := a.checkParent(in.Kind, in.ParentID, 0, u.ID, isSuperAdmin(u)); err != nil {
 		bad(c, err.Error())
 		return
 	}
@@ -489,6 +587,7 @@ func (a *API) DocCreate(c *gin.Context) {
 		Private:      in.Kind == models.KindDoc && in.Private != nil && *in.Private,
 		SearchHidden: in.Kind == models.KindDoc && in.SearchHidden != nil && *in.SearchHidden,
 		OpenComment:  openComment,
+		DedupeKey:    dedupe,
 		Sort:         in.Sort,
 	}
 	if in.Pinned != nil && *in.Pinned {
@@ -562,7 +661,7 @@ func (a *API) DocUpdate(c *gin.Context) {
 		bad(c, err.Error())
 		return
 	}
-	if err := a.checkParent(doc.Kind, in.ParentID, doc.ID); err != nil {
+	if err := a.checkParent(doc.Kind, in.ParentID, doc.ID, doc.AuthorID, isSuperAdmin(u)); err != nil {
 		bad(c, err.Error())
 		return
 	}
@@ -613,12 +712,15 @@ func (a *API) DocUpdate(c *gin.Context) {
 	doc.SeriesID = seriesID
 	doc.SeriesOrder = maxInt(0, in.SeriesOrder)
 	doc.Sort = in.Sort
+	reprivatize := false
 	fields := []string{"title", "abstract", "content", "tags", "status", "publish_at", "parent_id", "category_id", "series_id", "series_order", "sort"}
 	if in.Attachments != nil {
 		doc.Attachments = attachments
 		fields = append(fields, "attachments")
 	}
 	if doc.Kind == models.KindDoc && in.Private != nil {
+		// 需在赋值前留存旧值：只有本次由公开转私密才回收授权。
+		reprivatize = !doc.Private && *in.Private
 		doc.Private = *in.Private
 		fields = append(fields, "private")
 	}
@@ -639,9 +741,35 @@ func (a *API) DocUpdate(c *gin.Context) {
 		doc.PublishedAt = &now
 		fields = append(fields, "published_at")
 	}
-	if err := a.DB.Model(&doc).Select(fields).Updates(doc).Error; err != nil {
+	// 重新私密与撤销授权必须同事务提交，避免出现"已私密但仍持有 approved 行"的窗口。
+	var revokedRequests []models.DocAccessRequest
+	if err := a.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&doc).Select(fields).Updates(doc).Error; err != nil {
+			return err
+		}
+		if !reprivatize {
+			return nil
+		}
+		if err := tx.Where("doc_id = ? AND status = ?", doc.ID, models.AccessApproved).
+			Find(&revokedRequests).Error; err != nil {
+			return err
+		}
+		if len(revokedRequests) == 0 {
+			return nil
+		}
+		requestIDs := make([]uint, 0, len(revokedRequests))
+		for _, r := range revokedRequests {
+			requestIDs = append(requestIDs, r.ID)
+		}
+		now := time.Now()
+		return tx.Model(&models.DocAccessRequest{}).Where("id IN ?", requestIDs).
+			Updates(map[string]any{"status": models.AccessCancelled, "handled_at": now}).Error
+	}); err != nil {
 		fail(c, http.StatusInternalServerError, "保存失败")
 		return
+	}
+	for _, r := range revokedRequests {
+		a.notify(c, r.RequesterID, u.ID, models.NotifyAccessResult, &doc, "文档已重新设为私密，原授权已失效")
 	}
 	a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
@@ -686,10 +814,15 @@ func deleteDocumentsTx(tx *gorm.DB, ids []uint) error {
 	for _, model := range []any{
 		&models.Comment{}, &models.Like{}, &models.Favorite{}, &models.Notification{},
 		&models.DocDailyStat{}, &models.DocumentRevision{}, &models.DocAccessRequest{},
+		&models.ViewHistory{},
 	} {
 		if err := tx.Where("doc_id IN ?", ids).Delete(model).Error; err != nil {
 			return err
 		}
+	}
+	// 反向引用表的外键列是 source_id，不在上面的 doc_id 清单里，需单独清理。
+	if err := tx.Where("source_id IN ?", ids).Delete(&models.DocReference{}).Error; err != nil {
+		return err
 	}
 	return tx.Where("id IN ?", ids).Delete(&models.Document{}).Error
 }
@@ -772,6 +905,11 @@ func (a *API) MyFavorites(c *gin.Context) {
 	if hidden := a.hiddenDocIDs(u); len(hidden) > 0 {
 		q = q.Where("doc_id NOT IN ?", hidden)
 	}
+	// 计数与列表同口径：只算"已发布或本人作者"的收藏对象。若只在 items 查询里过滤，
+	// 他人收藏转草稿后 total 仍计它，会出现角标数≠列表条数、翻页翻到空页。
+	visibleDocs := a.DB.Model(&models.Document{}).Select("id").
+		Where("status = ? OR author_id = ?", models.StatusPublished, u.ID)
+	q = q.Where("doc_id IN (?)", visibleDocs)
 	var total int64
 	q.Count(&total)
 	var favs []models.Favorite
@@ -783,9 +921,11 @@ func (a *API) MyFavorites(c *gin.Context) {
 	items := make([]models.Document, 0, len(ids))
 	if len(ids) > 0 {
 		var docs []models.Document
+		// 与 total 同口径：转草稿/下架的他人文档不再展示（点开必 404），
+		// 但作者收藏自己的草稿仍可见。
 		a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("id IN ?", ids).Find(&docs)
+		}).Where("id IN ? AND (status = ? OR author_id = ?)", ids, models.StatusPublished, u.ID).Find(&docs)
 		byID := map[uint]models.Document{}
 		for _, d := range docs {
 			byID[d.ID] = d

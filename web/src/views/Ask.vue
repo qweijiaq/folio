@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, getToken } from '../api/client'
+import { api } from '../api/client'
 import { toast } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import MarkdownView from '../components/MarkdownView.vue'
@@ -21,7 +21,7 @@ const CUSTOM_MODEL = '__custom__'
 const providers = ref([])
 const aiMeta = ref(null)
 const savedKeys = ref({})
-const rememberKey = ref(true)
+const rememberKey = ref(false)
 const providerId = ref('')
 const apiKey = ref('')
 const model = ref('')
@@ -113,7 +113,8 @@ function resetForProvider(id) {
   apiKey.value = readKey(id)
   model.value = provider?.models?.[0]?.id || ''
   customModel.value = ''
-  rememberKey.value = true
+  // 本站已存该服务商的 Key 时默认勾选「记住 Key」，与「已保存」横幅保持一致。
+  rememberKey.value = Boolean(savedKeys.value[id])
   saveProviderPref(id)
 }
 
@@ -295,7 +296,7 @@ async function ask() {
     return
   }
   if (!key && !hasSavedKey.value) {
-    error.value = `请先填写你自己的 ${name} API Key，或勾选「记住 Key」保存一次`
+    error.value = `请先填写你自己的 ${name} API Key；勾选「记住 Key」可加密保存到本站，之后留空即可提问`
     return
   }
   if (!text) {
@@ -344,9 +345,9 @@ async function ask() {
       method: 'POST',
       headers: {
         Accept: 'text/event-stream',
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${getToken()}`
+        'Content-Type': 'application/json'
       },
+      credentials: 'same-origin',
       body: JSON.stringify({
         question: text,
         apiKey: key,
@@ -444,7 +445,7 @@ onBeforeUnmount(() => {
             <h2>对话</h2>
             <button v-if="thread.length" class="text-link" type="button" @click="clearThread">清空对话</button>
           </div>
-          <p>API Key 只保存在当前浏览器标签页，提交时用于调用所选服务商，不会写入数据库或日志。</p>
+          <p>未勾选「记住 Key」时，API Key 只保存在当前浏览器标签页，提交时仅用于本次调用所选服务商，不会保存在服务器；勾选后，Key 会加密保存在站点服务端，下次登录后留空即可直接使用，可随时清除。</p>
         </header>
 
         <div v-if="aiMeta" class="ask-coverage">
@@ -491,7 +492,7 @@ onBeforeUnmount(() => {
             </div>
             <span v-if="hasSavedKey" class="hint ask-key-saved">
               <Icon name="check" :size="13" />
-              已加密保存在本站，可留空直接提问；输入新 Key 会覆盖。
+              已加密保存在本站，可留空直接提问；勾选「记住 Key」并输入新 Key 会覆盖。
               <a v-if="currentProvider?.consoleURL" :href="currentProvider.consoleURL" target="_blank" rel="noopener noreferrer">获取 Key</a>
             </span>
             <span v-else class="hint">
@@ -500,7 +501,7 @@ onBeforeUnmount(() => {
             </span>
             <label class="ask-remember">
               <input v-model="rememberKey" type="checkbox" />
-              <span>记住 Key，使用 FOLIO_SECRET 加密保存，可随时清除</span>
+              <span>记住 Key，加密保存在本站服务端，可随时清除</span>
             </label>
           </div>
 

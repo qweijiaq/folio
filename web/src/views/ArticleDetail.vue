@@ -22,15 +22,16 @@ import DocActions from '../components/DocActions.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useDocInteractions } from '../composables/useDocInteractions'
+import { guardBusy } from '../composables/useRequest'
 import { formatDate, formatNumber, readingTime, shortDate } from '../utils/format'
 
 const route = useRoute()
 const router = useRouter()
 
 const doc = ref(null)
-const liked = ref(false)
-const favorited = ref(false)
 const following = ref(false)
+const pendingFollow = ref(false)
 const toc = ref([])
 const related = ref([])
 const prevArticle = ref(null)
@@ -39,7 +40,7 @@ const loading = ref(true)
 const notFound = ref(false)
 const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
-const { rightCollapsed, toggleRight } = useReadingLayout()
+const { rightCollapsed, toggleSide } = useReadingLayout()
 
 const canEdit = computed(() => {
   if (!doc.value || !auth.user) return false
@@ -95,8 +96,7 @@ async function load() {
       return
     }
     doc.value = data.doc
-    liked.value = data.liked
-    favorited.value = data.favorited
+    setInteractions(data)
     following.value = data.followingAuthor
     loadRelated(data.doc.id)
     loadNeighbors(data.doc.id)
@@ -135,41 +135,23 @@ function requireLogin() {
   return false
 }
 
-async function toggleLike() {
-  if (!requireLogin()) return
-  try {
-    const data = await api.post(`/docs/${doc.value.id}/like`)
-    liked.value = data.liked
-    doc.value.likeCount = data.likeCount
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-async function toggleFavorite() {
-  if (!requireLogin()) return
-  try {
-    const data = await api.post(`/docs/${doc.value.id}/favorite`)
-    favorited.value = data.favorited
-    doc.value.favoriteCount = data.favoriteCount
-    toast(data.favorited ? '已收藏，可在「我的」中查看' : '已取消收藏')
-  } catch (err) {
-    toastError(err)
-  }
-}
+const { liked, favorited, pendingLike, pendingFav, setInteractions, toggleLike, toggleFavorite } =
+  useDocInteractions(doc, { requireLogin })
 
 async function toggleFollow() {
-  if (!requireLogin()) return
-  try {
-    const username = doc.value.author.username
-    const data = following.value
-      ? await api.del(`/users/${username}/follow`)
-      : await api.post(`/users/${username}/follow`)
-    following.value = data.following
-    toast(data.following ? `已关注 ${doc.value.author.nickname}` : '已取消关注')
-  } catch (err) {
-    toastError(err)
-  }
+  if (!requireLogin() || pendingFollow.value) return
+  await guardBusy(pendingFollow, async () => {
+    try {
+      const username = doc.value.author.username
+      const data = following.value
+        ? await api.del(`/users/${username}/follow`)
+        : await api.post(`/users/${username}/follow`)
+      following.value = data.following
+      toast(data.following ? `已关注 ${doc.value.author.nickname}` : '已取消关注')
+    } catch (err) {
+      toastError(err)
+    }
+  })
 }
 
 const shareUrl = computed(() => (doc.value ? `${window.location.origin}/articles/${doc.value.id}` : ''))
@@ -254,7 +236,7 @@ watch(
           <ReadingTools
             show-right
             :right-collapsed="rightCollapsed"
-            @toggle-right="toggleRight"
+            @toggle="toggleSide($event.side)"
           />
           <MarkdownView :source="doc.content" @toc="toc = $event" />
 
@@ -270,6 +252,8 @@ watch(
             :doc="doc"
             :liked="liked"
             :favorited="favorited"
+            :pending-like="pendingLike"
+            :pending-fav="pendingFav"
             layout="inline"
             show-message
             @like="toggleLike"
@@ -289,7 +273,14 @@ watch(
               <p>{{ doc.author.bio || '这个人还没有写简介。' }}</p>
             </div>
             <div v-if="auth.user && auth.user.id !== doc.author.id" class="author-card-actions">
-              <button class="btn btn-sm" :class="following ? 'btn-ghost' : 'btn-primary'" type="button" @click="toggleFollow">
+              <button
+                class="btn btn-sm"
+                :class="following ? 'btn-ghost' : 'btn-primary'"
+                type="button"
+                :disabled="pendingFollow"
+                :aria-busy="pendingFollow || undefined"
+                @click="toggleFollow"
+              >
                 <Icon :name="following ? 'following' : 'follow'" :size="15" />
                 {{ following ? '已关注' : '关注' }}
               </button>
@@ -340,6 +331,8 @@ watch(
             :doc="doc"
             :liked="liked"
             :favorited="favorited"
+            :pending-like="pendingLike"
+            :pending-fav="pendingFav"
             layout="aside"
             show-message
             @like="toggleLike"

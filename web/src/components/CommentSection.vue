@@ -25,6 +25,8 @@ const submitting = ref(false)
 const content = ref('')
 const replyTo = ref(null)
 const textarea = ref(null)
+// 评论点赞按 id 维度禁点：一条在途不阻塞其他评论。ref(new Set()) 深层响应，has/add/delete 均触发更新。
+const pendingLikeIds = ref(new Set())
 
 async function load() {
   loading.value = true
@@ -62,6 +64,7 @@ async function submit() {
     toast('请先登录')
     return
   }
+  if (submitting.value) return
   const text = content.value.trim()
   if (!text) {
     toast('写点什么再发布吧')
@@ -91,12 +94,16 @@ async function toggleLike(comment) {
     toast('登录后才能点赞')
     return
   }
+  if (pendingLikeIds.value.has(comment.id)) return
+  pendingLikeIds.value.add(comment.id)
   try {
     const data = await api.post(`/comments/${comment.id}/like`)
     comment.liked = data.liked
     comment.likeCount = data.likeCount
   } catch (err) {
     toastError(err)
+  } finally {
+    pendingLikeIds.value.delete(comment.id)
   }
 }
 
@@ -180,7 +187,13 @@ onMounted(load)
           </header>
           <p class="comment-body"><MentionText :text="comment.content" /></p>
           <div class="comment-actions">
-            <button type="button" :class="{ active: comment.liked }" @click="toggleLike(comment)">
+            <button
+              type="button"
+              :class="{ active: comment.liked }"
+              :disabled="pendingLikeIds.has(comment.id)"
+              :aria-busy="pendingLikeIds.has(comment.id) || undefined"
+              @click="toggleLike(comment)"
+            >
               <Icon name="heart" :size="14" />
               <span>{{ comment.likeCount || '' }}</span>
             </button>
@@ -199,7 +212,13 @@ onMounted(load)
                 </header>
                 <p class="comment-body"><MentionText :text="reply.content" /></p>
                 <div class="comment-actions">
-                  <button type="button" :class="{ active: reply.liked }" @click="toggleLike(reply)">
+                  <button
+                    type="button"
+                    :class="{ active: reply.liked }"
+                    :disabled="pendingLikeIds.has(reply.id)"
+                    :aria-busy="pendingLikeIds.has(reply.id) || undefined"
+                    @click="toggleLike(reply)"
+                  >
                     <Icon name="heart" :size="14" />
                     <span>{{ reply.likeCount || '' }}</span>
                   </button>

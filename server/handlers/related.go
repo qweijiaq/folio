@@ -36,7 +36,10 @@ func (a *API) RelatedDocs(c *gin.Context) {
 		}
 	}
 	// 查询失败不能伪装成“没有相关推荐”。
-	if err := query.Order("view_count DESC").Limit(80).Find(&candidates).Error; err != nil {
+	// 这里的排序只决定哪 80 条进入候选池，最终顺序由 Go 端按标签/分类/树关系打分决定。
+	// 按 view_count 取候选会让老牌热门内容长期占满池子，新文档永远进不了相关推荐；
+	// 改为按时间取（与列表口径一致），热度仍保留为同分时的次级排序。
+	if err := query.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(80).Find(&candidates).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "读取相关内容失败")
 		return
 	}

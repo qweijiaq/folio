@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -93,6 +94,44 @@ func randomTokenID() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+// authTokenCookie 是承载会话令牌的 httpOnly Cookie 名。
+// 页面脚本读不到它，XSS 就无法把令牌偷走；写请求另有来源校验（见 csrfBlocked）。
+const authTokenCookie = "folio_token"
+
+// authCookieMaxAge 与 issueToken 签发的会话有效期保持一致（30 天）。
+const authCookieMaxAge = 30 * 24 * 60 * 60
+
+// requestIsHTTPS 判断当前请求是否走 HTTPS，条件与 security.go 的 HSTS 头一致。
+func requestIsHTTPS(c *gin.Context) bool {
+	return c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")
+}
+
+// setAuthCookie 在签发令牌后把它写入浏览器会话 Cookie。
+func (a *API) setAuthCookie(c *gin.Context, token string) {
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     authTokenCookie,
+		Value:    token,
+		Path:     "/",
+		MaxAge:   authCookieMaxAge,
+		Secure:   requestIsHTTPS(c),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// clearAuthCookie 登出时删除会话 Cookie；属性需与写入时一致才能可靠清除。
+func (a *API) clearAuthCookie(c *gin.Context) {
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     authTokenCookie,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		Secure:   requestIsHTTPS(c),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
 func (a *API) issueToken(c *gin.Context, u *models.User) (string, error) {
 	now := time.Now()
 	expiresAt := now.Add(30 * 24 * time.Hour)
@@ -165,16 +204,50 @@ func (a *API) userFromToken(token string, ctx context.Context) (*models.User, *t
 }
 
 func (a *API) userFromRequest(c *gin.Context) *models.User {
-	header := c.GetHeader("Authorization")
-	if !strings.HasPrefix(header, "Bearer ") {
+	// Authorization: Bearer 优先（脚本、e2e 与 api_test 继续可用），
+	// 其次回落到 httpOnly 会话 Cookie（浏览器）。
+	raw := ""
+	viaCookie := false
+	if header := c.GetHeader("Authorization"); strings.HasPrefix(header, "Bearer ") {
+		raw = strings.TrimPrefix(header, "Bearer ")
+	} else if cookie, err := c.Request.Cookie(authTokenCookie); err == nil {
+		raw = cookie.Value
+		viaCookie = true
+	}
+	if raw == "" {
 		return nil
 	}
-	u, claims := a.userFromToken(strings.TrimPrefix(header, "Bearer "), c.Request.Context())
+	u, claims := a.userFromToken(raw, c.Request.Context())
 	if u == nil || claims == nil || !a.sessionAllowed(c, u, claims) {
 		return nil
 	}
+	if viaCookie {
+		c.Set("authViaCookie", true)
+	}
 	c.Set("claims", claims)
 	return u
+}
+
+// csrfBlocked 对通过 Cookie 完成认证的写请求做来源校验：浏览器会自动携带
+// Cookie，第三方页面可以借此冒充用户发起操作，所以非安全方法必须确认请求
+// 来自本站。判定与 realtime.go 的 WebSocket Origin 检查一致：Origin 等于请求
+// Host，或在 originAllowed 配置的站点地址内。Authorization 头不受影响。
+func (a *API) csrfBlocked(c *gin.Context) bool {
+	if v, ok := c.Get("authViaCookie"); !ok || v != true {
+		return false
+	}
+	switch c.Request.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+	origin := strings.TrimSpace(c.GetHeader("Origin"))
+	if origin == "" {
+		return false
+	}
+	if parsed, err := url.Parse(origin); err == nil && strings.EqualFold(parsed.Host, c.Request.Host) {
+		return false
+	}
+	return !originAllowed(a.Cfg, origin)
 }
 
 func (a *API) Auth() gin.HandlerFunc {
@@ -182,6 +255,10 @@ func (a *API) Auth() gin.HandlerFunc {
 		u := a.userFromRequest(c)
 		if u == nil {
 			fail(c, http.StatusUnauthorized, "请先登录")
+			return
+		}
+		if a.csrfBlocked(c) {
+			fail(c, http.StatusForbidden, "跨站请求已被阻止")
 			return
 		}
 		c.Set("user", u)
@@ -192,6 +269,10 @@ func (a *API) Auth() gin.HandlerFunc {
 func (a *API) OptionalAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if u := a.userFromRequest(c); u != nil {
+			if a.csrfBlocked(c) {
+				fail(c, http.StatusForbidden, "跨站请求已被阻止")
+				return
+			}
 			c.Set("user", u)
 		}
 		c.Next()

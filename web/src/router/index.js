@@ -58,9 +58,10 @@ const router = createRouter({
 const STAFF_ROLES = ['super_admin', 'admin']
 
 router.beforeEach(async (to) => {
+  // 登录状态由服务端会话（httpOnly Cookie）驱动，首屏导航先探活一次再判断。
+  if (!auth.ready) await refreshMe()
   if (to.meta.guest && loggedIn()) {
-    const user = auth.user || (await refreshMe())
-    if (user) return { path: '/' }
+    return { path: '/' }
   }
   if (!to.meta.auth && !to.meta.staff) return true
   if (!loggedIn()) {
@@ -68,8 +69,6 @@ router.beforeEach(async (to) => {
   }
   let user = auth.user
   if (to.meta.staff) {
-    user = await refreshMe()
-  } else if (!user) {
     user = await refreshMe()
   }
   if (!user) {

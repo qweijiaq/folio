@@ -83,7 +83,7 @@ func (a *API) AdminDocs(c *gin.Context) {
 	var docs []models.Document
 	q.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-	}).Order("updated_at DESC").Offset((page - 1) * size).Limit(size).Find(&docs)
+	}).Order("updated_at DESC, id DESC").Offset((page - 1) * size).Limit(size).Find(&docs)
 	blankContent(docs)
 	c.JSON(http.StatusOK, gin.H{"items": docs, "total": total, "page": page, "pageSize": size})
 }

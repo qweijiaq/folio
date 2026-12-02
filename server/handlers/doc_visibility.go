@@ -100,7 +100,8 @@ func (a *API) docVisibility(viewer *models.User) docVisibilityIndex {
 
 // buildDocVisibility 计算当前查看者能看到的文档集合。
 // 私密标记会向下继承；子文档私密不会反向影响父文档。
-// 审批通过后，申请者可以查看该私密范围及其所有子文档。
+// 审批改为逐级授权：链上每个他人私密的节点都要有各自的已批准申请才能放行，
+// 顶层私密根的一次批准不再连带放行嵌套的他人私密子树。
 func (a *API) buildDocVisibility(viewer *models.User) docVisibilityIndex {
 	var nodes []docVisibilityNode
 	index := docVisibilityIndex{
@@ -132,12 +133,13 @@ func (a *API) buildDocVisibility(viewer *models.User) docVisibilityIndex {
 			return 0
 		}
 		seen[id] = true
+		// guardian 取"最近的私密祖先（含自身）"：自身私密时就在此截断，
+		// 申请与审批目标因此落在真正阻塞阅读的那个节点上，而不是链顶。
 		guardian := uint(0)
-		if node.ParentID != nil {
-			guardian = guardianOf(*node.ParentID, seen)
-		}
-		if guardian == 0 && node.Private {
+		if node.Private {
 			guardian = id
+		} else if node.ParentID != nil {
+			guardian = guardianOf(*node.ParentID, seen)
 		}
 		index.guardian[id] = guardian
 		return guardian
@@ -172,6 +174,10 @@ func (a *API) buildDocVisibility(viewer *models.User) docVisibilityIndex {
 		if viewer == nil {
 			return false
 		}
+		if node, ok := index.nodes[id]; ok && node.AuthorID == viewer.ID {
+			// 作者永远看得到自己的文档，即使挂在他人私密子树之下。
+			return true
+		}
 		cur := id
 		seen := map[uint]bool{}
 		for {
@@ -181,7 +187,9 @@ func (a *API) buildDocVisibility(viewer *models.User) docVisibilityIndex {
 				return false
 			}
 			seen[cur] = true
-			if node.Private && node.AuthorID != viewer.ID {
+			// 逐级审批：链上每个"私密且作者不是查看者"的节点，都必须有
+			// 该节点自身已批准的申请；缺一个就到此为止，不再向上连带放行。
+			if node.Private && node.AuthorID != viewer.ID && !approvedGuardians[node.ID] {
 				return false
 			}
 			if node.ParentID == nil {
@@ -192,9 +200,7 @@ func (a *API) buildDocVisibility(viewer *models.User) docVisibilityIndex {
 		return true
 	}
 	for id := range index.nodes {
-		index.visible[id] = !index.effective[id] ||
-			allowed(id) ||
-			approvedGuardians[index.guardian[id]]
+		index.visible[id] = !index.effective[id] || allowed(id)
 	}
 	return index
 }
@@ -224,6 +230,11 @@ func (a *API) canViewDocument(viewer *models.User, doc *models.Document) bool {
 	if doc == nil || doc.Kind != models.KindDoc {
 		return true
 	}
+	if viewer != nil && doc.AuthorID == viewer.ID {
+		// 作者永远可见自己的文档：即使可见性索引构建失败（fail-closed），
+		// 也不能让历史数据里挂在他人私密父级下的作者看不见自己的内容。
+		return true
+	}
 	index := a.docVisibility(viewer)
 	if index.failed {
 		// 索引不可用时一律拒绝，避免私密文档在异常路径下被放出来。
@@ -241,6 +252,8 @@ func (a *API) docIsPrivate(docID uint) bool {
 	return index.effective[docID]
 }
 
+// docGuardian 返回该文档最近的私密祖先（含自身）的 ID，
+// 即阅读申请应当提交到的那个"就近阻塞点"；0 表示不在任何私密范围内。
 func (a *API) docGuardian(docID uint) uint {
 	index := a.docVisibility(nil)
 	return index.guardian[docID]
