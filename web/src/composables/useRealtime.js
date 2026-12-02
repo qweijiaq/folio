@@ -122,6 +122,49 @@ export function disconnectRealtime() {
   }
 }
 
-export function useRealtime() {
-  return { connected: realtimeConnected, connect: connectRealtime, disconnect: disconnectRealtime }
+// 每个订阅登录态的调用方（如 App.vue）用它做连接生命周期配对：返回的同步函数幂等，
+// 同一引用至多贡献一次 +1，登出/卸载时经它完成一次 -1。auth.user 被 refreshMe
+// 重复赋成相等但不同引用的新对象时，只要布尔边沿不变就不会重复计数，
+// 保证最后一个 disconnect 一定能把引用归零（否则登出后 socket 不断、401 重连无限循环）。
+export function createRealtimeLoginSync() {
+  let attached = false
+  return function syncRealtime(loggedIn) {
+    const should = Boolean(loggedIn)
+    if (should === attached) return
+    attached = should
+    if (should) connectRealtime()
+    else disconnectRealtime()
+  }
+}
+
+// 只读的内部状态快照，供单测断言引用计数是否泄漏（不暴露可变引用）。
+export function realtimeDebugState() {
+  return {
+    refCount,
+    hasSocket: socket !== null,
+    hasPendingReconnect: reconnectTimer !== null,
+    onlineBound,
+    attempt,
+    connected: realtimeConnected.value
+  }
+}
+
+// 复位模块级单例状态，供单测在同一模块实例上隔离用例（避免依赖 vi.resetModules 重载）。
+export function __resetForTest() {
+  clearReconnect()
+  unbindOnline()
+  const ws = socket
+  socket = null
+  refCount = 0
+  attempt = 0
+  realtimeConnected.value = false
+  if (ws) {
+    ws.onclose = null
+    ws.onerror = null
+    try {
+      ws.close()
+    } catch {
+      /* 忽略断开异常 */
+    }
+  }
 }

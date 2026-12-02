@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/auth'
-import { connectRealtime, disconnectRealtime } from './composables/useRealtime'
+import { createRealtimeLoginSync } from './composables/useRealtime'
 import { loadSite, site } from './stores/site'
 import { applyTheme, toggleTheme, ui } from './stores/ui'
 import { toast } from './stores/toast'
@@ -88,12 +88,14 @@ function onRealtimeEvent(event) {
 }
 
 // 单条 App 级 WS 连接随登录态起落（未登录时握手只会 401，不必空转重试）。
+// 注意 watch 源必须是 `!!auth.user` 的布尔边沿：refreshMe 每次成功都会给
+// auth.user 赋一个新的相等对象，若直接监听对象本身会被电平触发反复 +1，
+// 登出时只 -1 一次 → socket 不断开、401 重连无限循环。syncRealtime 自身
+// 幂等，watch 分支与 onMounted 直调（首屏守卫先探活完成）合计也只 +1。
+const syncRealtime = createRealtimeLoginSync()
 watch(
-  () => auth.user,
-  (user) => {
-    if (user) connectRealtime()
-    else disconnectRealtime()
-  }
+  () => !!auth.user,
+  syncRealtime
 )
 
 watch(
@@ -116,7 +118,7 @@ onMounted(() => {
   window.addEventListener('folio:unauthorized', onUnauthorized)
   window.addEventListener('folio:ws', onRealtimeEvent)
   document.addEventListener('click', onDocumentClick)
-  if (auth.user) connectRealtime()
+  syncRealtime(Boolean(auth.user))
   // WS 是主通道，这里的固定轮询只做兜底（断线窗口内角标最多滞后 60s）；
   // 页面不可见时跳过，回到前台先由路由切换触发刷新。Task 8 的 usePolling 再收敛其余场景。
   inboxTimer = window.setInterval(() => {
@@ -132,7 +134,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('folio:ws', onRealtimeEvent)
   document.removeEventListener('click', onDocumentClick)
   if (inboxTimer) window.clearInterval(inboxTimer)
-  disconnectRealtime()
+  syncRealtime(false)
 })
 </script>
 
