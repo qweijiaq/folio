@@ -5,13 +5,11 @@ import { api } from '../api/client'
 import { auth, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
-import { dateTimeShort, roleLabel } from '../utils/format'
+import { roleLabel } from '../utils/format'
 import UserAvatar from '../components/UserAvatar.vue'
-import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import PasswordInput from '../components/PasswordInput.vue'
 import SelectBox from '../components/SelectBox.vue'
-import Pagination from '../components/Pagination.vue'
 import OverviewPanel from './admin/OverviewPanel.vue'
 import DashboardPanel from './admin/DashboardPanel.vue'
 import ContentsPanel from './admin/ContentsPanel.vue'
@@ -25,6 +23,7 @@ import UsersPanel from './admin/UsersPanel.vue'
 import AccessPanel from './admin/AccessPanel.vue'
 import StoragePanel from './admin/StoragePanel.vue'
 import SettingsPanel from './admin/SettingsPanel.vue'
+import LogsPanel from './admin/LogsPanel.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const route = useRoute()
@@ -54,16 +53,11 @@ const aiSummaryInfo = reactive({
 })
 const savingAISummary = ref(false)
 const clearingAISummary = ref(false)
-const logs = ref([])
-const logTotal = ref(0)
-const logPage = ref(1)
-const logQuery = ref('')
-const logPageSize = 30
 
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'notices', 'users', 'access', 'storage', 'settings'])
+const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'notices', 'users', 'access', 'storage', 'settings', 'logs'])
 
 function onPanelLoaded() {
   loading.value = false
@@ -189,38 +183,6 @@ async function clearAISummary() {
   }
 }
 
-async function loadLogs(page = logPage.value) {
-  logPage.value = page
-  try {
-    const data = await api.get('/admin/logs', {
-      page,
-      pageSize: logPageSize,
-      q: logQuery.value.trim() || undefined
-    })
-    logs.value = data.items
-    logTotal.value = data.total
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-function searchLogs() {
-  logPage.value = 1
-  loadLogs(1)
-}
-
-function logPages() {
-  return Math.max(1, Math.ceil(logTotal.value / logPageSize))
-}
-
-function targetLabel(type) {
-  return { article: '文章', doc: '文档', user: '用户', category: '分类', image: '图片', site: '站点' }[type] || type
-}
-
-function logTime(value) {
-  return dateTimeShort(value)
-}
-
 function normalizeTab() {
   if (!tabs.value.some((item) => item.key === tab.value)) tab.value = 'overview'
 }
@@ -236,13 +198,6 @@ async function loadTab() {
         await loadStats()
       } else {
         await loadAISummary()
-      }
-    } else if (tab.value === 'logs') {
-      if (!isSuper.value) {
-        tab.value = 'overview'
-        await loadStats()
-      } else {
-        await loadLogs(1)
       }
     }
   } finally {
@@ -428,47 +383,7 @@ onMounted(async () => {
           </form>
         </div>
 
-        <div v-else-if="tab === 'logs' && isSuper" class="panel">
-          <header class="panel-head panel-head--row">
-            <div>
-              <h2>操作日志</h2>
-              <p>记录登录、内容、分类、图片、角色与站点设置等关键动作，按时间倒序排列。</p>
-            </div>
-            <form class="admin-search" @submit.prevent="searchLogs">
-              <input v-model="logQuery" type="search" placeholder="搜索用户、动作或详情" />
-              <button class="btn btn-ghost btn-sm" type="submit">搜索</button>
-            </form>
-          </header>
-
-          <p v-if="tabLoading" class="muted loading-line">正在加载…</p>
-          <EmptyState v-else-if="!logs.length" icon="clock" title="还没有操作记录" description="登录或管理内容后，动作会记录在这里。" />
-          <div v-else class="admin-table admin-logs-table">
-            <div class="admin-table-head">
-              <span>时间</span>
-              <span>用户</span>
-              <span>动作</span>
-              <span>详情</span>
-              <span>IP</span>
-            </div>
-            <div v-for="entry in logs" :key="entry.id" class="admin-table-row">
-              <span class="log-time" data-label="时间">{{ logTime(entry.createdAt) }}</span>
-              <span class="log-user" data-label="用户">@{{ entry.username || '匿名' }}</span>
-              <span data-label="动作"><span class="badge">{{ entry.action }}</span></span>
-              <span class="log-detail" data-label="详情">
-                {{ entry.detail || '—' }}
-                <span v-if="entry.targetType" class="log-target">
-                  {{ targetLabel(entry.targetType) }}#{{ entry.targetID }}
-                </span>
-              </span>
-              <span class="log-ip" data-label="IP">{{ entry.ip || '—' }}</span>
-            </div>
-          </div>
-
-          <div v-if="logTotal > logPageSize" class="log-pager">
-            <span>{{ logPage }} / {{ logPages() }} · 共 {{ logTotal }} 条</span>
-            <Pagination :page="logPage" :total="logTotal" :page-size="logPageSize" @change="loadLogs" />
-          </div>
-        </div>
+        <LogsPanel v-else-if="tab === 'logs' && isSuper" @loaded="onPanelLoaded" />
       </section>
     </div>
   </div>
