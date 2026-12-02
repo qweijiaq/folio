@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { useGuardedAsync } from './useRequest.js'
+import { describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import { guardBusy, useGuardedAsync } from './useRequest.js'
 
 describe('useGuardedAsync', () => {
   it('乱序 resolve 时只有最新一次的结果有效', async () => {
@@ -55,5 +56,44 @@ describe('useGuardedAsync', () => {
     abort()
     resolveFirst('late')
     expect((await first).stale).toBe(true)
+  })
+})
+
+describe('guardBusy', () => {
+  it('busy 期间重入直接跳过，动作只执行一次', async () => {
+    const busy = ref(false)
+    let release
+    const action = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          release = resolve
+        })
+    )
+    const first = guardBusy(busy, action)
+    expect(busy.value).toBe(true)
+    const second = await guardBusy(busy, action)
+    expect(second).toBe(false)
+    release()
+    expect(await first).toBe(true)
+    expect(action).toHaveBeenCalledTimes(1)
+    expect(busy.value).toBe(false)
+  })
+
+  it('动作成功后复位标志并返回 true', async () => {
+    const busy = ref(false)
+    const ok = await guardBusy(busy, async () => 'done')
+    expect(ok).toBe(true)
+    expect(busy.value).toBe(false)
+  })
+
+  it('动作抛错也会复位标志，错误原样上抛', async () => {
+    const busy = ref(false)
+    const boom = new Error('boom')
+    await expect(
+      guardBusy(busy, async () => {
+        throw boom
+      })
+    ).rejects.toBe(boom)
+    expect(busy.value).toBe(false)
   })
 })

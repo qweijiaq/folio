@@ -13,6 +13,7 @@ import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import SelectBox from '../components/SelectBox.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import { guardBusy } from '../composables/useRequest'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,6 +38,10 @@ const sessions = ref([])
 const sessionsLoading = ref(false)
 const sessionBusy = ref(0)
 const featuredDocID = ref(null)
+// 收藏夹写操作提交守卫：双击/回车连发时重入直接丢弃，按钮同步 :disabled。
+const folderSaving = ref(false)
+const renamingFolder = ref(false)
+const featuring = ref(false)
 const savingProfile = ref(false)
 const savingPassword = ref(false)
 const savingEmail = ref(false)
@@ -128,15 +133,17 @@ async function createFolder() {
     toast('请输入收藏夹名称')
     return
   }
-  try {
-    const data = await api.post('/favorite-folders', { name })
-    newFolderName.value = ''
-    selectedFolderID.value = data.folder.id
-    await loadFavorites()
-    toast('收藏夹已创建')
-  } catch (err) {
-    toastError(err)
-  }
+  await guardBusy(folderSaving, async () => {
+    try {
+      const data = await api.post('/favorite-folders', { name })
+      newFolderName.value = ''
+      selectedFolderID.value = data.folder.id
+      await loadFavorites()
+      toast('收藏夹已创建')
+    } catch (err) {
+      toastError(err)
+    }
+  })
 }
 
 function startRenameFolder(folder) {
@@ -155,14 +162,16 @@ async function saveFolderName(folder) {
     toast('收藏夹名称不能为空')
     return
   }
-  try {
-    await api.put(`/favorite-folders/${folder.id}`, { name })
-    cancelRenameFolder()
-    await loadFavorites()
-    toast('收藏夹已重命名')
-  } catch (err) {
-    toastError(err)
-  }
+  await guardBusy(renamingFolder, async () => {
+    try {
+      await api.put(`/favorite-folders/${folder.id}`, { name })
+      cancelRenameFolder()
+      await loadFavorites()
+      toast('收藏夹已重命名')
+    } catch (err) {
+      toastError(err)
+    }
+  })
 }
 
 async function removeFolder(folder) {
@@ -429,13 +438,15 @@ async function changePassword() {
 
 async function toggleFeatured(doc) {
   const next = featuredDocID.value === doc.id ? 0 : doc.id
-  try {
-    await api.put('/me/featured-doc', { docID: next })
-    featuredDocID.value = next || null
-    toast(next ? '已置顶到公开主页' : '已取消置顶')
-  } catch (err) {
-    toastError(err)
-  }
+  await guardBusy(featuring, async () => {
+    try {
+      await api.put('/me/featured-doc', { docID: next })
+      featuredDocID.value = next || null
+      toast(next ? '已置顶到公开主页' : '已取消置顶')
+    } catch (err) {
+      toastError(err)
+    }
+  })
 }
 
 async function removeDoc(doc) {
@@ -816,6 +827,8 @@ onMounted(async () => {
                   v-if="tab === 'articles' && doc.status === 'published'"
                   class="btn btn-ghost btn-sm"
                   type="button"
+                  :disabled="featuring"
+                  :aria-busy="featuring || undefined"
                   @click="toggleFeatured(doc)"
                 >
                   {{ featuredDocID === doc.id ? '取消置顶' : '置顶' }}
@@ -836,8 +849,10 @@ onMounted(async () => {
               <p>收藏是私密的。文章页点收藏会进入默认收藏夹，可以在这里整理到不同收藏夹。</p>
             </div>
             <form class="folder-create" @submit.prevent="createFolder">
-              <input v-model="newFolderName" maxlength="20" placeholder="新收藏夹名称" />
-              <button class="btn btn-primary btn-sm" type="submit">新建收藏夹</button>
+              <input v-model="newFolderName" maxlength="20" placeholder="新收藏夹名称" :disabled="folderSaving" />
+              <button class="btn btn-primary btn-sm" type="submit" :disabled="folderSaving" :aria-busy="folderSaving || undefined">
+                {{ folderSaving ? '创建中…' : '新建收藏夹' }}
+              </button>
             </form>
           </header>
 
@@ -857,9 +872,11 @@ onMounted(async () => {
             </div>
             <div v-if="currentFolder && !currentFolder.isDefault" class="folder-manage">
               <template v-if="editingFolderID === currentFolder.id">
-                <input v-model="folderNameDraft" class="folder-name-input" maxlength="20" />
-                <button class="btn btn-ghost btn-sm" type="button" @click="saveFolderName(currentFolder)">保存</button>
-                <button class="btn btn-ghost btn-sm" type="button" @click="cancelRenameFolder">取消</button>
+                <input v-model="folderNameDraft" class="folder-name-input" maxlength="20" :disabled="renamingFolder" />
+                <button class="btn btn-ghost btn-sm" type="button" :disabled="renamingFolder" :aria-busy="renamingFolder || undefined">
+                  {{ renamingFolder ? '保存中…' : '保存' }}
+                </button>
+                <button class="btn btn-ghost btn-sm" type="button" :disabled="renamingFolder" @click="cancelRenameFolder">取消</button>
               </template>
               <template v-else>
                 <button class="text-link" type="button" @click="startRenameFolder(currentFolder)">重命名</button>

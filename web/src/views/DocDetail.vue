@@ -26,6 +26,7 @@ import DocActions from '../components/DocActions.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useDocInteractions } from '../composables/useDocInteractions'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,8 +36,6 @@ const treeItems = ref([])
 const tree = ref([])
 const flat = ref([])
 const toc = ref([])
-const liked = ref(false)
-const favorited = ref(false)
 const loading = ref(true)
 const notFound = ref(false)
 const privateBlocked = ref(false)
@@ -138,8 +137,7 @@ async function load() {
       return
     }
     doc.value = docData.doc
-    liked.value = docData.liked
-    favorited.value = docData.favorited
+    setInteractions(docData)
     treeItems.value = treeData.items
     tree.value = buildTree(treeData.items)
     flat.value = flattenTree(tree.value)
@@ -204,28 +202,8 @@ function requireLogin() {
   return false
 }
 
-async function toggleLike() {
-  if (!requireLogin()) return
-  try {
-    const data = await api.post(`/docs/${doc.value.id}/like`)
-    liked.value = data.liked
-    doc.value.likeCount = data.likeCount
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-async function toggleFavorite() {
-  if (!requireLogin()) return
-  try {
-    const data = await api.post(`/docs/${doc.value.id}/favorite`)
-    favorited.value = data.favorited
-    doc.value.favoriteCount = data.favoriteCount
-    toast(data.favorited ? '已收藏' : '已取消收藏')
-  } catch (err) {
-    toastError(err)
-  }
-}
+const { liked, favorited, pendingLike, pendingFav, setInteractions, toggleLike, toggleFavorite } =
+  useDocInteractions(doc, { requireLogin })
 
 const shareUrl = computed(() => (doc.value ? `${window.location.origin}/docs/${doc.value.id}` : ''))
 
@@ -394,6 +372,8 @@ watch(
             :doc="doc"
             :liked="liked"
             :favorited="favorited"
+            :pending-like="pendingLike"
+            :pending-fav="pendingFav"
             layout="inline"
             @like="toggleLike"
             @favorite="toggleFavorite"
@@ -422,6 +402,8 @@ watch(
             :doc="doc"
             :liked="liked"
             :favorited="favorited"
+            :pending-like="pendingLike"
+            :pending-fav="pendingFav"
             layout="aside"
             @like="toggleLike"
             @favorite="toggleFavorite"

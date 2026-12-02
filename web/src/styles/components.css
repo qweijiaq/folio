@@ -503,6 +503,11 @@
   color: var(--ink);
 }
 
+.comment-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .comment-actions button.active {
   color: var(--accent);
 }

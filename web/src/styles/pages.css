@@ -433,6 +433,11 @@
   color: var(--accent);
 }
 
+.action-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .action-btn.active {
   border-color: var(--accent);
   background: var(--accent-soft);

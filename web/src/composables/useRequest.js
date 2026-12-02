@@ -1,5 +1,18 @@
 import { getCurrentScope, onScopeDispose } from 'vue'
 
+// 写操作提交守卫：busy 期间重入直接跳过（返回 false），动作结束（含抛错）自动复位。
+// 与 useGuardedAsync 不同：提交不像列表加载可“后来者胜”，这里防的是双击重复 POST/PUT。
+export async function guardBusy(busyRef, action) {
+  if (busyRef.value) return false
+  busyRef.value = true
+  try {
+    await action()
+    return true
+  } finally {
+    busyRef.value = false
+  }
+}
+
 // 列表/详情加载的竞态守卫：每次 run 自增发号并取消上一次在途请求，
 // 只有最新一次调用的结果会交回调用方写状态（乱序 resolve 的旧响应标记 stale 丢弃）。
 // 在组件作用域内使用时，卸载自动 abort，避免卸载后继续写 ref。
