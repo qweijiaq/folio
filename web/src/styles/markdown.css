@@ -45,8 +45,15 @@
   font-family: var(--mono);
   font-size: 0.72em;
   text-decoration: none;
-  opacity: 0;
+  opacity: 0.55; /* hover 兜底：无 hover 设备上默认常显（与窄屏断点内的淡显值一致） */
   transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+/* 默认隐藏、靠悬停浮现的形态只保留给真正有 hover 的设备 */
+@media (hover: hover) {
+  .prose .heading-anchor {
+    opacity: 0;
+  }
 }
 
 .prose h1:hover .heading-anchor,
@@ -467,7 +474,7 @@ html[data-theme="dark"] {
 .image-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--z-lightbox); /* 原 200：灯箱恒高于弹层与抽屉 */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -490,6 +497,8 @@ html[data-theme="dark"] {
   border: 1px solid rgba(244, 243, 238, 0.38);
   border-radius: 50%;
   background: rgba(30, 28, 25, 0.5);
+  /* 保留字面量：灯箱遮罩为恒暗层（rgba 深色底，不随主题翻转），
+     文字须恒为浅纸色；换成 var(--ink) 会在 light 主题下变成深字压深底。 */
   color: #f4f3ee;
   cursor: pointer;
 }
@@ -545,7 +554,7 @@ html[data-theme="dark"] {
 }
 
 
-@media (max-width: 760px) {
+@media (max-width: 640px) { /* 断点收敛：原 760 */
   .prose .heading-anchor {
     position: static;
     margin-left: 0.25em;
@@ -718,7 +727,7 @@ body.reading-focus .docs-article {
   .print-watermark {
     position: fixed;
     inset: 0;
-    z-index: var(--z-lightbox, 9999);
+    z-index: var(--z-toast); /* 原 9999：打印水印语义是"永远最上"，借用 toast 最高档 */
     display: flex;
     align-items: center;
     justify-content: center;

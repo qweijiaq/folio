@@ -38,6 +38,13 @@
     BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --max: 1200px;
+  /* z-index 语义标尺：header 吸顶 < drawer 抽屉 < modal 弹层族 < lightbox 灯箱 < toast 最高层。
+     弹层族内部若需保持相对层叠序，用 calc(var(--z-modal) + n) 微调，勿再写裸大数。 */
+  --z-header: 100;
+  --z-drawer: 200;
+  --z-modal: 1000;
+  --z-lightbox: 1100;
+  --z-toast: 1200;
 }
 
 html[data-theme="dark"] {
@@ -811,7 +818,7 @@ button.tag {
   position: fixed;
   left: 50%;
   bottom: 32px;
-  z-index: 200;
+  z-index: var(--z-toast); /* 原 200 浮层：提示条须盖过所有弹层，归 toast 最高层 */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -882,7 +889,7 @@ button.tag {
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 50;
+  z-index: var(--z-header);
   border-bottom: 1.2px dashed var(--line-strong);
   background: var(--paper);
 }
@@ -1018,7 +1025,7 @@ button.tag {
   position: absolute;
   top: calc(100% + 12px);
   right: 0;
-  z-index: 60;
+  z-index: 60; /* 保留：位于 site-header 的层叠上下文内，仅需盖过 header 内容，属局部相对值 */
   width: 220px;
   padding: 7px;
   border: 1.3px solid var(--line-strong);
@@ -1253,7 +1260,7 @@ button.tag {
   }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 900px) { /* 断点收敛：原 920 */
   .primary-nav {
     display: none;
   }
@@ -1284,7 +1291,7 @@ button.tag {
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) { /* 断点收敛：原 420 */
   .header-actions .icon-btn[aria-label="管理后台"] {
     display: none;
   }
@@ -1364,6 +1371,18 @@ button.tag {
     flex-direction: column;
     gap: 4px;
   }
+
+  /* 触控目标补足：icon-btn 视觉尺寸仍 34px，用伪元素把命中区撑到 44x44 */
+  .icon-btn {
+    position: relative;
+  }
+
+  .icon-btn::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1397,7 +1416,7 @@ button.tag {
   position: fixed;
   top: -60px;
   left: 20px;
-  z-index: 300;
+  z-index: var(--z-toast); /* 原 300：键盘聚焦时须永远可见，借用最高层（同 print-watermark 语义） */
   padding: 8px 14px;
   border: 1.3px solid var(--accent);
   border-radius: var(--sketch-sm);
@@ -1488,7 +1507,7 @@ kbd {
 }
 
 .select-box-menu {
-  z-index: 2000;
+  z-index: calc(var(--z-modal) + 20); /* 原 2000：Teleport 到 body 的 fixed 菜单，须盖过页面弹层与面板 */
   overflow: auto;
   min-width: 160px;
   padding: 5px;

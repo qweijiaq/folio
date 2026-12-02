@@ -673,7 +673,7 @@
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 640px) { /* 断点收敛：原 700 */
   .doc-grid {
     grid-template-columns: 1fr;
   }
@@ -729,7 +729,7 @@
 .command-overlay {
   position: fixed;
   inset: 0;
-  z-index: 180;
+  z-index: calc(var(--z-modal) + 10); /* 原 180：Cmd+K 面板可随时唤起，须盖过 share/revision 弹层 */
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -920,7 +920,7 @@
   top: 0;
   right: 0;
   left: 0;
-  z-index: 90;
+  z-index: calc(var(--z-header) + 1); /* 原 90：贴在吸顶 header 之上的 3px 进度条，保持"刚好高于 header" */
   height: 3px;
   pointer-events: none;
 }
@@ -1129,7 +1129,7 @@
 .share-overlay {
   position: fixed;
   inset: 0;
-  z-index: 170;
+  z-index: var(--z-modal); /* 原 170 */
   display: grid;
   place-items: center;
   padding: 22px;
@@ -1299,7 +1299,7 @@
 .revision-overlay {
   position: fixed;
   inset: 0;
-  z-index: 175;
+  z-index: var(--z-modal); /* 原 175：与 share 互斥（同一入口打开），同档即可 */
   display: grid;
   place-items: center;
   padding: 20px;
@@ -1515,7 +1515,7 @@
   line-height: 1.85;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 640px) { /* 断点收敛：原 760 */
   .revision-overlay {
     padding: 10px;
   }
@@ -1577,7 +1577,7 @@
 .confirm-overlay {
   position: fixed;
   inset: 0;
-  z-index: 3000;
+  z-index: calc(var(--z-modal) + 50); /* 原 3000：确认框是弹层族内最高，可盖住面板与菜单 */
   display: grid;
   place-items: center;
   padding: 24px;
