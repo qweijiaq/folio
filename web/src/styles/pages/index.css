@@ -1,0 +1,15 @@
+/* pages 样式拆分入口：由原 pages.css 按连续行区间切分而来。
+   @import 顺序 = 原文件行顺序，层叠序与拆分前逐字节等价（拆分时校验 sha256）。
+   新增页面样式请写入对应文件；跨页覆盖样式放 global.css。 */
+@import './home.css';
+@import './articles.css';
+@import './docs.css';
+@import './misc.css';
+@import './write.css';
+@import './messages.css';
+@import './me.css';
+@import './global.css';
+@import './admin.css';
+@import './ask.css';
+@import './site-misc.css';
+@import './publish.css';
