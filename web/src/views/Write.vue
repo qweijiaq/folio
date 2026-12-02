@@ -1,21 +1,21 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
-import { categories, invalidate as invalidateTaxonomy, loadCategories } from '../stores/taxonomy'
+import { invalidate as invalidateTaxonomy, loadCategories } from '../stores/taxonomy'
 import { invalidateDocLinks } from '../composables/useDocLinks'
 import { buildTree, flattenTree } from '../utils/tree'
 import Icon from '../components/Icon.vue'
 import RevisionHistory from '../components/RevisionHistory.vue'
 import { dateTimeShort, timeAgo } from '../utils/format'
-import SelectBox from '../components/SelectBox.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
-import AttachmentPanel from './write/AttachmentPanel.vue'
 import EditorPane from './write/EditorPane.vue'
+import SettingsSidebar from './write/SettingsSidebar.vue'
+import { flushTagInput, toLocalInput } from './write/shared'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,7 +42,7 @@ const form = reactive({
   sort: 0
 })
 
-const tagInput = ref('')
+const tagsUI = reactive({ input: '' })
 const doc = ref(null)
 const parentItems = ref([])
 const seriesOptions = ref([])
@@ -54,12 +54,6 @@ const draftAvailable = ref(null)
 const revisionOpen = ref(false)
 const draftSavedAt = ref(0)
 const fieldsCollapsed = ref(readStoredFlag('folio.editor.fieldsCollapsed'))
-const categoryCreating = ref(false)
-const categoryName = ref('')
-const creatingCategory = ref(false)
-const seriesCreating = ref(false)
-const seriesTitle = ref('')
-const creatingSeries = ref(false)
 let autoSaveTimer = null
 
 function readStoredFlag(key) {
@@ -79,71 +73,9 @@ function toggleFields() {
   }
 }
 
-async function createCategoryInline() {
-  const name = categoryName.value.trim()
-  if (!name || creatingCategory.value) return
-  creatingCategory.value = true
-  try {
-    const data = await api.post('/categories', { name, sort: 0 })
-    categories.value.push({ ...data.category, count: 0 })
-    form.categoryID = data.category.id
-    categoryName.value = ''
-    categoryCreating.value = false
-    // 计数/列表以服务端为准：失效共享缓存，下次进入列表页重取。
-    invalidateTaxonomy()
-    toast('分类已创建并选中')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    creatingCategory.value = false
-  }
-}
-
-async function createSeriesInline() {
-  const title = seriesTitle.value.trim()
-  if (!title || creatingSeries.value) return
-  creatingSeries.value = true
-  try {
-    const data = await api.post('/series', { title, description: '' })
-    seriesOptions.value.unshift({ ...data.series, count: 0 })
-    form.seriesID = data.series.id
-    seriesTitle.value = ''
-    seriesCreating.value = false
-    toast('合集已创建并选中')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    creatingSeries.value = false
-  }
-}
-
-function toLocalInput(value) {
-  if (!value) return ''
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
 const editingId = computed(() => (route.params.id ? Number(route.params.id) : 0))
 const isEdit = computed(() => Boolean(editingId.value))
 const coverSeed = computed(() => editingId.value || `new-${form.kind}`)
-const categoryOptions = computed(() => [
-  { value: null, label: '未分类' },
-  ...categories.value.map((category) => ({ value: category.id, label: category.name }))
-])
-const seriesSelectOptions = computed(() => [
-  { value: null, label: '不属于合集' },
-  ...seriesOptions.value.map((series) => ({ value: series.id, label: `${series.title}（${series.count}）` }))
-])
-const parentSelectOptions = computed(() => [
-  { value: null, label: '无（顶级文档）' },
-  ...parentOptions.value.map((item) => ({
-    value: item.id,
-    label: `${'　'.repeat(item.depth)}${item.title}${item.private ? '（私密）' : ''}`
-  }))
-])
-const minPublishAt = computed(() => toLocalInput(new Date(Date.now() + 60 * 1000)))
 const publishAction = computed(() => (form.publishAt && form.status !== 'published' ? 'scheduled' : 'published'))
 const statusLabel = computed(() => {
   if (dirty.value) return '未保存'
@@ -157,17 +89,6 @@ const publishLabel = computed(() => {
   if (form.publishAt && form.status !== 'published') return form.status === 'scheduled' ? '更新定时' : '定时发布'
   return form.status === 'published' ? '更新并发布' : '发布'
 })
-const parentPrivate = computed(() => {
-  if (form.kind !== 'doc' || !form.parentID) return false
-  const byId = new Map(parentItems.value.map((item) => [Number(item.id), item]))
-  let current = byId.get(Number(form.parentID))
-  for (let i = 0; i < 20 && current; i += 1) {
-    if (current.private) return true
-    current = current.parentID ? byId.get(Number(current.parentID)) : null
-  }
-  return false
-})
-
 function snapshot() {
   return JSON.stringify({
     kind: form.kind,
@@ -280,25 +201,6 @@ function autoSaveLocalDraft() {
   }
 }
 
-const parentOptions = computed(() => {
-  if (form.kind !== 'doc') return []
-  const blocked = new Set()
-  if (isEdit.value) {
-    blocked.add(editingId.value)
-    let changed = true
-    while (changed) {
-      changed = false
-      parentItems.value.forEach((item) => {
-        if (item.parentID && blocked.has(item.parentID) && !blocked.has(item.id)) {
-          blocked.add(item.id)
-          changed = true
-        }
-      })
-    }
-  }
-  return parentItems.value.filter((item) => !blocked.has(item.id))
-})
-
 async function load({ signal } = {}) {
   loading.value = true
   try {
@@ -362,58 +264,6 @@ function reload() {
   return guardedRun(({ signal }) => load({ signal }))
 }
 
-function addTag() {
-  const raw = tagInput.value.trim()
-  if (!raw) return
-  // 支持用逗号、顿号、分号、空格一次输入多个标签
-  const parts = raw
-    .split(/[、,，;；\s]+/)
-    .map((item) => item.trim().replace(/^#+/, ''))
-    .filter(Boolean)
-  if (!parts.length) {
-    tagInput.value = ''
-    return
-  }
-  let added = 0
-  for (const part of parts) {
-    if (form.tags.length >= 6) {
-      toast('最多添加 6 个标签')
-      break
-    }
-    const value = part.slice(0, 16)
-    if (!form.tags.some((tag) => tag.toLowerCase() === value.toLowerCase())) {
-      form.tags.push(value)
-      added += 1
-    }
-  }
-  tagInput.value = ''
-  if (!added && parts.length) {
-    // 全是重复标签时也给出反馈，避免用户以为没生效
-    toast('这些标签已经添加过了')
-  }
-}
-
-function onTagKey(event) {
-  if (event.key === ',' || event.key === '，' || event.key === '、' || event.key === ';' || event.key === '；') {
-    event.preventDefault()
-    addTag()
-  }
-  if (event.key === 'Backspace' && !tagInput.value && form.tags.length) {
-    form.tags.pop()
-  }
-}
-
-function onTagPaste(event) {
-  const text = event.clipboardData?.getData('text') || ''
-  if (!/[、,，;；\n]/.test(text)) return
-  event.preventDefault()
-  tagInput.value = `${tagInput.value}${text}`
-  addTag()
-}
-
-function removeTag(tag) {
-  form.tags = form.tags.filter((item) => item !== tag)
-}
 
 async function save(status = 'draft') {
   if (saving.value) return
@@ -441,7 +291,7 @@ async function save(status = 'draft') {
       return
     }
   }
-  addTag()
+  flushTagInput(form, tagsUI)
   saving.value = status
   const payload = {
     kind: form.kind,
@@ -502,6 +352,10 @@ async function save(status = 'draft') {
   } finally {
     saving.value = ''
   }
+}
+
+function onSeriesCreated(series) {
+  seriesOptions.value.unshift(series)
 }
 
 function onRevisionRestored(restored) {
@@ -607,144 +461,17 @@ onBeforeUnmount(() => {
       <p v-if="loading" class="muted loading-line">正在准备编辑器…</p>
 
       <div v-else class="editor-shell" :class="{ 'fields-collapsed': fieldsCollapsed }">
-        <aside class="editor-fields" :class="{ collapsed: fieldsCollapsed }">
-          <button class="editor-fields-toggle" type="button" @click="toggleFields" :aria-expanded="!fieldsCollapsed">
-            <Icon :name="fieldsCollapsed ? 'chevronRight' : 'chevronLeft'" :size="15" />
-            <span>{{ fieldsCollapsed ? '展开设置' : '收起设置' }}</span>
-          </button>
-          <template v-if="!fieldsCollapsed">
-          <div class="field">
-            <label for="editor-title">标题</label>
-            <input id="editor-title" v-model="form.title" class="title-input" maxlength="120" placeholder="给这篇内容一个名字" />
-          </div>
-
-          <div class="field">
-            <label for="editor-abstract">摘要 <span class="hint">留空则自动截取正文</span></label>
-            <textarea id="editor-abstract" v-model="form.abstract" rows="3" maxlength="500" placeholder="一句话说明它讲了什么…"></textarea>
-          </div>
-
-          <div class="field">
-            <label>类型</label>
-            <div class="segmented" :class="{ disabled: isEdit }">
-              <button type="button" :class="{ active: form.kind === 'article' }" @click="!isEdit && (form.kind = 'article')">文章</button>
-              <button type="button" :class="{ active: form.kind === 'doc' }" @click="!isEdit && (form.kind = 'doc')">文档</button>
-            </div>
-            <p class="hint">{{ form.kind === 'doc' ? '文档可以设置上级，组成左侧目录树。' : '文章按时间排列，出现在文章列表。' }}</p>
-          </div>
-
-          <div v-if="form.kind === 'article'" class="field">
-            <div class="field-label-row">
-              <label for="editor-category">分类 <span class="hint">可选</span></label>
-              <button class="text-link" type="button" @click="categoryCreating = !categoryCreating">
-                {{ categoryCreating ? '收起' : '+ 新建' }}
-              </button>
-            </div>
-            <SelectBox id="editor-category" v-model="form.categoryID" :options="categoryOptions" placeholder="未分类" />
-            <div v-if="categoryCreating" class="inline-create">
-              <input v-model="categoryName" maxlength="16" placeholder="新分类名称" @keydown.enter.prevent="createCategoryInline" />
-              <button class="btn btn-ghost btn-sm" type="button" :disabled="creatingCategory" @click="createCategoryInline">
-                {{ creatingCategory ? '创建中…' : '添加' }}
-              </button>
-            </div>
-          </div>
-
-          <div v-if="form.kind === 'article'" class="form-row">
-            <div class="field">
-              <div class="field-label-row">
-                <label for="editor-series">所属合集 <span class="hint">可选</span></label>
-                <button class="text-link" type="button" @click="seriesCreating = !seriesCreating">
-                  {{ seriesCreating ? '收起' : '+ 新建' }}
-                </button>
-              </div>
-              <SelectBox id="editor-series" v-model="form.seriesID" :options="seriesSelectOptions" placeholder="不属于合集" />
-              <div v-if="seriesCreating" class="inline-create">
-                <input v-model="seriesTitle" maxlength="120" placeholder="新合集名称" @keydown.enter.prevent="createSeriesInline" />
-                <button class="btn btn-ghost btn-sm" type="button" :disabled="creatingSeries" @click="createSeriesInline">
-                  {{ creatingSeries ? '创建中…' : '添加' }}
-                </button>
-              </div>
-            </div>
-            <div class="field">
-              <label for="editor-series-order">合集内排序</label>
-              <input id="editor-series-order" v-model.number="form.seriesOrder" type="number" min="0" :disabled="!form.seriesID" />
-            </div>
-          </div>
-
-          <div class="field">
-            <label>标签 <span class="hint">最多 6 个</span></label>
-            <div class="tag-editor">
-              <span v-for="tag in form.tags" :key="tag" class="tag">
-                {{ tag }}
-                <button type="button" aria-label="移除标签" @click="removeTag(tag)">
-                  <Icon name="close" :size="12" />
-                </button>
-              </span>
-              <input
-                v-model="tagInput"
-                maxlength="200"
-                placeholder="回车或逗号添加，可一次粘贴多个"
-                @keydown.enter.prevent="addTag"
-                @keydown="onTagKey"
-                @paste="onTagPaste"
-                @blur="addTag"
-              />
-            </div>
-          </div>
-
-          <AttachmentPanel :form="form" />
-
-          <div class="field">
-            <label for="editor-publish-at">定时发布 <span class="hint">可选</span></label>
-            <input id="editor-publish-at" v-model="form.publishAt" type="datetime-local" :min="minPublishAt" />
-            <p v-if="form.publishAt && form.status !== 'published'" class="hint">
-              点击「{{ form.status === 'scheduled' ? '更新定时' : '定时发布' }}」后，内容会在 {{ dateTimeShort(form.publishAt) }} 自动公开。
-            </p>
-            <p v-else class="hint">留空则点击发布时立即公开。</p>
-          </div>
-
-          <template v-if="form.kind === 'doc'">
-            <div class="field">
-              <label for="editor-parent">上级文档</label>
-              <SelectBox id="editor-parent" v-model="form.parentID" :options="parentSelectOptions" placeholder="无（顶级文档）" />
-            </div>
-            <div class="form-row">
-              <div class="field">
-                <label for="editor-sort">同级排序</label>
-                <input id="editor-sort" v-model.number="form.sort" type="number" min="0" />
-              </div>
-              <label class="checkbox">
-                <input v-model="form.pinned" type="checkbox" />
-                置顶
-              </label>
-            </div>
-            <label class="checkbox">
-              <input v-model="form.private" type="checkbox" />
-              私密文档（只有自己可见）
-            </label>
-            <p v-if="form.private" class="hint">保存后只有你（和超级管理员）能在列表、目录和详情中看到。</p>
-            <p v-else-if="parentPrivate" class="hint">上级文档是私密文档，这篇文档也会按私密处理。</p>
-            <label class="checkbox">
-              <input v-model="form.searchHidden" type="checkbox" />
-              在搜索和文档列表中隐藏（仅作为目录节点）
-            </label>
-            <p v-if="form.searchHidden" class="hint">不会出现在全站搜索、AI 检索和公开文档列表里，但目录树和详情页仍然正常显示。</p>
-          </template>
-          <label v-else class="checkbox">
-            <input v-model="form.pinned" type="checkbox" />
-            在列表中置顶
-          </label>
-
-          <label class="checkbox">
-            <input v-model="form.openComment" type="checkbox" />
-            允许读者评论
-          </label>
-
-          <div class="editor-note">
-            <Icon name="info" :size="15" />
-            <span>封面与头像由代码生成，不支持上传。正文图片可以直接粘贴、拖拽，或点工具栏的「图片」上传。</span>
-          </div>
-          </template>
-        </aside>
+        <SettingsSidebar
+          :form="form"
+          :is-edit="isEdit"
+          :editing-id="editingId"
+          :parent-items="parentItems"
+          :series-options="seriesOptions"
+          :tags-ui="tagsUI"
+          :collapsed="fieldsCollapsed"
+          @toggle="toggleFields"
+          @series-created="onSeriesCreated"
+        />
 
         <EditorPane :form="form" :ai-enabled="aiEnabled" :cover-seed="coverSeed" :auto-saved-time="autoSavedTime" />
       </div>
