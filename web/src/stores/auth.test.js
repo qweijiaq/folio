@@ -46,6 +46,7 @@ describe('logoutLocal 用户数据清理', () => {
     ls.setItem('folio.draft:7:new:article', '{"title":"y"}')
     ls.setItem('folio.draft:8:12', '{"title":"z"}')
     ls.setItem('folio.search.history.7', '["go"]')
+    ls.setItem('folio.search.history', '["legacy"]')
     ls.setItem('folio.theme', 'dark')
     ls.setItem('folio.ai.provider', 'deepseek')
     ls.setItem('folio.editor.fieldsCollapsed', '1')
@@ -60,6 +61,8 @@ describe('logoutLocal 用户数据清理', () => {
     expect(ls.getItem('folio.draft:7:12')).toBeNull()
     expect(ls.getItem('folio.draft:7:new:article')).toBeNull()
     expect(ls.getItem('folio.search.history.7')).toBeNull()
+    // 命名空间化之前的旧全局键也一并清掉
+    expect(ls.getItem('folio.search.history')).toBeNull()
     // 其他用户的数据与设备偏好不动
     expect(ls.getItem('folio.publish.images.v1.8')).not.toBeNull()
     expect(ls.getItem('folio.draft:8:12')).not.toBeNull()

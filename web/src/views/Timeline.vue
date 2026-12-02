@@ -22,6 +22,9 @@ usePageMeta(() => ({
 
 const PAGE_SIZE = 30
 const { run: guardedRun } = useGuardedAsync()
+// 最近一次 load 的模式（'reset' | 'more'）：stale 返回时据此判断加载标志归属，
+// 同标志由同模式的最新请求收尾，旧请求不得越权清理。
+let latestMode = null
 const kind = ref('all')
 const items = ref([])
 const total = ref(0)
@@ -74,6 +77,8 @@ function docLink(item) {
 }
 
 async function load(reset = false) {
+  const mode = reset ? 'reset' : 'more'
+  latestMode = mode
   if (reset) {
     page.value = 1
     items.value = []
@@ -94,9 +99,18 @@ async function load(reset = false) {
       { signal }
     )
   )
+  if (stale) {
+    // 与其他守卫点一致：先判 stale 再清标志。被 abort 的旧 reset 若在这里直接清
+    // loading，会关掉新 reset 刚置起的加载态；但最新请求若是另一种模式（不会清
+    // 本标志），则需兜底清理，避免加载态悬挂。
+    if (mode !== latestMode) {
+      if (reset) loading.value = false
+      else loadingMore.value = false
+    }
+    return
+  }
   if (reset) loading.value = false
   else loadingMore.value = false
-  if (stale) return
   if (error) return toastError(error)
   items.value = reset ? value.items || [] : [...items.value, ...(value.items || [])]
   total.value = value.total || 0

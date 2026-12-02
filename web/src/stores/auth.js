@@ -96,6 +96,11 @@ export function logoutLocal() {
 export function clearUserData(uid) {
   try {
     const ls = globalThis.localStorage
+    if (ls) {
+      // 遗留键：搜索历史命名空间化（folio.search.history.<uid>）之前的旧全局键。
+      // Search.vue 已不再读写它，登出时一次性清掉，避免升级用户的旧数据永久残留。
+      ls.removeItem('folio.search.history')
+    }
     if (ls && uid !== undefined && uid !== null) {
       const marker = String(uid)
       ls.removeItem(`folio.publish.images.v1.${marker}`)
