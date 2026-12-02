@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, getToken } from '../api/client'
+import { api } from '../api/client'
 import { auth, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
@@ -258,7 +258,8 @@ async function exportContent() {
   exporting.value = true
   try {
     const response = await fetch('/api/admin/export', {
-      headers: { Accept: 'application/zip', Authorization: `Bearer ${getToken()}` }
+      headers: { Accept: 'application/zip' },
+      credentials: 'same-origin'
     })
     if (!response.ok) {
       let message = '导出失败'

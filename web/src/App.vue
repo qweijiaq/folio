@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getToken } from './api/client'
 import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/auth'
 import { loadSite, site } from './stores/site'
 import { applyTheme, toggleTheme, ui } from './stores/ui'
@@ -69,7 +68,8 @@ function onKeydown(event) {
 }
 
 function onUnauthorized() {
-  if (!getToken()) return
+  // 未登录时的 401（比如首屏探活）不打扰用户；只有登录态失效才提示并跳登录。
+  if (!auth.user) return
   logoutLocal()
   toast('登录状态已失效，请重新登录', 'error')
   if (route.path !== '/login') {

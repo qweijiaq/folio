@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, getToken } from '../api/client'
+import { api } from '../api/client'
 import { auth, refreshInbox } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { timeAgo, shortDate } from '../utils/format'
@@ -276,10 +276,10 @@ function handleRealtimeMessage(message) {
 }
 
 function connectWS() {
-  if (socket || !getToken() || closedByUser) return
+  if (socket || !auth.user || closedByUser) return
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  // token 放在 WebSocket 子协议里，避免出现在 URL、访问日志和代理日志中。
-  const ws = new WebSocket(`${protocol}://${window.location.host}/api/ws`, [getToken()])
+  // 会话凭据在 httpOnly Cookie 里，握手时浏览器自动携带，不再经子协议传 token。
+  const ws = new WebSocket(`${protocol}://${window.location.host}/api/ws`)
   socket = ws
   ws.onopen = () => {
     wsConnected.value = true

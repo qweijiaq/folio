@@ -232,6 +232,7 @@ func (a *API) Register(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "登录失败")
 		return
 	}
+	a.setAuthCookie(c, token)
 	c.JSON(http.StatusCreated, gin.H{"token": token, "user": a.mePayload(&u)})
 }
 
@@ -281,6 +282,7 @@ func (a *API) Login(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "登录失败")
 		return
 	}
+	a.setAuthCookie(c, token)
 	c.JSON(http.StatusOK, gin.H{"token": token, "user": a.mePayload(&u)})
 }
 
@@ -296,6 +298,7 @@ func (a *API) Logout(c *gin.Context) {
 			_ = a.Cache.Blacklist(c.Request.Context(), claims.ID, ttl)
 		}
 	}
+	a.clearAuthCookie(c)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 

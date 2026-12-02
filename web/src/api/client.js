@@ -1,14 +1,3 @@
-const TOKEN_KEY = 'folio.token'
-
-export function getToken() {
-  return localStorage.getItem(TOKEN_KEY) || ''
-}
-
-export function setToken(token) {
-  if (token) localStorage.setItem(TOKEN_KEY, token)
-  else localStorage.removeItem(TOKEN_KEY)
-}
-
 export class ApiError extends Error {
   constructor(message, status = 0) {
     super(message)
@@ -17,6 +6,8 @@ export class ApiError extends Error {
   }
 }
 
+// 会话令牌存在服务端下发的 httpOnly Cookie 里，前端不再接触 token；
+// fetch 统一带 same-origin 凭据，401 通过 folio:unauthorized 事件收敛处理。
 async function request(path, { method = 'GET', body, query } = {}) {
   const url = new URL('/api' + path, window.location.origin)
   if (query) {
@@ -27,8 +18,6 @@ async function request(path, { method = 'GET', body, query } = {}) {
     })
   }
   const headers = { Accept: 'application/json' }
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
   let res
@@ -36,6 +25,7 @@ async function request(path, { method = 'GET', body, query } = {}) {
     res = await fetch(url, {
       method,
       headers,
+      credentials: 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body)
     })
   } catch {
@@ -50,7 +40,7 @@ async function request(path, { method = 'GET', body, query } = {}) {
     } catch {
       /* ignore */
     }
-    if (res.status === 401 && token) {
+    if (res.status === 401) {
       window.dispatchEvent(new Event('folio:unauthorized'))
     }
     throw new ApiError(message, res.status)
@@ -82,12 +72,10 @@ async function uploadFile(endpoint, file, fallbackMessage, key) {
   const form = new FormData()
   form.append('file', file)
   const headers = { Accept: 'application/json' }
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
 
   let res
   try {
-    res = await fetch(endpoint, { method: 'POST', headers, body: form })
+    res = await fetch(endpoint, { method: 'POST', headers, credentials: 'same-origin', body: form })
   } catch {
     throw new ApiError(`${fallbackMessage}，请检查网络`, 0)
   }
@@ -99,7 +87,7 @@ async function uploadFile(endpoint, file, fallbackMessage, key) {
     } catch {
       /* ignore */
     }
-    if (res.status === 401 && token) {
+    if (res.status === 401) {
       window.dispatchEvent(new Event('folio:unauthorized'))
     }
     throw new ApiError(message, res.status)

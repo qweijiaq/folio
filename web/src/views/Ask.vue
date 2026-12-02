@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, getToken } from '../api/client'
+import { api } from '../api/client'
 import { toast } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import MarkdownView from '../components/MarkdownView.vue'
@@ -344,9 +344,9 @@ async function ask() {
       method: 'POST',
       headers: {
         Accept: 'text/event-stream',
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${getToken()}`
+        'Content-Type': 'application/json'
       },
+      credentials: 'same-origin',
       body: JSON.stringify({
         question: text,
         apiKey: key,

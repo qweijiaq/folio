@@ -139,6 +139,73 @@ func (s *testAPI) register(t *testing.T, username string) (string, uint) {
 	return token, uint(user["id"].(float64))
 }
 
+// registerFull 注册用户并返回访问令牌与会话 Cookie，用于验证 httpOnly Cookie 链路。
+func (s *testAPI) registerFull(t *testing.T, username string, headers map[string]string) (string, *http.Cookie) {
+	t.Helper()
+	payload, err := json.Marshal(map[string]string{
+		"username": username,
+		"nickname": username,
+		"email":    username + "@example.com",
+		"password": "password123",
+	})
+	if err != nil {
+		t.Fatalf("序列化注册请求失败: %v", err)
+	}
+	req := httptest.NewRequest("POST", "/api/auth/register", bytes.NewReader(payload))
+	req.Host = "example.com"
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("注册 %s 失败: %d %s", username, rec.Code, rec.Body.String())
+	}
+	data := map[string]any{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &data)
+	token, _ := data["token"].(string)
+	cookies := rec.Result().Cookies()
+	for _, ck := range cookies {
+		if ck.Name == "folio_token" {
+			return token, ck
+		}
+	}
+	t.Fatalf("注册响应缺少 folio_token Cookie: %v", cookies)
+	return "", nil
+}
+
+// doWithCookie 只带会话 Cookie（可选 Origin 头）发请求，模拟浏览器行为。
+func (s *testAPI) doWithCookie(t *testing.T, method, path string, cookie *http.Cookie, origin string, body any) (int, map[string]any) {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		payload, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("序列化请求失败: %v", err)
+		}
+		reader = bytes.NewReader(payload)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	req.Host = "example.com"
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	out := map[string]any{}
+	if rec.Body.Len() > 0 {
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	}
+	return rec.Code, out
+}
+
 func (s *testAPI) upload(t *testing.T, token, field, filename string, content []byte) (int, map[string]any) {
 	t.Helper()
 	return s.uploadTo(t, "/api/images", token, field, filename, content)
@@ -429,6 +496,87 @@ func TestAuthGuards(t *testing.T) {
 	})
 	if status != http.StatusBadRequest {
 		t.Fatalf("重复用户名应返回 400，实际 %d", status)
+	}
+}
+
+func TestAuthCookieIsHttpOnly(t *testing.T) {
+	s := newTestAPI(t)
+	token, cookie := s.registerFull(t, "cookiefirst", nil)
+	if token == "" {
+		t.Fatal("注册响应应保留 token 字段供脚本与测试使用")
+	}
+	if !cookie.HttpOnly {
+		t.Fatal("folio_token Cookie 必须是 HttpOnly，防止脚本读取会话令牌")
+	}
+	if cookie.Path != "/" {
+		t.Fatalf("folio_token Cookie 的 Path 应为 /，实际 %q", cookie.Path)
+	}
+	if cookie.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("folio_token Cookie 的 SameSite 应为 Lax，实际 %v", cookie.SameSite)
+	}
+	if cookie.MaxAge <= 0 {
+		t.Fatalf("folio_token Cookie 应带 30 天 Max-Age，实际 %d", cookie.MaxAge)
+	}
+	// 明文 http 请求不带 Secure；经 https 代理（X-Forwarded-Proto）签发时必须带 Secure。
+	_, httpsCookie := s.registerFull(t, "cookiesecure", map[string]string{"X-Forwarded-Proto": "https"})
+	if !httpsCookie.Secure {
+		t.Fatal("HTTPS 请求签发的 folio_token Cookie 必须带 Secure")
+	}
+}
+
+func TestCookieOnlyWriteRequestPasses(t *testing.T) {
+	s := newTestAPI(t)
+	_, cookie := s.registerFull(t, "cookieonly", nil)
+	// 无 Authorization 头、仅带 Cookie：写请求应通过（无 Origin 头不做 CSRF 拦截）。
+	status, data := s.doWithCookie(t, "PUT", "/api/me", cookie, "", map[string]string{
+		"nickname": "Cookie 会话", "bio": "",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("仅带 cookie 的写请求应通过: %d %v", status, data)
+	}
+	user := obj(data, "user")
+	if user["nickname"] != "Cookie 会话" {
+		t.Fatalf("cookie 会话应能修改资料，实际 %v", data)
+	}
+	// 不带 cookie 时仍然 401。
+	if status, _ := s.do(t, "GET", "/api/me", "", nil); status != http.StatusUnauthorized {
+		t.Fatalf("未登录访问 /me 应返回 401，实际 %d", status)
+	}
+}
+
+func TestCrossSiteCookieWriteBlocked(t *testing.T) {
+	s := newTestAPI(t)
+	token, cookie := s.registerFull(t, "csrfuser", nil)
+	// 跨站 Origin + cookie 写请求：必须 403，防止第三方页面借会话操作。
+	status, data := s.doWithCookie(t, "PUT", "/api/me", cookie, "https://evil.example", map[string]string{
+		"nickname": "被劫持", "bio": "",
+	})
+	if status != http.StatusForbidden {
+		t.Fatalf("跨站 cookie 写请求应返回 403，实际 %d", status)
+	}
+	if data["error"] != "跨站请求已被阻止" {
+		t.Fatalf("跨站写请求的错误文案不正确: %v", data)
+	}
+	// 同源 Origin 放行。
+	if status, data := s.doWithCookie(t, "PUT", "/api/me", cookie, "http://example.com", map[string]string{
+		"nickname": "同源正常", "bio": "",
+	}); status != http.StatusOK {
+		t.Fatalf("同源 cookie 写请求应通过: %d %v", status, data)
+	}
+	// Authorization 头认证不受 CSRF 限制（脚本与 api_test 兼容）。
+	req := httptest.NewRequest("PUT", "/api/me", strings.NewReader(`{"nickname":"脚本改名","bio":""}`))
+	req.Host = "example.com"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Origin", "https://evil.example")
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Bearer 认证不受 Origin 限制，实际 %d %s", rec.Code, rec.Body.String())
+	}
+	// 跨站 cookie 的 GET 请求不受影响（安全方法）。
+	if status, _ := s.doWithCookie(t, "GET", "/api/me", cookie, "https://evil.example", nil); status != http.StatusOK {
+		t.Fatalf("跨站 cookie GET 应返回 200，实际 %d", status)
 	}
 }
 
@@ -1142,8 +1290,11 @@ func TestMessageImagesAndWebSocket(t *testing.T) {
 
 	server := httptest.NewServer(s.handler)
 	defer server.Close()
-	wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "/api/ws?token=" + url.QueryEscape(receiverToken)
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "/api/ws"
+	// ?token= 查询串已移除，脚本类客户端改用 Authorization 头。
+	wsHeader := http.Header{}
+	wsHeader.Set("Authorization", "Bearer "+receiverToken)
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, wsHeader)
 	if err != nil {
 		t.Fatalf("建立 WebSocket 失败: %v", err)
 	}
