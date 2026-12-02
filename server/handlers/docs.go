@@ -55,6 +55,58 @@ func sanitizeDedupeKey(raw string) string {
 	return raw
 }
 
+// mergeDedupePayload 处理 dedupe 命中时的载荷差异：trim 后的标题或正文与已建文档
+// 不一致时，按 DocCreate 首发装配的同一字段集（title/abstract/content/tags，
+// attachments/open_comment 仅在显式携带时）用本次请求覆盖旧文档；author/kind/parent
+// 保持不变。返回是否发生了覆盖写入；载荷非法（标题越界、清空已发布正文等）时不覆盖，
+// 维持旧文档，行为与修复前一致。
+func (a *API) mergeDedupePayload(doc *models.Document, in docInput) (bool, error) {
+	newTitle := trim(in.Title)
+	if runeLen(newTitle) < 1 || runeLen(newTitle) > 120 {
+		return false, nil
+	}
+	newContent := in.Content
+	if trim(newContent) == "" && (doc.Status == models.StatusPublished || doc.Status == models.StatusScheduled) {
+		return false, nil
+	}
+	if newTitle == trim(doc.Title) && trim(newContent) == trim(doc.Content) {
+		return false, nil
+	}
+	abstract := trim(in.Abstract)
+	if abstract == "" {
+		abstract = plainText(newContent)
+	}
+	// 摘要列是 varchar(500)：超长在 MySQL 严格模式下会直接写入失败，这里按字符截断。
+	if runeLen(abstract) > 500 {
+		abstract = string([]rune(abstract)[:500])
+	}
+	fields := []string{"title", "abstract", "content", "tags"}
+	doc.Title = newTitle
+	doc.Abstract = abstract
+	doc.Content = newContent
+	doc.Tags = normalizeTags(in.Tags)
+	if in.Attachments != nil {
+		attachments, err := normalizeAttachments(*in.Attachments)
+		if err != nil {
+			log.Printf("dedupe 续传载荷附件非法，跳过覆盖 doc=%d: %v", doc.ID, err)
+			return false, nil
+		}
+		doc.Attachments = attachments
+		fields = append(fields, "attachments")
+	}
+	if in.OpenComment != nil {
+		doc.OpenComment = *in.OpenComment
+		fields = append(fields, "open_comment")
+	}
+	// 显式刷新 updated_at：Select 指定字段写入时不依赖 GORM 自动时间戳行为。
+	doc.UpdatedAt = time.Now()
+	fields = append(fields, "updated_at")
+	if err := a.DB.Model(doc).Select(fields).Updates(doc).Error; err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func validateSchedule(status string, publishAt, current *time.Time) error {
 	if status != models.StatusScheduled {
 		return nil
@@ -435,15 +487,25 @@ func (a *API) DocCreate(c *gin.Context) {
 		return
 	}
 	u := currentUser(c)
-	// 幂等续传：批量发布重试会带同一 dedupe 键，命中则直接返回已建文档（200 + deduped），
-	// 不重复创建。尽力幂等，见 sanitizeDedupeKey 与 Document.DedupeKey 注释。
+	// 幂等续传：批量发布重试会带同一 dedupe 键，命中则返回已建文档（200 + deduped）；
+	// 命中载荷改了标题/正文时先用本次内容覆盖旧文档再返回，避免编辑被静默丢弃。
+	// 尽力幂等，见 sanitizeDedupeKey 与 Document.DedupeKey 注释。
 	dedupe := sanitizeDedupeKey(in.Dedupe)
 	if dedupe != "" {
 		var existing models.Document
 		if err := a.DB.Where("author_id = ? AND dedupe_key = ?", u.ID, dedupe).First(&existing).Error; err == nil {
+			changed, err := a.mergeDedupePayload(&existing, in)
+			if err != nil {
+				fail(c, http.StatusInternalServerError, "保存失败")
+				return
+			}
 			a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
 				return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 			}).First(&existing, existing.ID)
+			if changed {
+				a.rebuildDocReferences(&existing)
+				a.logAction(c, "更新内容", existing.Kind, existing.ID, existing.Title+"（续传覆盖）")
+			}
 			c.JSON(http.StatusOK, gin.H{"doc": existing, "deduped": true})
 			return
 		}

@@ -13,6 +13,7 @@ import {
   finishBatchRun,
   markChapterCreated,
   markChapterFailed,
+  scopeDedupeKey,
 } from '../utils/batch'
 import MarkdownView from '../components/MarkdownView.vue'
 import SelectBox from '../components/SelectBox.vue'
@@ -78,8 +79,8 @@ const batchRetryLabel = computed(() =>
     : ''
 )
 
-// 章节结构（数量或标题）一变，旧批次即作废：防止新导入的章节撞上旧 dedupe 键被
-// 错误合并成旧文档；图片替换等仅改正文的操作不影响续传。
+// 章节结构（数量或标题）一变，旧批次即作废：防止新导入的章节撞上旧 dedupe 键把旧
+// 文档覆盖掉；图片替换等仅改正文的操作不影响续传。
 watch(() => chapters.value.map((item) => item.title).join('\u0000'), () => finishBatchRun(batchCursor))
 
 const perspectiveOptions = [
@@ -638,7 +639,7 @@ function useSuggestions() {
   toast('已填入可用的标题、摘要和标签')
 }
 
-async function ensureDoc(docTitle, parent) {
+async function ensureDoc(docTitle, parent, dedupe) {
   const clean = docTitle.trim()
   if (!clean) return null
   const existing = allDocs.value.find(
@@ -652,7 +653,8 @@ async function ensureDoc(docTitle, parent) {
     content: `# ${clean}\n\n这里收录相关文档。`,
     status: 'published',
     parentID: parent,
-    searchHidden: true
+    searchHidden: true,
+    ...(dedupe ? { dedupe } : null)
   })
   allDocs.value.push(data.doc)
   return data.doc.id
@@ -683,11 +685,25 @@ async function publish() {
     }
 
     if (batchPublish.value && chapters.value.length > 1) {
-      const rootId = autoTree.value ? await ensureDoc(rootTitle.value || '未命名目录', null) : null
-      const sectionId = autoTree.value && sectionTitle.value.trim()
-        ? await ensureDoc(sectionTitle.value, rootId)
-        : rootId
+      // 先开批拿到 batchId：root/section 同带幂等键（batchId + '-root' / '-section'），
+      // 防假失败重试重复建目录（服务端通用 dedupe 合并，内容有改动时覆盖）。
       const from = beginBatchRun(batchCursor, newBatchId)
+      let rootId = null
+      let sectionId = null
+      try {
+        rootId = autoTree.value
+          ? await ensureDoc(rootTitle.value || '未命名目录', null, scopeDedupeKey(batchCursor, 'root'))
+          : null
+        sectionId = autoTree.value && sectionTitle.value.trim()
+          ? await ensureDoc(sectionTitle.value, rootId, scopeDedupeKey(batchCursor, 'section'))
+          : rootId
+      } catch (err) {
+        // 目录建失败也保批：记失败位置为第 1 章，下一轮沿用同 batchId，
+        // root/section 撞上同键被服务端合并，不重复建目录。
+        markChapterFailed(batchCursor, 0)
+        toast(`目录创建失败（${err?.message || '请求未成功'}），点「从第 1 章重试」继续`)
+        return
+      }
       for (let index = from; index < chapters.value.length; index += 1) {
         const chapter = chapters.value[index]
         try {

@@ -4651,7 +4651,7 @@ func TestDocCreateDedupeKey(t *testing.T) {
 		return n
 	}
 
-	// 同键两次 POST：第二次直接返回已建文档（200 + deduped），库里只落一行。
+	// 同键两次 POST 且内容改动：第二次 200 + deduped，同 id 的行被新载荷覆盖，库中仍只有 1 行。
 	status, first := s.do(t, "POST", "/api/docs", rootToken, map[string]any{
 		"kind": "doc", "title": "续传章节", "content": "正文一。", "status": "published", "dedupe": "batch-7-2",
 	})
@@ -4668,11 +4668,55 @@ func TestDocCreateDedupeKey(t *testing.T) {
 	if got := uint(number(obj(second, "doc")["id"])); got != firstID {
 		t.Fatalf("重复键应返回同一文档: want %d got %d", firstID, got)
 	}
-	if obj(second, "doc")["title"] != "续传章节" {
-		t.Fatalf("dedupe 应返回首次创建的文档而非新载荷: %v", second)
+	if obj(second, "doc")["title"] != "续传章节改名" {
+		t.Fatalf("dedupe 命中且内容改动应返回编辑后的新标题: %v", second)
+	}
+	var merged models.Document
+	if err := s.api.DB.First(&merged, firstID).Error; err != nil {
+		t.Fatalf("读取被覆盖文档失败: %v", err)
+	}
+	if merged.Title != "续传章节改名" || merged.Content != "正文二。" || merged.Abstract != "正文二。" {
+		t.Fatalf("dedupe 命中应把编辑后的标题/正文/摘要落库: %+v", merged)
+	}
+	if merged.Kind != "doc" || merged.AuthorID != rootID {
+		t.Fatalf("dedupe 覆盖不应改变 kind/author: %+v", merged)
 	}
 	if n := countDedupe(rootID, "batch-7-2"); n != 1 {
 		t.Fatalf("同键应只有 1 行，实际 %d", n)
+	}
+
+	// 同键同载荷重放：不触发覆盖（updated_at 哨兵保持不变）。
+	sentinel := time.Now().Add(-time.Hour).UTC().Round(time.Second)
+	if err := s.api.DB.Model(&models.Document{}).Where("id = ?", firstID).
+		UpdateColumn("updated_at", sentinel).Error; err != nil {
+		t.Fatalf("设置 updated_at 哨兵失败: %v", err)
+	}
+	status, replay := s.do(t, "POST", "/api/docs", rootToken, map[string]any{
+		"kind": "doc", "title": "续传章节改名", "content": "正文二。", "status": "published", "dedupe": "batch-7-2",
+	})
+	if status != http.StatusOK || replay["deduped"] != true {
+		t.Fatalf("同键同载荷应仍命中 dedupe: %d %v", status, replay)
+	}
+	var unchanged models.Document
+	if err := s.api.DB.Select("updated_at").First(&unchanged, firstID).Error; err != nil {
+		t.Fatalf("读取哨兵文档失败: %v", err)
+	}
+	if !unchanged.UpdatedAt.UTC().Round(time.Second).Equal(sentinel) {
+		t.Fatalf("同载荷重放不应触发覆盖写入（updated_at 应不变）: want %v got %v", sentinel, unchanged.UpdatedAt)
+	}
+
+	// 再次改动内容：覆盖生效且 updated_at 被刷新。
+	if _, changed := s.do(t, "POST", "/api/docs", rootToken, map[string]any{
+		"kind": "doc", "title": "续传章节改名", "content": "正文三。", "status": "published", "dedupe": "batch-7-2",
+	}); changed["deduped"] != true {
+		t.Fatalf("改动重放应命中 dedupe: %v", changed)
+	}
+	var refreshed models.Document
+	if err := s.api.DB.First(&refreshed, firstID).Error; err != nil {
+		t.Fatalf("读取覆盖后文档失败: %v", err)
+	}
+	if refreshed.Content != "正文三。" || !refreshed.UpdatedAt.After(sentinel) {
+		t.Fatalf("改动重放应覆盖正文并刷新 updated_at: %+v", refreshed)
 	}
 
 	// 不带 dedupe：正常各建一行，互不合并。

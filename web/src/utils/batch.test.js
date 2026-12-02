@@ -6,6 +6,7 @@ import {
   finishBatchRun,
   markChapterCreated,
   markChapterFailed,
+  scopeDedupeKey,
 } from './batch'
 
 describe('批量发布续传游标', () => {
@@ -16,6 +17,8 @@ describe('批量发布续传游标', () => {
     expect(cursor.batchId).toBe('batch-1')
     expect(n).toBe(1)
     expect(chapterDedupeKey(cursor, 2)).toBe('batch-1-2')
+    expect(scopeDedupeKey(cursor, 'root')).toBe('batch-1-root')
+    expect(scopeDedupeKey(cursor, 'section')).toBe('batch-1-section')
   })
 
   it('失败后重试沿用同一批 dedupe 键：batchId 不变，从失败章节续跑且带入已完成数', () => {

@@ -1,6 +1,7 @@
 // 批量发布续传游标：纯状态机，Publish.vue 持有一个实例按轮次驱动，方便单测。
-// 每轮发布用一个 batchId 派生章节幂等键（batchId + '-' + 章节下标），服务端按
-// (作者, dedupe_key) 合并重复创建；失败中断后下一轮沿用同一 batchId 从失败章节续跑。
+// 每轮发布用一个 batchId 派生幂等键（batchId + '-' + 章节下标/目录名），服务端按
+// (作者, dedupe_key) 合并重复创建（内容有改动时以新载荷覆盖旧文档）；失败中断后
+// 下一轮沿用同一 batchId 从失败章节续跑。
 
 export function createBatchCursor() {
   return { batchId: '', failedAt: -1, created: 0 }
@@ -21,6 +22,11 @@ export function beginBatchRun(cursor, generateId) {
 // 章节请求携带的幂等键。
 export function chapterDedupeKey(cursor, index) {
   return `${cursor.batchId}-${index}`
+}
+
+// 目录节点（root/section）请求携带的幂等键，防止假失败重试重复建目录。
+export function scopeDedupeKey(cursor, name) {
+  return `${cursor.batchId}-${name}`
 }
 
 // 单章成功：服务端 dedupe 合并（超时假失败后的重放）返回 deduped 时不再累加计数。
