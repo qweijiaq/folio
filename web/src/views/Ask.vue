@@ -113,7 +113,8 @@ function resetForProvider(id) {
   apiKey.value = readKey(id)
   model.value = provider?.models?.[0]?.id || ''
   customModel.value = ''
-  rememberKey.value = false
+  // 本站已存该服务商的 Key 时默认勾选「记住 Key」，与「已保存」横幅保持一致。
+  rememberKey.value = Boolean(savedKeys.value[id])
   saveProviderPref(id)
 }
 
@@ -491,7 +492,7 @@ onBeforeUnmount(() => {
             </div>
             <span v-if="hasSavedKey" class="hint ask-key-saved">
               <Icon name="check" :size="13" />
-              已加密保存在本站，可留空直接提问；输入新 Key 会覆盖。
+              已加密保存在本站，可留空直接提问；勾选「记住 Key」并输入新 Key 会覆盖。
               <a v-if="currentProvider?.consoleURL" :href="currentProvider.consoleURL" target="_blank" rel="noopener noreferrer">获取 Key</a>
             </span>
             <span v-else class="hint">

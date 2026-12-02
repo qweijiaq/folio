@@ -34,7 +34,8 @@ const isDev = import.meta.env.DEV
 
 const redirect = computed(() => {
   const value = String(route.query.redirect || '')
-  return value.startsWith('/') ? value : '/'
+  // 协议相对地址（'//' 开头）会跳出本站，与普通登录/pushState 路径统一挡掉。
+  return value.startsWith('/') && !value.startsWith('//') ? value : '/'
 })
 
 // QQ 登录是整页跳转，授权回跳后 ?redirect= 查询参数会丢失（服务端授权 URL 不携带），

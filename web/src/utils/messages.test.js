@@ -3,7 +3,7 @@ import {
   createClickOutsideHandler,
   createFailureGate,
   mergeMessagesById,
-  shouldResetThreadOnFailure
+  isManualLoad
 } from './messages.js'
 
 describe('mergeMessagesById', () => {
@@ -80,10 +80,10 @@ describe('createFailureGate', () => {
   })
 })
 
-describe('shouldResetThreadOnFailure', () => {
+describe('isManualLoad', () => {
   it('轮询（auto=true）失败不清空会话，手动加载失败才清空', () => {
-    expect(shouldResetThreadOnFailure(true)).toBe(false)
-    expect(shouldResetThreadOnFailure(false)).toBe(true)
-    expect(shouldResetThreadOnFailure(undefined)).toBe(true)
+    expect(isManualLoad(true)).toBe(false)
+    expect(isManualLoad(false)).toBe(true)
+    expect(isManualLoad(undefined)).toBe(true)
   })
 })

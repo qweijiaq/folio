@@ -46,8 +46,8 @@ export function createFailureGate() {
   }
 }
 
-// 会话加载失败是否允许清屏：仅手动加载（首次/切人，auto=false）清空重开合理；
-// 10 秒轮询或 WS 触发的刷新失败必须保留 peer/messages（审计高4）。
-export function shouldResetThreadOnFailure(auto) {
+// 是否为「手动加载」会话（首次/切人，auto=false）：仅手动加载失败才清空重开（审计高4）；
+// 10 秒轮询或 WS 触发的刷新失败必须保留 peer/messages，连续故障只弹首次提示。
+export function isManualLoad(auto) {
   return auto !== true
 }

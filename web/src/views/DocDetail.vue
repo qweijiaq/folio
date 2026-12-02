@@ -46,7 +46,7 @@ const cancellingAccess = ref(false)
 const sideOpen = ref(false)
 const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
-const { leftCollapsed, rightCollapsed, toggleLeft, toggleRight } = useReadingLayout()
+const { leftCollapsed, rightCollapsed, toggleSide } = useReadingLayout()
 
 const canEdit = computed(() => {
   if (!doc.value || !auth.user) return false
@@ -355,8 +355,7 @@ watch(
             show-right
             :left-collapsed="leftCollapsed"
             :right-collapsed="rightCollapsed"
-            @toggle-left="toggleLeft"
-            @toggle-right="toggleRight"
+            @toggle="toggleSide($event.side)"
           />
           <MarkdownView :source="doc.content" @toc="toc = $event" />
 

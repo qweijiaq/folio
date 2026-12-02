@@ -15,7 +15,7 @@ import {
   createClickOutsideHandler,
   createFailureGate,
   mergeMessagesById,
-  shouldResetThreadOnFailure
+  isManualLoad
 } from '../utils/messages'
 
 const route = useRoute()
@@ -120,7 +120,7 @@ async function loadThread(auto = false) {
   if (err) {
     // 清屏判定（审计高4）与提示门控：仅手动加载失败清空重开；
     // 轮询/WS 触发的刷新失败保留 peer/messages，连续故障只弹首次提示。
-    if (!shouldResetThreadOnFailure(auto)) {
+    if (!isManualLoad(auto)) {
       if (threadPollGate.onFailure()) toastError(err)
       return
     }
@@ -184,7 +184,7 @@ async function loadNotifications(auto = false) {
   notifLoading.value = false
   if (err) {
     // 轮询失败静默保数据（notifications/notices 不动），连续故障只弹首次；手动操作照常提示。
-    if (shouldResetThreadOnFailure(auto)) {
+    if (isManualLoad(auto)) {
       toastError(err)
     } else if (notifPollGate.onFailure()) {
       toastError(err)

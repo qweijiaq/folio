@@ -7,6 +7,7 @@ import { useModal } from '../composables/useModal'
 import MarkdownView from './MarkdownView.vue'
 import Icon from './Icon.vue'
 import { buildLineDiff } from '../utils/diff'
+import { timeAgo } from '../utils/format'
 
 const props = defineProps({
   docId: { type: [Number, String], required: true }
@@ -27,10 +28,8 @@ const restoring = ref(false)
 const diff = computed(() => buildLineDiff(selected.value?.content || '', currentDoc.value?.content || ''))
 
 function formatTime(value) {
-  if (!value) return ''
-  return new Date(value).toLocaleString('zh-CN', {
-    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
-  })
+  // 展示口径由「M月D日 HH:MM」改为相对时间（审计低12），超 30 天回落 shortDate。
+  return timeAgo(value)
 }
 
 async function load() {

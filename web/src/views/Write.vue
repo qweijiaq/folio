@@ -12,7 +12,7 @@ import CoverImage from '../components/CoverImage.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import Icon from '../components/Icon.vue'
 import RevisionHistory from '../components/RevisionHistory.vue'
-import { formatBytes } from '../utils/format'
+import { formatBytes, shortDate, timeAgo } from '../utils/format'
 import SelectBox from '../components/SelectBox.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
@@ -136,12 +136,6 @@ function toLocalInput(value) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function scheduleText(value) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
 const editingId = computed(() => (route.params.id ? Number(route.params.id) : 0))
 const isEdit = computed(() => Boolean(editingId.value))
 const wordCount = computed(() => (form.content || '').replace(/\s/g, '').length)
@@ -210,16 +204,8 @@ function snapshot() {
 }
 
 const dirty = computed(() => !loading.value && snapshot() !== savedSnapshot.value)
-const draftTime = computed(() => {
-  if (!draftAvailable.value?.savedAt) return ''
-  return new Date(draftAvailable.value.savedAt).toLocaleString('zh-CN', {
-    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
-  })
-})
-const autoSavedTime = computed(() => {
-  if (!draftSavedAt.value) return ''
-  return new Date(draftSavedAt.value).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-})
+const draftTime = computed(() => timeAgo(draftAvailable.value?.savedAt))
+const autoSavedTime = computed(() => timeAgo(draftSavedAt.value))
 
 function draftKey() {
   const owner = auth.user?.id || 0
@@ -753,7 +739,7 @@ async function save(status = 'draft') {
         /* ignore */
       }
       draftSavedAt.value = 0
-      toast(form.status === 'scheduled' ? `已安排在 ${scheduleText(form.publishAt)} 发布` : form.status === 'published' ? '已发布' : '草稿已保存')
+      toast(form.status === 'scheduled' ? `已安排在 ${shortDate(form.publishAt)} 发布` : form.status === 'published' ? '已发布' : '草稿已保存')
       if (form.status === 'published') {
         router.push(`/${form.kind === 'doc' ? 'docs' : 'articles'}/${data.doc.id}`)
       } else {
@@ -998,7 +984,7 @@ onBeforeUnmount(() => {
             <label for="editor-publish-at">定时发布 <span class="hint">可选</span></label>
             <input id="editor-publish-at" v-model="form.publishAt" type="datetime-local" :min="minPublishAt" />
             <p v-if="form.publishAt && form.status !== 'published'" class="hint">
-              点击「{{ form.status === 'scheduled' ? '更新定时' : '定时发布' }}」后，内容会在 {{ scheduleText(form.publishAt) }} 自动公开。
+              点击「{{ form.status === 'scheduled' ? '更新定时' : '定时发布' }}」后，内容会在 {{ shortDate(form.publishAt) }} 自动公开。
             </p>
             <p v-else class="hint">留空则点击发布时立即公开。</p>
           </div>

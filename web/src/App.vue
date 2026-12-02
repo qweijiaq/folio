@@ -121,7 +121,7 @@ onMounted(() => {
   document.addEventListener('click', onDocumentClick)
   syncRealtime(Boolean(auth.user))
   // WS 是主通道，这里的固定轮询只做兜底（断线窗口内角标最多滞后 60s）；
-  // 页面不可见时跳过，回到前台先由路由切换触发刷新。Task 8 的 usePolling 再收敛其余场景。
+  // 页面不可见时跳过，回到前台先由路由切换触发刷新。
   inboxTimer = window.setInterval(() => {
     if (document.visibilityState === 'hidden') return
     refreshInbox()
