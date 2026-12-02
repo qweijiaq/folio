@@ -12,10 +12,11 @@ import CoverImage from '../components/CoverImage.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import Icon from '../components/Icon.vue'
 import RevisionHistory from '../components/RevisionHistory.vue'
-import { dateTimeShort, formatBytes, timeAgo } from '../utils/format'
+import { dateTimeShort, timeAgo } from '../utils/format'
 import SelectBox from '../components/SelectBox.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
+import AttachmentPanel from './write/AttachmentPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -54,10 +55,6 @@ const preview = ref(true)
 const uploading = ref(false)
 const aiEnabled = ref(false)
 const aiLoading = ref(false)
-const attachmentInput = ref(null)
-const attachmentUploading = ref(false)
-const attachmentLinkOpen = ref(false)
-const attachmentLink = reactive({ title: '', url: '' })
 const markdownFormatting = ref(false)
 const markdownBackup = ref('')
 const savedSnapshot = ref('')
@@ -525,76 +522,6 @@ function onDragOver(event) {
   }
 }
 
-function onAttachmentPick(event) {
-  const files = Array.from(event.target.files || [])
-  event.target.value = ''
-  uploadAttachments(files)
-}
-
-async function uploadAttachments(files) {
-  if (!files.length || attachmentUploading.value) return
-  if (form.attachments.length + files.length > 12) {
-    toast('最多添加 12 个附件')
-    return
-  }
-  attachmentUploading.value = true
-  try {
-    let added = 0
-    for (const file of files) {
-      if (form.attachments.length >= 12) break
-      const item = await api.uploadAttachment(file)
-      form.attachments.push({ ...item, kind: 'file' })
-      added += 1
-    }
-    if (added) toast(`已添加 ${added} 个附件`)
-  } catch (err) {
-    toastError(err)
-  } finally {
-    attachmentUploading.value = false
-  }
-}
-
-function addAttachmentLink() {
-  const url = attachmentLink.url.trim()
-  if (!url) {
-    toast('请填写附件链接')
-    return
-  }
-  if (!/^https?:\/\//i.test(url)) {
-    toast('附件链接需要以 http:// 或 https:// 开头', 'error')
-    return
-  }
-  let title = attachmentLink.title.trim()
-  if (!title) {
-    try {
-      title = new URL(url).hostname
-    } catch {
-      title = '外部链接'
-    }
-  }
-  if (form.attachments.length >= 12) {
-    toast('最多添加 12 个附件')
-    return
-  }
-  form.attachments.push({ kind: 'link', title, url, size: 0, mime: '' })
-  attachmentLink.title = ''
-  attachmentLink.url = ''
-  attachmentLinkOpen.value = false
-  toast('已添加链接附件')
-}
-
-function removeAttachment(index) {
-  form.attachments.splice(index, 1)
-}
-
-function moveAttachment(index, delta) {
-  const target = index + delta
-  if (target < 0 || target >= form.attachments.length) return
-  const list = [...form.attachments]
-  ;[list[index], list[target]] = [list[target], list[index]]
-  form.attachments = list
-}
-
 async function formatMarkdown() {
   if (!form.content.trim()) {
     toast('先写一点正文，再让 AI 排版')
@@ -943,42 +870,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="field attachment-field">
-            <div class="field-label-row">
-              <label>附件 <span class="hint">最多 12 个</span></label>
-              <button class="text-link" type="button" @click="attachmentLinkOpen = !attachmentLinkOpen">
-                {{ attachmentLinkOpen ? '收起链接' : '+ 添加链接' }}
-              </button>
-            </div>
-            <div v-if="form.attachments.length" class="attachment-editor-list">
-              <div v-for="(item, index) in form.attachments" :key="`${item.kind}-${item.url}-${index}`" class="attachment-editor-row">
-                <span class="attachment-editor-icon">
-                  <Icon :name="item.kind === 'link' ? 'link' : 'cloud'" :size="15" />
-                </span>
-                <span class="attachment-editor-main">
-                  <strong>{{ item.title }}</strong>
-                  <small>{{ item.kind === 'link' ? '外部链接' : formatBytes(item.size) }}</small>
-                </span>
-                <span class="attachment-editor-actions">
-                  <button type="button" title="上移" :disabled="index === 0" @click="moveAttachment(index, -1)">↑</button>
-                  <button type="button" title="下移" :disabled="index === form.attachments.length - 1" @click="moveAttachment(index, 1)">↓</button>
-                  <button type="button" title="移除" @click="removeAttachment(index)">×</button>
-                </span>
-              </div>
-            </div>
-            <div class="attachment-editor-actions-row">
-              <button class="btn btn-ghost btn-sm" type="button" :disabled="attachmentUploading" @click="attachmentInput?.click()">
-                {{ attachmentUploading ? '上传中…' : '上传文件' }}
-              </button>
-              <span class="hint">PDF、Office、压缩包、Markdown、图片等</span>
-            </div>
-            <div v-if="attachmentLinkOpen" class="attachment-link-form">
-              <input v-model="attachmentLink.title" maxlength="120" placeholder="链接名称（留空用域名）" />
-              <input v-model="attachmentLink.url" placeholder="https://..." @keydown.enter.prevent="addAttachmentLink" />
-              <button class="btn btn-primary btn-sm" type="button" @click="addAttachmentLink">添加</button>
-            </div>
-            <p v-if="form.attachments.length" class="hint">附件会显示在正文末尾，可拖动排序或删除。</p>
-          </div>
+          <AttachmentPanel :form="form" />
 
           <div class="field">
             <label for="editor-publish-at">定时发布 <span class="hint">可选</span></label>
@@ -1096,13 +988,6 @@ onBeforeUnmount(() => {
             accept="image/jpeg,image/png,image/gif,image/webp"
             multiple
             @change="onFilePick"
-          />
-          <input
-            ref="attachmentInput"
-            class="hidden-file"
-            type="file"
-            multiple
-            @change="onAttachmentPick"
           />
 
           <div class="editor-foot">
