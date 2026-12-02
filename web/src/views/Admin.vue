@@ -6,7 +6,6 @@ import { auth, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
 import { categories, invalidate as invalidateTaxonomy, loadCategories as loadTaxonomyCategories } from '../stores/taxonomy'
-import { invalidateDocLinks } from '../composables/useDocLinks'
 import { dateTimeShort, formatBytes, roleLabel, shortDate } from '../utils/format'
 import { mergeSite } from '../stores/site'
 import UserAvatar from '../components/UserAvatar.vue'
@@ -17,6 +16,8 @@ import SelectBox from '../components/SelectBox.vue'
 import Pagination from '../components/Pagination.vue'
 import OverviewPanel from './admin/OverviewPanel.vue'
 import DashboardPanel from './admin/DashboardPanel.vue'
+import ContentsPanel from './admin/ContentsPanel.vue'
+import { LIST_PAGE_SIZE, reloadAfterRemove } from './admin/shared'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const route = useRoute()
@@ -28,7 +29,6 @@ const tab = ref(String(route.query.tab || 'overview'))
 const loading = ref(true)
 const tabLoading = ref(false)
 const stats = ref(null)
-const docs = ref([])
 const users = ref([])
 const invites = ref([])
 const accessRequests = ref([])
@@ -54,13 +54,10 @@ const inviteNote = ref('')
 const inviteDays = ref(7)
 const creatingInvite = ref(false)
 const creatingUser = ref(false)
-const exporting = ref(false)
 const newUser = reactive({ username: '', nickname: '', email: '', password: '', role: 'user' })
 const images = ref([])
 const userQuery = ref('')
 const imageQuery = ref('')
-const statusFilter = ref('')
-const kindFilter = ref('')
 const savingRole = ref(0)
 const imageUploading = ref(false)
 const imageInput = ref(null)
@@ -133,10 +130,7 @@ const logTotal = ref(0)
 const logPage = ref(1)
 const logQuery = ref('')
 const logPageSize = 30
-// 内容/用户/图片三个 tab 的页码状态；后端 pageParams 上限 50，此前传 100 会被静默截成 12。
-const listPageSize = 20
-const docPage = ref(1)
-const docTotal = ref(0)
+// 用户/图片 tab 的页码状态；分页常量与空页回退逻辑见 ./admin/shared。
 const userPage = ref(1)
 const userTotal = ref(0)
 const imagePage = ref(1)
@@ -145,7 +139,7 @@ const imageTotal = ref(0)
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-const selfLoadedTabs = new Set(['overview', 'dashboard'])
+const selfLoadedTabs = new Set(['overview', 'dashboard', 'content'])
 
 function onPanelLoaded() {
   loading.value = false
@@ -232,70 +226,13 @@ async function loadStats() {
   }
 }
 
-async function exportContent() {
-  exporting.value = true
-  try {
-    const response = await fetch('/api/admin/export', {
-      headers: { Accept: 'application/zip' },
-      credentials: 'same-origin'
-    })
-    if (!response.ok) {
-      let message = '导出失败'
-      try {
-        const data = await response.json()
-        message = data.error || message
-      } catch {
-        /* ignore */
-      }
-      toast(message, 'error')
-      return
-    }
-    const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `folio-export-${new Date().toISOString().slice(0, 10)}.zip`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
-    toast('导出已开始')
-  } catch {
-    toast('导出失败，请检查网络', 'error')
-  } finally {
-    exporting.value = false
-  }
-}
-
-async function loadDocs(page = docPage.value) {
-  docPage.value = page
-  try {
-    const data = await api.get('/admin/docs', {
-      page,
-      pageSize: listPageSize,
-      status: statusFilter.value || undefined,
-      kind: kindFilter.value || undefined
-    })
-    docs.value = data.items
-    docTotal.value = data.total
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-// 删除后当前页可能被清空：本页只剩这一条且不是第 1 页时，回退一页再刷新。
-async function reloadAfterRemove(list, pageRef, loader) {
-  if (list.value.length <= 1 && pageRef.value > 1) await loader(pageRef.value - 1)
-  else await loader()
-}
-
 async function loadUsers(page = userPage.value) {
   userPage.value = page
   try {
     const data = await api.get('/admin/users', {
       page,
       q: userQuery.value.trim() || undefined,
-      pageSize: listPageSize
+      pageSize: LIST_PAGE_SIZE
     })
     users.value = data.items
     userTotal.value = data.total
@@ -402,7 +339,7 @@ async function loadImages(page = imagePage.value) {
     const data = await api.get('/images', {
       page,
       q: imageQuery.value.trim() || undefined,
-      pageSize: listPageSize
+      pageSize: LIST_PAGE_SIZE
     })
     images.value = data.items
     imageTotal.value = data.total
@@ -1013,11 +950,7 @@ async function loadTab() {
   if (selfLoadedTabs.has(tab.value)) return
   tabLoading.value = true
   try {
-    if (tab.value === 'content') {
-      docPage.value = 1
-      await loadDocs(1)
-    }
-    else if (tab.value === 'requests') await loadAccessRequests()
+    if (tab.value === 'requests') await loadAccessRequests()
     else if (tab.value === 'categories') await loadCategories()
     else if (tab.value === 'series') await loadSeriesAdmin()
     else if (tab.value === 'projects') await loadProjectsAdmin()
@@ -1082,11 +1015,6 @@ function setTab(key) {
   loadTab()
 }
 
-async function applyDocFilter() {
-  docPage.value = 1
-  await loadDocs(1)
-}
-
 async function updateRole(user, role) {
   const next = role
   if (!next || next === user.role) return
@@ -1113,25 +1041,6 @@ async function removeUser(user) {
   } catch (err) {
     toastError(err)
   }
-}
-
-async function removeDoc(doc) {
-  if (!(await confirmDialog({ title: '删除内容', message: `删除「${doc.title}」？文档的子文档和所有互动也会一并删除。`, confirmText: '删除', danger: true }))) return
-  try {
-    await api.del(`/docs/${doc.id}`)
-    await reloadAfterRemove(docs, docPage, loadDocs)
-    await loadStats()
-    // 删除文档会动到分类/标签计数与交叉链接：共享缓存一并失效。
-    invalidateTaxonomy()
-    invalidateDocLinks()
-    toast('已删除')
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-function docHref(doc) {
-  return `/${doc.kind === 'doc' ? 'docs' : 'articles'}/${doc.id}`
 }
 
 watch(
@@ -1212,67 +1121,7 @@ onMounted(async () => {
 
         <DashboardPanel v-else-if="tab === 'dashboard'" @loaded="onPanelLoaded" />
 
-        <div v-else-if="tab === 'content'" class="panel">
-          <header class="panel-head panel-head--row">
-            <div>
-              <h2>内容管理</h2>
-              <p>{{ isSuper ? '全站内容都在这里，可以编辑或删除。' : '这里只显示你创建的内容。' }}</p>
-            </div>
-            <div class="admin-actions">
-              <button class="btn btn-ghost btn-sm" type="button" :disabled="exporting" @click="exportContent">
-                {{ exporting ? '导出中…' : '导出 Markdown' }}
-              </button>
-              <RouterLink to="/write" class="btn btn-ghost btn-sm">写文章</RouterLink>
-              <RouterLink to="/write?kind=doc" class="btn btn-primary btn-sm">新建文档</RouterLink>
-            </div>
-          </header>
-
-          <div class="admin-filters">
-            <div class="tag-row">
-              <button class="tag" :class="{ 'tag--active': statusFilter === '' }" type="button" @click="statusFilter = ''; applyDocFilter()">全部状态</button>
-              <button class="tag" :class="{ 'tag--active': statusFilter === 'published' }" type="button" @click="statusFilter = 'published'; applyDocFilter()">已发布</button>
-              <button class="tag" :class="{ 'tag--active': statusFilter === 'scheduled' }" type="button" @click="statusFilter = 'scheduled'; applyDocFilter()">定时发布</button>
-              <button class="tag" :class="{ 'tag--active': statusFilter === 'draft' }" type="button" @click="statusFilter = 'draft'; applyDocFilter()">草稿</button>
-            </div>
-            <div class="tag-row">
-              <button class="tag" :class="{ 'tag--active': kindFilter === '' }" type="button" @click="kindFilter = ''; applyDocFilter()">全部类型</button>
-              <button class="tag" :class="{ 'tag--active': kindFilter === 'article' }" type="button" @click="kindFilter = 'article'; applyDocFilter()">文章</button>
-              <button class="tag" :class="{ 'tag--active': kindFilter === 'doc' }" type="button" @click="kindFilter = 'doc'; applyDocFilter()">文档</button>
-            </div>
-          </div>
-
-          <p v-if="tabLoading" class="muted loading-line">正在加载…</p>
-          <EmptyState v-else-if="!docs.length" icon="edit" title="还没有内容" description="写一篇文章，或创建一篇文档。">
-            <RouterLink to="/write" class="btn btn-primary btn-sm">开始写作</RouterLink>
-          </EmptyState>
-          <div v-else class="content-list">
-            <article v-for="doc in docs" :key="doc.id" class="content-row">
-              <div class="content-row-main">
-                <RouterLink :to="docHref(doc)" class="content-row-title">{{ doc.title }}</RouterLink>
-                <div class="content-row-meta">
-                  <span class="badge" :class="doc.status === 'draft' ? 'badge-draft' : doc.status === 'scheduled' ? 'badge-scheduled' : 'badge-live'">
-                    {{ doc.status === 'draft' ? '草稿' : doc.status === 'scheduled' ? '定时发布' : '已发布' }}
-                  </span>
-                  <span>{{ doc.kind === 'doc' ? '文档' : '文章' }}</span>
-                  <span v-if="doc.category">{{ doc.category.name }}</span>
-                  <span v-if="isSuper" class="admin-author">
-                    @{{ doc.author?.username }} · {{ doc.author?.nickname }}
-                  </span>
-                  <span>{{ shortDate(doc.updatedAt) }} 更新</span>
-                  <span>{{ doc.viewCount }} 阅读</span>
-                  <span v-if="doc.commentCount">{{ doc.commentCount }} 评论</span>
-                </div>
-              </div>
-              <div class="content-row-actions">
-                <RouterLink :to="`/write/${doc.id}`" class="btn btn-ghost btn-sm">编辑</RouterLink>
-                <button class="icon-btn danger" type="button" aria-label="删除" @click="removeDoc(doc)">
-                  <Icon name="trash" :size="17" />
-                </button>
-              </div>
-            </article>
-          </div>
-          <Pagination v-if="!tabLoading" :page="docPage" :total="docTotal" :page-size="listPageSize" @change="loadDocs" />
-        </div>
+        <ContentsPanel v-else-if="tab === 'content'" @loaded="onPanelLoaded" />
 
         <div v-else-if="tab === 'categories'" class="panel">
           <header class="panel-head">
@@ -1496,7 +1345,7 @@ onMounted(async () => {
               </div>
             </article>
           </div>
-          <Pagination v-if="!tabLoading" :page="imagePage" :total="imageTotal" :page-size="listPageSize" @change="loadImages" />
+          <Pagination v-if="!tabLoading" :page="imagePage" :total="imageTotal" :page-size="LIST_PAGE_SIZE" @change="loadImages" />
         </div>
 
         <div v-else-if="tab === 'requests'" class="panel">
@@ -1641,7 +1490,7 @@ onMounted(async () => {
               <span v-else class="hint">当前站点所有者</span>
             </div>
           </div>
-          <Pagination v-if="!tabLoading" :page="userPage" :total="userTotal" :page-size="listPageSize" @change="loadUsers" />
+          <Pagination v-if="!tabLoading" :page="userPage" :total="userTotal" :page-size="LIST_PAGE_SIZE" @change="loadUsers" />
         </div>
 
         <div v-else-if="tab === 'notices'" class="panel">
