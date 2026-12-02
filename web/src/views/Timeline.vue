@@ -10,6 +10,7 @@ import { useGuardedAsync } from '../composables/useRequest'
 usePageMeta(() => ({
   title: '时间线',
   description: '按时间回看知微已经发布的文章和文档。',
+  image: '/api/art/cover.png?seed=timeline&kind=site',
   url: '/timeline',
   jsonLd: {
     '@context': 'https://schema.org',

@@ -9,6 +9,7 @@ import { usePageMeta } from '../composables/usePageMeta'
 usePageMeta(() => ({
   title: '项目',
   description: '知微的项目墙：做过的东西、正在做的事，以及可以继续访问的入口。',
+  image: '/api/art/cover.png?seed=projects&kind=site',
   url: '/projects',
   jsonLd: {
     '@context': 'https://schema.org',

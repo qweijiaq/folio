@@ -1914,6 +1914,133 @@ func TestSEOEndpoints(t *testing.T) {
 	}
 }
 
+// seoTestEngine 用临时 dist 驱动 ServeIndex，并放开任意路径，便于断言各页面的 head。
+func seoTestEngine(t *testing.T, s *testAPI) *gin.Engine {
+	t.Helper()
+	dist := t.TempDir()
+	index := `<!doctype html><html><head><!--folio:meta--><title>旧标题</title></head><body></body></html>`
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte(index), 0o644); err != nil {
+		t.Fatalf("写入测试 index.html 失败: %v", err)
+	}
+	engine := gin.New()
+	engine.NoRoute(func(c *gin.Context) { s.api.ServeIndex(c, dist) })
+	return engine
+}
+
+// TestSEOMetaForNewRoutes 验证项目/时间线/合集页的分享元信息已补齐：
+// og:title 带中文标题、og:image 指向站内封面、og:image:alt 与 twitter 卡片齐全。
+func TestSEOMetaForNewRoutes(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "seoroutesowner")
+
+	for _, project := range []string{"纸面手账", "线稿生成器", "笔记同步"} {
+		status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+			"title": project, "summary": project + "的简介。", "url": "https://example.org/" + project, "visible": true,
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("创建项目失败: %d %v", status, data)
+		}
+	}
+	status, created := s.do(t, "POST", "/api/series", token, map[string]string{
+		"title": "手绘风格校准", "description": "从纸面到线稿，一路把视觉语言校准到位。",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建合集失败: %d %v", status, created)
+	}
+	seriesID := uint(number(obj(created, "series")["id"]))
+
+	engine := seoTestEngine(t, s)
+	fetch := func(path string) string {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s 应返回 200，实际 %d", path, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	cases := []struct {
+		path        string
+		title       string
+		imageSeed   string
+		description string
+	}{
+		{path: "/projects", title: "项目", imageSeed: "projects", description: "项目墙：纸面手账、线稿生成器、笔记同步"},
+		{path: "/timeline", title: "时间线", imageSeed: "timeline", description: "按时间浏览全部文章与文档"},
+		{path: "/series", title: "合集", imageSeed: "series", description: "按系列读的文章合集：手绘风格校准"},
+		{path: fmt.Sprintf("/series/%d", seriesID), title: "手绘风格校准", imageSeed: fmt.Sprintf("series-%d", seriesID), description: "从纸面到线稿，一路把视觉语言校准到位。"},
+	}
+	for _, tc := range cases {
+		page := fetch(tc.path)
+		if want := fmt.Sprintf(`property="og:title" content="%s · 测试站"`, tc.title); !strings.Contains(page, want) {
+			t.Fatalf("%s 的 og:title 应含 %q: %s", tc.path, tc.title, page)
+		}
+		if !strings.Contains(page, `property="og:image:alt" content="`+tc.title) {
+			t.Fatalf("%s 应带非空 og:image:alt: %s", tc.path, page)
+		}
+		if want := fmt.Sprintf("cover.png?seed=%s&amp;kind=site", tc.imageSeed); !strings.Contains(page, want) {
+			t.Fatalf("%s 的 og:image 应使用 %s: %s", tc.path, want, page)
+		}
+		if want := `property="og:description" content="` + tc.description; !strings.Contains(page, want) {
+			t.Fatalf("%s 的 og:description 应含 %q: %s", tc.path, tc.description, page)
+		}
+		if !strings.Contains(page, `name="twitter:card" content="summary_large_image"`) ||
+			!strings.Contains(page, `name="twitter:title" content="`+tc.title) ||
+			!strings.Contains(page, `name="twitter:description" content="`+tc.description) {
+			t.Fatalf("%s 的 twitter 卡片不完整: %s", tc.path, page)
+		}
+	}
+
+	// 文章详情的分享图仍按文档 ID 生成，换成标题 seed 会让老卡片全部换图。
+	status, docCreated := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "分享图种子文章", "abstract": "摘要", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, docCreated)
+	}
+	articleID := uint(number(obj(docCreated, "doc")["id"]))
+	articlePage := fetch(fmt.Sprintf("/articles/%d", articleID))
+	if want := fmt.Sprintf("cover.png?seed=doc-%d&amp;kind=article", articleID); !strings.Contains(articlePage, want) {
+		t.Fatalf("文章分享图应用 doc-<id> 种子 %s: %s", want, articlePage)
+	}
+
+	// 查库失败时合集详情回落默认文案，不能输出空标题。
+	missingPage := fetch(fmt.Sprintf("/series/%d", seriesID+9999))
+	if !strings.Contains(missingPage, `property="og:title" content="合集 · 测试站"`) {
+		t.Fatalf("缺失合集应回落默认标题: %s", missingPage)
+	}
+}
+
+// TestSitemapIncludesSeriesAndProjects 验证 sitemap 收录合集列表与每个合集页。
+func TestSitemapIncludesSeriesAndProjects(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "sitemapowner")
+	status, created := s.do(t, "POST", "/api/series", token, map[string]string{
+		"title": "sitemap 合集", "description": "用于 sitemap 的合集。",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建合集失败: %d %v", status, created)
+	}
+	seriesID := uint(number(obj(created, "series")["id"]))
+
+	status, _, sitemap := s.raw(t, "GET", "/sitemap.xml", "")
+	if status != http.StatusOK {
+		t.Fatalf("sitemap 状态异常: %d", status)
+	}
+	for _, want := range []string{
+		"http://example.com/projects",
+		"http://example.com/timeline",
+		"http://example.com/series<",
+		fmt.Sprintf("http://example.com/series/%d<", seriesID),
+	} {
+		if !strings.Contains(sitemap, want) {
+			t.Fatalf("sitemap 缺少 %s: %s", want, sitemap)
+		}
+	}
+}
+
 func TestAdminDashboard(t *testing.T) {
 	s := newTestAPI(t)
 	ownerToken, _ := s.register(t, "dashboardowner")

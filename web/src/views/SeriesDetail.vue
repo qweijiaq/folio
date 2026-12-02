@@ -19,6 +19,7 @@ const notFound = ref(false)
 usePageMeta(() => ({
   title: series.value?.title || '合集',
   description: series.value?.description || '知微文章合集',
+  image: series.value ? `/api/art/cover.png?seed=series-${series.value.id}&kind=site` : '/api/art/cover.png?seed=series&kind=site',
   url: series.value ? `/series/${series.value.id}` : '/series',
   type: 'website'
 }))

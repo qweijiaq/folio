@@ -183,6 +183,7 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/docs", ChangeFreq: "weekly", Priority: "0.8"},
 		{Loc: base + "/timeline", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/projects", ChangeFreq: "weekly", Priority: "0.7"},
+		{Loc: base + "/series", ChangeFreq: "weekly", Priority: "0.6"},
 		{Loc: base + "/about", ChangeFreq: "monthly", Priority: "0.6"},
 	}
 
@@ -209,6 +210,22 @@ func (a *API) Sitemap(c *gin.Context) {
 			LastMod:    doc.UpdatedAt.Format("2006-01-02"),
 			ChangeFreq: "monthly",
 			Priority:   priority,
+		})
+	}
+
+	// 合集页是公开可索引的，但数量由站点内容决定：查漏了会让整页静默缺席，
+	// 所以同样检查错误再继续。
+	var seriesList []models.Series
+	if err := a.DB.Select("id", "updated_at").Order("created_at DESC, id DESC").Limit(5000).Find(&seriesList).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "生成 sitemap 失败")
+		return
+	}
+	for _, item := range seriesList {
+		urls = append(urls, sitemapURL{
+			Loc:        fmt.Sprintf("%s/series/%d", base, item.ID),
+			LastMod:    item.UpdatedAt.Format("2006-01-02"),
+			ChangeFreq: "weekly",
+			Priority:   "0.6",
 		})
 	}
 
@@ -367,6 +384,48 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Title = "文档"
 		meta.Description = "按主题整理的长期笔记：手册、速查、清单。"
 		meta.Image = base + "/api/art/cover.png?seed=docs&kind=site"
+	case path == "/projects":
+		meta.Title = "项目"
+		meta.Image = base + "/api/art/cover.png?seed=projects&kind=site"
+		meta.Description = "项目墙：做过的东西、正在做的事，以及还能继续访问的入口。"
+		// 摘要采样前三项标题：比一句通用文案更能说明这一页有什么。
+		var titles []string
+		if err := a.DB.Model(&models.Project{}).Where("visible = ?", true).
+			Order("sort ASC, id ASC").Limit(3).Pluck("title", &titles).Error; err == nil {
+			if joined := joinTitles(titles, 3); joined != "" {
+				meta.Description = clipText("项目墙："+joined, 100)
+			}
+		}
+	case path == "/timeline":
+		meta.Title = "时间线"
+		meta.Description = "按时间浏览全部文章与文档"
+		meta.Image = base + "/api/art/cover.png?seed=timeline&kind=site"
+	case path == "/series":
+		meta.Title = "合集"
+		meta.Image = base + "/api/art/cover.png?seed=series&kind=site"
+		meta.Description = "按系列读的文章合集。"
+		var titles []string
+		if err := a.DB.Model(&models.Series{}).Order("created_at DESC, id DESC").
+			Limit(3).Pluck("title", &titles).Error; err == nil {
+			if joined := joinTitles(titles, 3); joined != "" {
+				meta.Description = clipText("按系列读的文章合集："+joined, 100)
+			}
+		}
+	case strings.HasPrefix(path, "/series/"):
+		// 查库失败也要有可读标题，不能把空标题交给分享卡片。
+		meta.Title = "合集"
+		meta.Description = "按系列读的文章合集。"
+		meta.Image = base + "/api/art/cover.png?seed=series&kind=site"
+		if id, err := strconv.ParseUint(strings.TrimPrefix(path, "/series/"), 10, 64); err == nil {
+			var series models.Series
+			if err := a.DB.First(&series, id).Error; err == nil {
+				meta.Title = series.Title
+				if desc := strings.TrimSpace(series.Description); desc != "" {
+					meta.Description = clipText(desc, 100)
+				}
+				meta.Image = fmt.Sprintf("%s/api/art/cover.png?seed=series-%d&kind=site", base, series.ID)
+			}
+		}
 	case path == "/about":
 		meta.Title = "关于"
 		meta.Description = "系统了解知微的功能：文章、知识库、写作、评论、私信、AI 问答、管理与存储。"
@@ -439,6 +498,20 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 	return meta
 }
 
+// joinTitles 把标题列表用「、」连成一个可读的摘要片段，最多取 limit 个。
+func joinTitles(titles []string, limit int) string {
+	kept := make([]string, 0, limit)
+	for _, title := range titles {
+		if trimmed := strings.TrimSpace(title); trimmed != "" {
+			kept = append(kept, trimmed)
+		}
+		if len(kept) == limit {
+			break
+		}
+	}
+	return strings.Join(kept, "、")
+}
+
 func (a *API) fillDocumentMeta(meta *pageMeta, base string, doc *models.Document) {
 	meta.Title = doc.Title
 	meta.Description = doc.Abstract
@@ -454,7 +527,7 @@ func (a *API) fillDocumentMeta(meta *pageMeta, base string, doc *models.Document
 	}
 	meta.Type = "article"
 	meta.URL = fmt.Sprintf("%s/%s/%d", base, section, doc.ID)
-	meta.Image = fmt.Sprintf("%s/api/art/cover.png?seed=%d&kind=%s", base, doc.ID, doc.Kind)
+	meta.Image = fmt.Sprintf("%s/api/art/cover.png?seed=doc-%d&kind=%s", base, doc.ID, doc.Kind)
 	published := doc.CreatedAt
 	if doc.PublishedAt != nil {
 		published = *doc.PublishedAt
@@ -511,6 +584,12 @@ func (m pageMeta) tagsHTML(name string) string {
 	writeMeta("property", "og:type", m.Type)
 	writeMeta("property", "og:url", m.URL)
 	writeMeta("property", "og:image", m.Image)
+	// 分享图本身是生成的纸面底图，把标题写进 alt，读屏与降级场景才知道图在讲什么。
+	imageAlt := m.Title
+	if imageAlt == "" {
+		imageAlt = name
+	}
+	writeMeta("property", "og:image:alt", imageAlt)
 	writeMeta("property", "og:image:width", "1200")
 	writeMeta("property", "og:image:height", "630")
 	writeMeta("property", "og:locale", "zh_CN")

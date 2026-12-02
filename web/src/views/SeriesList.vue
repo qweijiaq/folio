@@ -7,7 +7,12 @@ import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 
-usePageMeta(() => ({ title: '合集', description: '按系列阅读知微的文章合集。', url: '/series' }))
+usePageMeta(() => ({
+  title: '合集',
+  description: '按系列阅读知微的文章合集。',
+  image: '/api/art/cover.png?seed=series&kind=site',
+  url: '/series'
+}))
 
 const series = ref([])
 const loading = ref(true)

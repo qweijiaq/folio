@@ -52,7 +52,7 @@ const articleToc = computed(() => toc.value.filter((item) => item.level <= 3))
 usePageMeta(() => {
   const current = doc.value
   if (!current) return { title: '文章', description: '知微文章', image: '/api/art/cover.png?seed=articles&kind=site' }
-  const image = `/api/art/cover.png?seed=${current.id}&kind=article`
+  const image = `/api/art/cover.png?seed=doc-${current.id}&kind=article`
   return {
     title: current.title,
     description: current.abstract || '',
