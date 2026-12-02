@@ -573,6 +573,12 @@ func (a *API) ServeIndex(c *gin.Context, dist string) {
 		title = title + " · " + name
 	}
 	page := injectPageMeta(string(raw), meta.tagsHTML(name), title)
+	// 首页首屏直出：Go 渲染 hero 骨架 + 引导数据，JS 未执行时也能看到完整首屏。
+	// 注入必须发生在 ETag 计算之前，内容变化才会换 ETag；任一环节失败只回落原始
+	// index（页面仍可用），绝不让首屏优化把首页变成 5xx。
+	if path == "/" {
+		page = a.injectHomeFirstPaint(c, page)
+	}
 	body := []byte(page)
 	etag := etagFor(body)
 	c.Header("ETag", etag)

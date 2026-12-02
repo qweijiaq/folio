@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
-import { mergeSite, site } from '../stores/site'
+import { mergeSite, takeBoot, site } from '../stores/site'
 import CoverImage from '../components/CoverImage.vue'
 import DocCard from '../components/DocCard.vue'
 import DocCardSkeleton from '../components/DocCardSkeleton.vue'
@@ -16,6 +16,15 @@ import { usePageMeta } from '../composables/usePageMeta'
 const data = ref(null)
 const loading = ref(true)
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
+
+// 首屏由 Go 直出并注入引导数据：命中即直接渲染，不再打 /site，也不闪骨架。
+// 引导数据只取一次——离开首页再回来时站内数据可能已变，交给 fetch 兜底刷新。
+const boot = takeBoot()
+if (boot?.home) {
+  data.value = boot.home
+  loading.value = false
+}
+if (boot?.site) mergeSite(boot.site)
 
 usePageMeta(() => ({
   title: '',
@@ -36,6 +45,8 @@ usePageMeta(() => ({
 }))
 
 onMounted(async () => {
+  // 引导数据已在 setup 阶段吃下；这里只兜底没有 boot 的访问路径。
+  if (boot?.home) return
   try {
     data.value = await api.get('/site')
     mergeSite(data.value.site)
@@ -74,12 +85,12 @@ onMounted(async () => {
             <dd>{{ data?.stats?.docs ?? '—' }}</dd>
           </div>
           <div>
-            <dt>读者</dt>
-            <dd>{{ data?.stats?.users ?? '—' }}</dd>
-          </div>
-          <div>
             <dt>阅读</dt>
             <dd>{{ data?.stats?.views ? formatNumber(data.stats.views) : '—' }}</dd>
+          </div>
+          <div>
+            <dt>开始于</dt>
+            <dd>{{ data?.stats?.startYear ?? '—' }}</dd>
           </div>
         </dl>
       </div>

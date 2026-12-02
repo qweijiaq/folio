@@ -1,0 +1,228 @@
+package handlers
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"log"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"folio/server/models"
+
+	"github.com/gin-gonic/gin"
+)
+
+// bootScript 是首屏引导数据的选择器 id。内容用 <script type="application/json">
+// 承载：CSP 的 script-src 'self' 不允许内联执行，而 JSON 数据块不执行，合法；
+// 前端 readBoot() 读同一 id 完成水合。
+const bootScriptID = "folio-boot"
+
+// numberFrom 兼容 gin.H 里整数/浮点混装（JSON 路径是 int64，某些赋值路径是 int）。
+func numberFrom(v any) int64 {
+	switch n := v.(type) {
+	case int:
+		return int64(n)
+	case int64:
+		return n
+	case float64:
+		return int64(n)
+	case uint:
+		return int64(n)
+	}
+	return 0
+}
+
+// asMap 兼容 gin.H（命名类型）与 map[string]any 两种动态类型，
+// 直接断言 map[string]any 在 gin.H 上会失败。
+func asMap(v any) map[string]any {
+	switch m := v.(type) {
+	case gin.H:
+		return m
+	case map[string]any:
+		return m
+	}
+	return nil
+}
+
+func stringOf(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+// renderHomeShell 输出与 web/src/views/Home.vue hero 段同构的标记。
+// 只渲染 hero（文案、统计、置顶卡）；最近文章/知识库/标签/人物仍由 JS 渲染。
+// 所有来自数据库的文本走 html/template 自动转义，避免置顶标题里的标签逃逸。
+func renderHomeShell(payload gin.H) template.HTML {
+	var b bytes.Buffer
+	site := asMap(payload["site"])
+	description := stringOf(site["description"])
+
+	stats := asMap(payload["stats"])
+	articles := numberFrom(stats["articles"])
+	docs := numberFrom(stats["docs"])
+	views := numberFrom(stats["views"])
+	startYear := int(numberFrom(stats["startYear"]))
+	if startYear == 0 {
+		startYear = time.Now().Year()
+	}
+
+	var featured *models.Document
+	if doc, ok := payload["featured"].(models.Document); ok {
+		featured = &doc
+	} else if doc, ok := payload["featured"].(*models.Document); ok && doc != nil {
+		featured = doc
+	}
+
+	b.WriteString(`<div class="page home-page"><section class="hero container">`)
+	b.WriteString(`<div class="hero-copy">`)
+	b.WriteString(`<p class="eyebrow">一个人的知识花园</p>`)
+	b.WriteString(`<h1>把零散的思考<br />整理成<span class="hero-accent">可重访<span class="rough-accent rough-accent--underline hero-underline" aria-hidden="true"></span></span>的路径。</h1>`)
+	b.WriteString(`<p class="hero-lede">`)
+	b.WriteString(template.HTMLEscapeString(description))
+	b.WriteString(`</p><div class="hero-actions">`)
+	b.WriteString(`<a href="/articles" class="btn btn-primary">开始阅读<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>`)
+	b.WriteString(`<a href="/docs" class="btn btn-ghost">探索知识库</a>`)
+	b.WriteString(`</div><dl class="hero-stats">`)
+	fmt.Fprintf(&b, `<div><dt>文章</dt><dd>%d</dd></div>`, articles)
+	fmt.Fprintf(&b, `<div><dt>文档</dt><dd>%d</dd></div>`, docs)
+	fmt.Fprintf(&b, `<div><dt>阅读</dt><dd>%s</dd></div>`, template.HTMLEscapeString(formatCount(views)))
+	fmt.Fprintf(&b, `<div><dt>开始于</dt><dd>%d</dd></div>`, startYear)
+	b.WriteString(`</dl></div>`)
+
+	if featured != nil {
+		b.WriteString(`<a href="/articles/`)
+		b.WriteString(strconv.FormatUint(uint64(featured.ID), 10))
+		b.WriteString(`" class="hero-feature">`)
+		b.WriteString(`<div class="hero-feature-cover">`)
+		fmt.Fprintf(&b, `<img class="cover-img" src="/api/art/cover.svg?seed=%d&amp;kind=%s" alt="%s" loading="lazy" decoding="async" />`,
+			featured.ID,
+			template.HTMLEscapeString(featured.Kind),
+			template.HTMLEscapeString(fmt.Sprintf("《%s》的手绘封面", featured.Title)))
+		b.WriteString(`</div><div class="hero-feature-body">`)
+		b.WriteString(`<span class="hero-feature-kicker">置顶文章</span>`)
+		b.WriteString(`<h2>`)
+		b.WriteString(template.HTMLEscapeString(featured.Title))
+		b.WriteString(`</h2><p>`)
+		b.WriteString(template.HTMLEscapeString(featured.Abstract))
+		b.WriteString(`</p><div class="hero-feature-meta">`)
+		author := featured.Author.Nickname
+		if author == "" {
+			author = featured.Author.Username
+		}
+		fmt.Fprintf(&b, `<img class="avatar" src="/api/art/avatar.svg?seed=%s" width="24" height="24" alt="%s" loading="lazy" decoding="async" />`,
+			template.HTMLEscapeString(url.QueryEscape(featured.Author.Username)),
+			template.HTMLEscapeString(fmt.Sprintf("%s的手绘头像", fallbackName(author))))
+		fmt.Fprintf(&b, `<span>%s</span>`, template.HTMLEscapeString(fallbackName(author)))
+		b.WriteString(`<span class="meta-dot">·</span><span>`)
+		b.WriteString(template.HTMLEscapeString(shellDate(featured)))
+		b.WriteString(`</span><span class="meta-dot">·</span><span>`)
+		b.WriteString(template.HTMLEscapeString(formatCount(int64(featured.ViewCount))))
+		b.WriteString(` 阅读</span></div></div></a>`)
+	} else {
+		b.WriteString(`<div class="hero-feature hero-feature--empty">`)
+		b.WriteString(`<p>还没有文章。文章会出现在这里。</p></div>`)
+	}
+	b.WriteString(`</section></div>`)
+	return template.HTML(b.String())
+}
+
+func fallbackName(value string) string {
+	if value == "" {
+		return "读者"
+	}
+	return value
+}
+
+func shellDate(doc *models.Document) string {
+	at := doc.CreatedAt
+	if doc.PublishedAt != nil {
+		at = *doc.PublishedAt
+	}
+	if at.IsZero() {
+		return ""
+	}
+	return at.Format("2006.01.02")
+}
+
+// formatCount 与前端 utils/format.js 的 formatNumber 同口径（k/w 缩写），
+// 保证 SSR 首帧与 hydration 后的数字一致，不出现跳字。
+func formatCount(n int64) string {
+	if n >= 10000 {
+		return trimZero(strconv.FormatFloat(float64(n)/10000, 'f', 1, 64)) + "w"
+	}
+	if n >= 1000 {
+		return trimZero(strconv.FormatFloat(float64(n)/1000, 'f', 1, 64)) + "k"
+	}
+	return strconv.FormatInt(n, 10)
+}
+
+func trimZero(value string) string {
+	return strings.TrimSuffix(value, ".0")
+}
+
+// injectHomeShell 把首屏骨架塞进 SPA 挂载点。找不到 <div id="app"></div> 时
+// 原样返回，让 index.html 的异常结构不会把整页变成空白。
+func injectHomeShell(document string, shell template.HTML) string {
+	const marker = `<div id="app"></div>`
+	if !strings.Contains(document, marker) {
+		return document
+	}
+	return strings.Replace(document, marker, `<div id="app">`+string(shell)+`</div>`, 1)
+}
+
+// escapeJSONForHTML 把 JSON 里能提前闭合 <script> 的字符替换成 Unicode 转义。
+// 必须在 json.Marshal 之后做，替换结果仍是合法 JSON（\u003c 就是 '<'）。
+func escapeJSONForHTML(data []byte) []byte {
+	out := bytes.NewBuffer(make([]byte, 0, len(data)))
+	for _, r := range string(data) {
+		switch r {
+		case '<':
+			out.WriteString(`\u003c`)
+		case '>':
+			out.WriteString(`\u003e`)
+		case '&':
+			out.WriteString(`\u0026`)
+		default:
+			out.WriteRune(r)
+		}
+	}
+	return out.Bytes()
+}
+
+// injectBootData 在 </body> 前插入引导数据块；没有 </body> 时退到文末。
+func injectBootData(document string, bootJSON []byte) string {
+	script := fmt.Sprintf(`<script type="application/json" id="%s">%s</script>`, bootScriptID, escapeJSONForHTML(bootJSON))
+	if idx := strings.LastIndex(document, "</body>"); idx >= 0 {
+		return document[:idx] + script + document[idx:]
+	}
+	return document + script
+}
+
+// injectHomeFirstPaint 为首页拼出「hero 骨架 + 引导数据」。首页数据查询或渲染
+// 任何一步失败都记日志并返回原文档：首屏直出是增益，不是可用性前提。
+func (a *API) injectHomeFirstPaint(c *gin.Context, document string) string {
+	payload, err := a.homeData(nil)
+	if err != nil {
+		log.Printf("首页首屏直出失败，回落原始 index: %v", err)
+		return document
+	}
+	site := asMap(payload["site"])
+	home := gin.H{}
+	for key, value := range payload {
+		if key == "site" {
+			continue
+		}
+		home[key] = value
+	}
+	boot, err := json.Marshal(gin.H{"site": site, "home": home})
+	if err != nil {
+		log.Printf("首页引导数据序列化失败，回落原始 index: %v", err)
+		return document
+	}
+	page := injectHomeShell(document, renderHomeShell(payload))
+	return injectBootData(page, boot)
+}

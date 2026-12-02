@@ -5474,3 +5474,118 @@ func TestIndexETag304(t *testing.T) {
 		t.Fatalf("304 的 ETag 应与首次一致，实际 %q != %q", got, etag)
 	}
 }
+
+// homeTestEngine 用临时 dist + 真实 gin 引擎驱动 ServeIndex，供首屏直出断言复用。
+func homeTestEngine(t *testing.T, s *testAPI) *gin.Engine {
+	t.Helper()
+	dist := t.TempDir()
+	index := `<!doctype html><html><head><!--folio:meta--><title>旧标题</title></head><body><div id="app"></div><script type="module" src="/assets/app.js"></script></body></html>`
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte(index), 0o644); err != nil {
+		t.Fatalf("写入测试 index.html 失败: %v", err)
+	}
+	engine := gin.New()
+	engine.GET("/", func(c *gin.Context) { s.api.ServeIndex(c, dist) })
+	engine.GET("/docs", func(c *gin.Context) { s.api.ServeIndex(c, dist) })
+	return engine
+}
+
+// TestHomeSSRShell 验证 / 的首屏由 Go 直出：hero 骨架、站名、boot JSON 都在，
+// 且恶意标题无法闭合 script 标签（序列化后 < > & 被转义成 \\u003c 等）。
+func TestHomeSSRShell(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "shellowner")
+	evil := `恶意</script><script>alert(1)</script>`
+	for _, title := range []string{"首屏直出文章", evil} {
+		status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+			"kind": "article", "title": title, "abstract": "摘要文本", "content": "正文", "status": "published",
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("创建文章失败: %d %v", status, created)
+		}
+	}
+
+	engine := homeTestEngine(t, s)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/", nil)
+	req.Host = "example.com"
+	engine.ServeHTTP(rec, req)
+	page := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("首页应返回 200，实际 %d", rec.Code)
+	}
+	if !strings.Contains(page, `class="hero-copy"`) {
+		t.Fatalf("首屏应包含 hero-copy 骨架: %s", page)
+	}
+	if !strings.Contains(page, "测试站") {
+		t.Fatalf("首屏应包含站名: %s", page)
+	}
+	if !strings.Contains(page, `id="folio-boot"`) {
+		t.Fatalf("首页应注入 boot 数据: %s", page)
+	}
+	if strings.Contains(page, evil) {
+		t.Fatalf("恶意标题必须被转义，不能原样出现: %s", page)
+	}
+	if strings.Contains(page, "</script><script>alert(1)") {
+		t.Fatalf("页面中不应出现裸 </script><script> 序列: %s", page)
+	}
+
+	start := strings.Index(page, `id="folio-boot"`)
+	if start < 0 {
+		t.Fatalf("找不到 boot 脚本")
+	}
+	open := strings.Index(page[start:], ">")
+	if open < 0 {
+		t.Fatalf("boot 脚本缺少结束尖括号")
+	}
+	rest := page[start+open+1:]
+	end := strings.Index(rest, "</script>")
+	if end < 0 {
+		t.Fatalf("boot 脚本缺少闭合标签")
+	}
+	var boot struct {
+		Site map[string]any `json:"site"`
+		Home struct {
+			Stats struct {
+				Articles float64 `json:"articles"`
+			} `json:"stats"`
+			Featured map[string]any `json:"featured"`
+		} `json:"home"`
+	}
+	if err := json.Unmarshal([]byte(rest[:end]), &boot); err != nil {
+		t.Fatalf("boot JSON 不合法: %v (%s)", err, rest[:end])
+	}
+	if boot.Home.Stats.Articles != 2 {
+		t.Fatalf("boot 中文章数应为 2，实际 %v", boot.Home.Stats.Articles)
+	}
+	if boot.Site["name"] != "测试站" {
+		t.Fatalf("boot 中站名异常: %v", boot.Site["name"])
+	}
+	if strings.Contains(rest[:end], "</script>") {
+		t.Fatalf("boot JSON 内部不应含裸 </script>")
+	}
+}
+
+// TestHomeShellInjectable 验证只有 / 注入首屏骨架，其它 SPA 路由保持原始 index。
+func TestHomeShellInjectable(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "shellowner2")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "可注入测试文章", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+
+	engine := homeTestEngine(t, s)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/docs", nil)
+	req.Host = "example.com"
+	engine.ServeHTTP(rec, req)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/docs 应返回 200，实际 %d", rec.Code)
+	}
+	if strings.Contains(body, "hero-copy") || strings.Contains(body, `id="folio-boot"`) {
+		t.Fatalf("非首页不应注入首屏骨架: %s", body)
+	}
+}

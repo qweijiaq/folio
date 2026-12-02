@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"folio/server/models"
 
@@ -75,34 +76,27 @@ func (a *API) Tags(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
-func (a *API) SiteHome(c *gin.Context) {
-	var articles, docs, users int64
-	hiddenDocs := a.hiddenDocIDs(nil)
-	// 数据库故障不能渲染成“站点没有内容”：关键查询失败直接 5xx。
-	loadFailed := func() {
-		fail(c, http.StatusInternalServerError, "加载首页数据失败")
-	}
+// homeData 装载首页全部数据。SiteHome（JSON）与首屏直出（home_shell.go）共用，
+// 两者的错误语义完全一致：任何一次关键查询失败都向上返回，由调用方决定回落方式。
+func (a *API) homeData(viewer *models.User) (gin.H, error) {
+	var articles, docs, users, views int64
+	hiddenDocs := a.hiddenDocIDs(viewer)
 	if err := a.DB.Model(&models.Document{}).Where("status = ? AND kind = ?", models.StatusPublished, models.KindArticle).Count(&articles).Error; err != nil {
-		loadFailed()
-		return
+		return nil, err
 	}
 	docQuery := a.DB.Model(&models.Document{}).Where("status = ? AND kind = ? AND search_hidden = ?", models.StatusPublished, models.KindDoc, false)
 	if len(hiddenDocs) > 0 {
 		docQuery = docQuery.Where("id NOT IN ?", hiddenDocs)
 	}
 	if err := docQuery.Count(&docs).Error; err != nil {
-		loadFailed()
-		return
+		return nil, err
 	}
 	if err := a.DB.Model(&models.User{}).Count(&users).Error; err != nil {
-		loadFailed()
-		return
+		return nil, err
 	}
-	var views int64
 	if err := a.DB.Model(&models.Document{}).Where("status = ?", models.StatusPublished).
 		Select("COALESCE(SUM(view_count), 0)").Scan(&views).Error; err != nil {
-		loadFailed()
-		return
+		return nil, err
 	}
 
 	authorSelect := func(db *gorm.DB) *gorm.DB {
@@ -114,16 +108,14 @@ func (a *API) SiteHome(c *gin.Context) {
 	if err := a.DB.Preload("Category").Preload("Author", authorSelect).
 		Where("status = ? AND kind = ?", models.StatusPublished, models.KindArticle).
 		Order("pinned DESC, COALESCE(published_at, created_at) DESC, id DESC").First(&featured).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		loadFailed()
-		return
+		return nil, err
 	}
 
 	var recent []models.Document
 	if err := a.DB.Preload("Category").Preload("Author", authorSelect).
 		Where("status = ? AND kind = ?", models.StatusPublished, models.KindArticle).
 		Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(6).Find(&recent).Error; err != nil {
-		loadFailed()
-		return
+		return nil, err
 	}
 
 	var recentDocs []models.Document
@@ -135,8 +127,7 @@ func (a *API) SiteHome(c *gin.Context) {
 	// "最近更新"小部件按时间倒序取（与文档列表同口径）；旧的 view_count DESC
 	// 语义是热度，会把陈旧但高阅读的内容长期钉在首页。
 	if err := recentDocQuery.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(6).Find(&recentDocs).Error; err != nil {
-		loadFailed()
-		return
+		return nil, err
 	}
 	blankContent(recent)
 	blankContent(recentDocs)
@@ -144,8 +135,7 @@ func (a *API) SiteHome(c *gin.Context) {
 	var latestUsers []models.User
 	if err := a.DB.Select("id", "username", "nickname", "bio", "role", "created_at").
 		Order("id DESC").Limit(5).Find(&latestUsers).Error; err != nil {
-		loadFailed()
-		return
+		return nil, err
 	}
 	people := make([]userBrief, 0, len(latestUsers))
 	for _, u := range latestUsers {
@@ -155,12 +145,18 @@ func (a *API) SiteHome(c *gin.Context) {
 	// 可见性索引已经在上面算过，标签云直接复用，避免公开首页重复全表扫描。
 	tags, err := a.tagStats(16, "", hiddenDocs)
 	if err != nil {
-		loadFailed()
-		return
+		return nil, err
+	}
+	startYear, lastUpdated, err := a.homeTimeRange(hiddenDocs)
+	if err != nil {
+		return nil, err
 	}
 	payload := gin.H{
-		"site":   a.siteInfo(),
-		"stats":  gin.H{"articles": articles, "docs": docs, "users": users, "views": views},
+		"site": a.siteInfo(),
+		"stats": gin.H{
+			"articles": articles, "docs": docs, "users": users, "views": views,
+			"startYear": startYear, "lastUpdated": lastUpdated,
+		},
 		"recent": recent,
 		"docs":   recentDocs,
 		"tags":   tags,
@@ -171,6 +167,60 @@ func (a *API) SiteHome(c *gin.Context) {
 		payload["featured"] = featured
 	} else {
 		payload["featured"] = nil
+	}
+	return payload, nil
+}
+
+// homeTimeRange 返回站点时间跨度：最早发布文章的年份（无文章时取当前年），
+// 以及全站最新发布时间（ISO 串，无内容时为 nil）。两次单行查询比聚合扫描更可移植，
+// SQLite 与 MySQL 对 MAX(时间列) 的扫描类型不一致。
+func (a *API) homeTimeRange(hiddenDocs []uint) (int, any, error) {
+	year := time.Now().Year()
+	var earliest []models.Document
+	if err := a.DB.Select("published_at", "created_at").
+		Where("status = ? AND kind = ?", models.StatusPublished, models.KindArticle).
+		Order("COALESCE(published_at, created_at) ASC, id ASC").Limit(1).Find(&earliest).Error; err != nil {
+		return year, nil, err
+	}
+	if len(earliest) > 0 {
+		at := earliest[0].CreatedAt
+		if earliest[0].PublishedAt != nil {
+			at = *earliest[0].PublishedAt
+		}
+		if !at.IsZero() {
+			year = at.Year()
+		}
+	}
+
+	q := a.DB.Select("published_at", "created_at").
+		Where("status = ? AND (kind = ? OR (kind = ? AND search_hidden = ?))",
+			models.StatusPublished, models.KindArticle, models.KindDoc, false)
+	if len(hiddenDocs) > 0 {
+		q = q.Where("id NOT IN ?", hiddenDocs)
+	}
+	var latest []models.Document
+	if err := q.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(1).Find(&latest).Error; err != nil {
+		return year, nil, err
+	}
+	if len(latest) == 0 {
+		return year, nil, nil
+	}
+	at := latest[0].CreatedAt
+	if latest[0].PublishedAt != nil {
+		at = *latest[0].PublishedAt
+	}
+	if at.IsZero() {
+		return year, nil, nil
+	}
+	return year, at.UTC().Format(time.RFC3339), nil
+}
+
+func (a *API) SiteHome(c *gin.Context) {
+	payload, err := a.homeData(nil)
+	// 数据库故障不能渲染成“站点没有内容”：关键查询失败直接 5xx。
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "加载首页数据失败")
+		return
 	}
 	c.JSON(http.StatusOK, payload)
 }
