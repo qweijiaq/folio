@@ -7,6 +7,7 @@ import { login } from './helpers'
 // 注意：登录接口按客户端 IP 限流 20 次/5 分钟，core.spec.js 单独已用满额度；
 // 服务端默认信任私网段的 X-Forwarded-For（见 config.TrustedProxyList），
 // 这里给本 spec 的全部请求带上独立测试 IP，让新用例的登录落在另一个限流桶。
+// TODO(临时方案): e2e 基建待改 storageState 复用登录态
 test.use({ extraHTTPHeaders: { 'X-Forwarded-For': '10.21.21.21' } })
 
 const adminTabs = [
@@ -73,4 +74,14 @@ test('the editor renders settings sidebar and writing pane after load', async ({
   await expect(page.locator('#editor-title')).toHaveCount(0)
   await page.getByRole('button', { name: /展开设置/ }).click()
   await expect(page.locator('#editor-title')).toBeVisible()
+})
+
+// T22 冒烟补测：publish 拆分（导入/发布设置/审校面板）后逐面板直开，
+// 断言前两个面板渲染、首屏遮罩已揭开。
+test('the publish assistant renders import and settings panels after load', async ({ page }) => {
+  await login(page)
+  await page.goto('/publish')
+  await expect(page.getByRole('heading', { name: '1. 导入', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '2. 发布设置', exact: true })).toBeVisible()
+  await expect(page.locator('.page-loading')).toHaveCount(0)
 })
