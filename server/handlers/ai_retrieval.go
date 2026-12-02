@@ -290,6 +290,9 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 	}
 	if len(matchTerms) > 0 {
 		// 拼法与 search.go 的 build 保持一致（likePattern + ESCAPE '!'）。
+		// OR 组外层必须显式加括号（同 logs.go / admin.go 的立规）：
+		// 去掉后按 SQL 优先级，后面的 OR 分支会绕过 status/search_hidden/NOT IN，
+		// 把私密或已隐藏文档泄进问答语料。
 		parts := make([]string, 0, len(matchTerms))
 		args := make([]any, 0, len(matchTerms)*4)
 		for _, term := range matchTerms {
@@ -297,9 +300,11 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 			parts = append(parts, `(title LIKE ? ESCAPE '!' OR abstract LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')`)
 			args = append(args, like, like, like, like)
 		}
-		docQuery = docQuery.Where(strings.Join(parts, " OR "), args...)
+		docQuery = docQuery.Where("("+strings.Join(parts, " OR ")+")", args...)
 	}
-	if err := docQuery.Order("view_count DESC, id DESC").Limit(500).Find(&docs).Error; err != nil {
+	// 与列表/搜索同一时间排序（docs.go、search.go）：命中集仍超 500 时，
+	// 热度排序会把低浏览的新文档再挤出去，复现按 view_count 截断的原 bug。
+	if err := docQuery.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(500).Find(&docs).Error; err != nil {
 		// 查询失败不能伪装成“站内没有相关资料”。
 		log.Printf("检索问答语料失败: %v", err)
 		return nil

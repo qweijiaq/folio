@@ -2352,6 +2352,78 @@ func TestAIAskCorpusCoversFreshZeroViewDoc(t *testing.T) {
 	}
 }
 
+// TestAIAskSourcesHideKeywordDocs 钉死 terms LIKE OR 组外层显式括号的可见性语义：
+// search_hidden 文档与他人私密文档即使正文/标题含问题命中词，也不得出现在 /ai/ask 的 sources。
+// 变异方向：若去掉外层括号（且失去 GORM 对含 " OR " 子句的自动加括号），SQL 优先级会把
+// 第二组起的 OR 分支与 status/search_hidden/NOT IN 过滤脱钩，这两篇隐藏文档会泄进语料，此用例转红。
+func TestAIAskSourcesHideKeywordDocs(t *testing.T) {
+	var seenBody string
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		seenBody = string(body)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"msg_qa","type":"message","role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"按指南报名即可。"}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":10}}`)
+	}))
+	defer fake.Close()
+
+	s := newTestAPI(t, func(cfg *config.Config) { cfg.AIBaseURL = fake.URL })
+	// 首个注册用户是超管（StaffOnly 建文档所需），提问者用后来的普通用户，
+	// 保证"他人私密文档"对提问者确实不可见。
+	staffToken, _ := s.register(t, "leakstaff")
+	askerToken, _ := s.register(t, "leakasker")
+
+	create := func(token string, body map[string]any) {
+		t.Helper()
+		status, data := s.do(t, "POST", "/api/docs", token, body)
+		if status != http.StatusCreated {
+			t.Fatalf("创建问答可见性测试内容失败: %d %v", status, data)
+		}
+	}
+	// 对照：正常发布文章应命中并出现在 sources，证明检索链路本身工作。
+	create(staffToken, map[string]any{
+		"kind": "article", "title": "青竹计划参与指南", "abstract": "报名流程",
+		"content": "这篇介绍青竹计划的报名流程与参加方式。", "status": "published",
+	})
+	// search_hidden 文档：命中词只在标题/正文（"计划""参加"），不在首个词"青竹"，
+	// 去括号变异后由后续 OR 分支绕过 search_hidden 过滤泄出。
+	create(staffToken, map[string]any{
+		"kind": "doc", "title": "藏经笔记", "abstract": "杂记",
+		"content": "内部备忘：计划的报名名单与参加资格稍后公布。", "status": "published", "searchHidden": true,
+	})
+	// 他人私密文档：靠 hiddenDocIDs（NOT IN）遮蔽，命中词分布同上。
+	create(staffToken, map[string]any{
+		"kind": "doc", "title": "密室笔记", "abstract": "杂记",
+		"content": "计划的报名名单与参加资格属内部资料，勿外传。", "status": "published", "private": true,
+	})
+
+	status, answer := s.do(t, "POST", "/api/ai/ask", askerToken, map[string]string{
+		"question": "青竹计划怎么参加？", "apiKey": "user-leak-key", "model": "claude-sonnet-5-5",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("AI 问答失败: %d %v", status, answer)
+	}
+	foundControl := false
+	for _, item := range list(answer, "sources") {
+		source, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		title, _ := source["title"].(string)
+		switch title {
+		case "青竹计划参与指南":
+			foundControl = true
+		case "藏经笔记", "密室笔记":
+			t.Fatalf("隐藏/私密文档不应出现在问答来源: %s -> %v", title, answer["sources"])
+		}
+	}
+	if !foundControl {
+		t.Fatalf("对照文章应被检索命中: %v", answer["sources"])
+	}
+	if strings.Contains(seenBody, "报名名单") || strings.Contains(seenBody, "勿外传") {
+		t.Fatalf("隐藏文档正文不应进入上游提示词: %s", seenBody)
+	}
+}
+
 // TestAIAskUserRateLimit 验证问答按用户 20 次/5 分钟限流，且流式与非流式共用同一配额。
 func TestAIAskUserRateLimit(t *testing.T) {
 	s := newTestAPI(t)
