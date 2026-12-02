@@ -1,5 +1,6 @@
 <script setup>
-import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { ref } from 'vue'
+import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
 
 defineProps({
@@ -10,25 +11,16 @@ defineProps({
 
 const open = ref(false)
 const panel = ref(null)
-let previousOverflow = ''
-
-function onKeydown(event) {
-  if (event.key === 'Escape') close()
-}
+// Esc/滚动锁/聚焦面板统一由 useModal 接管（容器 panel 带 tabindex="-1"）
+useModal(open, { containerRef: panel, onClose: close })
 
 function openDrawer() {
   open.value = true
-  previousOverflow = document.body.style.overflow
-  document.body.style.overflow = 'hidden'
-  window.addEventListener('keydown', onKeydown)
-  nextTick(() => panel.value?.focus())
 }
 
 function close() {
   if (!open.value) return
   open.value = false
-  document.body.style.overflow = previousOverflow
-  window.removeEventListener('keydown', onKeydown)
 }
 
 function jump(item) {
@@ -39,13 +31,6 @@ function jump(item) {
     history.replaceState(null, '', `#${item.id}`)
   }
 }
-
-onBeforeUnmount(() => {
-  if (open.value) {
-    document.body.style.overflow = previousOverflow
-    window.removeEventListener('keydown', onKeydown)
-  }
-})
 </script>
 
 <template>

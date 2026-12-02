@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { renderMarkdown } from '../utils/markdown'
 import { toast } from '../stores/toast'
+import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
 import { useDocLinks } from '../composables/useDocLinks'
 
@@ -12,8 +13,11 @@ const emit = defineEmits(['toc'])
 
 const { linkMap, loadDocLinks } = useDocLinks()
 const lightbox = ref(null)
-let previousOverflow = ''
-let lastImage = null
+const lightboxPanel = ref(null)
+
+// 灯箱可从正文、分享卡片或历史版本之上打开：useModal 的滚动锁计数与
+// modalStack 保证 Esc 只关最上层、全关后 body 恢复原值。
+useModal(lightbox, { containerRef: lightboxPanel, onClose: closeLightbox })
 
 const rendered = computed(() => renderMarkdown(props.source, linkMap.value))
 watch(
@@ -24,23 +28,13 @@ watch(
 
 function openLightbox(image) {
   if (!image) return
-  lastImage = image
+  // 先把焦点落到被点的图片（img 带 tabindex），关闭时由 useModal 原样回焦
+  image.focus?.({ preventScroll: true })
   lightbox.value = { src: image.currentSrc || image.src, alt: image.alt || '' }
-  previousOverflow = document.body.style.overflow
-  document.body.style.overflow = 'hidden'
-  window.addEventListener('keydown', onLightboxKeydown)
 }
 
 function closeLightbox() {
-  if (!lightbox.value) return
   lightbox.value = null
-  document.body.style.overflow = previousOverflow
-  window.removeEventListener('keydown', onLightboxKeydown)
-  lastImage?.focus?.()
-}
-
-function onLightboxKeydown(event) {
-  if (event.key === 'Escape') closeLightbox()
 }
 
 function onKeydown(event) {
@@ -51,13 +45,6 @@ function onKeydown(event) {
 }
 
 onMounted(loadDocLinks)
-
-onBeforeUnmount(() => {
-  if (lightbox.value) {
-    document.body.style.overflow = previousOverflow
-    window.removeEventListener('keydown', onLightboxKeydown)
-  }
-})
 
 function onClick(event) {
   const anchor = event.target.closest('.heading-anchor')
@@ -116,4 +103,27 @@ function onClick(event) {
 
 <template>
   <div class="prose" v-html="rendered.html" @click="onClick" @keydown="onKeydown"></div>
+  <Teleport to="body">
+    <Transition name="image-lightbox">
+      <div
+        v-if="lightbox"
+        ref="lightboxPanel"
+        class="image-lightbox"
+        role="dialog"
+        aria-modal="true"
+        aria-label="图片预览"
+        tabindex="-1"
+        @mousedown.self="closeLightbox"
+      >
+        <button class="image-lightbox-close" type="button" aria-label="关闭图片预览" @click="closeLightbox">
+          <Icon name="close" :size="18" />
+        </button>
+        <figure class="image-lightbox-figure">
+          <img :src="lightbox.src" :alt="lightbox.alt" />
+          <figcaption v-if="lightbox.alt">{{ lightbox.alt }}</figcaption>
+        </figure>
+        <a class="image-lightbox-link" :href="lightbox.src" target="_blank" rel="noopener">查看原图</a>
+      </div>
+    </Transition>
+  </Teleport>
 </template>

@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { toast, toastError } from '../stores/toast'
+import { useModal } from '../composables/useModal'
 import MarkdownView from './MarkdownView.vue'
 import Icon from './Icon.vue'
 import { buildLineDiff } from '../utils/diff'
@@ -11,6 +12,10 @@ const props = defineProps({
   docId: { type: [Number, String], required: true }
 })
 const emit = defineEmits(['close', 'restored'])
+
+const panel = ref(null)
+// 挂载即开：Esc/滚动锁/焦点统一由 useModal 接管
+useModal(ref(true), { containerRef: panel, onClose: () => emit('close') })
 
 const revisions = ref([])
 const selected = ref(null)
@@ -73,27 +78,14 @@ async function restore() {
   }
 }
 
-function onKeydown(event) {
-  if (event.key === 'Escape') emit('close')
-}
-
-onMounted(() => {
-  document.body.style.overflow = 'hidden'
-  window.addEventListener('keydown', onKeydown)
-  load()
-})
-
-onBeforeUnmount(() => {
-  document.body.style.overflow = ''
-  window.removeEventListener('keydown', onKeydown)
-})
+onMounted(load)
 </script>
 
 <template>
   <Teleport to="body">
     <Transition name="share-card" appear>
       <div class="revision-overlay" @mousedown.self="emit('close')">
-        <section class="revision-panel" role="dialog" aria-modal="true" aria-label="历史版本">
+        <section ref="panel" class="revision-panel" role="dialog" aria-modal="true" aria-label="历史版本" tabindex="-1">
           <header class="revision-head">
             <div>
               <span class="eyebrow">历史</span>

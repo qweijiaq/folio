@@ -1,14 +1,24 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { auth } from '../stores/auth'
 import { ui } from '../stores/ui'
+import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
 
 const router = useRouter()
 const input = ref(null)
+const panel = ref(null)
 const query = ref('')
 const active = ref(0)
+
+// Esc/滚动锁/回焦由 useModal 接管；聚焦保持原来的“搜索输入框”行为，
+// 与 App.vue 全局 Esc（searchOpen=false）幂等共存。
+useModal(() => ui.searchOpen, {
+  containerRef: panel,
+  onClose: close,
+  focusOnOpen: () => input.value?.focus()
+})
 
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 
@@ -75,28 +85,20 @@ function onKeydown(event) {
   } else if (event.key === 'Enter') {
     event.preventDefault()
     jump(results.value[active.value] || results.value[0])
-  } else if (event.key === 'Escape') {
-    event.preventDefault()
-    close()
   }
+  // Escape 不在这里处理：useModal 栈顶统一关，Tab 陷阱同层复用全局按键监听
 }
 
 watch(
   () => ui.searchOpen,
   (open) => {
-    document.body.style.overflow = open ? 'hidden' : ''
     if (open) {
       active.value = 0
-      nextTick(() => input.value?.focus())
     } else {
       query.value = ''
     }
   }
 )
-
-onBeforeUnmount(() => {
-  document.body.style.overflow = ''
-})
 
 watch(query, () => {
   active.value = 0
@@ -107,7 +109,7 @@ watch(query, () => {
   <Teleport to="body">
     <Transition name="palette">
       <div v-if="ui.searchOpen" class="command-overlay" @mousedown.self="close">
-        <div class="command-panel" role="dialog" aria-modal="true" aria-label="快速搜索与导航">
+        <div ref="panel" class="command-panel" role="dialog" aria-modal="true" aria-label="快速搜索与导航" tabindex="-1">
           <div class="command-input-row">
             <Icon name="search" :size="19" />
             <input
