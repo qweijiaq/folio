@@ -50,10 +50,16 @@ function onPanelLoaded() {
   loading.value = false
 }
 
+// 回退到实际可用的 tab 时必须同步 URL：否则地址栏仍停在非法 tab 上，
+// 复制链接会回到同一错位状态，点同名 tab 也会被 setTab 的 "值相同就早退" 吞掉。
+function fallbackTab(key) {
+  tab.value = key
+  if (String(route.query.tab || '') === key) return
+  router.replace({ query: { ...route.query, tab: key } })
+}
+
 function normalizeTab() {
-  if (!tabs.value.some((item) => item.key === tab.value)) {
-    tab.value = 'profile'
-  }
+  if (!tabs.value.some((item) => item.key === tab.value)) fallbackTab('profile')
 }
 
 function setTab(key) {
@@ -68,7 +74,7 @@ watch(
   (value) => {
     const next = String(value || 'profile')
     if (!tabs.value.some((item) => item.key === next)) {
-      tab.value = 'profile'
+      fallbackTab('profile')
       return
     }
     if (next !== tab.value) {
