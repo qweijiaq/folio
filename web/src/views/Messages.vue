@@ -9,6 +9,7 @@ import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import { realtimeConnected } from '../composables/useRealtime'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,15 +53,12 @@ const composeTextarea = ref(null)
 const emojiOpen = ref(false)
 const imageInput = ref(null)
 const uploadingImage = ref(false)
-const wsConnected = ref(false)
+// 连接状态来自 App 级单例（useRealtime），本页不再自建 socket。
+const wsConnected = realtimeConnected
 const emojis = ['😀', '😄', '🙂', '😉', '😍', '🤔', '😎', '😢', '😡', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🌱', '☕', '📚', '💡', '✅', '👀', '😅', '🤝']
 
 let pollTimer = null
 let searchTimer = null
-let socket = null
-let reconnectTimer = null
-let reconnectDelay = 1000
-let closedByUser = false
 
 async function loadConversations() {
   try {
@@ -275,33 +273,9 @@ function handleRealtimeMessage(message) {
   refreshInbox()
 }
 
-function connectWS() {
-  if (socket || !auth.user || closedByUser) return
-  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  // 会话凭据在 httpOnly Cookie 里，握手时浏览器自动携带，不再经子协议传 token。
-  const ws = new WebSocket(`${protocol}://${window.location.host}/api/ws`)
-  socket = ws
-  ws.onopen = () => {
-    wsConnected.value = true
-    reconnectDelay = 1000
-  }
-  ws.onmessage = (event) => {
-    try {
-      const data = JSON.parse(event.data)
-      if (data.type === 'message' && data.message) handleRealtimeMessage(data.message)
-    } catch {
-      /* 忽略非 JSON 消息 */
-    }
-  }
-  ws.onclose = () => {
-    socket = null
-    wsConnected.value = false
-    if (closedByUser) return
-    window.clearTimeout(reconnectTimer)
-    reconnectTimer = window.setTimeout(connectWS, reconnectDelay)
-    reconnectDelay = Math.min(reconnectDelay * 2, 15000)
-  }
-  ws.onerror = () => ws.close()
+function onRealtimeEvent(event) {
+  const data = event.detail || {}
+  if (data.type === 'message' && data.message) handleRealtimeMessage(data.message)
 }
 
 function selectPeer(username) {
@@ -381,7 +355,7 @@ onMounted(async () => {
   ) {
     await router.replace({ path: '/messages', query: { tab: 'notifications' } })
   }
-  connectWS()
+  window.addEventListener('folio:ws', onRealtimeEvent)
   pollTimer = window.setInterval(() => {
     if (document.visibilityState === 'hidden') return
     if (tab.value === 'messages') {
@@ -394,11 +368,9 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
-  closedByUser = true
-  if (socket) socket.close()
+  window.removeEventListener('folio:ws', onRealtimeEvent)
   if (pollTimer) window.clearInterval(pollTimer)
   if (searchTimer) window.clearTimeout(searchTimer)
-  if (reconnectTimer) window.clearTimeout(reconnectTimer)
 })
 </script>
 

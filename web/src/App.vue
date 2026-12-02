@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/auth'
+import { connectRealtime, disconnectRealtime } from './composables/useRealtime'
 import { loadSite, site } from './stores/site'
 import { applyTheme, toggleTheme, ui } from './stores/ui'
 import { toast } from './stores/toast'
@@ -77,6 +78,24 @@ function onUnauthorized() {
   }
 }
 
+function onRealtimeEvent(event) {
+  // App 只管未读角标：收到服务端推送的任何 inbox 相关事件就刷一次计数。
+  // 私信内容的渲染归 Messages 页自己监听处理，避免双份逻辑。
+  const data = event.detail || {}
+  if (data.type === 'notification' || data.type === 'message' || data.type === 'notice') {
+    refreshInbox()
+  }
+}
+
+// 单条 App 级 WS 连接随登录态起落（未登录时握手只会 401，不必空转重试）。
+watch(
+  () => auth.user,
+  (user) => {
+    if (user) connectRealtime()
+    else disconnectRealtime()
+  }
+)
+
 watch(
   () => route.fullPath,
   () => {
@@ -95,16 +114,25 @@ onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('folio:unauthorized', onUnauthorized)
+  window.addEventListener('folio:ws', onRealtimeEvent)
   document.addEventListener('click', onDocumentClick)
-  inboxTimer = window.setInterval(refreshInbox, 60000)
+  if (auth.user) connectRealtime()
+  // WS 是主通道，这里的固定轮询只做兜底（断线窗口内角标最多滞后 60s）；
+  // 页面不可见时跳过，回到前台先由路由切换触发刷新。Task 8 的 usePolling 再收敛其余场景。
+  inboxTimer = window.setInterval(() => {
+    if (document.visibilityState === 'hidden') return
+    refreshInbox()
+  }, 60000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('folio:unauthorized', onUnauthorized)
+  window.removeEventListener('folio:ws', onRealtimeEvent)
   document.removeEventListener('click', onDocumentClick)
   if (inboxTimer) window.clearInterval(inboxTimer)
+  disconnectRealtime()
 })
 </script>
 

@@ -1384,6 +1384,76 @@ func TestMessageImagesAndWebSocket(t *testing.T) {
 	}
 }
 
+func TestWebSocketNotificationPush(t *testing.T) {
+	s := newTestAPI(t)
+	authorToken, authorCookie := s.registerFull(t, "pushauthor", nil)
+	readerToken, _ := s.register(t, "pushreader")
+
+	status, created := s.do(t, "POST", "/api/docs", authorToken, map[string]any{
+		"kind": "article", "title": "等待点赞的文章", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+	docID := uint(number(obj(created, "doc")["id"]))
+
+	// 仿浏览器：只靠 folio_token Cookie 建立 WS，然后等点赞触发的通知推送。
+	server := httptest.NewServer(s.handler)
+	defer server.Close()
+	wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "/api/ws"
+	header := http.Header{}
+	header.Set("Cookie", authorCookie.Name+"="+authorCookie.Value)
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, header)
+	if err != nil {
+		t.Fatalf("建立 WebSocket 失败: %v", err)
+	}
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	var ready map[string]any
+	if err := conn.ReadJSON(&ready); err != nil || ready["type"] != "ready" {
+		t.Fatalf("没有收到 WebSocket 就绪事件: %v %v", ready, err)
+	}
+
+	status, liked := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/like", readerToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("点赞失败: %d %v", status, liked)
+	}
+	var event map[string]any
+	if err := conn.ReadJSON(&event); err != nil {
+		t.Fatalf("没有收到实时通知: %v", err)
+	}
+	if event["type"] != "notification" {
+		t.Fatalf("实时事件类型应为 notification: %v", event)
+	}
+	payload := obj(event, "payload")
+	if payload["type"] != models.NotifyLike || uint(number(payload["id"])) == 0 || payload["read"] != false {
+		t.Fatalf("实时通知载荷不正确: %v", payload)
+	}
+	if payload["docID"] == nil || uint(number(payload["docID"])) != docID || payload["docKind"] != "article" || payload["docTitle"] != "等待点赞的文章" {
+		t.Fatalf("实时通知应带回文档信息: %v", payload)
+	}
+	actor := obj(payload, "actor")
+	if actor["username"] != "pushreader" || actor["nickname"] != "pushreader" {
+		t.Fatalf("实时通知应带回 actor 简报: %v", payload)
+	}
+	if _, ok := payload["createdAt"].(string); !ok {
+		t.Fatalf("实时通知应带回 createdAt: %v", payload)
+	}
+
+	// 推送的 id 必须与 /notifications 列表一致，前端才能零映射复用。
+	status, data := s.do(t, "GET", "/api/notifications", authorToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取通知列表失败: %d", status)
+	}
+	items := list(data, "items")
+	if len(items) == 0 {
+		t.Fatalf("通知列表为空: %v", data)
+	}
+	if item := items[0].(map[string]any); uint(number(item["id"])) != uint(number(payload["id"])) {
+		t.Fatalf("推送的通知 id 应与列表一致: push=%v list=%v", payload["id"], item["id"])
+	}
+}
+
 func TestUserPrivacySettings(t *testing.T) {
 	s := newTestAPI(t)
 	aliceToken, aliceID := s.register(t, "alice")

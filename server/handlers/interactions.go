@@ -41,7 +41,29 @@ func (a *API) notify(c *gin.Context, userID, actorID uint, typ string, doc *mode
 		n.DocKind = doc.Kind
 		n.DocTitle = doc.Title
 	}
-	a.DB.Create(&n)
+	if err := a.DB.Create(&n).Error; err != nil {
+		return
+	}
+	// 通知落库成功后即时推给接收者的在线连接；载荷与 /notifications 列表单项
+	// 字段对齐（actor 用 toBrief），前端拿到即可直接渲染，不用再做映射。
+	var actor models.User
+	a.DB.Select("id", "username", "nickname", "bio", "role", "created_at").First(&actor, actorID)
+	a.Hub.send([]uint{userID}, gin.H{
+		"type": "notification",
+		"payload": gin.H{
+			"id":        n.ID,
+			"userID":    n.UserID,
+			"actorID":   n.ActorID,
+			"actor":     toBrief(actor),
+			"type":      n.Type,
+			"docID":     n.DocID,
+			"docKind":   n.DocKind,
+			"docTitle":  n.DocTitle,
+			"content":   n.Content,
+			"read":      n.Read,
+			"createdAt": n.CreatedAt,
+		},
+	})
 	if setting.EmailNotify {
 		a.queueNotificationEmail(c, userID, actorID, typ, doc, content)
 	}
