@@ -1,0 +1,120 @@
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { api } from '../../api/client'
+import { toast, toastError } from '../../stores/toast'
+import { mergeSite } from '../../stores/site'
+
+const emit = defineEmits(['loaded'])
+
+const loading = ref(true)
+const savingSettings = ref(false)
+const settingsForm = reactive({
+  siteName: '',
+  siteDesc: '',
+  siteOwner: '',
+  loginCaptcha: false,
+  icpBeian: '',
+  policeBeian: ''
+})
+
+async function loadSettings() {
+  try {
+    const data = await api.get('/admin/settings')
+    const setting = data.settings || {}
+    settingsForm.siteName = setting.siteName || ''
+    settingsForm.siteDesc = setting.siteDesc || ''
+    settingsForm.siteOwner = setting.siteOwner || ''
+    settingsForm.loginCaptcha = Boolean(setting.loginCaptcha)
+    settingsForm.icpBeian = setting.icpBeian || ''
+    settingsForm.policeBeian = setting.policeBeian || ''
+  } catch (err) {
+    toastError(err)
+  } finally {
+    loading.value = false
+    emit('loaded')
+  }
+}
+
+async function saveSettings() {
+  const name = settingsForm.siteName.trim()
+  if (!name) {
+    toast('站点名称不能为空')
+    return
+  }
+  savingSettings.value = true
+  try {
+    const data = await api.put('/admin/settings', {
+      siteName: name,
+      siteDesc: settingsForm.siteDesc.trim(),
+      siteOwner: settingsForm.siteOwner.trim(),
+      loginCaptcha: settingsForm.loginCaptcha,
+      icpBeian: settingsForm.icpBeian.trim(),
+      policeBeian: settingsForm.policeBeian.trim()
+    })
+    if (data.site) mergeSite(data.site)
+    toast('站点设置已保存')
+  } catch (err) {
+    toastError(err)
+  } finally {
+    savingSettings.value = false
+  }
+}
+
+onMounted(loadSettings)
+</script>
+
+<template>
+  <div class="panel">
+    <header class="panel-head">
+      <h2>站点设置</h2>
+      <p>站点名称、描述与维护者会立即显示在页头、页脚和首页。公开注册与 QQ 登录开关在「注册与邀请」里。</p>
+    </header>
+
+    <p v-if="loading" class="muted loading-line">正在加载…</p>
+    <form v-else class="settings-form" @submit.prevent="saveSettings">
+      <div class="form-row">
+        <div class="field">
+          <label for="setting-name">站点名称</label>
+          <input id="setting-name" v-model="settingsForm.siteName" maxlength="32" />
+        </div>
+        <div class="field">
+          <label for="setting-owner">维护者</label>
+          <input id="setting-owner" v-model="settingsForm.siteOwner" maxlength="32" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="setting-desc">站点描述</label>
+        <textarea id="setting-desc" v-model="settingsForm.siteDesc" rows="3" maxlength="120" placeholder="一句话说明这个站点…"></textarea>
+        <span class="hint">{{ settingsForm.siteDesc.length }} / 120</span>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label for="setting-icp">ICP 备案号 <span class="hint">可选</span></label>
+          <input id="setting-icp" v-model="settingsForm.icpBeian" maxlength="64" placeholder="例如：浙ICP备2026xxxxxx号-1" />
+        </div>
+        <div class="field">
+          <label for="setting-police">公安备案号 <span class="hint">可选</span></label>
+          <input id="setting-police" v-model="settingsForm.policeBeian" maxlength="64" placeholder="例如：浙公网安备 3301xxxxxxxx号" />
+        </div>
+      </div>
+      <p class="hint">填写后页脚会显示对应备案号，ICP 备案号会链接到工信部备案查询页；留空则不显示。</p>
+
+      <div class="settings-switches">
+        <label class="switch-row">
+          <input v-model="settingsForm.loginCaptcha" type="checkbox" />
+          <span>
+            <strong>登录图形验证码</strong>
+            <small>开启后密码登录和发送邮箱验证码都需要输入图片字符。环境变量只作为首次启动的默认值。</small>
+          </span>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary btn-sm" type="submit" :disabled="savingSettings">
+          {{ savingSettings ? '保存中…' : '保存设置' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</template>

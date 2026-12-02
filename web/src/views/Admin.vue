@@ -6,7 +6,6 @@ import { auth, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
 import { dateTimeShort, roleLabel } from '../utils/format'
-import { mergeSite } from '../stores/site'
 import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
@@ -24,6 +23,8 @@ import RequestsPanel from './admin/RequestsPanel.vue'
 import NoticesPanel from './admin/NoticesPanel.vue'
 import UsersPanel from './admin/UsersPanel.vue'
 import AccessPanel from './admin/AccessPanel.vue'
+import StoragePanel from './admin/StoragePanel.vue'
+import SettingsPanel from './admin/SettingsPanel.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const route = useRoute()
@@ -36,40 +37,6 @@ const loading = ref(true)
 const tabLoading = ref(false)
 const stats = ref(null)
 const accessRequests = ref([])
-const savingSettings = ref(false)
-const settingsForm = reactive({
-  siteName: '',
-  siteDesc: '',
-  siteOwner: '',
-  loginCaptcha: false,
-  icpBeian: '',
-  policeBeian: ''
-})
-const storageForm = reactive({
-  provider: 'local',
-  qiniuAccessKey: '',
-  qiniuSecretKey: '',
-  qiniuBucket: '',
-  qiniuDomain: '',
-  qiniuRegion: '',
-  qiniuPrefix: 'folio'
-})
-const storageInfo = reactive({
-  provider: 'local',
-  active: 'local',
-  source: 'none',
-  configured: false,
-  hasAccessKey: false,
-  hasSecretKey: false,
-  qiniuBucket: '',
-  qiniuDomain: '',
-  qiniuRegion: '',
-  qiniuPrefix: 'folio',
-  localUploadDir: ''
-})
-const savingStorage = ref(false)
-const testingStorage = ref(false)
-const storageTestResult = ref({ ok: null, message: '' })
 const aiSummaryForm = reactive({
   enabled: false,
   provider: 'anthropic',
@@ -95,18 +62,13 @@ const logPageSize = 30
 
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
-// 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'notices', 'users', 'access'])
+// 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
+const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'notices', 'users', 'access', 'storage', 'settings'])
 
 function onPanelLoaded() {
   loading.value = false
 }
 
-const storageSourceLabel = computed(() => ({
-  env: '环境变量',
-  database: '网页设置',
-  none: '未配置'
-}[storageInfo.source] || '未配置'))
-const storageActiveLabel = computed(() => (storageInfo.active === 'qiniu' ? '七牛云' : '本地磁盘'))
 const aiProvider = computed(() => (aiSummaryInfo.providers || []).find((item) => item.id === aiSummaryForm.provider) || null)
 const aiSourceLabel = computed(() => ({
   database: '网页设置',
@@ -120,19 +82,6 @@ const aiModelOptions = computed(() => {
   }
   return list
 })
-const storageProviderOptions = [
-  { value: 'local', label: '本地磁盘' },
-  { value: 'qiniu', label: '七牛云对象存储' }
-]
-const storageRegionOptions = [
-  { value: '', label: '自动识别' },
-  { value: 'z0', label: 'z0 · 华东' },
-  { value: 'cn-east-2', label: 'cn-east-2 · 浙江' },
-  { value: 'z1', label: 'z1 · 华北' },
-  { value: 'z2', label: 'z2 · 华南' },
-  { value: 'na0', label: 'na0 · 北美' },
-  { value: 'as0', label: 'as0 · 新加坡' }
-]
 const aiProviderSelectOptions = computed(() =>
   (aiSummaryInfo.providers || []).map((provider) => ({ value: provider.id, label: provider.name }))
 )
@@ -177,46 +126,6 @@ async function loadStats() {
   }
 }
 
-async function loadSettings() {
-  try {
-    const data = await api.get('/admin/settings')
-    const setting = data.settings || {}
-    settingsForm.siteName = setting.siteName || ''
-    settingsForm.siteDesc = setting.siteDesc || ''
-    settingsForm.siteOwner = setting.siteOwner || ''
-    settingsForm.loginCaptcha = Boolean(setting.loginCaptcha)
-    settingsForm.icpBeian = setting.icpBeian || ''
-    settingsForm.policeBeian = setting.policeBeian || ''
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-async function saveSettings() {
-  const name = settingsForm.siteName.trim()
-  if (!name) {
-    toast('站点名称不能为空')
-    return
-  }
-  savingSettings.value = true
-  try {
-    const data = await api.put('/admin/settings', {
-      siteName: name,
-      siteDesc: settingsForm.siteDesc.trim(),
-      siteOwner: settingsForm.siteOwner.trim(),
-      loginCaptcha: settingsForm.loginCaptcha,
-      icpBeian: settingsForm.icpBeian.trim(),
-      policeBeian: settingsForm.policeBeian.trim()
-    })
-    if (data.site) mergeSite(data.site)
-    toast('站点设置已保存')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    savingSettings.value = false
-  }
-}
-
 async function loadAccessRequests() {
   try {
     const data = await api.get('/me/access-requests')
@@ -224,29 +133,6 @@ async function loadAccessRequests() {
   } catch (err) {
     toastError(err)
   }
-}
-
-function applyStorageInfo(storage = {}) {
-  Object.assign(storageInfo, {
-    provider: storage.provider || 'local',
-    active: storage.active || 'local',
-    source: storage.source || 'none',
-    configured: Boolean(storage.configured),
-    hasAccessKey: Boolean(storage.hasAccessKey),
-    hasSecretKey: Boolean(storage.hasSecretKey),
-    qiniuBucket: storage.qiniuBucket || '',
-    qiniuDomain: storage.qiniuDomain || '',
-    qiniuRegion: storage.qiniuRegion || '',
-    qiniuPrefix: storage.qiniuPrefix || 'folio',
-    localUploadDir: storage.localUploadDir || ''
-  })
-  storageForm.provider = storageInfo.provider
-  storageForm.qiniuBucket = storageInfo.qiniuBucket
-  storageForm.qiniuDomain = storageInfo.qiniuDomain
-  storageForm.qiniuRegion = storageInfo.qiniuRegion
-  storageForm.qiniuPrefix = storageInfo.qiniuPrefix
-  storageForm.qiniuAccessKey = ''
-  storageForm.qiniuSecretKey = ''
 }
 
 async function loadAISummary() {
@@ -303,82 +189,6 @@ async function clearAISummary() {
   }
 }
 
-async function loadStorage() {
-  storageTestResult.value = { ok: null, message: '' }
-  try {
-    const data = await api.get('/admin/storage')
-    applyStorageInfo(data.storage)
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-function storagePayload() {
-  return {
-    provider: storageForm.provider,
-    qiniuAccessKey: storageForm.qiniuAccessKey,
-    qiniuSecretKey: storageForm.qiniuSecretKey,
-    qiniuBucket: storageForm.qiniuBucket,
-    qiniuDomain: storageForm.qiniuDomain,
-    qiniuRegion: storageForm.qiniuRegion,
-    qiniuPrefix: storageForm.qiniuPrefix
-  }
-}
-
-function validateStorageForm() {
-  if (storageForm.provider !== 'qiniu') return true
-  if (!storageForm.qiniuAccessKey.trim() && !storageInfo.hasAccessKey) {
-    toast('请填写七牛 AccessKey')
-    return false
-  }
-  if (!storageForm.qiniuSecretKey.trim() && !storageInfo.hasSecretKey) {
-    toast('请填写七牛 SecretKey')
-    return false
-  }
-  if (!storageForm.qiniuBucket.trim()) {
-    toast('请填写七牛空间名')
-    return false
-  }
-  if (!storageForm.qiniuDomain.trim()) {
-    toast('请填写七牛绑定域名')
-    return false
-  }
-  return true
-}
-
-async function saveStorage() {
-  if (!validateStorageForm()) return
-  savingStorage.value = true
-  try {
-    const data = await api.put('/admin/storage', storagePayload())
-    applyStorageInfo(data.storage)
-    storageTestResult.value = { ok: null, message: '' }
-    toast(storageInfo.provider === 'qiniu' ? '已切换到七牛云存储' : '已切换到本地存储')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    savingStorage.value = false
-  }
-}
-
-async function testStorage() {
-  if (!validateStorageForm()) return
-  testingStorage.value = true
-  storageTestResult.value = { ok: null, message: '' }
-  try {
-    const data = await api.post('/admin/storage/test', storagePayload())
-    storageTestResult.value = { ok: true, message: data.message || '连接成功' }
-  } catch (err) {
-    storageTestResult.value = { ok: false, message: err.message || '连接失败' }
-  } finally {
-    testingStorage.value = false
-  }
-}
-
-watch(storageForm, () => {
-  if (storageTestResult.value.message) storageTestResult.value = { ok: null, message: '' }
-}, { deep: true })
-
 async function loadLogs(page = logPage.value) {
   logPage.value = page
   try {
@@ -420,21 +230,7 @@ async function loadTab() {
   if (selfLoadedTabs.has(tab.value)) return
   tabLoading.value = true
   try {
-    if (tab.value === 'settings') {
-      if (!isSuper.value) {
-        tab.value = 'overview'
-        await loadStats()
-      } else {
-        await loadSettings()
-      }
-    } else if (tab.value === 'storage') {
-      if (!isSuper.value) {
-        tab.value = 'overview'
-        await loadStats()
-      } else {
-        await loadStorage()
-      }
-    } else if (tab.value === 'ai') {
+    if (tab.value === 'ai') {
       if (!isSuper.value) {
         tab.value = 'overview'
         await loadStats()
@@ -555,159 +351,11 @@ onMounted(async () => {
 
         <NoticesPanel v-else-if="tab === 'notices'" @loaded="onPanelLoaded" />
 
-        <div v-else-if="tab === 'settings' && isSuper" class="panel">
-          <header class="panel-head">
-            <h2>站点设置</h2>
-            <p>站点名称、描述与维护者会立即显示在页头、页脚和首页。公开注册与 QQ 登录开关在「注册与邀请」里。</p>
-          </header>
-
-          <p v-if="tabLoading" class="muted loading-line">正在加载…</p>
-          <form v-else class="settings-form" @submit.prevent="saveSettings">
-            <div class="form-row">
-              <div class="field">
-                <label for="setting-name">站点名称</label>
-                <input id="setting-name" v-model="settingsForm.siteName" maxlength="32" />
-              </div>
-              <div class="field">
-                <label for="setting-owner">维护者</label>
-                <input id="setting-owner" v-model="settingsForm.siteOwner" maxlength="32" />
-              </div>
-            </div>
-            <div class="field">
-              <label for="setting-desc">站点描述</label>
-              <textarea id="setting-desc" v-model="settingsForm.siteDesc" rows="3" maxlength="120" placeholder="一句话说明这个站点…"></textarea>
-              <span class="hint">{{ settingsForm.siteDesc.length }} / 120</span>
-            </div>
-
-            <div class="form-row">
-              <div class="field">
-                <label for="setting-icp">ICP 备案号 <span class="hint">可选</span></label>
-                <input id="setting-icp" v-model="settingsForm.icpBeian" maxlength="64" placeholder="例如：浙ICP备2026xxxxxx号-1" />
-              </div>
-              <div class="field">
-                <label for="setting-police">公安备案号 <span class="hint">可选</span></label>
-                <input id="setting-police" v-model="settingsForm.policeBeian" maxlength="64" placeholder="例如：浙公网安备 3301xxxxxxxx号" />
-              </div>
-            </div>
-            <p class="hint">填写后页脚会显示对应备案号，ICP 备案号会链接到工信部备案查询页；留空则不显示。</p>
-
-            <div class="settings-switches">
-              <label class="switch-row">
-                <input v-model="settingsForm.loginCaptcha" type="checkbox" />
-                <span>
-                  <strong>登录图形验证码</strong>
-                  <small>开启后密码登录和发送邮箱验证码都需要输入图片字符。环境变量只作为首次启动的默认值。</small>
-                </span>
-              </label>
-            </div>
-
-            <div class="form-actions">
-              <button class="btn btn-primary btn-sm" type="submit" :disabled="savingSettings">
-                {{ savingSettings ? '保存中…' : '保存设置' }}
-              </button>
-            </div>
-          </form>
-        </div>
+        <SettingsPanel v-else-if="tab === 'settings' && isSuper" @loaded="onPanelLoaded" />
 
         <AccessPanel v-else-if="tab === 'access' && isSuper" @loaded="onPanelLoaded" />
 
-        <div v-else-if="tab === 'storage' && isSuper" class="panel">
-          <header class="panel-head">
-            <h2>图片存储</h2>
-            <p>新上传的图片可以写入本地磁盘或七牛云。切换只影响之后的图片，历史图片仍按各自记录的方式访问。</p>
-          </header>
-
-          <p v-if="tabLoading" class="muted loading-line">正在加载存储设置…</p>
-          <form v-else class="settings-form" @submit.prevent="saveStorage">
-            <div class="storage-current">
-              <span class="badge">{{ storageActiveLabel }}生效中</span>
-              <span>配置来源：{{ storageSourceLabel }}</span>
-              <span v-if="storageInfo.source === 'env'" class="hint">保存后会以网页设置为准，环境变量仅作为首次启动的默认值。</span>
-            </div>
-
-            <div class="field">
-              <label for="storage-provider">新图片存放位置</label>
-              <SelectBox id="storage-provider" v-model="storageForm.provider" :options="storageProviderOptions" />
-            </div>
-
-            <template v-if="storageForm.provider === 'qiniu'">
-              <div class="form-row">
-                <div class="field">
-                  <label for="storage-access">AccessKey</label>
-                  <PasswordInput
-                    id="storage-access"
-                    v-model="storageForm.qiniuAccessKey"
-                    autocomplete="off"
-                    :placeholder="storageInfo.hasAccessKey ? '已配置，留空保持不变' : '七牛 AccessKey'"
-                  />
-                </div>
-                <div class="field">
-                  <label for="storage-secret">SecretKey</label>
-                  <PasswordInput
-                    id="storage-secret"
-                    v-model="storageForm.qiniuSecretKey"
-                    autocomplete="off"
-                    :placeholder="storageInfo.hasSecretKey ? '已配置，留空保持不变' : '七牛 SecretKey'"
-                  />
-                </div>
-              </div>
-
-              <div class="form-row">
-                <div class="field">
-                  <label for="storage-bucket">空间名</label>
-                  <input id="storage-bucket" v-model="storageForm.qiniuBucket" maxlength="128" placeholder="your-bucket" />
-                </div>
-                <div class="field">
-                  <label for="storage-domain">绑定域名</label>
-                  <input id="storage-domain" v-model="storageForm.qiniuDomain" maxlength="255" placeholder="https://image.example.com" />
-                </div>
-              </div>
-
-              <div class="form-row">
-                <div class="field">
-                  <label for="storage-region">区域</label>
-                  <SelectBox id="storage-region" v-model="storageForm.qiniuRegion" :options="storageRegionOptions" />
-                </div>
-                <div class="field">
-                  <label for="storage-prefix">对象前缀</label>
-                  <input id="storage-prefix" v-model="storageForm.qiniuPrefix" maxlength="64" placeholder="folio" />
-                </div>
-              </div>
-
-              <p class="hint">
-                密钥会使用站点 <code>FOLIO_SECRET</code> 加密后保存，接口不会回显。Bucket 需要是公开读空间；域名只填主机名，可以带 <code>https://</code>。
-              </p>
-              <div
-                v-if="storageTestResult.message"
-                class="storage-test-result"
-                :class="storageTestResult.ok ? 'is-ok' : 'is-error'"
-              >
-                {{ storageTestResult.message }}
-              </div>
-            </template>
-            <template v-else>
-              <div class="storage-local-note">
-                <strong>本地磁盘</strong>
-                <span>新图片保存到 <code>{{ storageInfo.localUploadDir || 'FOLIO_UPLOAD_DIR' }}</code>，通过 <code>/uploads/*</code> 访问。</span>
-              </div>
-            </template>
-
-            <div class="form-actions">
-              <button
-                v-if="storageForm.provider === 'qiniu'"
-                class="btn btn-ghost btn-sm"
-                type="button"
-                :disabled="testingStorage"
-                @click="testStorage"
-              >
-                {{ testingStorage ? '测试中…' : '测试连接' }}
-              </button>
-              <button class="btn btn-primary btn-sm" type="submit" :disabled="savingStorage">
-                {{ savingStorage ? '保存中…' : '保存并切换' }}
-              </button>
-            </div>
-          </form>
-        </div>
+        <StoragePanel v-else-if="tab === 'storage' && isSuper" @loaded="onPanelLoaded" />
 
         <div v-else-if="tab === 'ai' && isSuper" class="panel">
           <header class="panel-head">
