@@ -10,12 +10,31 @@ import TagPill from '../components/TagPill.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import Icon from '../components/Icon.vue'
 import RoughAccent from '../components/RoughAccent.vue'
-import { shortDate, formatNumber } from '../utils/format'
+import { shortDate, formatNumber, timeAgo } from '../utils/format'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const data = ref(null)
 const loading = ref(true)
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
+
+// 身份层：首屏第一眼要回答「这是谁」。owner 来自 T4 的 site.owner 对象，
+// bio 是这行的成立条件——只配置了站主名（页脚已有署名）不足以构成身份行，
+// 没有 bio 就整行隐藏，不硬造身份。社交链接逐个按是否配置显示。
+const owner = computed(() => site.owner || {})
+const identityText = computed(() => {
+  const name = (owner.value.name || '').trim()
+  const bio = (owner.value.bio || '').trim()
+  if (!bio) return ''
+  return name ? `${name} · ${bio}` : bio
+})
+const identityLinks = computed(() => {
+  const links = []
+  if (owner.value.github) links.push({ href: owner.value.github, label: 'GitHub', icon: 'github', external: true })
+  if (owner.value.email) links.push({ href: `mailto:${owner.value.email}`, label: '邮箱', icon: 'message', external: false })
+  return links
+})
+// 阅读时长由 homeData 在装载时算好（runeLen/400），列表页的 DocCard 没有正文可用。
+const featureMinutes = computed(() => data.value?.featured?.readingMinutes || 0)
 
 // 首屏由 Go 直出并注入引导数据：命中即直接渲染，不再打 /site，也不闪骨架。
 // 引导数据只取一次——离开首页再回来时站内数据可能已变，交给 fetch 兜底刷新。
@@ -63,6 +82,20 @@ onMounted(async () => {
     <section class="hero container">
       <div class="hero-copy">
         <p class="eyebrow">一个人的知识花园</p>
+        <div v-if="identityText" class="hero-identity">
+          <span class="hero-identity-text">{{ identityText }}</span>
+          <a
+            v-for="link in identityLinks"
+            :key="link.label"
+            class="hero-identity-link"
+            :href="link.href"
+            :target="link.external ? '_blank' : undefined"
+            :rel="link.external ? 'noopener' : undefined"
+          >
+            <Icon :name="link.icon" :size="13" />
+            {{ link.label }}
+          </a>
+        </div>
         <h1>
           把零散的思考<br />
           整理成<span class="hero-accent">可重访<RoughAccent variant="underline" class="hero-underline" /></span>的路径。
@@ -74,6 +107,7 @@ onMounted(async () => {
             <Icon name="arrowRight" :size="16" />
           </RouterLink>
           <RouterLink to="/docs" class="btn btn-ghost">探索知识库</RouterLink>
+          <RouterLink to="/projects" class="btn btn-ghost">项目</RouterLink>
         </div>
         <dl class="hero-stats">
           <div>
@@ -93,8 +127,11 @@ onMounted(async () => {
             <dd>{{ data?.stats?.startYear ?? '—' }}</dd>
           </div>
         </dl>
+        <p v-if="data?.stats?.lastUpdated" class="hero-updated">最近更新 {{ timeAgo(data.stats.lastUpdated) }}</p>
       </div>
 
+      <!-- 手机端（≤900）用 flex order 把这张卡提到 h1 之后、stats 之前；
+           DOM 顺序保持与 SSR 壳一致，避免水合分叉。 -->
       <div v-if="loading" class="hero-feature hero-feature--skeleton" aria-hidden="true">
         <div class="skeleton-cover"></div>
         <div class="hero-feature-body">
@@ -124,6 +161,10 @@ onMounted(async () => {
             <span>{{ shortDate(data.featured.publishedAt || data.featured.createdAt) }}</span>
             <span class="meta-dot">·</span>
             <span>{{ formatNumber(data.featured.viewCount) }} 阅读</span>
+            <template v-if="featureMinutes">
+              <span class="meta-dot">·</span>
+              <span>{{ featureMinutes }} 分钟</span>
+            </template>
           </div>
         </div>
       </RouterLink>
@@ -142,6 +183,56 @@ onMounted(async () => {
     </section>
 
     <template v-else>
+      <!-- 精选层：三篇推荐先读，每篇带一句推荐理由（摘要前 60 字，无摘要用标签拼接）。 -->
+      <section v-if="data?.curated?.length" class="section container">
+        <header class="section-head">
+          <div>
+            <span class="eyebrow">从这里开始</span>
+            <h2>推荐先读</h2>
+          </div>
+          <RouterLink to="/articles" class="text-link">全部文章 <Icon name="arrowRight" :size="15" /></RouterLink>
+        </header>
+        <div class="curated-list">
+          <RouterLink v-for="doc in data.curated" :key="doc.id" :to="`/articles/${doc.id}`" class="curated-item">
+            <div class="curated-main">
+              <h3>{{ doc.title }}</h3>
+              <p v-if="doc.reason" class="curated-reason">{{ doc.reason }}</p>
+            </div>
+            <div class="curated-meta">
+              <span v-if="doc.pinned" class="curated-badge"><Icon name="star" :size="12" /> 置顶</span>
+              <span>{{ shortDate(doc.publishedAt || doc.createdAt) }}</span>
+              <span class="meta-dot">·</span>
+              <span>{{ formatNumber(doc.viewCount) }} 阅读</span>
+              <template v-if="doc.readingMinutes">
+                <span class="meta-dot">·</span>
+                <span>{{ doc.readingMinutes }} 分钟</span>
+              </template>
+            </div>
+          </RouterLink>
+        </div>
+      </section>
+
+      <!-- 项目层：homeData.projects 由 T8 提供；在此之前整块不渲染。 -->
+      <section v-if="data?.projects?.length" class="section container home-projects">
+        <header class="section-head">
+          <div>
+            <span class="eyebrow">在做的事</span>
+            <h2>项目</h2>
+          </div>
+          <RouterLink to="/projects" class="text-link">全部项目 <Icon name="arrowRight" :size="15" /></RouterLink>
+        </header>
+        <div class="project-grid">
+          <RouterLink v-for="project in data.projects" :key="project.id" :to="`/projects`" class="project-card">
+            <h3>{{ project.title }}</h3>
+            <p v-if="project.outcome">{{ project.outcome }}</p>
+            <p v-else-if="project.summary">{{ project.summary }}</p>
+            <span v-if="project.role || project.period" class="project-meta">
+              {{ [project.role, project.period].filter(Boolean).join(' · ') }}
+            </span>
+          </RouterLink>
+        </div>
+      </section>
+
       <section v-if="data?.recent?.length" class="section container">
         <header class="section-head">
           <div>
@@ -184,25 +275,25 @@ onMounted(async () => {
               <TagPill v-for="tag in data?.tags || []" :key="tag.name" :name="tag.name" :count="tag.count" />
             </div>
           </div>
-          <div class="aside-card">
-            <h3>最近加入</h3>
-            <div class="people-list">
-              <RouterLink v-for="user in data?.people || []" :key="user.id" :to="`/u/${user.username}`" class="people-row">
-                <UserAvatar :username="user.username" :nickname="user.nickname" :size="32" />
-                <div class="people-text">
-                  <strong>{{ user.nickname }}</strong>
-                  <span>@{{ user.username }}</span>
-                </div>
-              </RouterLink>
-            </div>
-          </div>
         </aside>
       </section>
 
-      <section class="container home-quote">
+      <!-- CTA 收尾：把「想进一步了解我」的三个出口放在一屏之内。 -->
+      <section class="container home-cta">
         <RoughAccent variant="squiggle" class="quote-squiggle" />
         <blockquote>统一不是让所有东西长得一样，而是让所有东西看起来像来自同一个地方。</blockquote>
         <span>— 摘自《一张好的封面，为什么不需要设计》</span>
+        <div class="home-cta-links">
+          <RouterLink to="/about" class="btn btn-ghost">关于这个站</RouterLink>
+          <a v-if="owner.email" class="btn btn-ghost" :href="`mailto:${owner.email}`">
+            <Icon name="message" :size="15" />
+            写封邮件
+          </a>
+          <a class="btn btn-ghost" href="/feed.xml">
+            <Icon name="send" :size="15" />
+            订阅 RSS
+          </a>
+        </div>
       </section>
     </template>
   </div>

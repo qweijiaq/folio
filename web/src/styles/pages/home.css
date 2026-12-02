@@ -170,14 +170,158 @@
   padding-top: 4px;
 }
 
-.home-quote {
+/* ---------- 身份层 ---------- */
+
+/* 身份行紧贴 eyebrow 之下：首屏第一眼回答「这是谁」，再给出宣言。 */
+.hero-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.hero-identity-text {
+  max-width: 100%;
+}
+
+.hero-identity-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.hero-identity-link:hover {
+  color: var(--accent);
+}
+
+.hero-updated {
+  margin-top: 14px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+/* ---------- 精选层（推荐先读） ---------- */
+
+.curated-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.curated-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 18px 4px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+}
+
+.curated-item:last-child {
+  border-bottom: none;
+}
+
+.curated-main {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.curated-main h3 {
+  font-size: 1.16rem;
+  line-height: 1.45;
+}
+
+.curated-item:hover .curated-main h3 {
+  color: var(--accent);
+}
+
+.curated-reason {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 13.6px;
+  line-height: 1.72;
+}
+
+.curated-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.curated-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+}
+
+/* ---------- 项目层（T8 接通数据前不渲染，类名先定） ---------- */
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  transition: transform 0.24s ease, box-shadow 0.24s ease;
+}
+
+.project-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.project-card h3 {
+  font-size: 1.05rem;
+}
+
+.project-card p {
+  color: var(--ink-soft);
+  font-size: 13.4px;
+  line-height: 1.7;
+}
+
+.project-meta {
+  margin-top: auto;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+/* ---------- CTA 收尾 ---------- */
+
+.home-cta {
   margin-top: 100px;
   padding: 60px 24px 20px;
   border-top: 1px solid var(--line);
   text-align: center;
 }
 
-.home-quote blockquote {
+.home-cta blockquote {
   max-width: 780px;
   margin: 0 auto;
   font-family: var(--serif);
@@ -185,10 +329,55 @@
   line-height: 1.6;
 }
 
-.home-quote span {
+.home-cta > span {
   display: block;
   margin-top: 16px;
   color: var(--ink-faint);
   font-size: 12.5px;
+}
+
+.home-cta-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.home-cta-links .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 手机首屏：置顶卡提到 h1/导语之后、stats 之前。只改视觉顺序，DOM 与 SSR 壳保持一致。
+   导语必须留在卡片之前——先让人读到「这是什么地方」，再看代表作。 */
+@media (max-width: 900px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hero-copy {
+    display: contents;
+  }
+
+  .hero-copy > .eyebrow,
+  .hero-copy > .hero-identity,
+  .hero-copy > h1,
+  .hero-copy > .hero-lede {
+    order: 1;
+  }
+
+  .hero-feature {
+    order: 2;
+    width: 100%;
+  }
+
+  .hero-copy > .hero-actions,
+  .hero-copy > .hero-stats,
+  .hero-copy > .hero-updated {
+    order: 3;
+  }
 }
 

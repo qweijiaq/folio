@@ -491,7 +491,7 @@
   background: transparent;
 }
 
-.home-quote {
+.home-cta {
   border-top: 1.5px dashed var(--line-strong);
 }
 
@@ -502,7 +502,7 @@
   color: var(--accent);
 }
 
-.home-quote blockquote {
+.home-cta blockquote {
   font-family: var(--hand);
   font-size: clamp(1.45rem, 2.6vw, 1.95rem);
   font-weight: 500;
