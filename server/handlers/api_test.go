@@ -1272,6 +1272,43 @@ func TestWebSocketSubprotocolToken(t *testing.T) {
 	}
 }
 
+func TestWebSocketCookieFallback(t *testing.T) {
+	s := newTestAPI(t)
+	_, cookie := s.registerFull(t, "wscookie", nil)
+
+	server := httptest.NewServer(s.handler)
+	defer server.Close()
+	wsURL := "ws" + strings.TrimPrefix(server.URL, "http") + "/api/ws"
+
+	// 浏览器 WS 只能靠 folio_token Cookie 携带凭据：仅带 Cookie 的握手必须成功。
+	header := http.Header{}
+	header.Set("Cookie", cookie.Name+"="+cookie.Value)
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, header)
+	if err != nil {
+		t.Fatalf("仅带 cookie 的 WebSocket 握手应成功: %v", err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	var ready map[string]any
+	if err := conn.ReadJSON(&ready); err != nil || ready["type"] != "ready" {
+		conn.Close()
+		t.Fatalf("cookie 握手后没有收到就绪事件: %v %v", ready, err)
+	}
+	conn.Close()
+
+	// 跨站 Origin + Cookie：CheckOrigin 是 cookie 凭据通道的最后防线，握手必须 403。
+	badHeader := http.Header{}
+	badHeader.Set("Cookie", cookie.Name+"="+cookie.Value)
+	badHeader.Set("Origin", "https://evil.example")
+	badConn, resp, err := websocket.DefaultDialer.Dial(wsURL, badHeader)
+	if err == nil {
+		badConn.Close()
+		t.Fatal("跨站 Origin 的 cookie WebSocket 握手不应成功")
+	}
+	if resp == nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("跨站 Origin 的 WebSocket 握手应返回 403，实际 %v (%v)", resp, err)
+	}
+}
+
 func TestMessageImagesAndWebSocket(t *testing.T) {
 	s := newTestAPI(t)
 	senderToken, _ := s.register(t, "msg_sender")
