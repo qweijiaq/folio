@@ -5,6 +5,8 @@ import JSZip from 'jszip'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
+import { categories, invalidate as invalidateTaxonomy, loadCategories } from '../stores/taxonomy'
+import { invalidateDocLinks } from '../composables/useDocLinks'
 import { confirmDialog } from '../stores/confirm'
 import {
   beginBatchRun,
@@ -47,7 +49,6 @@ const abstract = ref('')
 const tagsText = ref('')
 const targetKind = ref('doc')
 const categoryID = ref(null)
-const categories = ref([])
 const parentID = ref(null)
 const allDocs = ref([])
 const referenceID = ref(null)
@@ -726,6 +727,9 @@ async function publish() {
       }
       toast(`已创建 ${batchCursor.created} 篇内容`)
       finishBatchRun(batchCursor)
+      // 新建内容改变了链接与分类/标签集合：共享缓存失效，下次访问重取。
+      invalidateDocLinks()
+      invalidateTaxonomy()
       router.push(targetKind.value === 'doc' ? '/me?tab=docs' : '/me?tab=articles')
       return
     }
@@ -749,6 +753,8 @@ async function publish() {
       sort: 0
     })
     toast(status.value === 'published' ? '已发布' : '草稿已创建')
+    invalidateDocLinks()
+    invalidateTaxonomy()
     const section = targetKind.value === 'doc' ? 'docs' : 'articles'
     router.push(status.value === 'published' ? `/${section}/${data.doc.id}` : `/write/${data.doc.id}`)
   } catch (err) {
@@ -760,12 +766,11 @@ async function publish() {
 
 onMounted(async () => {
   try {
-    const [categoryData, treeData, mine] = await Promise.all([
-      api.get('/categories'),
+    const [treeData, mine] = await Promise.all([
       api.get('/doc-tree'),
-      api.get('/me/docs', { kind: 'doc', pageSize: 50 })
+      api.get('/me/docs', { kind: 'doc', pageSize: 50 }),
+      loadCategories()
     ])
-    categories.value = categoryData.items || []
     const map = new Map()
     ;[...(treeData.items || []), ...(mine.items || [])].forEach((item) => map.set(item.id, item))
     allDocs.value = [...map.values()]

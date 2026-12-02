@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toastError } from '../stores/toast'
+import { categories, loadCategories, loadTags } from '../stores/taxonomy'
 import DocCard from '../components/DocCard.vue'
 import DocCardSkeleton from '../components/DocCardSkeleton.vue'
 import Pagination from '../components/Pagination.vue'
@@ -24,7 +25,6 @@ const page = computed(() => Number(route.query.page) || 1)
 const pageSize = 9
 const loading = ref(true)
 const tags = ref([])
-const categories = ref([])
 
 const activeTag = computed(() => (route.query.tag ? String(route.query.tag) : ''))
 const activeCategory = computed(() => (route.query.category ? String(route.query.category) : ''))
@@ -70,22 +70,9 @@ async function load() {
   total.value = value.total
 }
 
-async function loadTags() {
-  try {
-    const data = await api.get('/tags', { kind: 'article' })
-    tags.value = data.items.slice(0, 14)
-  } catch {
-    /* ignore */
-  }
-}
-
-async function loadCategories() {
-  try {
-    const data = await api.get('/categories')
-    categories.value = data.items
-  } catch {
-    /* ignore */
-  }
+async function loadTaxonomy() {
+  const [tagItems] = await Promise.all([loadTags(false, 'article'), loadCategories()])
+  if (tagItems) tags.value = tagItems.slice(0, 14)
 }
 
 function setTag(name) {
@@ -126,8 +113,7 @@ watch(() => route.query, load)
 
 onMounted(() => {
   load()
-  loadTags()
-  loadCategories()
+  loadTaxonomy()
 })
 </script>
 

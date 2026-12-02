@@ -5,6 +5,8 @@ import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
+import { categories, invalidate as invalidateTaxonomy, loadCategories } from '../stores/taxonomy'
+import { invalidateDocLinks } from '../composables/useDocLinks'
 import { buildTree, flattenTree } from '../utils/tree'
 import CoverImage from '../components/CoverImage.vue'
 import MarkdownView from '../components/MarkdownView.vue'
@@ -45,7 +47,6 @@ const textarea = ref(null)
 const fileInput = ref(null)
 const doc = ref(null)
 const parentItems = ref([])
-const categories = ref([])
 const seriesOptions = ref([])
 const loading = ref(true)
 const saving = ref('')
@@ -99,6 +100,8 @@ async function createCategoryInline() {
     form.categoryID = data.category.id
     categoryName.value = ''
     categoryCreating.value = false
+    // 计数/列表以服务端为准：失效共享缓存，下次进入列表页重取。
+    invalidateTaxonomy()
     toast('分类已创建并选中')
   } catch (err) {
     toastError(err)
@@ -326,14 +329,14 @@ const parentOptions = computed(() => {
 async function load({ signal } = {}) {
   loading.value = true
   try {
-    const [treeData, mine, categoryData, seriesData] = await Promise.all([
+    const taxonomyReady = loadCategories()
+    const [treeData, mine, seriesData] = await Promise.all([
       api.get('/doc-tree', undefined, { signal }),
       api.get('/me/docs', { kind: 'doc', pageSize: 50 }, { signal }),
-      api.get('/categories', undefined, { signal }),
       api.get('/me/series', undefined, { signal })
     ])
+    await taxonomyReady
     if (signal?.aborted) return
-    categories.value = categoryData.items
     seriesOptions.value = seriesData.items || []
     api.get('/ai/status').then((data) => {
       aiEnabled.value = Boolean(data.enabled)
@@ -757,6 +760,9 @@ async function save(status = 'draft') {
         router.push({ path: '/me', query: { tab: form.kind === 'doc' ? 'docs' : 'articles' } })
       }
     }
+    // 标题/标签/分类都可能随保存变化：交叉链接与分类标签缓存一并失效，下次访问重取。
+    invalidateDocLinks()
+    invalidateTaxonomy()
   } catch (err) {
     toastError(err)
   } finally {

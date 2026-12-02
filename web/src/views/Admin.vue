@@ -5,6 +5,8 @@ import { api } from '../api/client'
 import { auth, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
+import { categories, invalidate as invalidateTaxonomy, loadCategories as loadTaxonomyCategories } from '../stores/taxonomy'
+import { invalidateDocLinks } from '../composables/useDocLinks'
 import { formatBytes, roleLabel, shortDate } from '../utils/format'
 import { mergeSite } from '../stores/site'
 import UserAvatar from '../components/UserAvatar.vue'
@@ -57,7 +59,6 @@ const creatingUser = ref(false)
 const exporting = ref(false)
 const newUser = reactive({ username: '', nickname: '', email: '', password: '', role: 'user' })
 const images = ref([])
-const categories = ref([])
 const userQuery = ref('')
 const imageQuery = ref('')
 const statusFilter = ref('')
@@ -939,13 +940,15 @@ function logTime(value) {
   return `${shortDate(value)} ${hh}:${mm}`
 }
 
+// 分类读写走 taxonomy 共享缓存：读命中不发请求；CRUD 成功后失效并重取。
 async function loadCategories() {
-  try {
-    const data = await api.get('/categories')
-    categories.value = data.items
-  } catch (err) {
-    toastError(err)
-  }
+  const items = await loadTaxonomyCategories()
+  if (items === null) toastError(new Error('读取分类失败'))
+}
+
+async function reloadCategories() {
+  invalidateTaxonomy()
+  await loadCategories()
 }
 
 async function createCategory() {
@@ -957,7 +960,7 @@ async function createCategory() {
   try {
     await api.post('/categories', { name, sort: Number(newCategory.value.sort) || 0 })
     newCategory.value = { name: '', sort: 0 }
-    await loadCategories()
+    await reloadCategories()
     toast('分类已添加')
   } catch (err) {
     toastError(err)
@@ -982,7 +985,7 @@ async function saveCategory() {
   try {
     await api.put(`/categories/${current.id}`, { name, sort: Number(current.sort) || 0 })
     cancelEditCategory()
-    await loadCategories()
+    await reloadCategories()
     toast('分类已更新')
   } catch (err) {
     toastError(err)
@@ -993,7 +996,7 @@ async function removeCategory(category) {
   if (!(await confirmDialog({ title: '删除分类', message: `删除分类「${category.name}」？该分类下的文章会变为未分类。`, confirmText: '删除', danger: true }))) return
   try {
     await api.del(`/categories/${category.id}`)
-    await loadCategories()
+    await reloadCategories()
     toast('分类已删除')
   } catch (err) {
     toastError(err)
@@ -1156,6 +1159,9 @@ async function removeDoc(doc) {
     await api.del(`/docs/${doc.id}`)
     await reloadAfterRemove(docs, docPage, loadDocs)
     await loadStats()
+    // 删除文档会动到分类/标签计数与交叉链接：共享缓存一并失效。
+    invalidateTaxonomy()
+    invalidateDocLinks()
     toast('已删除')
   } catch (err) {
     toastError(err)

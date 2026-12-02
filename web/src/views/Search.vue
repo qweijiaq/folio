@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toastError } from '../stores/toast'
+import { tags as allTags, loadTags } from '../stores/taxonomy'
 import DocCard from '../components/DocCard.vue'
 import DocCardSkeleton from '../components/DocCardSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -30,7 +31,8 @@ const items = ref([])
 const total = ref(0)
 const counts = reactive({ all: 0, article: 0, doc: 0 })
 const relatedTags = ref([])
-const popularTags = ref([])
+// 热门标签走 taxonomy store 的全量桶，仅在本页截前 14 个。
+const popularTags = computed(() => allTags.value.slice(0, 14))
 const history = ref(readHistory())
 const loading = ref(false)
 const searched = ref(false)
@@ -100,15 +102,6 @@ async function run() {
   }
 }
 
-async function loadPopularTags() {
-  try {
-    const data = await api.get('/tags')
-    popularTags.value = (data.items || []).slice(0, 14)
-  } catch {
-    popularTags.value = []
-  }
-}
-
 // URL 里只保留 page>1；返回 false 表示目标与当前 query 相同（watch 不会触发，需自行 run）。
 function applyQuery(next, { replace = false } = {}) {
   const query = { ...next }
@@ -173,7 +166,7 @@ watch(
   { immediate: true }
 )
 
-onMounted(loadPopularTags)
+onMounted(() => loadTags())
 </script>
 
 <template>

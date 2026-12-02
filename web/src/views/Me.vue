@@ -5,6 +5,8 @@ import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { auth, logoutLocal, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
+import { invalidate as invalidateTaxonomy } from '../stores/taxonomy'
+import { invalidateDocLinks } from '../composables/useDocLinks'
 import { roleLabel, shortDate, timeAgo } from '../utils/format'
 import UserAvatar from '../components/UserAvatar.vue'
 import EmailCode from '../components/EmailCode.vue'
@@ -455,6 +457,9 @@ async function removeDoc(doc) {
     await api.del(`/docs/${doc.id}`)
     await loadTab()
     await refreshMe()
+    // 删除文档影响交叉链接与分类/标签计数，失效共享缓存。
+    invalidateTaxonomy()
+    invalidateDocLinks()
     toast('已删除')
   } catch (err) {
     toastError(err)
