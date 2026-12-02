@@ -8,6 +8,7 @@ import {
   handleTabTrap,
   modalStack,
   nextFocusTarget,
+  onGlobalKeydown,
   registerModal,
   unregisterModal
 } from './useModal.js'
@@ -115,7 +116,7 @@ describe('modalStack Esc 只关最上层（单层栈顶语义）', () => {
     expect(outer.onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('确认层（ConfirmHost）打开时让位，不关任何浮层', () => {
+  it('确认层（ConfirmHost）打开时让位，不关任何浮层（handleEscape 兜底语义；真实运行序下 confirmState.open 已被先注册者清掉，让位靠下方 defaultPrevented 用例）', () => {
     const modal = { onClose: vi.fn(), containerRef: { value: null } }
     registerModal(modal)
     confirmState.open = true
@@ -131,6 +132,32 @@ describe('modalStack Esc 只关最上层（单层栈顶语义）', () => {
     expect(modalStack.filter((e) => e === entry)).toHaveLength(1)
     unregisterModal(entry)
     expect(modalStack).not.toContain(entry)
+  })
+
+  // 真实运行序：ConfirmHost 先注册 window keydown，Esc 时同步关确认层并
+  // preventDefault；useModal 的全局监听后执行，此时 confirmState.open 已回到
+  // false，handleEscape 的兜底检查拦不住——让位必须靠 event.defaultPrevented。
+  it('先注册监听 preventDefault 后，后注册的 useModal 全局监听必须让位', () => {
+    const modal = { onClose: vi.fn(), containerRef: { value: null } }
+    registerModal(modal)
+    confirmState.open = true
+    const event = { key: 'Escape', defaultPrevented: false, preventDefault: vi.fn() }
+    // 模拟 ConfirmHost（先注册）的处理：关确认层 + preventDefault
+    confirmState.open = false
+    event.preventDefault()
+    event.defaultPrevented = true
+    // 再走 useModal 全局监听（后注册）
+    onGlobalKeydown(event)
+    expect(modal.onClose).not.toHaveBeenCalled()
+  })
+
+  it('未被 preventDefault 的 Esc 仍关栈顶并接管事件', () => {
+    const modal = { onClose: vi.fn(), containerRef: { value: null } }
+    registerModal(modal)
+    const event = { key: 'Escape', defaultPrevented: false, preventDefault: vi.fn() }
+    onGlobalKeydown(event)
+    expect(modal.onClose).toHaveBeenCalledTimes(1)
+    expect(event.preventDefault).toHaveBeenCalledTimes(1)
   })
 })
 

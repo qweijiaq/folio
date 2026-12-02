@@ -62,7 +62,8 @@ function onKeydown(event) {
     ui.searchOpen = true
   }
   if (event.key === 'Escape') {
-    ui.searchOpen = false
+    // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
+    // 此处不再无条件清 searchOpen，避免灯箱等上层浮层可见时 Esc 误关下层面板。
     mobileOpen.value = false
     menuOpen.value = false
   }

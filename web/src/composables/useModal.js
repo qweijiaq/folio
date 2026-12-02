@@ -6,8 +6,10 @@
 // 嵌套语义（详情页 → ShareCard → 灯箱 / 版本历史 → 灯箱）：
 // - 滚动锁是可叠加计数器：第一层入栈时记住 body 原值，全部关闭才还原；
 // - Esc 走模块级 modalStack，只有栈顶实例响应，下层浮层不受误伤；
-// - ConfirmHost（集中式确认层，保持原样自管 Esc）打开时 Escape 让位，
-//   避免一次 Esc 同时关掉确认层和它下面的浮层。
+// - ConfirmHost（集中式确认层，保持原样自管 Esc）先注册全局监听，处理
+//   Esc 时同步 preventDefault；本模块的全局监听见到 defaultPrevented 即让位，
+//   避免一次 Esc 同时关掉确认层和它下面的浮层（不能只靠 confirmState.open：
+//   ConfirmHost 先执行已把 open 置回 false，后执行的监听读不到）。
 import { getCurrentInstance, nextTick, onBeforeUnmount, watch } from 'vue'
 import { confirmState } from '../stores/confirm'
 
@@ -78,7 +80,9 @@ export function unregisterModal(entry) {
   if (index !== -1) modalStack.splice(index, 1)
 }
 
-// Esc 只关闭栈顶浮层；确认层（ConfirmHost）自管 Esc，打开时让位。
+// Esc 只关闭栈顶浮层；确认层（ConfirmHost）自管 Esc。运行时让位靠全局
+// 监听里的 event.defaultPrevented 判定（见 onGlobalKeydown），此处的
+// confirmState.open 检查是监听注册顺序被颠倒时的兜底。
 // 返回是否已处理，供调用方决定 preventDefault。
 export function handleEscape() {
   if (confirmState.open) return false
@@ -110,20 +114,25 @@ export function handleTabTrap({ activeElement, shiftKey }) {
   return false
 }
 
+// 全局按键处理器：先注册者（如 ConfirmHost）已 preventDefault 的按键直接让位，
+// 单独导出便于在 node 环境用假事件验证“注册顺序 + 默认阻止”语义。
+export function onGlobalKeydown(event) {
+  if (event.defaultPrevented) return
+  if (event.key === 'Escape') {
+    if (handleEscape()) event.preventDefault()
+  } else if (event.key === 'Tab') {
+    if (handleTabTrap({ activeElement: document.activeElement, shiftKey: event.shiftKey })) {
+      event.preventDefault()
+    }
+  }
+}
+
 // 全局按键只挂一次；node 测试环境下无 window，自然跳过。
 let keydownInstalled = false
 export function installGlobalKeydown() {
   if (keydownInstalled || typeof window === 'undefined') return
   keydownInstalled = true
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      if (handleEscape()) event.preventDefault()
-    } else if (event.key === 'Tab') {
-      if (handleTabTrap({ activeElement: document.activeElement, shiftKey: event.shiftKey })) {
-        event.preventDefault()
-      }
-    }
-  })
+  window.addEventListener('keydown', onGlobalKeydown)
 }
 
 // ---------- composable 门面 ----------

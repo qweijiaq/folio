@@ -12,8 +12,9 @@ const panel = ref(null)
 const query = ref('')
 const active = ref(0)
 
-// Esc/滚动锁/回焦由 useModal 接管；聚焦保持原来的“搜索输入框”行为，
-// 与 App.vue 全局 Esc（searchOpen=false）幂等共存。
+// Esc/滚动锁/回焦由 useModal 接管；聚焦保持原来的“搜索输入框”行为。
+// searchOpen 的 Esc 关闭职责完全在本浮层（useModal 栈顶 → close()），
+// App.vue 全局 Esc 不再碰 searchOpen。
 useModal(() => ui.searchOpen, {
   containerRef: panel,
   onClose: close,
