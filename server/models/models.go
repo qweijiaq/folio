@@ -388,8 +388,10 @@ type OperationLog struct {
 	UserAgent  string `gorm:"size:255" json:"userAgent"`
 }
 
-// DocAccessRequest 是读者对私密文档（或其私密父级范围）发起的阅读申请。
-// DocID 指向该私密范围的最高父级，审批通过后整个子树对该读者可见。
+// DocAccessRequest 是读者对私密文档（或私密范围内的子文档）发起的阅读申请。
+// DocID 指向该文档最近的私密祖先（含自身），即就近的私密阻塞点；
+// 审批仅覆盖该节点自身子树中无更内层私密阻塞点的部分，
+// 链上每个他人私密节点都需各自的已批准申请，逐级放行。
 type DocAccessRequest struct {
 	Base
 	DocID       uint       `gorm:"uniqueIndex:idx_access_doc_user;not null;index" json:"docID"`
