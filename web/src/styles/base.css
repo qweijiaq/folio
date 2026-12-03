@@ -75,6 +75,8 @@
   /* 8pt 间距网格：绝对像素只在这里出现一次，页面用 --space-N 表达距离。
      --space-8 = 64px 用于小节/手机档，--space-10 = 80px 用于常规小节，
      --space-12 = 96px 用于页尾级别的收束。 */
+  /* 吸顶导航高度：.header-inner 的 height 与 .site-main 的首屏预留共用。 */
+  --header-h: 68px;
   --space-1: 8px;
   --space-2: 16px;
   --space-3: 24px;
@@ -276,8 +278,12 @@ kbd {
   padding: 0 28px;
 }
 
+/* 预留整屏高度：路由 chunk 未到达时 <main> 是空的，footer 会被顶进首屏；
+   hero 数据随后到达又把 footer 推到页尾，就是一次 0.23 的 CLS。
+   主内容区至少占满「视口减掉吸顶导航」，footer 首帧就落在折线以下。
+   高度取自 --header-h（与 .header-inner 共用同一令牌），避免写死魔数。 */
 .site-main {
-  min-height: 60vh;
+  min-height: calc(100vh - var(--header-h));
 }
 
 .page {
@@ -973,7 +979,7 @@ button.tag {
   display: flex;
   align-items: center;
   gap: 26px;
-  height: 68px;
+  height: var(--header-h);
 }
 
 .brand {

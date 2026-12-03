@@ -1126,8 +1126,17 @@
   border-bottom: var(--line-width) dashed var(--line-strong);
 }
 
+/* 骨架 body 与真实卡同高，切换时不产生纵向跳动：
+   桌面真实 body ≈ 210（kicker 23 + 单行 h2 38 + 摘要 46 + meta 24 + 间距 40 + 内边距 46），
+   手机 ≤900 时 h2 与摘要各多折行，真实 body ≈ 233。 */
 .hero-feature--skeleton .hero-feature-body {
-  min-height: 208px;
+  min-height: 210px;
+}
+
+@media (max-width: 900px) {
+  .hero-feature--skeleton .hero-feature-body {
+    min-height: 232px;
+  }
 }
 
 /* ---------- 分享卡片 ---------- */

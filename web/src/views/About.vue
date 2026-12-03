@@ -161,7 +161,15 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
   <div class="page about-page">
     <section class="about-hero container">
       <div class="about-person">
-        <img class="about-avatar" :src="`/api/art/avatar.svg?seed=${encodeURIComponent(avatarSeed)}`" :alt="`${ownerName} 的头像`" width="96" height="96" />
+        <img
+          class="about-avatar"
+          :src="`/api/art/avatar.svg?seed=${encodeURIComponent(avatarSeed)}`"
+          :alt="`${ownerName} 的头像`"
+          width="96"
+          height="96"
+          loading="lazy"
+          decoding="async"
+        />
         <div class="about-person-copy">
           <p class="eyebrow">关于 · {{ site.name }}</p>
           <h1>{{ ownerName }}</h1>
