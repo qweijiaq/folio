@@ -405,9 +405,10 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Image = base + "/api/art/cover.png?seed=projects&kind=site"
 		meta.Description = "项目墙：做过的东西、正在做的事，以及还能继续访问的入口。"
 		// 摘要采样前三项标题：比一句通用文案更能说明这一页有什么。
+		// 排序跟项目墙列表共用 projectOrder，摘要里点名的就是访客第一眼看到的那三条。
 		var titles []string
 		if err := a.DB.Model(&models.Project{}).Where("visible = ?", true).
-			Order("sort ASC, id ASC").Limit(3).Pluck("title", &titles).Error; err == nil {
+			Order(projectOrder).Limit(3).Pluck("title", &titles).Error; err == nil {
 			if joined := joinTitles(titles, 3); joined != "" {
 				meta.Description = clipText("项目墙："+joined, 100)
 			}

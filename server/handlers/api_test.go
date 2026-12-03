@@ -1967,7 +1967,9 @@ func TestSEOMetaForNewRoutes(t *testing.T) {
 		imageSeed   string
 		description string
 	}{
-		{path: "/projects", title: "项目", imageSeed: "projects", description: "项目墙：纸面手账、线稿生成器、笔记同步"},
+		// 摘要采样走 projectOrder（featured DESC, sort ASC, created_at DESC, id DESC），
+		// 三条项目均为 sort=0，所以顺序是 id 倒序——与项目墙首屏同一条口径。
+		{path: "/projects", title: "项目", imageSeed: "projects", description: "项目墙：笔记同步、线稿生成器、纸面手账"},
 		{path: "/timeline", title: "时间线", imageSeed: "timeline", description: "按时间浏览全部文章与文档"},
 		{path: "/series", title: "合集", imageSeed: "series", description: "按系列读的文章合集：手绘风格校准"},
 		{path: fmt.Sprintf("/series/%d", seriesID), title: "手绘风格校准", imageSeed: fmt.Sprintf("series-%d", seriesID), description: "从纸面到线稿，一路把视觉语言校准到位。"},
@@ -4213,6 +4215,123 @@ func TestHomeProjectsTop4(t *testing.T) {
 		if project := raw.(map[string]any); project["title"] == "隐藏" {
 			t.Fatalf("隐藏项目不应进首页: %v", projects)
 		}
+	}
+}
+
+// TestProjectUpdatePointerIncrement 验证 PUT 的「指针增量」语义：请求里没带的
+// featured / status / visible / sort 保持库里原值，不被零值静默重置。
+func TestProjectUpdatePointerIncrement(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "projectpointerowner")
+
+	status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "归档代表作", "outcome": "做完并归档。", "visible": true,
+		"featured": true, "status": "archived", "sort": 3,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建项目失败: %d %v", status, data)
+	}
+	projectID := uint(number(obj(data, "project")["id"]))
+	if created := obj(data, "project"); created["featured"] != true || created["status"] != "archived" {
+		t.Fatalf("初始状态不正确: %v", created)
+	}
+
+	// 只带 title：featured / status / visible / sort 全部缺失，必须原样保留。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("部分更新失败: %d %v", status, data)
+	}
+	updated := obj(data, "project")
+	if updated["title"] != "归档代表作（改名）" {
+		t.Fatalf("标题未更新: %v", updated)
+	}
+	if updated["featured"] != true || updated["status"] != "archived" || updated["visible"] != true {
+		t.Fatalf("缺省字段被静默重置: %v", updated)
+	}
+	if updated["sort"] != float64(3) {
+		t.Fatalf("人工排序被重置为 0: %v", updated)
+	}
+	// 文本字段仍是全量替换（后台表单每次都整份提交），指针增量只覆盖
+	// featured / status / visible 这三个会「静默重置成零值」的开关位。
+	if updated["outcome"] != "" {
+		t.Fatalf("未提交的文本字段应按全量替换清空: %v", updated)
+	}
+
+	// 显式改回 active 必须生效（否则归档项目永远无法复活）。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）", "status": "active",
+	})
+	if status != http.StatusOK || obj(data, "project")["status"] != "active" {
+		t.Fatalf("显式 status=active 未生效: %d %v", status, data)
+	}
+	// 显式取消代表作同理。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）", "featured": false,
+	})
+	if status != http.StatusOK || obj(data, "project")["featured"] != false {
+		t.Fatalf("显式 featured=false 未生效: %d %v", status, data)
+	}
+
+	// 非法枚举值不能把已归档项目回落成 active——按「这次没提」处理。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）", "status": "archived",
+	})
+	if status != http.StatusOK || obj(data, "project")["status"] != "archived" {
+		t.Fatalf("重新归档失败: %d %v", status, data)
+	}
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）", "status": "deleted",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("非法 status 不应让整次保存失败: %d %v", status, data)
+	}
+	if got := obj(data, "project")["status"]; got != "archived" {
+		t.Fatalf("非法 status 不应改写库里原值，实际 %v", got)
+	}
+}
+
+// TestHomeProjectsExcludesArchived 验证首页「在做的事」不混入归档项目：
+// archived + featured 既是代表作又是历史条目，仍不进首页。
+func TestHomeProjectsExcludesArchived(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "homearchivedowner")
+
+	for i, item := range []struct {
+		title    string
+		featured bool
+		status   string
+		sort     int
+	}{
+		{title: "归档代表作", featured: true, status: "archived", sort: 0},
+		{title: "归档普通", status: "archived", sort: 1},
+		{title: "在做", status: "active", sort: 2},
+	} {
+		if status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+			"title": item.title, "featured": item.featured, "status": item.status,
+			"visible": true, "sort": item.sort, "outcome": item.title + "的成果",
+		}); status != http.StatusCreated {
+			t.Fatalf("创建项目 %d 失败: %d %v", i, status, data)
+		}
+	}
+
+	status, data := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页数据失败: %d %v", status, data)
+	}
+	projects := list(data, "projects")
+	if len(projects) != 1 {
+		t.Fatalf("首页只应剩下在做条目: %d %v", len(projects), projects)
+	}
+	if only := projects[0].(map[string]any); only["title"] != "在做" || only["status"] != "active" {
+		t.Fatalf("首页项目不正确: %v", only)
+	}
+
+	// 项目墙本身仍要能读到归档项目（它在「归档」分组里展示），只是不进首页。
+	status, data = s.do(t, "GET", "/api/projects", "", nil)
+	if status != http.StatusOK || len(list(data, "items")) != 3 {
+		t.Fatalf("项目墙应保留全部公开条目: %d %v", status, data)
 	}
 }
 

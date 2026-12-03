@@ -306,10 +306,12 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 		return nil, err
 	}
 	// 首页项目墙只取前 4 条：排序口径与 /api/projects 一致（代表作优先、
-	// 人工排序其次），且只展示公开条目。项目本身没有正文，直接带整条记录。
+	// 人工排序其次），且只展示公开的在做条目。归档项目（哪怕是代表作）属于
+	// 项目墙的历史分组，不是访客第一眼该看到的东西，不进首页。
+	// 项目本身没有正文，直接带整条记录。
 	homeProjects := make([]models.Project, 0, 4)
-	if err := a.DB.Where("visible = ?", true).
-		Order("featured DESC, sort ASC, created_at DESC, id DESC").
+	if err := a.DB.Where("visible = ? AND status = ?", true, models.ProjectStatusActive).
+		Order(projectOrder).
 		Limit(4).Find(&homeProjects).Error; err != nil {
 		return nil, err
 	}

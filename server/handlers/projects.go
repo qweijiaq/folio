@@ -21,11 +21,18 @@ type projectInput struct {
 	RepoURL  string   `json:"repoURL"`
 	CoverURL string   `json:"coverURL"`
 	Tags     []string `json:"tags"`
-	Visible  *bool    `json:"visible"`
-	Featured bool     `json:"featured"`
-	Status   string   `json:"status"`
-	Sort     int      `json:"sort"`
+	// Visible / Featured / Status / Sort 一律用指针：nil 表示「这次请求没提这个字段，别动」。
+	// 用零值会让不含该字段的 PUT（比如只改标题）把隐藏/代表作/归档状态与排序静默重置。
+	Visible  *bool   `json:"visible"`
+	Featured *bool   `json:"featured"`
+	Status   *string `json:"status"`
+	Sort     *int    `json:"sort"`
 }
+
+// projectOrder 是项目墙的唯一排序口径：代表作优先，其次人工排序，
+// 最后按创建时间与 id 兜底。列表、首页、SEO 摘要三处必须共用，否则
+// 同一个页面在不同入口会给出不一致的前 N 条。
+const projectOrder = "featured DESC, sort ASC, created_at DESC, id DESC"
 
 // 增密字段的入库上限，必须与 models 里的列宽逐字一致（SQLite 不校验长度，
 // MySQL 严格模式超宽会变成 500），所以两端都在入库前拦成 400。
@@ -35,13 +42,16 @@ const (
 	projectOutcomeLimit = 200
 )
 
-// normalizeProjectStatus 只认 active / archived，其余（含空串）一律回落 active。
-// 回落而不是 400：Status 是展示分组，不该因为一个手误的枚举值让整次保存失败。
-func normalizeProjectStatus(value string) string {
-	if trim(value) == models.ProjectStatusArchived {
-		return models.ProjectStatusArchived
+// normalizeProjectStatus 只认 active / archived，第二个返回值表示是否合法。
+// 不报 400：Status 是展示分组，不该因为一个手误的枚举值让整次保存失败。
+func normalizeProjectStatus(value string) (string, bool) {
+	switch trim(value) {
+	case models.ProjectStatusArchived:
+		return models.ProjectStatusArchived, true
+	case models.ProjectStatusActive:
+		return models.ProjectStatusActive, true
 	}
-	return models.ProjectStatusActive
+	return "", false
 }
 
 func normalizeProjectInput(in *projectInput) error {
@@ -65,7 +75,15 @@ func normalizeProjectInput(in *projectInput) error {
 	if runeLen(in.Outcome) > projectOutcomeLimit {
 		return errProjectInput("项目成果最多 200 个字符")
 	}
-	in.Status = normalizeProjectStatus(in.Status)
+	if in.Status != nil {
+		// 非法枚举值按「这次没提」处理（指针归 nil）：新建回落 active，
+		// 更新保持库里原值。回落成 active 会让一次手误把已归档项目悄悄复活。
+		if status, ok := normalizeProjectStatus(*in.Status); ok {
+			in.Status = &status
+		} else {
+			in.Status = nil
+		}
+	}
 	// 与身份页的链接同口径（cleanLink）：非 http(s) 的地址存空串而不是报错，
 	// 脏协议（javascript:/data:）一律不会被渲染成 <a href>。
 	if runeLen(trim(in.URL)) > 500 {
@@ -92,7 +110,7 @@ func (a *API) ProjectList(c *gin.Context) {
 	var items []models.Project
 	// 代表作优先，其次按人工排序，最后按创建时间兜底——同一 sort 值也有稳定次序。
 	if err := a.DB.Where("visible = ?", true).
-		Order("featured DESC, sort ASC, created_at DESC, id DESC").Find(&items).Error; err != nil {
+		Order(projectOrder).Find(&items).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "读取项目失败")
 		return
 	}
@@ -101,7 +119,7 @@ func (a *API) ProjectList(c *gin.Context) {
 
 func (a *API) AdminProjectList(c *gin.Context) {
 	var items []models.Project
-	if err := a.DB.Order("featured DESC, sort ASC, created_at DESC, id DESC").Find(&items).Error; err != nil {
+	if err := a.DB.Order(projectOrder).Find(&items).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "读取项目失败")
 		return
 	}
@@ -122,6 +140,18 @@ func (a *API) ProjectCreate(c *gin.Context) {
 	if in.Visible != nil {
 		visible = *in.Visible
 	}
+	featured := false
+	if in.Featured != nil {
+		featured = *in.Featured
+	}
+	status := models.ProjectStatusActive
+	if in.Status != nil {
+		status = *in.Status
+	}
+	sortValue := 0
+	if in.Sort != nil {
+		sortValue = *in.Sort
+	}
 	project := models.Project{
 		Title:    in.Title,
 		Summary:  in.Summary,
@@ -133,9 +163,9 @@ func (a *API) ProjectCreate(c *gin.Context) {
 		CoverURL: in.CoverURL,
 		Tags:     in.Tags,
 		Visible:  visible,
-		Featured: in.Featured,
-		Status:   in.Status,
-		Sort:     in.Sort,
+		Featured: featured,
+		Status:   status,
+		Sort:     sortValue,
 	}
 	if err := a.DB.Create(&project).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "创建项目失败")
@@ -181,9 +211,17 @@ func (a *API) ProjectUpdate(c *gin.Context) {
 	project.RepoURL = in.RepoURL
 	project.CoverURL = in.CoverURL
 	project.Tags = in.Tags
-	project.Featured = in.Featured
-	project.Status = in.Status
-	project.Sort = in.Sort
+	// 指针为 nil 的字段表示这次请求没带，保持库里原值——后台表单是全量提交，
+	// 语义不变；但脚本/部分更新不会再把 archived、代表作开关重置成零值。
+	if in.Featured != nil {
+		project.Featured = *in.Featured
+	}
+	if in.Status != nil {
+		project.Status = *in.Status
+	}
+	if in.Sort != nil {
+		project.Sort = *in.Sort
+	}
 	if in.Visible != nil {
 		project.Visible = *in.Visible
 	}
