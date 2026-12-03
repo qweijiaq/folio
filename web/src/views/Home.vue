@@ -39,7 +39,8 @@ const featureMinutes = computed(() => data.value?.featured?.readingMinutes || 0)
 
 // 后端允许 curated 与 recent 重叠（小站后端排除会把推荐层吞掉），
 // 这里在渲染前剔除已在「推荐先读」里出现的条目，保证同一篇不在两层重复。
-const recentDocs = computed(() => dedupeRecent(data.value?.recent, data.value?.curated))
+// featured 置顶卡也要排除：它在首屏上方已经出现过一次。
+const recentDocs = computed(() => dedupeRecent(data.value?.recent, data.value?.curated, data.value?.featured?.id))
 
 // 首屏由 Go 直出并注入引导数据：命中即直接渲染，不再打 /site，也不闪骨架。
 // 引导数据只取一次——离开首页再回来时站内数据可能已变，交给 fetch 兜底刷新。

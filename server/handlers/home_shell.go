@@ -146,8 +146,11 @@ func renderHomeShell(payload gin.H) template.HTML {
 // bio 为空时整行不渲染（不硬造身份），链接未配置则逐个隐藏。
 // bio 必须先 TrimSpace 再判空：前端 Home.vue 的 identityText 就是这么判的，
 // 只填了空白的 bio 在壳里会渲染出一行「名字 · 」，正是要避免的噪音。
+// name 同样 trim：库里的历史值可能带首尾空白，不 trim 会渲染成「维嘉  · 身份」
+// 这种多一个空格的错位，且与前端对 name 做空串兜底再 trim 的口径不一致。
 func renderOwnerLine(owner map[string]any, name, bio string) string {
 	bio = strings.TrimSpace(bio)
+	name = strings.TrimSpace(name)
 	// 身份行的成立条件是「有一句话身份」：只有站主名不足以回答「这是谁」，
 	// 硬渲染会退化成重复页脚署名的一行噪音。
 	if bio == "" {

@@ -29,4 +29,17 @@ describe('首页 recent 去重', () => {
     expect(dedupeRecent(null, [doc(1)])).toEqual([])
     expect(dedupeRecent(undefined, [])).toEqual([])
   })
+
+  it('排除置顶（featured）：传 id 或整条对象都能剔除', () => {
+    const recent = [doc(1), doc(2), doc(3)]
+    expect(dedupeRecent(recent, [doc(2)], 3)).toEqual([doc(1)])
+    expect(dedupeRecent(recent, [doc(2)], doc(3))).toEqual([doc(1)])
+  })
+
+  it('featured 未设置时不影响既有去重结果', () => {
+    const recent = [doc(1), doc(2), doc(3)]
+    expect(dedupeRecent(recent, [doc(2)], undefined)).toEqual([doc(1), doc(3)])
+    expect(dedupeRecent(recent, [], null)).toEqual(recent)
+    expect(dedupeRecent(recent, [], {})).toEqual(recent)
+  })
 })
