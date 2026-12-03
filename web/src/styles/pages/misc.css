@@ -50,7 +50,7 @@
 }
 
 .profile-name-row h1 {
-  font-size: clamp(1.8rem, 3.2vw, 2.6rem);
+  font-size: var(--fs-title);
 }
 
 .profile-handle {
@@ -176,7 +176,7 @@
 
 .auth-card h1 {
   margin-top: 10px;
-  font-size: 2rem;
+  font-size: var(--fs-title);
 }
 
 .auth-sub {

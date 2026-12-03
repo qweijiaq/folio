@@ -362,10 +362,8 @@
 }
 
 @media (max-width: 480px) { /* 断点收敛：原 520 */
-  .hero-copy h1 {
-    font-size: 2.35rem;
-  }
-
+  /* 首页 h1 的固定 2.35/2.45rem 覆盖已删：--fs-display 的 2.2rem 下限就是
+     小屏取值，同层级不再分叉出第三套字号。 */
   .hero-stats {
     flex-wrap: wrap;
     gap: 20px 32px;
@@ -409,10 +407,6 @@
 
   .comment-replies {
     padding-left: 10px;
-  }
-
-  .docs-article-head h1 {
-    font-size: 1.85rem;
   }
 
   .notif-filters {
@@ -1367,10 +1361,6 @@
 }
 
 @media (max-width: 640px) {
-  .hero-copy h1 {
-    font-size: 2.45rem;
-  }
-
   .auth-art {
     padding: 30px;
   }

@@ -111,7 +111,7 @@
 
 .article-head h1 {
   margin-top: 16px;
-  font-size: clamp(2.1rem, 4.2vw, 3.4rem);
+  font-size: var(--fs-title);
   line-height: 1.2;
 }
 

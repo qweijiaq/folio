@@ -182,8 +182,10 @@ h6 {
   color: var(--ink);
 }
 
+/* 全站标题只有两档：首页 hero 用 display，其余页首/详情标题用 title。
+   页面级 h1 覆盖统一改用 var(--fs-title)，不再各写一套 clamp。 */
 h1 {
-  font-size: clamp(2.3rem, 5vw, 3.7rem);
+  font-size: var(--fs-title);
 }
 
 h2 {
@@ -242,13 +244,13 @@ kbd {
 }
 
 .page-hero {
-  padding-top: 78px;
-  padding-bottom: 40px;
+  padding-top: var(--space-10);
+  padding-bottom: var(--space-5);
 }
 
 .page-hero h1 {
   margin-top: 10px;
-  font-size: clamp(2.5rem, 5vw, 3.6rem);
+  font-size: var(--fs-title);
 }
 
 .page-hero-row {
@@ -273,7 +275,7 @@ kbd {
 }
 
 .section {
-  margin-top: 92px;
+  margin-top: var(--space-10);
 }
 
 .section-head {
@@ -1189,7 +1191,7 @@ button.tag {
 /* ---------- 页脚 ---------- */
 
 .site-footer {
-  margin-top: 110px;
+  margin-top: var(--space-12);
   padding: 48px 0 26px;
   border-top: 1.5px dashed var(--line-strong);
   background: transparent;
@@ -1369,12 +1371,12 @@ button.tag {
   }
 
   .page-hero {
-    padding-top: 46px;
-    padding-bottom: 28px;
+    padding-top: var(--space-6);
+    padding-bottom: var(--space-4);
   }
 
   .section {
-    margin-top: 60px;
+    margin-top: var(--space-8);
   }
 
   .section-head {
@@ -1394,7 +1396,7 @@ button.tag {
   }
 
   .site-footer {
-    margin-top: 72px;
+    margin-top: var(--space-9);
     padding-top: 36px;
   }
 

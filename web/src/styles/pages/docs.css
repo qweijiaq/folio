@@ -180,7 +180,7 @@
 
 .docs-article-head h1 {
   margin-top: 14px;
-  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-size: var(--fs-title);
   line-height: 1.22;
 }
 
