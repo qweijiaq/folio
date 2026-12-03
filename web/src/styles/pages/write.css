@@ -150,7 +150,7 @@
 .title-input {
   padding: 12px 14px;
   font-family: var(--serif);
-  font-size: 1.15rem;
+  font-size: var(--fs-body);
 }
 
 .editor-note {

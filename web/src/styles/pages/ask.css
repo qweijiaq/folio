@@ -566,7 +566,7 @@
 .about-work-title {
   color: var(--ink);
   font-family: var(--hand);
-  font-size: 1.08rem;
+  font-size: var(--fs-body);
   line-height: 1.4;
 }
 
@@ -592,7 +592,7 @@
   padding-bottom: 12px;
   border-bottom: 1.2px dashed var(--line);
   font-family: var(--hand);
-  font-size: 1.15rem;
+  font-size: var(--fs-body);
   font-weight: 500;
 }
 
@@ -648,7 +648,7 @@
   padding: 16px 20px;
   color: var(--ink);
   font-family: var(--hand);
-  font-size: 1.15rem;
+  font-size: var(--fs-body);
   cursor: pointer;
   list-style: none;
 }
@@ -731,7 +731,7 @@
 .about-cta p {
   color: var(--ink-soft);
   font-family: var(--hand);
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
 }
 
 .about-cta-actions {

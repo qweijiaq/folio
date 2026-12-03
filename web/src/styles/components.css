@@ -89,7 +89,7 @@
 
 .doc-card-title {
   font-family: var(--hand);
-  font-size: 1.28rem;
+  font-size: var(--fs-subtitle);
   font-weight: 500;
   line-height: 1.32;
   transition: color 0.16s ease;
@@ -187,7 +187,7 @@
 
 .compact-main h3 {
   font-family: var(--hand);
-  font-size: 1.15rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   transition: color 0.16s ease;
 }
@@ -1174,7 +1174,7 @@
 
 .share-card-copy strong {
   font-family: var(--hand);
-  font-size: 1.25rem;
+  font-size: var(--fs-subtitle);
   font-weight: 500;
   line-height: 1.35;
 }

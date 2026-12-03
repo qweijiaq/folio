@@ -238,7 +238,7 @@
 }
 
 .curated-main h3 {
-  font-size: 1.16rem;
+  font-size: var(--fs-subtitle);
   line-height: 1.45;
 }
 
@@ -299,7 +299,7 @@
 }
 
 .home-project-card h3 {
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
 }
 
 .home-project-card p {

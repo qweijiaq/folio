@@ -44,7 +44,7 @@
 
 .publish-panel h2 {
   margin: 0 0 16px;
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
 }
 
 .publish-panel h3 {

@@ -695,7 +695,7 @@
 .category-name {
   min-width: 120px;
   font-family: var(--hand);
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
 }
 
 .category-count,

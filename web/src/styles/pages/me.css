@@ -29,7 +29,7 @@
 
 .me-card h2 {
   margin-top: 6px;
-  font-size: 1.25rem;
+  font-size: var(--fs-subtitle);
 }
 
 .me-handle {
@@ -181,7 +181,7 @@
 
 .content-row-title {
   font-family: var(--serif);
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
