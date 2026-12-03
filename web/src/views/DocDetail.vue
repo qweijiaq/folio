@@ -27,6 +27,8 @@ import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useDocInteractions } from '../composables/useDocInteractions'
+import '../styles/pages/docs.css'
+import '../styles/pages/site-misc.css'
 
 const route = useRoute()
 const router = useRouter()

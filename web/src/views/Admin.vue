@@ -26,6 +26,10 @@ import StoragePanel from './admin/StoragePanel.vue'
 import SettingsPanel from './admin/SettingsPanel.vue'
 import LogsPanel from './admin/LogsPanel.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import '../styles/pages/admin.css'
+import '../styles/pages/me.css'
+import '../styles/pages/site-misc.css'
+import '../styles/pages/ask.css'
 
 const route = useRoute()
 const router = useRouter()

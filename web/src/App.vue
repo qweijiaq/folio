@@ -11,6 +11,8 @@ import Icon from './components/Icon.vue'
 import BrandMark from './components/BrandMark.vue'
 import UserAvatar from './components/UserAvatar.vue'
 import ToastHost from './components/ToastHost.vue'
+// 跨路由共享基线（按钮/表单/面板/文章头部/me 骨架等）；页面专属样式随路由 chunk 懒加载
+import './styles/pages/global.css'
 import CommandPalette from './components/CommandPalette.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
 

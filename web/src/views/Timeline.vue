@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
+import '../styles/pages/site-misc.css'
 
 usePageMeta(() => ({
   title: '时间线',

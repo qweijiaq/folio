@@ -6,6 +6,7 @@ import Icon from '../components/Icon.vue'
 import { shortDate, formatNumber } from '../utils/format'
 import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
 import { usePageMeta } from '../composables/usePageMeta'
+import '../styles/pages/ask.css'
 
 // 关于页是「人」的页面，不是产品说明书：首屏回答这是谁，其次才是做过什么、
 // 怎么联系、代表作。功能目录只留作折叠区的开发者视角，默认收起。

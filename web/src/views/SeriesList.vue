@@ -6,6 +6,7 @@ import { shortDate } from '../utils/format'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import '../styles/pages/site-misc.css'
 
 usePageMeta(() => ({
   title: '合集',

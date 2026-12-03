@@ -14,6 +14,7 @@ import { shortDate, formatNumber, timeAgo } from '../utils/format'
 import { dedupeRecent } from '../utils/home'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useReveal } from '../composables/useReveal'
+import '../styles/pages/home.css'
 
 const data = ref(null)
 const loading = ref(true)

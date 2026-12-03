@@ -16,6 +16,10 @@ import { useGuardedAsync } from '../composables/useRequest'
 import EditorPane from './write/EditorPane.vue'
 import SettingsSidebar from './write/SettingsSidebar.vue'
 import { flushTagInput, toLocalInput } from './write/shared'
+import '../styles/pages/write.css'
+import '../styles/pages/site-misc.css'
+import '../styles/pages/admin.css'
+import '../styles/pages/ask.css'
 
 const route = useRoute()
 const router = useRouter()

@@ -25,6 +25,9 @@ import { usePageMeta } from '../composables/usePageMeta'
 import { useDocInteractions } from '../composables/useDocInteractions'
 import { guardBusy } from '../composables/useRequest'
 import { formatDate, formatNumber, readingTime, shortDate } from '../utils/format'
+import '../styles/pages/articles.css'
+import '../styles/pages/site-misc.css'
+import '../styles/pages/docs.css'
 
 const route = useRoute()
 const router = useRouter()

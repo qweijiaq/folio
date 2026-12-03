@@ -14,6 +14,10 @@ import DocumentsPanel from './me/DocumentsPanel.vue'
 import FavoritesPanel from './me/FavoritesPanel.vue'
 import HistoryPanel from './me/HistoryPanel.vue'
 import RequestsPanel from './me/RequestsPanel.vue'
+import '../styles/pages/me.css'
+import '../styles/pages/admin.css'
+import '../styles/pages/ask.css'
+import '../styles/pages/site-misc.css'
 
 const route = useRoute()
 const router = useRouter()

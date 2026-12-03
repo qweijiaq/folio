@@ -17,6 +17,9 @@ import {
   mergeMessagesById,
   isManualLoad
 } from '../utils/messages'
+import '../styles/pages/messages.css'
+import '../styles/pages/admin.css'
+import '../styles/pages/ask.css'
 
 const route = useRoute()
 const router = useRouter()
