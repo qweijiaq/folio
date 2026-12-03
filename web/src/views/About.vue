@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
-import { site } from '../stores/site'
+import { mergeSite, site } from '../stores/site'
 import Icon from '../components/Icon.vue'
 import { shortDate, formatNumber } from '../utils/format'
 import { usePageMeta } from '../composables/usePageMeta'
@@ -114,6 +114,8 @@ onMounted(async () => {
       api.get('/site/features')
     ])
     stats.value = home.stats || {}
+    // 直接用 /site 的响应补齐身份：这页首屏就是「人」，不能等全局 loadSite 的结果。
+    mergeSite(home.site)
     articles.value = articleList.items || []
     projects.value = projectList.items || []
     catalog.value = featureList.catalog

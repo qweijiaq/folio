@@ -313,6 +313,14 @@
   color: var(--ink-soft);
 }
 
+.about-contact {
+  min-width: 0;
+}
+
+.about-talk {
+  align-self: start;
+}
+
 .about-talk-title {
   font-family: var(--hand);
   font-size: 1.1rem;
@@ -339,6 +347,17 @@
   border-top: 1px dashed var(--line);
   color: var(--ink-faint);
   font-size: 12px;
+}
+
+/* 关于页的列表全部自己排版：清掉浏览器默认的 ul 缩进与项目符号。 */
+.about-strength-list,
+.about-timeline,
+.about-contact-list,
+.about-work-list,
+.about-project-list,
+.about-stack-group ul {
+  padding: 0;
+  list-style: none;
 }
 
 /* 三块并排：擅长领域 / 时间线 / 联系方式 */
