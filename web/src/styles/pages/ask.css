@@ -525,9 +525,10 @@
   border-bottom: 1.2px dashed var(--line-strong);
 }
 
+/* 与 docs / 时间线的小节标题同层，走 heading 档（固定 1.5rem 在 375 档贴住 h1）。 */
 .about-section-head h2 {
   font-family: var(--hand);
-  font-size: 1.5rem;
+  font-size: var(--fs-heading);
   font-weight: 500;
 }
 

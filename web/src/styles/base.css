@@ -50,9 +50,11 @@
      导语与摘要；meta 给注脚级信息。页面里不要再写一次性 clamp。 */
   --fs-display: clamp(2.2rem, 1.6rem + 2.4vw, 3.4rem);
   --fs-title: clamp(1.6rem, 1.3rem + 1.2vw, 2.2rem);
-  /* heading 是小节标题（section-head / 相关文章 / 评论）：上限从旧的 2.05rem
-     收到 1.75rem。h1 收到 title 之后，旧上限与 h1 只差 2.4px，看上去像同层。 */
-  --fs-heading: clamp(1.55rem, 2.4vw, 1.75rem);
+  /* heading 是小节标题（section-head / 相关文章 / 评论 / 时间线年份）：上限从旧的
+     2.05rem 收到 1.75rem。下限 1.4rem：title 下限 1.6rem，若 heading 取 1.55rem，
+     <400px 一档 h1/h2 只差 0.8px（25.6 / 24.8）等于同层；取 1.45rem 也只有 10.3%
+     余量，1.4rem 把任何视口的落差锁在 14% 以上（375 档 25.6 / 22.4）。 */
+  --fs-heading: clamp(1.4rem, 2.4vw, 1.75rem);
   --fs-subtitle: 1.25rem;
   --fs-body: 1.0625rem;
   --fs-meta: 0.8125rem;
