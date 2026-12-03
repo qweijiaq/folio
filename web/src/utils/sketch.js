@@ -1,4 +1,18 @@
 import rough from 'roughjs'
+import { HAND_FONT_STACK } from './fonts'
+
+// 封面的画布尺寸只跟「CSS 宽 × DPR（封顶 2）」走：
+// 以前固定 1200×600 在 352px 卡上是 3.4 倍过采样，纯属喂给显存的垃圾。
+export function computeCoverSize(cssWidth, dpr = 2) {
+  const css = Number(cssWidth)
+  const ratio = Number(dpr)
+  // 量不到宽度（display:none / 尚未布局）时退回 600×300 的小画布：
+  // 等真进入视口、拿到宽度后还会重绘，不该先按满尺寸烧一块显存。
+  if (!Number.isFinite(css) || css <= 0) return { w: 600, h: 300 }
+  const scale = Number.isFinite(ratio) && ratio > 0 ? Math.min(ratio, 2) : 1
+  const w = Math.min(1200, Math.round(css * scale))
+  return { w, h: Math.round(w / 2) }
+}
 
 export function hashSeed(value) {
   const text = String(value ?? 'folio')
@@ -89,24 +103,27 @@ function cleanCoverText(value) {
     .trim()
 }
 
-function ellipsizeLines(ctx, lines, maxWidth) {
+function ellipsizeLines(measure, lines, maxWidth) {
   const last = lines[lines.length - 1] || ''
   const chars = Array.from(last)
-  while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop()
+  while (chars.length && measure(chars.join('') + '…') > maxWidth) chars.pop()
   lines[lines.length - 1] = chars.join('') + '…'
   return lines
 }
 
-function wrapCanvasText(ctx, text, maxWidth, maxLines) {
-  const chars = Array.from(text)
+// 折行只依赖「量宽」这一个能力（ctx.measureText），所以能被纯函数测试覆盖：
+// 传入 { measureText } 即可，不必真开一张 canvas。
+export function wrapCoverText(ctx, text, maxWidth, maxLines = 2) {
+  const measure = (value) => ctx.measureText(value).width
+  const chars = Array.from(String(text ?? '').trim())
   const lines = []
   let line = ''
   for (let i = 0; i < chars.length; i += 1) {
     const test = line + chars[i]
-    if (line && ctx.measureText(test).width > maxWidth) {
+    if (line && measure(test) > maxWidth) {
       lines.push(line)
       line = chars[i]
-      if (lines.length === maxLines) return ellipsizeLines(ctx, lines, maxWidth)
+      if (lines.length === maxLines) return ellipsizeLines(measure, lines, maxWidth)
     } else {
       line = test
     }
@@ -114,7 +131,7 @@ function wrapCanvasText(ctx, text, maxWidth, maxLines) {
   if (line) lines.push(line)
   if (lines.length > maxLines) {
     lines.length = maxLines
-    return ellipsizeLines(ctx, lines, maxWidth)
+    return ellipsizeLines(measure, lines, maxWidth)
   }
   return lines
 }
@@ -126,7 +143,7 @@ function truncateCanvasText(ctx, text, maxWidth) {
   return chars.join('') + '…'
 }
 
-const coverHandFont = '"Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", Georgia, serif'
+const coverHandFont = HAND_FONT_STACK
 
 function roundRectPath(ctx, x, y, w, h, radius) {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2))
@@ -222,7 +239,7 @@ export function drawCover(canvas, {
   if (titleChars > 27) titleSize = 44
   ctx.font = `600 ${titleSize}px ${coverHandFont}`
   ctx.fillStyle = colors.ink
-  const titleLines = wrapCanvasText(ctx, displayTitle, textW, 2)
+  const titleLines = wrapCoverText(ctx, displayTitle, textW, 2)
   const titleStart = cardY + 180
   const titleLineHeight = titleSize * 1.2
   titleLines.forEach((line, index) => {
@@ -234,7 +251,7 @@ export function drawCover(canvas, {
     ctx.font = `19px ${coverHandFont}`
     ctx.fillStyle = colors.inkSoft
     ctx.globalAlpha = 0.86
-    const abstractLines = wrapCanvasText(ctx, abstractText, textW, 2)
+    const abstractLines = wrapCoverText(ctx, abstractText, textW, 2)
     const abstractStart = Math.max(lastTitleBaseline + 50, cardY + 268)
     abstractLines.forEach((line, index) => {
       ctx.fillText(line, textX, abstractStart + index * 28)
