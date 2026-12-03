@@ -150,6 +150,105 @@ function truncateCanvasText(ctx, text, maxWidth) {
 
 const coverHandFont = HAND_FONT_STACK
 
+// 行高/间距常量：绘制与版面计算共用一份，测试里也按同一套校准。
+export const COVER_TITLE_LINE_RATIO = 1.2
+export const COVER_ABSTRACT_LINE_RATIO = 1.42
+// 摘要首行基线到标题末行基线的空隙（abstractSize 倍数）。
+const COVER_ABSTRACT_GAP_RATIO = 1.6
+// 标签文字底到标签基线的距离（tagSize 倍数）——尺就画在这条基线上。
+export const COVER_TAG_GAP_RATIO = 1.5
+// 西文降部余量（字号倍数）：判「最后一行底」时按基线再加这么多。
+export const COVER_DESCENT_RATIO = 0.22
+
+// 版面纯函数：封面所有纵向基线只在这里算一次。
+// 早先摘要起点只跟 cardH*0.54 取 max，窄画布上「标题 2 行 + 摘要 2 行」会压住标签
+// 甚至越出画布（DPR1 的 367×184、doc-card--row 的 260×130 都实测过）。
+// 字号下限按「CSS px」给，再由 scale 折回画布单位：DPR2 的 352 卡上摘要仍是 22 画布单位
+// （11 CSS px），而同一张卡 DPR1 时不会顶着 22 个画布单位把 130px 高的卡撑爆。
+// 布局互斥顺序：标题减行 → 摘要缩到标签尺上方 → 仍放不下就减摘要行 → 一行都没有就不画摘要。
+export function computeCoverLayout(width, height, {
+  titleLines = 2,
+  abstractLines = 2,
+  scale = 1
+} = {}) {
+  const w = Number(width) || 0
+  const h = Number(height) || 0
+  const ratio = Number(scale) > 0 ? Number(scale) : 1
+
+  const cardX = Math.round(w * 0.075)
+  const cardY = Math.round(h * 0.093)
+  const cardW = w - cardX * 2
+  const cardH = h - cardY * 2
+  const padX = Math.round(w * 0.042)
+
+  const titleSize = clamp(Math.round(w * 0.062), Math.round(16 * ratio), 72)
+  const abstractSize = Math.max(Math.round(11 * ratio), Math.round(w * 0.026))
+  const tagSize = Math.max(Math.round(10 * ratio), Math.round(w * 0.022))
+  const eyebrowSize = Math.max(Math.round(10 * ratio), Math.round(w * 0.02))
+
+  const titleLineHeight = Math.round(titleSize * COVER_TITLE_LINE_RATIO)
+  const abstractLineHeight = Math.round(abstractSize * COVER_ABSTRACT_LINE_RATIO)
+  const titleStart = cardY + Math.round(cardH * 0.37)
+  const tagBaseline = cardY + cardH - Math.round(cardH * 0.065)
+  const tagTop = tagBaseline - Math.round(tagSize * COVER_TAG_GAP_RATIO)
+  const descent = abstractSize * COVER_DESCENT_RATIO
+
+  // 标题先让位：窄画布上两行标题自己就可能压到标签尺。
+  let fitTitleLines = clamp(Math.round(Number(titleLines) || 0) || 1, 1, 2)
+  while (
+    fitTitleLines > 1 &&
+    titleStart + (fitTitleLines - 1) * titleLineHeight + Math.round(titleSize * COVER_DESCENT_RATIO) > tagTop
+  ) {
+    fitTitleLines -= 1
+  }
+  const lastTitleBaseline = titleStart + (fitTitleLines - 1) * titleLineHeight
+
+  // 摘要的自然起点：标题末行之下留一口气，或卡高 54% 处，取更靠下的那个。
+  const minStart = lastTitleBaseline + Math.round(abstractSize * COVER_ABSTRACT_GAP_RATIO)
+  const naturalStart = Math.max(minStart, cardY + Math.round(cardH * 0.54))
+  const wanted = clamp(Math.round(Number(abstractLines) || 0), 0, 2)
+  let fitAbstractLines = 0
+  let abstractStart = null
+  // 行数从多往少试：每档先把整块压在标签尺上方，压不到标题下沿之上就减一行。
+  for (let lines = wanted; lines > 0; lines -= 1) {
+    const room = tagTop - (lines - 1) * abstractLineHeight - descent
+    const start = Math.max(minStart, Math.min(naturalStart, room))
+    if (start + (lines - 1) * abstractLineHeight + descent <= tagTop) {
+      abstractStart = Math.round(start)
+      fitAbstractLines = lines
+      break
+    }
+  }
+
+  return {
+    width: w,
+    height: h,
+    scale: ratio,
+    cardX,
+    cardY,
+    cardW,
+    cardH,
+    padX,
+    textX: cardX + padX,
+    textW: cardW - padX * 2,
+    accentBarY: cardY + Math.round(cardH * 0.09),
+    accentBarW: Math.round(w * 0.037),
+    eyebrowSize,
+    eyebrowBaseline: cardY + Math.round(cardH * 0.185),
+    titleSize,
+    titleStart,
+    titleLineHeight,
+    titleLines: fitTitleLines,
+    abstractSize,
+    abstractStart,
+    abstractLineHeight,
+    abstractLines: fitAbstractLines,
+    tagSize,
+    tagBaseline,
+    tagTop
+  }
+}
+
 function roundRectPath(ctx, x, y, w, h, radius) {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2))
   ctx.beginPath()
@@ -210,21 +309,40 @@ export function drawCover(canvas, {
   const typeLabel = kind === 'doc' ? '文档' : '文章'
   const eyebrow = categoryText ? `${categoryText} · ${typeLabel}` : typeLabel
 
-  // 版面按画布宽度的比例排布：同一份绘制代码在 352px 卡和 1200px 详情页
-  // 都要落在「卡上能读、大图不散」的区间，所以字号与内边距都跟 w 走。
-  const cardX = Math.round(width * 0.075)
-  const cardY = Math.round(height * 0.093)
-  const cardW = width - cardX * 2
-  const cardH = height - cardY * 2
-  const padX = Math.round(width * 0.042)
-  const textX = cardX + padX
-  const textW = cardW - padX * 2
+  // 先折行拿到实际行数，再据此算版面（窄画布上会被减行）；版面公式只在
+  // computeCoverLayout 里出现一次，绘制不再自己重复一套比例。
+  const probe = computeCoverLayout(width, height, { scale })
+  ctx.font = `600 ${probe.titleSize}px ${coverHandFont}`
+  const titleLines = wrapCoverText(ctx, displayTitle, probe.textW, 2)
+  ctx.font = `${probe.abstractSize}px ${coverHandFont}`
+  const abstractLines = abstractText ? wrapCoverText(ctx, abstractText, probe.textW, 2) : []
 
-  const titleSize = clamp(Math.round(width * 0.062), 34, 72)
-  const abstractSize = Math.max(22, Math.round(width * 0.026))
-  const tagSize = Math.max(19, Math.round(width * 0.022))
-  const eyebrowSize = Math.max(19, Math.round(width * 0.02))
-  const hairLine = Math.max(1, width / 900)
+  const layout = computeCoverLayout(width, height, {
+    scale,
+    titleLines: titleLines.length,
+    abstractLines: abstractLines.length
+  })
+  const {
+    cardX,
+    cardY,
+    cardW,
+    cardH,
+    textX,
+    textW,
+    eyebrowSize,
+    eyebrowBaseline,
+    accentBarY,
+    accentBarW,
+    titleSize,
+    titleStart,
+    titleLineHeight,
+    abstractSize,
+    abstractStart,
+    abstractLineHeight,
+    tagSize,
+    tagBaseline,
+    tagTop
+  } = layout
 
   ctx.save()
   ctx.globalAlpha = 0.86
@@ -248,40 +366,40 @@ export function drawCover(canvas, {
   ctx.textBaseline = 'alphabetic'
 
   ctx.fillStyle = colors.accent
-  ctx.fillRect(textX, cardY + Math.round(cardH * 0.09), Math.round(width * 0.037), Math.max(2, 1.6 * scale))
+  ctx.fillRect(textX, accentBarY, accentBarW, Math.max(2, 1.6 * scale))
 
   ctx.font = `500 ${eyebrowSize}px ${coverHandFont}`
   ctx.fillStyle = colors.inkSoft
-  ctx.fillText(truncateCanvasText(ctx, eyebrow, textW), textX, cardY + Math.round(cardH * 0.185))
+  ctx.fillText(truncateCanvasText(ctx, eyebrow, textW), textX, eyebrowBaseline)
 
+  // 窄画布上标题被减行时补省略号，别让半句话悬在那里。
   ctx.font = `600 ${titleSize}px ${coverHandFont}`
   ctx.fillStyle = colors.ink
-  const titleLines = wrapCoverText(ctx, displayTitle, textW, 2)
-  const titleStart = cardY + Math.round(cardH * 0.37)
-  const titleLineHeight = Math.round(titleSize * 1.2)
-  titleLines.forEach((line, index) => {
+  const shownTitleLines = titleLines.slice(0, layout.titleLines)
+  if (shownTitleLines.length && shownTitleLines.length < titleLines.length) {
+    const last = shownTitleLines.length - 1
+    shownTitleLines[last] = truncateCanvasText(ctx, shownTitleLines[last] + '…', textW)
+  }
+  shownTitleLines.forEach((line, index) => {
     ctx.fillText(line, textX, titleStart + index * titleLineHeight)
   })
-  const lastTitleBaseline = titleStart + (titleLines.length - 1) * titleLineHeight
 
-  if (abstractText) {
+  if (abstractText && abstractStart !== null) {
     ctx.font = `${abstractSize}px ${coverHandFont}`
     ctx.fillStyle = colors.inkSoft
     ctx.globalAlpha = 0.88
-    // 摘要最多两行：卡面上三行小字就成灰雾了，宁可截。
-    const abstractLines = wrapCoverText(ctx, abstractText, textW, 2)
-    const abstractStart = Math.max(
-      lastTitleBaseline + Math.round(abstractSize * 1.6),
-      cardY + Math.round(cardH * 0.54)
-    )
-    const abstractLineHeight = Math.round(abstractSize * 1.42)
-    abstractLines.forEach((line, index) => {
+    // 摘要最多两行：卡面上三行小字就成灰雾了，宁可截；极窄画布上再减到 1 行或 0 行。
+    const shownAbstractLines = abstractLines.slice(0, layout.abstractLines)
+    if (shownAbstractLines.length && shownAbstractLines.length < abstractLines.length) {
+      const last = shownAbstractLines.length - 1
+      shownAbstractLines[last] = truncateCanvasText(ctx, shownAbstractLines[last] + '…', textW)
+    }
+    shownAbstractLines.forEach((line, index) => {
       ctx.fillText(line, textX, abstractStart + index * abstractLineHeight)
     })
     ctx.globalAlpha = 1
   }
 
-  const tagBaseline = cardY + cardH - Math.round(cardH * 0.065)
   if (tagList.length) {
     // 唯一一条平直基线：手绘框里留一根尺，反而更像真的索引卡。
     ctx.save()
@@ -289,8 +407,8 @@ export function drawCover(canvas, {
     ctx.strokeStyle = colors.line
     ctx.lineWidth = Math.max(1, scale)
     ctx.beginPath()
-    ctx.moveTo(textX, tagBaseline - Math.round(tagSize * 1.5))
-    ctx.lineTo(textX + textW, tagBaseline - Math.round(tagSize * 1.5))
+    ctx.moveTo(textX, tagTop)
+    ctx.lineTo(textX + textW, tagTop)
     ctx.stroke()
     ctx.restore()
 
