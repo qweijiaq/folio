@@ -69,7 +69,7 @@
 }
 
 .email-code-debug strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 14px;
   letter-spacing: 0.12em;
 }
@@ -94,7 +94,6 @@
 
 .email-bind header h3 {
   margin: 0 0 5px;
-  font-family: var(--hand);
   font-size: 17px;
   font-weight: 500;
 }
@@ -242,7 +241,7 @@
 
 .storage-local-note strong {
   color: var(--ink);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 14px;
   font-weight: 500;
 }
@@ -290,7 +289,7 @@
 }
 
 .switch-row strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 14px;
   font-weight: 500;
 }
@@ -396,7 +395,7 @@
     display: block;
     margin-bottom: 2px;
     color: var(--ink-faint);
-    font-family: var(--hand);
+    font-family: var(--sans);
     font-size: 11px;
     letter-spacing: 0.02em;
   }
@@ -550,7 +549,6 @@
 
 .session-manager header h3 {
   margin: 0 0 5px;
-  font-family: var(--hand);
   font-size: 17px;
   font-weight: 500;
 }
@@ -594,7 +592,7 @@
 }
 
 .session-device strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 14px;
   font-weight: 500;
 }
@@ -635,7 +633,6 @@
 
 .login-records header h3 {
   margin: 0 0 5px;
-  font-family: var(--hand);
   font-size: 17px;
   font-weight: 500;
 }
@@ -668,7 +665,7 @@
 
 .login-record-action {
   color: var(--accent);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13.5px;
 }
 
@@ -737,7 +734,7 @@
   height: 21px;
   border: 1.2px solid currentColor;
   border-radius: 50% 45% 48% 42%;
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
   line-height: 1;
 }
@@ -772,7 +769,7 @@
 }
 
 .notice-head strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 500;
 }
@@ -832,7 +829,7 @@
 }
 
 .notice-admin-item strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 500;
 }
@@ -913,7 +910,6 @@
 
 .dashboard-chart-head h3,
 .dashboard-card-head h3 {
-  font-family: var(--hand);
   font-size: 17px;
   font-weight: 500;
 }
@@ -968,7 +964,7 @@
   border: 1px dashed var(--line-strong);
   border-radius: 50%;
   color: var(--accent);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 12px;
 }
 
@@ -981,7 +977,7 @@
 
 .dashboard-rank-main strong {
   overflow: hidden;
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 14.5px;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -1103,7 +1099,6 @@
 }
 
 .admin-tool-head h3 {
-  font-family: var(--hand);
   font-size: 16px;
   font-weight: 500;
 }

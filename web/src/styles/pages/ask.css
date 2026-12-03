@@ -172,7 +172,6 @@
 
 .ask-sources h3 {
   margin-bottom: 10px;
-  font-family: var(--hand);
   font-size: 16px;
   font-weight: 500;
 }
@@ -274,7 +273,7 @@
   display: inline-block;
   margin-right: 8px;
   color: var(--ink-faint);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 12px;
 }
 
@@ -294,7 +293,7 @@
   border: 1.2px dashed var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface-2);
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: 13.5px;
   line-height: 1.75;
   transform: rotate(-0.5deg);
@@ -322,7 +321,7 @@
 }
 
 .about-talk-title {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: 1.1rem;
   color: var(--ink);
 }
@@ -374,7 +373,6 @@
 /* 三块并排的小标题与「精选代表作」是同一层（都是页内 h2），走 heading 档。
    原先固定 1.3rem(20.8px) 与 section h2(22.4px) 只差 1.6px，同页两套 h2 近同层。 */
 .about-org h2 {
-  font-family: var(--hand);
   font-size: var(--fs-heading);
   font-weight: 500;
 }
@@ -499,7 +497,7 @@
 
 .about-contact-label {
   color: var(--ink);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13.5px;
 }
 
@@ -529,7 +527,6 @@
 
 /* 与 docs / 时间线的小节标题同层，走 heading 档（固定 1.5rem 在 375 档贴住 h1）。 */
 .about-section-head h2 {
-  font-family: var(--hand);
   font-size: var(--fs-heading);
   font-weight: 500;
 }
@@ -568,7 +565,7 @@
 
 .about-work-title {
   color: var(--ink);
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: var(--fs-body);
   line-height: 1.4;
 }
@@ -594,7 +591,7 @@
   margin-top: 40px;
   padding-bottom: 12px;
   border-bottom: 1.2px dashed var(--line);
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: var(--fs-body);
   font-weight: 500;
 }
@@ -650,7 +647,7 @@
   gap: 12px;
   padding: 16px 20px;
   color: var(--ink);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: var(--fs-body);
   cursor: pointer;
   list-style: none;
@@ -690,7 +687,6 @@
 }
 
 .about-stack-group h3 {
-  font-family: var(--hand);
   font-size: 1rem;
   font-weight: 500;
 }
@@ -733,7 +729,7 @@
 
 .about-cta p {
   color: var(--ink-soft);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: var(--fs-body);
 }
 
@@ -823,7 +819,7 @@
 
 .ask-coverage-label {
   color: var(--ink-faint);
-  font-family: var(--hand);
+  font-family: var(--sans);
 }
 
 .ask-coverage a {
@@ -854,7 +850,7 @@
   border-radius: var(--sketch-sm);
   background: var(--surface);
   color: var(--ink-soft);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
   text-align: left;
   cursor: pointer;

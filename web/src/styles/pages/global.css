@@ -424,7 +424,6 @@
    ============================================================ */
 
 .hero-copy h1 {
-  font-family: var(--hand);
   font-weight: 500;
   line-height: 1.16;
   letter-spacing: 0;
@@ -467,7 +466,7 @@
 }
 
 .hero-stats dd {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: 1.7rem;
   font-weight: 500;
 }
@@ -493,7 +492,6 @@
 }
 
 .hero-feature-body h2 {
-  font-family: var(--hand);
   font-size: var(--fs-heading);
   font-weight: 500;
 }
@@ -503,7 +501,7 @@
 }
 
 .hero-feature-kicker {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
   letter-spacing: 0;
 }
@@ -525,7 +523,7 @@
 }
 
 .home-cta blockquote {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: var(--fs-heading);
   font-weight: 500;
   line-height: 1.6;
@@ -630,7 +628,7 @@
 
 .related-kind {
   color: var(--accent);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
 }
 
@@ -642,7 +640,7 @@
 }
 
 .related-main strong {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: 1.1rem;
   font-weight: 500;
 }
@@ -694,7 +692,7 @@
 
 .category-name {
   min-width: 120px;
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: var(--fs-body);
 }
 
@@ -720,7 +718,6 @@
 }
 
 .article-head h1 {
-  font-family: var(--hand);
   font-weight: 500;
 }
 
@@ -770,7 +767,7 @@
 }
 
 .author-card-name a {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-weight: 500;
 }
 
@@ -792,7 +789,7 @@
 
 .docs-side-head {
   border-bottom: 1.2px dashed var(--line);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
   letter-spacing: 0;
 }
@@ -823,13 +820,13 @@
 }
 
 .pager-label {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
   letter-spacing: 0;
 }
 
 .pager-link strong {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-weight: 500;
 }
 
@@ -865,7 +862,6 @@
 }
 
 .profile-name-row h1 {
-  font-family: var(--hand);
   font-weight: 500;
 }
 
@@ -875,7 +871,7 @@
 }
 
 .profile-stats strong {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-weight: 500;
 }
 
@@ -919,7 +915,7 @@
 .auth-art-inner blockquote {
   margin: 0;
   color: var(--ink);
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: clamp(1.8rem, 2.7vw, 2.4rem);
   font-weight: 500;
   line-height: 1.45;
@@ -933,7 +929,6 @@
 }
 
 .auth-card h1 {
-  font-family: var(--hand);
   font-weight: 500;
 }
 
@@ -956,7 +951,6 @@
 }
 
 .editor-head-left h1 {
-  font-family: var(--hand);
   font-weight: 500;
 }
 
@@ -984,7 +978,7 @@
 
 .editor-cover-head {
   border-bottom: 1.2px dashed var(--line);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
   letter-spacing: 0;
 }
@@ -1099,7 +1093,7 @@
 }
 
 .title-input {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: 1.2rem;
 }
 
@@ -1148,7 +1142,7 @@
 }
 
 .thread-peer strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 16px;
   font-weight: 500;
 }
@@ -1183,7 +1177,7 @@
 }
 
 .thread-head--simple {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-weight: 500;
 }
 
@@ -1194,7 +1188,6 @@
 }
 
 .me-card h2 {
-  font-family: var(--hand);
   font-weight: 500;
 }
 
@@ -1224,7 +1217,6 @@
 }
 
 .panel-head h2 {
-  font-family: var(--hand);
   font-weight: 500;
 }
 
@@ -1233,7 +1225,7 @@
 }
 
 .content-row-title {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-weight: 500;
 }
 
@@ -1244,14 +1236,14 @@
 
 .admin-table-head {
   border-bottom-color: var(--line-strong);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
   letter-spacing: 0;
   text-transform: none;
 }
 
 .admin-user strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 500;
 }
@@ -1281,7 +1273,7 @@
 }
 
 .admin-stat strong {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: 1.9rem;
   font-weight: 500;
   line-height: 1.1;
@@ -1296,7 +1288,7 @@
 
 .admin-note span {
   color: var(--ink-soft);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
 }
 

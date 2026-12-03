@@ -52,7 +52,7 @@
   border-radius: var(--sketch-sm);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--ink-soft);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 12px;
 }
 
@@ -68,7 +68,7 @@
   border-radius: var(--sketch-sm);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--accent);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 12px;
 }
 
@@ -88,7 +88,6 @@
 }
 
 .doc-card-title {
-  font-family: var(--hand);
   font-size: var(--fs-subtitle);
   font-weight: 500;
   line-height: 1.32;
@@ -177,7 +176,7 @@
 
 .compact-index {
   color: var(--accent);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
 }
 
@@ -186,7 +185,6 @@
 }
 
 .compact-main h3 {
-  font-family: var(--hand);
   font-size: var(--fs-body);
   font-weight: 500;
   transition: color 0.16s ease;
@@ -225,7 +223,6 @@
 
 .aside-card h3 {
   color: var(--ink-soft);
-  font-family: var(--hand);
   font-size: 16px;
   font-weight: 500;
   letter-spacing: 0;
@@ -316,7 +313,6 @@
 .aside-sticky h4 {
   margin-bottom: 12px;
   color: var(--ink-faint);
-  font-family: var(--hand);
   font-size: 15px;
   font-weight: 500;
   letter-spacing: 0;
@@ -333,7 +329,7 @@
 .comment-section .count {
   margin-left: 5px;
   color: var(--ink-faint);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 18px;
   font-weight: 400;
 }
@@ -445,7 +441,7 @@
 
 .comment-author {
   color: var(--ink);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 500;
 }
@@ -646,7 +642,7 @@
 }
 
 .people-table-user strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 500;
 }
@@ -831,7 +827,7 @@
 }
 
 .command-text strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15.5px;
   font-weight: 500;
 }
@@ -869,7 +865,7 @@
 
 .command-brand {
   margin-left: auto;
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 12px;
   letter-spacing: 0.04em;
 }
@@ -1173,7 +1169,7 @@
 }
 
 .share-card-copy strong {
-  font-family: var(--hand);
+  font-family: var(--serif);
   font-size: var(--fs-subtitle);
   font-weight: 500;
   line-height: 1.35;
@@ -1329,7 +1325,6 @@
 
 .revision-head h2 {
   margin-top: 3px;
-  font-family: var(--hand);
   font-size: 1.35rem;
   font-weight: 500;
 }
@@ -1374,7 +1369,7 @@
 }
 
 .revision-item strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13.5px;
   font-weight: 500;
 }
@@ -1413,7 +1408,6 @@
 
 .revision-preview-head h3 {
   margin-top: 5px;
-  font-family: var(--hand);
   font-size: 1.2rem;
   font-weight: 500;
 }
@@ -1556,7 +1550,7 @@
   border-radius: var(--sketch-sm);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--accent);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 12px;
 }
 
@@ -1596,7 +1590,6 @@
 
 .confirm-panel h2 {
   margin: 6px 0 10px;
-  font-family: var(--hand);
   font-size: 1.45rem;
   font-weight: 500;
 }

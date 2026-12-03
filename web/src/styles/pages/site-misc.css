@@ -40,7 +40,6 @@
 .aside-toc h4 {
   margin-bottom: 12px;
   color: var(--ink-faint);
-  font-family: var(--hand);
   font-size: 15px;
   font-weight: 500;
 }
@@ -143,7 +142,7 @@
   border: 1px dashed var(--accent);
   border-radius: var(--sketch-sm);
   color: var(--accent);
-  font-family: var(--hand);
+  font-family: var(--sans);
 }
 
 /* ---------- 私密阅读申请 ---------- */
@@ -208,7 +207,7 @@
 
 .private-access-status strong {
   color: var(--ink);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 14px;
   font-weight: 500;
 }
@@ -340,7 +339,7 @@
   color: var(--ink-soft);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(6px);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 12.5px;
   cursor: pointer;
 }
@@ -381,7 +380,7 @@
   padding-bottom: 12px;
   border-bottom: 1px dashed var(--line);
   color: var(--ink-soft);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
 }
 
@@ -456,7 +455,7 @@
 }
 
 .search-related-tags > span {
-  font-family: var(--hand);
+  font-family: var(--sans);
 }
 
 .search-related-tags .tag {
@@ -550,7 +549,6 @@
    从 24.8px 放大到 28px（+13%），与页标题 35.2px 相比形成一级半的错层。 */
 .series-card h2 {
   margin-top: 4px;
-  font-family: var(--hand);
   font-size: 1.3rem;
   font-weight: 500;
   line-height: 1.3;
@@ -635,7 +633,6 @@
 }
 
 .series-article h2 {
-  font-family: var(--hand);
   font-size: 1.35rem;
   font-weight: 500;
   line-height: 1.35;
@@ -677,7 +674,7 @@
 
 .article-series-note a {
   color: var(--accent);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 13px;
 }
 
@@ -730,7 +727,7 @@
 }
 
 .series-admin-main strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 500;
 }
@@ -833,7 +830,7 @@
 .timeline-month {
   margin: 26px 0 14px calc(var(--timeline-axis) + 20px);
   color: var(--ink-faint);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -905,7 +902,7 @@
   padding: 1px 8px;
   border: 1px dashed var(--line-strong);
   border-radius: var(--sketch-sm);
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 11px;
 }
 
@@ -923,7 +920,6 @@
    375 档 22.4 / 20 = 1.12，任何视口相邻两级都 ≥8%。 */
 .timeline-body h3 {
   margin: 9px 0 7px;
-  font-family: var(--hand);
   font-size: var(--fs-subtitle);
   font-weight: 500;
   line-height: 1.4;
@@ -989,7 +985,6 @@
    固定 1.5rem(24px) 在 375 档与 h1(25.6px) 只差 1.6px，等于同层。 */
 .project-section-head h2 {
   margin: 0;
-  font-family: var(--hand);
   font-size: var(--fs-heading);
   font-weight: 500;
 }
@@ -1107,7 +1102,6 @@
    在 320–933px 会反超分组 h2 的 heading 档（22.4px），卡片名看着比分组名还大。 */
 .project-head h3 {
   margin: 0;
-  font-family: var(--hand);
   font-size: var(--fs-subtitle);
   font-weight: 500;
   line-height: 1.3;
@@ -1243,7 +1237,7 @@
 }
 
 .project-admin-main strong {
-  font-family: var(--hand);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 500;
 }
@@ -1321,7 +1315,6 @@
 
 .attachment-head h2 {
   margin: 6px 0 4px;
-  font-family: var(--hand);
   font-size: 1.35rem;
   font-weight: 500;
 }

@@ -739,7 +739,7 @@ body.reading-focus .docs-article {
     opacity: 0.06;
     pointer-events: none;
     transform: rotate(-24deg);
-    font-family: var(--hand);
+    font-family: var(--serif);
   }
 
   .print-watermark strong {
