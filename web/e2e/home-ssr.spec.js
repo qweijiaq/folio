@@ -91,13 +91,18 @@ test.describe('首页分层叙事（JS）', () => {
     if (featureTitle) {
       await expect(curated.filter({ hasText: featureTitle.trim() })).toHaveCount(0)
     }
-
     // 后端允许 curated 与 recent 重叠，去重发生在前端 dedupeRecent：
     // 若接线断了，同一篇会在「推荐先读」和「最近文章」各出现一次。
     const curatedTitles = await curated.locator('h3').allTextContents()
     const recentSection = page.locator('.section', { has: page.locator('h2', { hasText: '最近文章' }) })
     for (const title of curatedTitles) {
       await expect(recentSection.locator('.doc-card-title', { hasText: title.trim() })).toHaveCount(0)
+    }
+
+    // hero 的置顶文章同样不能再出现在「最近文章」里：dedupeRecent 的 featured 参数
+    // 一旦漏传，首屏那篇就会在下方列表里重复一次。
+    if (featureTitle) {
+      await expect(recentSection.locator('.doc-card-title', { hasText: featureTitle.trim() })).toHaveCount(0)
     }
 
     // 「最近加入」社交模块已下线。

@@ -290,3 +290,25 @@ test('the not found page offers search and lands on the search results', async (
   expect(url.pathname).toBe('/search')
   expect(url.searchParams.get('q')).toBe('手绘')
 })
+
+// 404 的三个次要链接在手机上曾挤成「两个一行 + 第三个孤零零」的参差：
+// .hero-actions .btn 的 flex:1 + min-width 在窄屏会把第三个挤到下一行。
+// 这里锁死「前两个并排、第三个通栏」两行，任何人改坏布局都要在 e2e 里看到。
+test.describe('404 移动端次要链接', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('三个按钮排成整齐两行：前两个并排，第三个通栏', async ({ page }) => {
+    await page.goto('/no-such-page-for-e2e')
+    const buttons = page.locator('.notfound-page .hero-actions .btn')
+    await expect(buttons).toHaveCount(3)
+
+    const boxes = []
+    for (let i = 0; i < 3; i += 1) boxes.push(await buttons.nth(i).boundingBox())
+    const [first, second, third] = boxes
+    // 前两个同一行、等宽；第三个在下一行且占满整行。
+    expect(Math.abs(first.y - second.y)).toBeLessThan(2)
+    expect(Math.abs(first.width - second.width)).toBeLessThan(2)
+    expect(third.y).toBeGreaterThan(first.y + first.height - 2)
+    expect(Math.abs(third.width - (first.width + second.width + 10))).toBeLessThan(4)
+  })
+})

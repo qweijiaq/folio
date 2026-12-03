@@ -213,6 +213,26 @@
     min-width: 140px;
   }
 
+  /* 404 的三个次要链接用 flex:1 + min-width 会挤成「两个一行、第三个孤零零」的参差。
+     改成两列网格：前两个并排，第三个通栏，视觉上就是整齐两行。 */
+  .notfound-page .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 430px;
+  }
+
+  .notfound-page .hero-actions .btn {
+    flex: none;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .notfound-page .hero-actions .btn:last-child {
+    grid-column: 1 / -1;
+  }
+
   .article-head {
     margin-top: 32px;
   }
