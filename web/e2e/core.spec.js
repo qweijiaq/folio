@@ -271,3 +271,22 @@ test('increments the unread badge in real time when an article gets liked', asyn
     await request.delete(`/api/docs/${docID}`, { headers: authHeader(authorToken) })
   }
 })
+
+// T6 Step 5：404 是死路，但也是最需要「继续走」的一页。
+// 搜索框回车必须直接落到 /search?q=…（而不是回首页再找搜索框），
+// 次要链接给「项目 / 关于」两条，覆盖导航里的对外两个落点。
+test('the not found page offers search and lands on the search results', async ({ page }) => {
+  await page.goto('/no-such-page-for-e2e')
+  await expect(page.locator('.notfound-page')).toBeVisible()
+  const box = page.locator('.notfound-page input[type="search"]')
+  await expect(box).toBeVisible()
+  await expect(page.locator('.notfound-page').getByRole('link', { name: '项目' })).toBeVisible()
+  await expect(page.locator('.notfound-page').getByRole('link', { name: '关于' })).toBeVisible()
+
+  await box.fill('手绘')
+  await box.press('Enter')
+  await page.waitForURL(/\/search\?q=/)
+  const url = new URL(page.url())
+  expect(url.pathname).toBe('/search')
+  expect(url.searchParams.get('q')).toBe('手绘')
+})

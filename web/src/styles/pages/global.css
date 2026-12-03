@@ -4,6 +4,14 @@
   padding-top: 80px;
 }
 
+/* 404 里的搜索框复用搜索页的 .search-form（那边是 hero 通栏），
+   放进 .empty-state（flex column 居中）会按 placeholder 文本宽度收缩，
+   这里显式撑满并限宽，给输入框一个稳定可点的尺寸。 */
+.notfound-page .search-form {
+  width: 100%;
+  max-width: 430px;
+}
+
 /* ---------- 响应式 ---------- */
 
 @media (max-width: 1100px) {
