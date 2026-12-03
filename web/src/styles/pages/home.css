@@ -353,9 +353,17 @@
 /* 手机首屏：置顶卡提到 h1/导语之后、stats 之前。只改视觉顺序，DOM 与 SSR 壳保持一致。
    导语必须留在卡片之前——先让人读到「这是什么地方」，再看代表作。 */
 @media (max-width: 900px) {
-  .hero {
+  /* display:contents 把 hero-copy 摊平成 .hero 的 flex 子项后，.hero 自带的
+     align-items:center 与 gap:44px 会被套到每个子元素上：eyebrow/actions/stats
+     各自水平居中，段距变成「margin + 44」翻倍。这里复位成 stretch + 零 gap，
+     间距交回各子元素的 margin（18/22/26/32 与改前 block 基线一致），
+     顺序仍由下面的 order 控制。选择器加 .home-page 前缀是为了盖过
+     global.css 后加载的同名 @media .hero { gap: 44px }。 */
+  .home-page .hero {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
+    gap: 0;
   }
 
   .hero-copy {
@@ -378,6 +386,25 @@
   .hero-copy > .hero-stats,
   .hero-copy > .hero-updated {
     order: 3;
+  }
+
+  /* 间距全部由子元素 margin 给出（gap 已归零），数值对齐改前 block 基线的
+     18 / 24 / 24 / 28 段距；hero-feature 原本靠 grid gap 分离，这里必须补
+     margin，否则会与导语贴死。 */
+  .hero-copy > .hero-lede {
+    margin-top: 24px;
+  }
+
+  .hero-feature {
+    margin-top: 24px;
+  }
+
+  .hero-copy > .hero-actions {
+    margin-top: 28px;
+  }
+
+  .hero-copy > .hero-stats {
+    margin-top: 28px;
   }
 }
 

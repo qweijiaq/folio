@@ -5807,6 +5807,14 @@ func TestHomeCurated(t *testing.T) {
 		"kind": "article", "title": "普通文章", "tags": []string{"Go", "工程实践"},
 		"content": "短正文。", "status": "published",
 	})
+	// 最近文章取 6 篇且 curated 要排除它们的 id：先填满 6 个「最近」名额，
+	// 让上面两篇留在 curated 的候选池里，本用例才能继续断言取数规则。
+	for i := 0; i < 6; i++ {
+		create(map[string]any{
+			"kind": "article", "title": "最近更新占位 " + strconv.Itoa(i),
+			"content": "占位正文。", "status": "published",
+		})
+	}
 
 	status, home := s.do(t, "GET", "/api/site", "", nil)
 	if status != http.StatusOK {
@@ -5884,6 +5892,11 @@ func TestHomeCuratedRanksByPinnedThenViews(t *testing.T) {
 	second := seed("次热", 50, false)
 	third := seed("第三热", 40, false)
 	seed("冷门", 1, false)
+	// curated 现在要排除「最近文章」已展示的 id：填 6 篇更晚创建的文章把最近名额占满，
+	// 上面 4 篇才留在 curated 候选池里（否则小站点 curated 会被清空）。
+	for i := 0; i < 6; i++ {
+		seed("最近占位 "+strconv.Itoa(i), 0, false)
+	}
 
 	status, home := s.do(t, "GET", "/api/site", "", nil)
 	if status != http.StatusOK {
@@ -5901,6 +5914,70 @@ func TestHomeCuratedRanksByPinnedThenViews(t *testing.T) {
 	for _, item := range curated {
 		if uint(number(item.(map[string]any)["id"])) == pinned.ID {
 			t.Fatalf("置顶文章已在 hero，不应重复出现在 curated")
+		}
+	}
+}
+
+// TestHomeCuratedExcludesRecent 验证 curated 与 recent 不重叠：一篇同时满足
+// 「置顶之外热度最高」与「最近发布」时，只能出现在其中一层，且总数不变。
+func TestHomeCuratedExcludesRecent(t *testing.T) {
+	s := newTestAPI(t)
+	_, authorID := s.register(t, "curateddedupe")
+	base := time.Now().Add(-24 * time.Hour)
+	seed := func(title string, views int, pinned bool, age time.Duration) models.Document {
+		published := base.Add(-age)
+		doc := models.Document{
+			Kind: models.KindArticle, Title: title, Abstract: title + " 的摘要。",
+			Content: "正文", Tags: []string{}, Status: models.StatusPublished,
+			AuthorID: authorID, ViewCount: views, Pinned: pinned, PublishedAt: &published,
+		}
+		if err := s.api.DB.Create(&doc).Error; err != nil {
+			t.Fatalf("创建文章失败: %v", err)
+		}
+		return doc
+	}
+	// hero 占位：置顶且最新。
+	featured := seed("置顶", 0, true, 0)
+	// 重叠候选：热度最高且是第二新的已发布文章，两条查询都会先命中它。
+	overlap := seed("既该读又刚写", 900, false, time.Hour)
+	// 把 recent 的 6 个名额填满（recent 按时间倒序取 6 篇），这样热度更高的
+	// 老文章才轮不到 recent，进而有机会进 curated。
+	for i := 0; i < 4; i++ {
+		seed("最近占位 "+strconv.Itoa(i), 1, false, time.Duration(2+i)*time.Hour)
+	}
+	// 只在 curated 出现的三篇：更新时间都早于 recent 的第 6 位，但热度更高。
+	curatedOnly := seed("只在精选", 30, false, 10*time.Hour)
+	older := seed("更旧的一篇", 20, false, 20*time.Hour)
+	oldest := seed("最旧的一篇", 10, false, 30*time.Hour)
+
+	status, home := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页失败: %d", status)
+	}
+	recentIDs := map[uint]bool{}
+	for _, item := range list(home, "recent") {
+		recentIDs[uint(number(item.(map[string]any)["id"]))] = true
+	}
+	if !recentIDs[overlap.ID] {
+		t.Fatalf("重叠候选应出现在 recent 层，实际 %v", recentIDs)
+	}
+
+	for _, item := range list(home, "curated") {
+		id := uint(number(item.(map[string]any)["id"]))
+		if recentIDs[id] {
+			t.Fatalf("curated 不应与 recent 重复，重复项 id=%d", id)
+		}
+	}
+	// 总数不变：curated 仍按规则取满 3 篇（recent 之外的候选池恰好三篇）。
+	curated := list(home, "curated")
+	if len(curated) != 3 {
+		t.Fatalf("curated 应取满 3 篇，实际 %d", len(curated))
+	}
+	want := []uint{curatedOnly.ID, older.ID, oldest.ID}
+	for i, id := range want {
+		got := uint(number(curated[i].(map[string]any)["id"]))
+		if got != id {
+			t.Fatalf("curated 第 %d 位应为 %d，实际 %d（featured=%d, overlap=%d）", i, id, got, featured.ID, overlap.ID)
 		}
 	}
 }
@@ -6011,6 +6088,25 @@ func TestHomeSSRShellIdentity(t *testing.T) {
 	if !strings.Contains(page, `class="hero-updated"`) || !strings.Contains(page, "最近更新") {
 		t.Fatalf("首屏应直出「最近更新」: %s", page)
 	}
+	// 只填空白的 bio 等同于没填：壳必须与前端 Home.vue 的 trim 判空同口径，
+	// 否则会渲染出一行「维嘉 · 」的空身份噪音。走 DB 直写是因为保存接口已经
+	// 先 trim 了，这里要覆盖的是「库里的历史值带空白」——迁移来的老数据正是如此。
+	if err := s.api.DB.Model(&models.SiteSetting{}).Where("id = ?", 1).
+		Update("owner_bio", "   \n\t ").Error; err != nil {
+		t.Fatalf("写入空白 bio 失败: %v", err)
+	}
+	// 直写库绕过了保存接口的首页缓存失效，这里用一次"只改站点名"的保存把缓存刷掉
+	// （OwnerBio 不传即视为不关心，空白值原样保留）。
+	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("刷新首页缓存失败: %d %v", status, updated)
+	}
+	if page := render(); strings.Contains(page, "hero-identity") {
+		t.Fatalf("bio 只有空白时不应渲染身份行: %s", page)
+	}
+
 	// 身份行的文本必须转义，不能把可执行标记带进首屏。
 	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
 		"siteName": "测试站", "siteOwner": "维嘉", "ownerBio": `恶意<img src=x onerror=alert(1)>`,
