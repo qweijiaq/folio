@@ -1,8 +1,14 @@
 package handlers
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -167,6 +173,90 @@ func TestHomeDataCacheSkipsQueries(t *testing.T) {
 	}
 	if articles := homeStatsArticles(t, fresh); articles != 2 {
 		t.Fatalf("过期后应看到新计数 2，实际 %d", articles)
+	}
+}
+
+// TestVisibilityChangeInvalidatesHomeCache 是一条端到端隐私链路：发布文档 →
+// 匿名 /api/site 出现 → 改为私密 → 立即再取 /api/site 就必须消失。
+// 时钟被钉死，任何「等 10 秒 TTL 过期」的假绿都走不通：只有写路径主动清缓存才可能通过。
+func TestVisibilityChangeInvalidatesHomeCache(t *testing.T) {
+	api := newCacheTestAPI(t)
+	engine := gin.New()
+	api.Routes(engine)
+
+	send := func(method, path, token string, body any) (int, map[string]any) {
+		t.Helper()
+		var payload []byte
+		if body != nil {
+			var err error
+			if payload, err = json.Marshal(body); err != nil {
+				t.Fatalf("序列化请求失败: %v", err)
+			}
+		}
+		req := httptest.NewRequest(method, path, bytes.NewReader(payload))
+		req.Host = "example.com"
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		out := map[string]any{}
+		if rec.Body.Len() > 0 {
+			_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		}
+		return rec.Code, out
+	}
+
+	// 首个注册用户是超级管理员，才有发布权限。
+	status, registered := send("POST", "/api/auth/register", "", map[string]string{
+		"username": "privacyowner", "nickname": "隐私作者",
+		"email": "privacyowner@example.com", "password": "password123",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("注册失败: %d %v", status, registered)
+	}
+	token, _ := registered["token"].(string)
+	if token == "" {
+		t.Fatalf("注册未返回 token: %v", registered)
+	}
+
+	title := "转私密后必须立即从首页消失"
+	status, created := send("POST", "/api/docs", token, map[string]any{
+		"kind": "doc", "title": title, "content": "这是私密前的正文。", "status": "published", "private": false,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文档失败: %d %v", status, created)
+	}
+	docID := uint(created["doc"].(map[string]any)["id"].(float64))
+
+	// 缓存时钟钉死：之后无论过多久都不会自然过期。
+	frozen := time.Now()
+	api.home.now = func() time.Time { return frozen }
+
+	status, first := send("GET", "/api/site", "", nil)
+	if status != http.StatusOK || !strings.Contains(fmt.Sprint(first), title) {
+		t.Fatalf("公开文档应出现在首页: %d %v", status, first)
+	}
+	if _, ok := api.home.get(); !ok {
+		t.Fatal("首次首页应写入匿名缓存（否则测不到失效逻辑）")
+	}
+
+	status, updated := send("PUT", fmt.Sprintf("/api/docs/%d", docID), token, map[string]any{
+		"kind": "doc", "title": title, "content": "这是私密前的正文。", "status": "published", "private": true,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("改为私密失败: %d %v", status, updated)
+	}
+
+	status, second := send("GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("改私密后首页应仍可读: %d %v", status, second)
+	}
+	if strings.Contains(fmt.Sprint(second), title) {
+		t.Fatal("文档转私密后首页仍展示旧标题：可见性变化必须即时清首页缓存，不得等 TTL 过期")
 	}
 }
 
