@@ -40,6 +40,8 @@ const featureMinutes = computed(() => data.value?.featured?.readingMinutes || 0)
 // 后端允许 curated 与 recent 重叠（小站后端排除会把推荐层吞掉），
 // 这里在渲染前剔除已在「推荐先读」里出现的条目，保证同一篇不在两层重复。
 // featured 置顶卡也要排除：它在首屏上方已经出现过一次。
+const homeProjects = computed(() => data.value?.projects || [])
+
 const recentDocs = computed(() => dedupeRecent(data.value?.recent, data.value?.curated, data.value?.featured?.id))
 
 // 首屏由 Go 直出并注入引导数据：命中即直接渲染，不再打 /site，也不闪骨架。
@@ -218,8 +220,9 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- 项目层：homeData.projects 由 T8 提供；在此之前整块不渲染。 -->
-      <section v-if="data?.projects?.length" class="section container home-projects">
+      <!-- 项目层：后端 homeData.projects 取公开项目的前 4 条（代表作优先）。
+           没有项目时整块不渲染，首页不留空标题。 -->
+      <section v-if="homeProjects.length" class="section container home-projects">
         <header class="section-head">
           <div>
             <span class="eyebrow">在做的事</span>
@@ -227,13 +230,19 @@ onMounted(async () => {
           </div>
           <RouterLink to="/projects" class="text-link">全部项目 <Icon name="arrowRight" :size="15" /></RouterLink>
         </header>
-        <div class="project-grid">
-          <RouterLink v-for="project in data.projects" :key="project.id" :to="`/projects`" class="project-card">
+        <div class="home-project-grid">
+          <RouterLink v-for="project in homeProjects" :key="project.id" to="/projects" class="home-project-card">
             <h3>{{ project.title }}</h3>
             <p v-if="project.outcome">{{ project.outcome }}</p>
             <p v-else-if="project.summary">{{ project.summary }}</p>
-            <span v-if="project.role || project.period" class="project-meta">
-              {{ [project.role, project.period].filter(Boolean).join(' · ') }}
+            <div v-if="project.tags?.length" class="home-project-tags">
+              <span v-for="tag in project.tags.slice(0, 3)" :key="tag">#{{ tag }}</span>
+            </div>
+            <span class="home-project-meta">
+              <template v-if="project.role || project.period">
+                {{ [project.role, project.period].filter(Boolean).join(' · ') }}
+              </template>
+              <span v-if="!project.url && !project.repoURL" class="home-project-badge">整理中</span>
             </span>
           </RouterLink>
         </div>

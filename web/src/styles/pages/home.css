@@ -270,16 +270,18 @@
   color: var(--accent);
 }
 
-/* ---------- 项目层（T8 接通数据前不渲染，类名先定） ---------- */
+/* ---------- 项目层（首页方块）----------
+   类名带 home- 前缀：项目墙页（site-misc.css）也用 project-card，
+   两套卡片结构不同，共用类名会互相串样式。 */
 
-.project-grid {
+.home-project-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 18px;
   margin-top: 8px;
 }
 
-.project-card {
+.home-project-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -291,25 +293,49 @@
   transition: transform 0.24s ease, box-shadow 0.24s ease;
 }
 
-.project-card:hover {
+.home-project-card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
 }
 
-.project-card h3 {
+.home-project-card h3 {
   font-size: 1.05rem;
 }
 
-.project-card p {
+.home-project-card p {
   color: var(--ink-soft);
   font-size: 13.4px;
   line-height: 1.7;
 }
 
-.project-meta {
+.home-project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.home-project-tags span {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.home-project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: auto;
   color: var(--ink-faint);
   font-size: 12px;
+}
+
+.home-project-badge {
+  padding: 1px 7px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  color: var(--ink-faint);
+  font-size: 10.5px;
 }
 
 /* ---------- CTA 收尾 ---------- */
