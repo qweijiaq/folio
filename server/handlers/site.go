@@ -255,21 +255,14 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 		return nil, err
 	}
 
-	// curated 是「推荐先读」：置顶优先、热度其次，且必须排除已占据 hero 的置顶文章，
-	// 以及下面「最近文章」已经展示的条目——同一篇在第二屏出现两次会让分层叙事失效
-	// （精选层讲「该读什么」，最近层讲「刚写了什么」，重叠等于两句话说了同一件事）。
-	// 排除集合先于 curated 查询建好，所以 recent 必须先查。不足 3 篇时如实返回。
-	recentIDs := make([]uint, 0, len(recent))
-	for _, doc := range recent {
-		recentIDs = append(recentIDs, doc.ID)
-	}
+	// curated 是「推荐先读」：置顶优先、热度其次，只排除已占据 hero 的置顶文章。
+	// 不在这里排除 recent：小站（文章 ≤ 6 篇）的 recent 会覆盖全部文章，
+	// 后端排除等于把整个推荐层吞掉。两层的重叠由前端 dedupeRecent 处理。
+	// 不足 3 篇时如实返回（不补位）。
 	curatedQuery := a.DB.Preload("Category").Preload("Author", authorSelect).
 		Where("status = ? AND kind = ?", models.StatusPublished, models.KindArticle)
 	if featured.ID != 0 {
 		curatedQuery = curatedQuery.Where("id != ?", featured.ID)
-	}
-	if len(recentIDs) > 0 {
-		curatedQuery = curatedQuery.Where("id NOT IN ?", recentIDs)
 	}
 	var curatedDocs []models.Document
 	if err := curatedQuery.Order("pinned DESC, view_count DESC, COALESCE(published_at, created_at) DESC, id DESC").

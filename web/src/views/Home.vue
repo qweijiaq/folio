@@ -11,6 +11,7 @@ import UserAvatar from '../components/UserAvatar.vue'
 import Icon from '../components/Icon.vue'
 import RoughAccent from '../components/RoughAccent.vue'
 import { shortDate, formatNumber, timeAgo } from '../utils/format'
+import { dedupeRecent } from '../utils/home'
 import { usePageMeta } from '../composables/usePageMeta'
 
 const data = ref(null)
@@ -35,6 +36,10 @@ const identityLinks = computed(() => {
 })
 // 阅读时长由 homeData 在装载时算好（runeLen/400），列表页的 DocCard 没有正文可用。
 const featureMinutes = computed(() => data.value?.featured?.readingMinutes || 0)
+
+// 后端允许 curated 与 recent 重叠（小站后端排除会把推荐层吞掉），
+// 这里在渲染前剔除已在「推荐先读」里出现的条目，保证同一篇不在两层重复。
+const recentDocs = computed(() => dedupeRecent(data.value?.recent, data.value?.curated))
 
 // 首屏由 Go 直出并注入引导数据：命中即直接渲染，不再打 /site，也不闪骨架。
 // 引导数据只取一次——离开首页再回来时站内数据可能已变，交给 fetch 兜底刷新。
@@ -233,7 +238,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section v-if="data?.recent?.length" class="section container">
+      <section v-if="recentDocs.length" class="section container">
         <header class="section-head">
           <div>
             <span class="eyebrow">最近</span>
@@ -242,7 +247,7 @@ onMounted(async () => {
           <RouterLink to="/articles" class="text-link">全部文章 <Icon name="arrowRight" :size="15" /></RouterLink>
         </header>
         <div class="doc-grid">
-          <DocCard v-for="doc in data.recent" :key="doc.id" :doc="doc" />
+          <DocCard v-for="doc in recentDocs" :key="doc.id" :doc="doc" />
         </div>
       </section>
 
