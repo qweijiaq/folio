@@ -1151,17 +1151,25 @@
   background: var(--paper);
 }
 
+/* 气泡只有这一份定义。messages.css 曾有第二份（14px 对称圆角 + 1px 实线），
+   因 global.css 在 index.css 里后导入而胜出，那份的边框/圆角/底色一直被覆盖，
+   只剩 padding 与字号在生效——现在把两边的声明合并到这里，删掉 messages.css 那份。 */
 .message-bubble {
+  padding: 10px 14px;
   border: var(--line-width-strong) solid var(--line-strong);
   border-radius: 12px 5px 10px 6px / 6px 10px 5px 12px;
   background: var(--surface);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .message.mine .message-bubble {
   border-color: var(--accent);
   border-radius: 5px 12px 6px 10px / 10px 6px 12px 5px;
   background: var(--accent);
-  color: var(--paper);
+  color: var(--paper); /* 原 #fff8f2：主题化后 dark 主题下深字压浅 accent，对比恢复约 7:1 */
 }
 
 .thread-compose {

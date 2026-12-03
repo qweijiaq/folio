@@ -245,23 +245,9 @@
   align-items: flex-end;
 }
 
-.message-bubble {
-  padding: 10px 14px;
-  border: var(--line-width) solid var(--line);
-  border-radius: 14px 14px 14px 4px;
-  background: var(--surface);
-  font-size: 14px;
-  line-height: 1.7;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.message.mine .message-bubble {
-  border-color: var(--accent);
-  border-radius: 14px 14px 4px 14px;
-  background: var(--accent);
-  color: var(--paper); /* 原 #fff8f2：主题化后 dark 主题下深字压浅 accent，对比恢复约 7:1 */
-}
+/* .message-bubble / .message.mine .message-bubble 的唯一定义在 global.css
+   （global 在 index.css 中位于 messages.css 之后，且已合并本处原有的 padding
+   与字号）。这里不再重复，避免两份声明长期互相覆盖。 */
 
 .message-time {
   padding: 0 4px;

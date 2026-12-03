@@ -549,6 +549,7 @@
    从 24.8px 放大到 28px（+13%），与页标题 35.2px 相比形成一级半的错层。 */
 .series-card h2 {
   margin-top: 4px;
+  font-family: var(--serif); /* 卡片内 h2：手写体只保页级标题 */
   font-size: 1.3rem;
   font-weight: 500;
   line-height: 1.3;
@@ -633,6 +634,7 @@
 }
 
 .series-article h2 {
+  font-family: var(--serif); /* 卡片内 h2：同上 */
   font-size: 1.35rem;
   font-weight: 500;
   line-height: 1.35;
@@ -985,6 +987,7 @@
    固定 1.5rem(24px) 在 375 档与 h1(25.6px) 只差 1.6px，等于同层。 */
 .project-section-head h2 {
   margin: 0;
+  font-family: var(--serif); /* 分组标题：非页级标题，显式走衬线 */
   font-size: var(--fs-heading);
   font-weight: 500;
 }
@@ -1318,6 +1321,7 @@
 
 .attachment-head h2 {
   margin: 6px 0 4px;
+  font-family: var(--serif); /* 附件区标题：同上 */
   font-size: 1.35rem;
   font-weight: 500;
 }

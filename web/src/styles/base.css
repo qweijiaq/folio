@@ -31,13 +31,15 @@
   --radius: 16px 6px 14px 7px / 7px 14px 6px 16px;
   --radius-sm: 9px 4px 8px 5px / 5px 8px 4px 9px;
   --radius-lg: 20px 8px 18px 9px / 9px 18px 8px 20px;
-  /* 铅笔线只有三档：1px 是分隔（默认，一律虚线），1.3px 是卡片主框，1.5px 是
-     hero / 页尾这类区块边。原先散落 1/1.2/1.3/1.4/1.5 五档，1.2 与 1.4 在
-     2x 屏上一个是半像素模糊、一个是 2.8 取整到 3 的设备像素，肉眼分不出却
-     让同一卡片组里的框粗细不一。 */
+  /* 铅笔线只有三档，按「设备像素行数」定标而不是按 CSS 像素定标：
+     1px 是分隔（默认，一律虚线），2px 是卡片主框，3px 是 hero / 页尾这类区块边。
+     1x 屏上分别落成 1 / 2 / 3 行实色。之前 strong=1.3px、heavy=1.5px 在 1x 上
+     都被压成与默认档完全相同的 1 行（2x 上 1px 与 1.3px 也都是 2 行），三档名字
+     有轻中重之分、屏幕上一模一样；1.5px 在 1x 还会拆成 1 行实色 + 1 行半透明灰边。
+     改成 2px / 3px 后三档在 1x/2x/3x 上都各差一行设备像素，且不产生灰边。 */
   --line-width: 1px;
-  --line-width-strong: 1.3px;
-  --line-width-heavy: 1.5px;
+  --line-width-strong: 2px;
+  --line-width-heavy: 3px;
   --hand: "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "Kaiti", "Songti SC", Georgia, serif;
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif;
   --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system,

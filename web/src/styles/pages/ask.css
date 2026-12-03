@@ -373,6 +373,7 @@
 /* 三块并排的小标题与「精选代表作」是同一层（都是页内 h2），走 heading 档。
    原先固定 1.3rem(20.8px) 与 section h2(22.4px) 只差 1.6px，同页两套 h2 近同层。 */
 .about-org h2 {
+  font-family: var(--serif); /* 三栏小标题属面板内 h2，不参与页级手写体白名单 */
   font-size: var(--fs-heading);
   font-weight: 500;
 }
@@ -527,6 +528,7 @@
 
 /* 与 docs / 时间线的小节标题同层，走 heading 档（固定 1.5rem 在 375 档贴住 h1）。 */
 .about-section-head h2 {
+  font-family: var(--serif); /* 小节标题，同上 */
   font-size: var(--fs-heading);
   font-weight: 500;
 }
