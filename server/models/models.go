@@ -28,6 +28,10 @@ const (
 
 	MessageText  = "text"
 	MessageImage = "image"
+
+	// 项目只有两档状态：还在做（active）与已归档（archived）。
+	ProjectStatusActive   = "active"
+	ProjectStatusArchived = "archived"
 )
 
 type Base struct {
@@ -124,16 +128,25 @@ type Category struct {
 }
 
 // Project 是项目墙上的一个条目，可以指向项目主页、代码仓库或两者。
+// Role/Period/Outcome 是「增密」字段：卡片上一行说清我做了什么、什么时候、
+// 带来什么结果，访客不必点进仓库才知道分量。
 type Project struct {
 	Base
 	Title    string   `gorm:"size:120;not null" json:"title"`
 	Summary  string   `gorm:"size:300" json:"summary"`
+	Role     string   `gorm:"size:64" json:"role"`
+	Period   string   `gorm:"size:32" json:"period"`
+	Outcome  string   `gorm:"size:200" json:"outcome"`
 	URL      string   `gorm:"size:500" json:"url"`
 	RepoURL  string   `gorm:"size:500" json:"repoURL"`
 	CoverURL string   `gorm:"size:500" json:"coverURL"`
 	Tags     []string `gorm:"type:text;serializer:json" json:"tags"`
 	Visible  bool     `gorm:"not null" json:"visible"`
-	Sort     int      `json:"sort"`
+	Featured bool     `gorm:"not null;default:false" json:"featured"`
+	// Status 只有 active / archived 两档（活跃项目与归档项目分开展示）。
+	// 默认 active：老数据迁移后直接落进「在做」分组。
+	Status string `gorm:"size:16;not null;default:active" json:"status"`
+	Sort   int    `json:"sort"`
 }
 
 func (Project) TableName() string { return "projects" }

@@ -4064,20 +4064,155 @@ func TestProjectWallCRUD(t *testing.T) {
 		t.Fatalf("更新项目失败: %d %v", status, data)
 	}
 
-	status, _ = s.do(t, "POST", "/api/admin/projects", token, map[string]any{
-		"title": "坏链接", "url": "javascript:alert(1)",
+	// 脏协议不再让整次保存失败，而是清空成空串（与身份页 cleanLink 同口径），
+	// 否则卡片会把 javascript: 渲染进 <a href>。
+	status, data = s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "坏链接", "url": "javascript:alert(1)", "repoURL": "data:text/html,<b>x</b>",
 	})
-	if status != http.StatusBadRequest {
-		t.Fatalf("非法项目链接应被拒绝，实际 %d", status)
+	if status != http.StatusCreated {
+		t.Fatalf("脏协议项目应被接受但链接清空，实际 %d %v", status, data)
+	}
+	bad := obj(data, "project")
+	if bad["url"] != "" || bad["repoURL"] != "" {
+		t.Fatalf("非 http(s) 链接应被清空: %v", bad)
 	}
 
 	status, _ = s.do(t, "DELETE", fmt.Sprintf("/api/admin/projects/%d", projectID), token, nil)
 	if status != http.StatusOK {
 		t.Fatalf("删除项目失败: %d", status)
 	}
+	// 删除「知微」后仍剩「隐藏项目」与上面那条脏协议项目（链接被清空但仍然入库）。
 	status, data = s.do(t, "GET", "/api/admin/projects", token, nil)
-	if status != http.StatusOK || len(list(data, "items")) != 1 {
+	if status != http.StatusOK || len(list(data, "items")) != 2 {
 		t.Fatalf("删除后后台项目列表不正确: %d %v", status, data)
+	}
+}
+
+// TestProjectDenseFields 覆盖项目「增密」字段：新增 Role/Period/Outcome/Featured/Status
+// 的存取、Status 白名单回落、长度上限 400，以及列表排序（代表作优先）。
+func TestProjectDenseFields(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "denseprojectowner")
+
+	status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "知微", "summary": "个人知识站。", "role": "设计与全栈", "period": "2025 – 至今",
+		"outcome": "把写作、文档与项目收进同一张纸。", "status": "active", "featured": true,
+		"url": "https://folio.weijia.asia", "sort": 9, "visible": true,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建项目失败: %d %v", status, data)
+	}
+	created := obj(data, "project")
+	projectID := uint(number(created["id"]))
+	if created["role"] != "设计与全栈" || created["period"] != "2025 – 至今" ||
+		created["outcome"] != "把写作、文档与项目收进同一张纸。" || created["featured"] != true ||
+		created["status"] != "active" {
+		t.Fatalf("增密字段未落库: %v", created)
+	}
+
+	// 非法 Status 回落 active；空串同样回落。
+	status, data = s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "归档项目", "status": "archived", "visible": true, "sort": 1,
+	})
+	if status != http.StatusCreated || obj(data, "project")["status"] != "archived" {
+		t.Fatalf("archived 状态保存失败: %d %v", status, data)
+	}
+	status, data = s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "错状态", "status": "deleted", "visible": true, "sort": 2,
+	})
+	if status != http.StatusCreated || obj(data, "project")["status"] != "active" {
+		t.Fatalf("非法状态应回落 active: %d %v", status, data)
+	}
+
+	// 长度越界一律 400，不能等到 MySQL 严格模式抛 1406。
+	tooLong := map[string]any{"role": strings.Repeat("角", 65)}
+	for field, payload := range map[string]map[string]any{
+		"role":    tooLong,
+		"period":  {"period": strings.Repeat("期", 33)},
+		"outcome": {"outcome": strings.Repeat("果", 201)},
+	} {
+		body := map[string]any{"title": "超长" + field, "visible": true}
+		for k, v := range payload {
+			body[k] = v
+		}
+		if status, data := s.do(t, "POST", "/api/admin/projects", token, body); status != http.StatusBadRequest {
+			t.Fatalf("%s 超长应返回 400，实际 %d %v", field, status, data)
+		}
+	}
+
+	// 列表排序：featured DESC 优先，其次 sort ASC。
+	status, data = s.do(t, "GET", "/api/projects", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取项目墙失败: %d %v", status, data)
+	}
+	items := list(data, "items")
+	if len(items) != 3 {
+		t.Fatalf("公开项目应为 3 条: %v", items)
+	}
+	firstItem := items[0].(map[string]any)
+	if firstItem["title"] != "知微" || firstItem["featured"] != true {
+		t.Fatalf("代表作应排首位: %v", items)
+	}
+	if second := items[1].(map[string]any); second["title"] != "归档项目" {
+		t.Fatalf("其余按 sort 升序: %v", items)
+	}
+
+	// 更新同样接受新字段，并保持读回一致。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "知微", "role": "全栈", "period": "2024 – 至今", "outcome": "上线并维护。",
+		"status": "archived", "featured": false, "visible": true,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("更新项目失败: %d %v", status, data)
+	}
+	updated := obj(data, "project")
+	if updated["role"] != "全栈" || updated["status"] != "archived" || updated["featured"] != false {
+		t.Fatalf("更新后字段不正确: %v", updated)
+	}
+}
+
+// TestHomeProjectsTop4 验证首页项目墙：只取公开条目、按 featured 优先取前 4。
+func TestHomeProjectsTop4(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "homeprojectowner")
+
+	for i, item := range []struct {
+		title    string
+		featured bool
+		visible  bool
+		sort     int
+	}{
+		{title: "代表作", featured: true, visible: true, sort: 5},
+		{title: "在做一", visible: true, sort: 1},
+		{title: "在做二", visible: true, sort: 2},
+		{title: "在做三", visible: true, sort: 3},
+		{title: "在做四", visible: true, sort: 4},
+		{title: "隐藏", visible: false, sort: 0},
+	} {
+		if status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+			"title": item.title, "featured": item.featured, "visible": item.visible, "sort": item.sort,
+			"outcome": item.title + "的成果",
+		}); status != http.StatusCreated {
+			t.Fatalf("创建项目 %d 失败: %d %v", i, status, data)
+		}
+	}
+
+	status, data := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页数据失败: %d %v", status, data)
+	}
+	projects := list(data, "projects")
+	if len(projects) != 4 {
+		t.Fatalf("首页项目墙应为 4 条: %d %v", len(projects), projects)
+	}
+	first := projects[0].(map[string]any)
+	if first["title"] != "代表作" {
+		t.Fatalf("代表作应排首位: %v", first)
+	}
+	for _, raw := range projects {
+		if project := raw.(map[string]any); project["title"] == "隐藏" {
+			t.Fatalf("隐藏项目不应进首页: %v", projects)
+		}
 	}
 }
 

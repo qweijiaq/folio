@@ -305,6 +305,14 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 首页项目墙只取前 4 条：排序口径与 /api/projects 一致（代表作优先、
+	// 人工排序其次），且只展示公开条目。项目本身没有正文，直接带整条记录。
+	homeProjects := make([]models.Project, 0, 4)
+	if err := a.DB.Where("visible = ?", true).
+		Order("featured DESC, sort ASC, created_at DESC, id DESC").
+		Limit(4).Find(&homeProjects).Error; err != nil {
+		return nil, err
+	}
 	// 站主显式填了「开始写作年份」就以它为准；留空（0）才按最早内容推断——
 	// 迁移过来的老站内容年份未必等于作者真正开始写的那一年。
 	site := a.siteInfo()
@@ -320,8 +328,9 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 			"articles": articles, "docs": docs, "users": users, "views": views,
 			"startYear": startYear, "lastUpdated": lastUpdated,
 		},
-		"recent":  recentCards,
-		"curated": curatedCards,
+		"recent":   recentCards,
+		"curated":  curatedCards,
+		"projects": homeProjects,
 		"docs":    recentDocs,
 		"tags":    tags,
 	}
