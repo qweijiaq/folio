@@ -45,6 +45,29 @@
   --z-modal: 1000;
   --z-lightbox: 1100;
   --z-toast: 1200;
+  /* 字号阶梯：同一层级只用同一档。display 保留给首页大标题；title 给所有页标题
+     （含详情页、项目墙、合集、登录与私密阅读）；subtitle 给小标题；body 给长文
+     导语与摘要；meta 给注脚级信息。页面里不要再写一次性 clamp。 */
+  --fs-display: clamp(2.2rem, 1.6rem + 2.4vw, 3.4rem);
+  --fs-title: clamp(1.6rem, 1.3rem + 1.2vw, 2.2rem);
+  --fs-subtitle: 1.25rem;
+  --fs-body: 1.0625rem;
+  --fs-meta: 0.8125rem;
+  /* 8pt 间距网格：绝对像素只在这里出现一次，页面用 --space-N 表达距离。
+     --space-8 = 64px 用于小节/手机档，--space-10 = 80px 用于常规小节，
+     --space-12 = 96px 用于页尾级别的收束。 */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-7: 56px;
+  --space-8: 64px;
+  --space-9: 72px;
+  --space-10: 80px;
+  --space-11: 88px;
+  --space-12: 96px;
 }
 
 html[data-theme="dark"] {
