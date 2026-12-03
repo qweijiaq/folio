@@ -50,22 +50,8 @@
   }
 }
 
-.back-to-top:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  transform: translateY(-2px);
-}
-
-@media (max-width: 640px) {
-
-  /* 触控目标补足：视觉仍是 42px，伪元素把命中区撑到 44x44 */
-  .back-to-top::after {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    border-radius: 50%;
-  }
-}
+/* .back-to-top 全套（含 hover / 640 断点 / reduced-motion）已随 App 壳移入 global.css，
+   此处不再复写，避免两处漂移。 */
 
 .ask-key-saved {
   display: inline-flex;

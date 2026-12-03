@@ -102,42 +102,8 @@
   margin-top: 30px;
 }
 
-.action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 9px 16px;
-  color: var(--ink-soft);
-  font-family: var(--sans);
-  font-size: 13px;
-  cursor: pointer;
-  transition: border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
-}
-
-.action-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.action-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.action-btn.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.action-btn.active svg {
-  fill: currentColor;
-}
-
-.action-count {
-  font-size: 11.5px;
-  opacity: 0.75;
-}
+/* .action-btn / .action-count 基础盒型已移入 global.css（DocActions 被 DocDetail 复用，
+   那边不加载 articles.css）；本文件只留列表页/详情页特有的间距与排布。 */
 
 .author-card {
   display: flex;
