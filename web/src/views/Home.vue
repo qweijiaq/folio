@@ -1,8 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { api } from '../api/client'
 import { auth } from '../stores/auth'
-import { mergeSite, takeBoot, site } from '../stores/site'
+import { mergeSite, loadHome, takeBoot, site } from '../stores/site'
 import CoverImage from '../components/CoverImage.vue'
 import DocCard from '../components/DocCard.vue'
 import DocCardSkeleton from '../components/DocCardSkeleton.vue'
@@ -81,8 +80,9 @@ onMounted(async () => {
   // 引导数据已在 setup 阶段吃下；这里只兜底没有 boot 的访问路径。
   if (boot?.home) return
   try {
-    data.value = await api.get('/site')
-    mergeSite(data.value.site)
+    // 走 store 的同一入口：App.loadSite 若已发出请求，这里共享它的 Promise，
+    // 不会在 SPA 回访时再打一发 /site。
+    data.value = await loadHome()
   } catch {
     /* 首页在接口不可用时仍展示静态文案 */
   } finally {

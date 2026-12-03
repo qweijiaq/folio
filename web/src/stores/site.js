@@ -52,6 +52,37 @@ export function takeBoot() {
   return boot
 }
 
+// 首屏数据的唯一入口：App 的页脚/品牌、Home 的模块、About 的身份都从这里取。
+// 两级去重，解决同一轮导航里的重复请求：
+//  1) in-flight：同时发出的请求共享 Promise（App.onMounted 与路由组件几乎同时触发）；
+//  2) 刚落地复用：路由组件是异步 chunk，App 那一发常常在它挂载前就已返回，
+//     inflight 已释放；1 秒内复用刚拿到的数据，避免同一轮导航再打一发。
+// 超过窗口就重新请求——SPA 内再回首页时站内数据可能已变，要拿到最新值。
+const RECENT_REUSE_MS = 1000
+let inflight = null
+let lastResult = null
+
+function reusable() {
+  return lastResult && Date.now() - lastResult.at < RECENT_REUSE_MS ? lastResult.data : null
+}
+
+export function loadHome() {
+  if (inflight) return inflight
+  const cached = reusable()
+  if (cached) return Promise.resolve(cached)
+  inflight = api
+    .get('/site')
+    .then((data) => {
+      if (data?.site) mergeSite(data.site)
+      lastResult = { data, at: Date.now() }
+      return data
+    })
+    .finally(() => {
+      inflight = null
+    })
+  return inflight
+}
+
 export async function loadSite() {
   if (site.loaded) return site
   // 首屏已是 Go 直出：先吃引导数据，避免重复打一发 /site。
@@ -61,9 +92,7 @@ export async function loadSite() {
     return site
   }
   try {
-    const data = await api.get('/site')
-    Object.assign(site, data.site)
-    site.loaded = true
+    await loadHome()
   } catch {
     /* 使用默认文案 */
   }

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api/client'
-import { mergeSite, site } from '../stores/site'
+import { loadHome, site } from '../stores/site'
 import Icon from '../components/Icon.vue'
 import { shortDate, formatNumber } from '../utils/format'
 import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
@@ -135,14 +135,13 @@ onMounted(async () => {
   window.addEventListener('hashchange', openStackForHash)
   try {
     const [home, articleList, projectList, featureList] = await Promise.all([
-      api.get('/site'),
+      // 与 App.loadSite 共用同一个 in-flight：直接落地 /about 时只会有一发 /site。
+      loadHome(),
       api.get('/docs', { kind: 'article', sort: 'popular', pageSize: 3 }),
       api.get('/projects'),
       api.get('/site/features')
     ])
     stats.value = home.stats || {}
-    // 直接用 /site 的响应补齐身份：这页首屏就是「人」，不能等全局 loadSite 的结果。
-    mergeSite(home.site)
     articles.value = articleList.items || []
     projects.value = projectList.items || []
     catalog.value = featureList.catalog
