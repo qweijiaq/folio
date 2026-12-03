@@ -231,7 +231,7 @@
   font-family: var(--sans);
   font-size: 13px;
   cursor: pointer;
-  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+  transition: border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
 }
 
 .action-btn:hover:not(:disabled) {

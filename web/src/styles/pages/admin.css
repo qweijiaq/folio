@@ -19,7 +19,7 @@
   color: var(--ink-faint);
   font-size: 13px;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 .auth-modes button:hover {
@@ -164,7 +164,7 @@
   color: var(--ink-faint);
   font-size: 12px;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--dur-fast) var(--ease-out);
 }
 
 .captcha-image:hover {

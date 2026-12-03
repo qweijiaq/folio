@@ -48,7 +48,7 @@
   font-size: 0.72em;
   text-decoration: none;
   opacity: 0.55; /* hover 兜底：无 hover 设备上默认常显（与窄屏断点内的淡显值一致） */
-  transition: opacity 0.15s ease, color 0.15s ease;
+  transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 /* 默认隐藏、靠悬停浮现的形态只保留给真正有 hover 的设备 */
@@ -540,7 +540,7 @@ html[data-theme="dark"] {
 
 .image-lightbox-enter-active,
 .image-lightbox-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity var(--dur-base) var(--ease-in-out);
 }
 
 .image-lightbox-enter-from,

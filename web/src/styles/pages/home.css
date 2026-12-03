@@ -83,13 +83,20 @@
   border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  transition: transform 0.24s ease, box-shadow 0.24s ease;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
 }
 
 .hero-feature:hover {
-  transform: translateY(-4px);
+  transform: translate(-1px, -1px) rotate(var(--card-tilt));
   box-shadow: var(--shadow-md);
   color: inherit;
+}
+
+.hero-feature:hover .cover-img {
+  transform: scale(1.02);
 }
 
 .hero-feature-cover {
@@ -290,11 +297,14 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
   color: inherit;
-  transition: transform 0.24s ease, box-shadow 0.24s ease;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
 }
 
 .home-project-card:hover {
-  transform: translateY(-3px);
+  transform: translate(-1px, -1px);
   box-shadow: var(--shadow-md);
 }
 

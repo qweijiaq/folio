@@ -224,7 +224,7 @@
   background: var(--surface);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.18s ease;
+  transition: border-color var(--dur-base) var(--ease-out);
 }
 
 .pager-link:hover {
@@ -271,7 +271,7 @@
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink-faint);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 
 .search-form:focus-within {

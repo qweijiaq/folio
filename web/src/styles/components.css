@@ -17,14 +17,23 @@
   border: var(--line-width-strong) solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
 }
 
 .doc-card:hover {
-  transform: translate(-2px, -2px) rotate(-0.35deg);
+  transform: translate(-1px, -1px) rotate(var(--card-tilt));
   border-color: var(--ink-soft);
   box-shadow: var(--shadow-md);
   color: inherit;
+}
+
+/* 封面 hover 缩放全站统一 1.02：doc-card / project-card / hero 置顶卡同值同缓动。 */
+.doc-card:hover .cover-img {
+  transform: scale(1.02);
 }
 
 /* 卡片圆角只从三组令牌里轮换：奇数卡 --radius、偶数卡 --radius-sm。
@@ -90,7 +99,7 @@
   font-size: var(--fs-subtitle);
   font-weight: 500;
   line-height: 1.32;
-  transition: color 0.16s ease;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .doc-card:hover .doc-card-title {
@@ -159,7 +168,7 @@
   align-items: baseline;
   padding: 16px 4px;
   border-bottom: var(--line-width) dashed var(--line);
-  transition: padding 0.16s ease, color 0.16s ease;
+  transition: padding var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .compact-row:hover {
@@ -186,7 +195,7 @@
 .compact-main h3 {
   font-size: var(--fs-body);
   font-weight: 500;
-  transition: color 0.16s ease;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .compact-row:hover h3 {
@@ -345,7 +354,7 @@
   border: var(--line-width-strong) solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .comment-form-main:focus-within {
@@ -575,7 +584,7 @@
 }
 
 .tree-toggle svg {
-  transition: transform 0.16s ease;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .tree-toggle.open svg {
@@ -871,12 +880,12 @@
 
 .palette-enter-active,
 .palette-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity var(--dur-base) var(--ease-in-out);
 }
 
 .palette-enter-active .command-panel,
 .palette-leave-active .command-panel {
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+  transition: transform var(--dur-base) var(--ease-in-out), opacity var(--dur-base) var(--ease-in-out);
 }
 
 .palette-enter-from,
@@ -926,7 +935,7 @@
   height: 100%;
   background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--accent-strong)));
   transform-origin: 0 50%;
-  transition: transform 0.08s linear;
+  transition: transform var(--dur-fast) linear;
 }
 
 .toc a.active {
@@ -943,7 +952,7 @@
   display: block;
   background: linear-gradient(100deg, var(--surface-2) 18%, var(--surface-3) 38%, var(--surface-2) 58%);
   background-size: 220% 100%;
-  animation: skeleton-sheen 1.7s ease-in-out infinite;
+  animation: skeleton-sheen 1.7s var(--ease-in-out) infinite;
   border-radius: var(--radius-sm);
 }
 
@@ -1212,12 +1221,12 @@
 
 .share-card-enter-active,
 .share-card-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity var(--dur-base) var(--ease-in-out);
 }
 
 .share-card-enter-active .share-card,
 .share-card-leave-active .share-card {
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+  transition: transform var(--dur-base) var(--ease-in-out), opacity var(--dur-base) var(--ease-in-out);
 }
 
 .share-card-enter-from,
@@ -1623,12 +1632,12 @@
 
 .confirm-enter-active,
 .confirm-leave-active {
-  transition: opacity 0.16s ease;
+  transition: opacity var(--dur-fast) var(--ease-in-out);
 }
 
 .confirm-enter-active .confirm-panel,
 .confirm-leave-active .confirm-panel {
-  transition: transform 0.16s ease;
+  transition: transform var(--dur-fast) var(--ease-in-out);
 }
 
 .confirm-enter-from,

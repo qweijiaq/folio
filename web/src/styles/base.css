@@ -81,6 +81,18 @@
   --space-10: 80px;
   --space-11: 88px;
   --space-12: 96px;
+  /* 动效只有三档时长与两值缓动。原先全站散着 0.08/0.15/0.16/0.18/0.2/0.22/0.24s
+     七种时长、全是裸 ease，同一类 hover 在不同页面快慢不一。分档依据：
+     fast 用于颜色/边框这类「几乎瞬时」的反馈，base 用于位移与显隐，
+     slow 只给进入视口的模块级入场。 */
+  --dur-fast: 160ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* 卡片 hover 的统一旋转角：doc-card 曾写 -0.35deg、hero 卡写 -0.3deg，
+     同一屏里两套倾斜量看不出来源，统一收在这里。 */
+  --card-tilt: -0.3deg;
 }
 
 html[data-theme="dark"] {
@@ -226,7 +238,7 @@ p {
 a {
   color: inherit;
   text-decoration: none;
-  transition: color 0.18s ease;
+  transition: color var(--dur-base) var(--ease-out);
 }
 
 a:hover {
@@ -407,8 +419,12 @@ kbd {
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease,
-    box-shadow 0.16s ease;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .btn:hover {
@@ -477,7 +493,7 @@ kbd {
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  transition: background var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
 }
 
 .icon-btn:hover {
@@ -523,7 +539,7 @@ select {
   font-size: 14.5px;
   line-height: 1.6;
   outline: none;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 input::placeholder,
@@ -633,7 +649,7 @@ select {
   font-family: var(--sans);
   font-size: 12px;
   line-height: 1.5;
-  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 button.tag {
@@ -679,6 +695,7 @@ button.tag {
   height: 100%;
   background: var(--surface-2);
   object-fit: cover;
+  transition: transform var(--dur-base) var(--ease-out);
 }
 
 /* ---------- 徽章 ---------- */
@@ -894,7 +911,7 @@ button.tag {
 
 .toast-enter-active,
 .toast-leave-active {
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity var(--dur-base) var(--ease-in-out), transform var(--dur-base) var(--ease-in-out);
 }
 
 .toast-enter-from,
@@ -1000,7 +1017,7 @@ button.tag {
   background: var(--accent);
   content: "";
   transform: rotate(-0.8deg);
-  transition: right 0.2s ease;
+  transition: right var(--dur-base) var(--ease-out);
 }
 
 .nav-link:hover::after,
@@ -1300,7 +1317,7 @@ button.tag {
 
 .dropdown-enter-active,
 .dropdown-leave-active {
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition: opacity var(--dur-fast) var(--ease-in-out), transform var(--dur-fast) var(--ease-in-out);
 }
 
 .dropdown-enter-from,
@@ -1311,7 +1328,7 @@ button.tag {
 
 .search-slide-enter-active,
 .search-slide-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity var(--dur-base) var(--ease-in-out), transform var(--dur-base) var(--ease-in-out);
 }
 
 .search-slide-enter-from,
@@ -1457,28 +1474,33 @@ button.tag {
   }
 }
 
+/* 全局动效兜底：系统要求减少动效时，一切过渡与动画都压到 1ms（而不是 none，
+   因为部分组件依赖 transitionend 收尾）。 */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
 }
 
 /* ---------- 页面进入 ---------- */
 
+/* 原先只有 0.92→1 的透明度变化，肉眼看不出发生过切换；改为轻微上移 + 微缩 + 淡入。 */
 .site-main > .page {
-  animation: page-in 0.16s ease;
+  animation: page-in var(--dur-base) var(--ease-out);
 }
 
 @keyframes page-in {
   from {
-    opacity: 0.92;
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
   }
   to {
     opacity: 1;
+    transform: none;
   }
 }
 
@@ -1495,7 +1517,7 @@ button.tag {
   background: var(--surface);
   color: var(--accent);
   font-size: 13px;
-  transition: top 0.16s ease;
+  transition: top var(--dur-fast) var(--ease-out);
 }
 
 .skip-link:focus {
@@ -1538,7 +1560,7 @@ kbd {
   line-height: 1.6;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .select-box-trigger:hover:not(:disabled) {
@@ -1571,7 +1593,7 @@ kbd {
 .select-box-arrow {
   flex: 0 0 auto;
   color: var(--ink-faint);
-  transition: transform 0.16s ease;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .select-box.open .select-box-arrow {
