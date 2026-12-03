@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { mergeSite, site } from '../stores/site'
 import Icon from '../components/Icon.vue'
 import { shortDate, formatNumber } from '../utils/format'
+import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
 import { usePageMeta } from '../composables/usePageMeta'
 
 // 关于页是「人」的页面，不是产品说明书：首屏回答这是谁，其次才是做过什么、
@@ -20,10 +21,9 @@ const catalog = ref(null)
 const loading = ref(true)
 
 // 回退文案与服务端 seo.go 的 aboutDescription 保持同口径，否则禁 JS 首屏与
-// 客户端接管后会出现两种描述。
-const aboutDescription = computed(
-  () => ownerBio.value || `了解 ${ownerName.value}：在做的事、擅长领域、精选作品与联系方式。`
-)
+// 客户端接管后会出现两种描述。压行与按 rune 截 120 都收在 utils/meta.js，
+// 因为 SSR 直出的是「单行、≤120 字」版，客户端不能换成多行超长版。
+const aboutDescription = computed(() => aboutDescriptionOf(owner.value, site.name))
 
 usePageMeta(() => ({
   title: '关于',
@@ -32,7 +32,9 @@ usePageMeta(() => ({
   jsonLd: {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
-    name: `关于 ${ownerName.value}`,
+    // name 与服务端一致取站名（seo.go 的 JSON-LD 用 siteMeta 的 name），
+    // 关于页讲的是「人」但实体名仍是站点，两端口径不能一个站主名一个站名。
+    name: `关于${site.name}`,
     description: aboutDescription.value,
     url: window.location.origin + '/about'
   }
