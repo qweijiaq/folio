@@ -12,18 +12,13 @@
 
 .hero {
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  gap: 70px;
   align-items: center;
-  padding-top: var(--space-9);
   padding-bottom: var(--space-10);
 }
 
 .hero-copy h1 {
   margin-top: 18px;
   font-size: var(--fs-display);
-  line-height: 1.14;
-  letter-spacing: -0.01em;
 }
 
 .hero-copy h1 em {
@@ -34,25 +29,12 @@
 
 .hero-lede {
   max-width: 520px;
-  margin-top: 24px;
   color: var(--ink-soft);
-  font-size: 16.5px;
-  line-height: 1.85;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 30px;
 }
 
 .hero-stats {
   display: flex;
-  gap: 40px;
   margin: 36px 0 0;
-  padding-top: 24px;
-  border-top: var(--line-width) dashed var(--line);
 }
 
 .hero-stats div {
@@ -64,15 +46,12 @@
 .hero-stats dt {
   color: var(--ink-faint);
   font-size: 11px;
-  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .hero-stats dd {
   margin: 0;
   font-family: var(--serif);
-  font-size: 1.65rem;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -80,7 +59,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
@@ -109,7 +87,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 26px 28px 28px;
 }
 
 .hero-feature-kicker {
@@ -117,9 +94,7 @@
   align-items: center;
   gap: 6px;
   color: var(--accent);
-  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.14em;
 }
 
 .hero-feature-body h2 {
@@ -129,7 +104,6 @@
 
 .hero-feature-body p {
   color: var(--ink-soft);
-  font-size: 13.8px;
   line-height: 1.75;
 }
 
@@ -168,8 +142,6 @@
 
 .home-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 64px;
   align-items: start;
 }
 
@@ -353,7 +325,6 @@
 .home-cta {
   margin-top: var(--space-12);
   padding: 60px 24px 20px;
-  border-top: var(--line-width) dashed var(--line);
   text-align: center;
 }
 
@@ -443,4 +414,3 @@
     margin-top: 28px;
   }
 }
-

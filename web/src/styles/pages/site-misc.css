@@ -50,50 +50,13 @@
   }
 }
 
-.back-to-top {
-  position: fixed;
-  right: 26px;
-  bottom: 26px;
-  z-index: 80; /* 保留：页面级悬浮钮，须低于抽屉/弹层；与 header(100) 区域不相交 */
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  color: var(--ink-soft);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(6px);
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-
 .back-to-top:hover {
   border-color: var(--accent);
   color: var(--accent);
   transform: translateY(-2px);
 }
 
-.back-top-enter-active,
-.back-top-leave-active {
-  transition: opacity var(--dur-base) var(--ease-in-out), transform var(--dur-base) var(--ease-in-out);
-}
-
-.back-top-enter-from,
-.back-top-leave-to {
-  opacity: 0;
-  transform: translateY(6px);
-}
-
 @media (max-width: 640px) {
-  .back-to-top {
-    right: 18px;
-    bottom: 18px;
-    width: 42px;
-    height: 42px;
-  }
 
   /* 触控目标补足：视觉仍是 42px，伪元素把命中区撑到 44x44 */
   .back-to-top::after {
@@ -101,12 +64,6 @@
     position: absolute;
     inset: -1px;
     border-radius: 50%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .back-to-top {
-    transition: none;
   }
 }
 
@@ -499,13 +456,6 @@
 
 .search-chip-row .tag {
   cursor: pointer;
-}
-
-.highlight-text mark {
-  padding: 0 1px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: inherit;
 }
 
 /* ---------- 合集 ---------- */
@@ -1525,4 +1475,3 @@
 .attachment-link-form input {
   font-size: 12px;
 }
-

@@ -2,9 +2,7 @@
 
 .profile-banner {
   position: relative;
-  height: 250px;
   overflow: hidden;
-  border-bottom: var(--line-width) dashed var(--line);
 }
 
 .profile-banner .cover-img {
@@ -16,7 +14,6 @@
 .profile-banner-fade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, transparent 30%, var(--paper));
 }
 
 .profile-head {
@@ -26,12 +23,10 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 24px;
-  margin-top: -58px;
 }
 
 .profile-avatar {
   padding: 6px;
-  border: var(--line-width) solid var(--line);
   border-radius: 50%;
   background: var(--paper);
 }
@@ -79,12 +74,8 @@
 }
 
 .profile-stats {
-  display: flex;
-  gap: 48px;
   margin-top: 30px;
   padding: 18px 0;
-  border-top: var(--line-width) dashed var(--line);
-  border-bottom: var(--line-width) dashed var(--line);
 }
 
 .profile-stats div {
@@ -96,7 +87,6 @@
 .profile-stats strong {
   font-family: var(--serif);
   font-size: 1.4rem;
-  font-weight: 600;
 }
 
 .profile-stats span {
@@ -116,19 +106,12 @@
 
 .auth-layout {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 70px;
   align-items: center;
-  min-height: 640px;
 }
 
 .auth-art {
   position: relative;
-  display: flex;
-  min-height: 600px;
   overflow: hidden;
-  border: var(--line-width) solid var(--line);
-  border-radius: 26px;
 }
 
 .auth-art .cover-img {
@@ -171,7 +154,6 @@
 
 .auth-panel {
   width: 100%;
-  max-width: 440px;
 }
 
 .auth-card h1 {
@@ -182,7 +164,6 @@
 .auth-sub {
   margin-top: 8px;
   color: var(--ink-soft);
-  font-size: 14px;
 }
 
 .auth-form {
@@ -199,7 +180,6 @@
   margin-top: 16px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
   color: var(--ink-faint);
   font-size: 12px;
 }
@@ -230,6 +210,4 @@
   gap: 6px;
   margin-top: 22px;
   color: var(--ink-faint);
-  font-size: 13px;
 }
-
