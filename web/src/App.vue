@@ -23,6 +23,16 @@ let inboxTimer = null
 
 const unreadTotal = computed(() => (auth.unread.messages || 0) + (auth.unread.notifications || 0) + (auth.unread.notices || 0))
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
+// 主导航定案五项，桌面与移动菜单共用这一份数组：改一处两边同时生效，
+// 避免出现「桌面叫知识库、移动还叫文档」这种两套词。
+// 「合集」不再是主导航项，入口收在知识库页内（/series）。
+const primaryNav = [
+  { label: '文章', to: '/articles' },
+  { label: '知识库', to: '/docs' },
+  { label: '项目', to: '/projects' },
+  { label: '时间线', to: '/timeline' },
+  { label: '关于', to: '/about' }
+]
 const writeTarget = computed(() => (auth.user ? '/write' : { path: '/login', query: { redirect: '/write' } }))
 const today = new Date().getFullYear()
 
@@ -47,10 +57,25 @@ function backToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+function openSearch() {
+  // 菜单与浮层不能叠着：浮层关掉后不该看到后面还开着的移动菜单。
+  mobileOpen.value = false
+  ui.searchOpen = true
+}
+
 function onNavClick(path) {
   if (route.path === path) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+}
+
+// 高亮口径：前缀匹配（/docs/123 归到知识库），但只认整段路径边界，
+// 免得 /articlex 这种未来路径误点亮 /articles。合集从主导航移走后
+// 仍属于「知识库」入口下的内容，/series 也会点亮知识库。
+function isNavActive(to) {
+  if (route.path === to || route.path.startsWith(`${to}/`)) return true
+  if (to === '/docs' && (route.path === '/series' || route.path.startsWith('/series/'))) return true
+  return false
 }
 
 function onKeydown(event) {
@@ -155,23 +180,20 @@ onBeforeUnmount(() => {
 
         <nav class="primary-nav" aria-label="主导航">
           <RouterLink
-            to="/articles"
+            v-for="item in primaryNav"
+            :key="item.to"
+            :to="item.to"
             class="nav-link"
-            :class="{ 'is-active': route.path.startsWith('/articles') }"
-            @click="onNavClick('/articles')"
+            :class="{ 'is-active': isNavActive(item.to) }"
+            @click="onNavClick(item.to)"
           >
-            文章
+            {{ item.label }}
           </RouterLink>
-          <RouterLink to="/docs" class="nav-link" active-class="is-active" @click="onNavClick('/docs')">文档</RouterLink>
-          <RouterLink to="/timeline" class="nav-link" active-class="is-active" @click="onNavClick('/timeline')">时间线</RouterLink>
-          <RouterLink to="/projects" class="nav-link" active-class="is-active" @click="onNavClick('/projects')">项目</RouterLink>
-          <RouterLink to="/series" class="nav-link" active-class="is-active" @click="onNavClick('/series')">合集</RouterLink>
-          <RouterLink to="/about" class="nav-link" active-class="is-active" @click="onNavClick('/about')">关于</RouterLink>
           <RouterLink v-if="auth.user" to="/ask" class="nav-link" active-class="is-active">问 AI</RouterLink>
         </nav>
 
         <div class="header-actions">
-          <button class="icon-btn" type="button" aria-label="搜索" title="搜索（/ 或 ⌘K）" @click="mobileOpen = false; ui.searchOpen = true">
+          <button class="icon-btn" type="button" aria-label="搜索" title="搜索（/ 或 ⌘K）" @click="openSearch">
             <Icon name="search" :size="19" />
           </button>
           <button class="icon-btn" type="button" aria-label="切换主题" title="切换明暗" @click="toggleTheme">
@@ -241,12 +263,19 @@ onBeforeUnmount(() => {
       <Transition name="search-slide">
         <nav v-if="mobileOpen" class="mobile-nav" aria-label="移动端导航">
           <div class="container">
-            <RouterLink to="/articles" class="mobile-link">文章</RouterLink>
-            <RouterLink to="/docs" class="mobile-link">文档</RouterLink>
-            <RouterLink to="/timeline" class="mobile-link">时间线</RouterLink>
-            <RouterLink to="/projects" class="mobile-link">项目</RouterLink>
-            <RouterLink to="/series" class="mobile-link">合集</RouterLink>
-            <RouterLink to="/about" class="mobile-link">关于</RouterLink>
+            <button class="mobile-link mobile-link--button" type="button" @click="openSearch">
+              <Icon name="search" :size="16" />
+              搜索
+            </button>
+            <RouterLink
+              v-for="item in primaryNav"
+              :key="item.to"
+              :to="item.to"
+              class="mobile-link"
+              :class="{ 'is-active': isNavActive(item.to) }"
+            >
+              {{ item.label }}
+            </RouterLink>
             <RouterLink v-if="staff" to="/publish" class="mobile-link">发布助手</RouterLink>
             <RouterLink v-if="staff" to="/admin" class="mobile-link">管理后台</RouterLink>
             <RouterLink v-if="auth.user" to="/messages" class="mobile-link">消息</RouterLink>

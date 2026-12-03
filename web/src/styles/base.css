@@ -1138,6 +1138,31 @@ button.tag {
   border-bottom: 0;
 }
 
+/* 搜索项是 <button>（不导航，只开浮层）：抹掉按钮默认外观（含三边边框），
+   只保留与 .mobile-link 一致的下虚线分隔，才能和链接同高同色。 */
+.mobile-link--button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--hand);
+  font-size: 17px;
+  /* 按钮的默认 line-height 是 normal，链接继承 body 的 1.75；
+     不显式对齐会让「搜索」那一行比其它行矮 6px。 */
+  line-height: 1.75;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 移动菜单没有下划线条，当前页只靠颜色区分；与 .nav-link.is-active 同色。 */
+.mobile-link.is-active {
+  color: var(--accent);
+}
+
 /* ---------- 页脚 ---------- */
 
 .site-footer {

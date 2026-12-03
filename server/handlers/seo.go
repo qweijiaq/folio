@@ -381,7 +381,7 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Description = "较长的思考、读书笔记，以及一些还没想清楚的问题。"
 		meta.Image = base + "/api/art/cover.png?seed=articles&kind=site"
 	case path == "/docs" || path == "/docs/":
-		meta.Title = "文档"
+		meta.Title = "知识库"
 		meta.Description = "按主题整理的长期笔记：手册、速查、清单。"
 		meta.Image = base + "/api/art/cover.png?seed=docs&kind=site"
 	case path == "/projects":
