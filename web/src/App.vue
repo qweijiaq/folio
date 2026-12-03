@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/auth'
 import { createRealtimeLoginSync } from './composables/useRealtime'
+import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
 import { applyTheme, toggleTheme, ui } from './stores/ui'
 import { toast } from './stores/toast'
@@ -135,6 +136,9 @@ watch(
 )
 
 onMounted(() => {
+  // 给 <html> 打上 js-ready：首页 .reveal 的隐藏态只在这个类下生效，
+  // 所以 SSR 壳与禁 JS 访问始终可见（见 styles/base.css 的首页模块入场段）。
+  markJsReady()
   applyTheme()
   loadSite()
   refreshMe()

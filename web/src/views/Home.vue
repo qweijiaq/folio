@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { mergeSite, takeBoot, site } from '../stores/site'
@@ -13,6 +13,7 @@ import RoughAccent from '../components/RoughAccent.vue'
 import { shortDate, formatNumber, timeAgo } from '../utils/format'
 import { dedupeRecent } from '../utils/home'
 import { usePageMeta } from '../composables/usePageMeta'
+import { useReveal } from '../composables/useReveal'
 
 const data = ref(null)
 const loading = ref(true)
@@ -43,6 +44,10 @@ const featureMinutes = computed(() => data.value?.featured?.readingMinutes || 0)
 const homeProjects = computed(() => data.value?.projects || [])
 
 const recentDocs = computed(() => dedupeRecent(data.value?.recent, data.value?.curated, data.value?.featured?.id))
+
+// 模块入场：只作用于首页各 section（模板带 .reveal）。隐藏态由 html.js-ready 前缀
+// 控制，所以 SSR 壳与禁 JS 访问不依赖这里；数据晚到的分支需要 refresh 补扫一次。
+const reveal = useReveal()
 
 // 首屏由 Go 直出并注入引导数据：命中即直接渲染，不再打 /site，也不闪骨架。
 // 引导数据只取一次——离开首页再回来时站内数据可能已变，交给 fetch 兜底刷新。
@@ -81,6 +86,8 @@ onMounted(async () => {
     /* 首页在接口不可用时仍展示静态文案 */
   } finally {
     loading.value = false
+    // 骨架切换成真实模块后这些 section 才进入 DOM，补扫一次让它们参与入场。
+    nextTick(() => reveal.refresh())
   }
 })
 </script>
@@ -192,7 +199,7 @@ onMounted(async () => {
 
     <template v-else>
       <!-- 精选层：三篇推荐先读，每篇带一句推荐理由（摘要前 60 字，无摘要用标签拼接）。 -->
-      <section v-if="data?.curated?.length" class="section container">
+      <section v-if="data?.curated?.length" class="section container reveal">
         <header class="section-head">
           <div>
             <span class="eyebrow">从这里开始</span>
@@ -222,7 +229,7 @@ onMounted(async () => {
 
       <!-- 项目层：后端 homeData.projects 取公开项目的前 4 条（代表作优先）。
            没有项目时整块不渲染，首页不留空标题。 -->
-      <section v-if="homeProjects.length" class="section container home-projects">
+      <section v-if="homeProjects.length" class="section container home-projects reveal">
         <header class="section-head">
           <div>
             <span class="eyebrow">在做的事</span>
@@ -248,7 +255,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section v-if="recentDocs.length" class="section container">
+      <section v-if="recentDocs.length" class="section container reveal">
         <header class="section-head">
           <div>
             <span class="eyebrow">最近</span>
@@ -261,7 +268,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section class="section container home-split">
+      <section class="section container home-split reveal">
         <div>
           <header class="section-head">
             <div>
@@ -294,7 +301,7 @@ onMounted(async () => {
       </section>
 
       <!-- CTA 收尾：把「想进一步了解我」的三个出口放在一屏之内。 -->
-      <section class="container home-cta">
+      <section class="container home-cta reveal">
         <RoughAccent variant="squiggle" class="quote-squiggle" />
         <blockquote>统一不是让所有东西长得一样，而是让所有东西看起来像来自同一个地方。</blockquote>
         <span>— 摘自《一张好的封面，为什么不需要设计》</span>

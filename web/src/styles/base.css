@@ -1475,7 +1475,8 @@ button.tag {
 }
 
 /* 全局动效兜底：系统要求减少动效时，一切过渡与动画都压到 1ms（而不是 none，
-   因为部分组件依赖 transitionend 收尾）。 */
+   因为部分组件依赖 transitionend 收尾）。reveal 入场额外直接落到终态：
+   位移动画被压成瞬时后若初始位移仍在，内容会偏移一帧才归位。 */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1483,6 +1484,13 @@ button.tag {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .reveal,
+  html.js-ready .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
 
@@ -1504,8 +1512,23 @@ button.tag {
   }
 }
 
-/* ---------- 跳转链接 ---------- */
+/* ---------- 首页模块入场 ---------- */
 
+/* 隐藏态只挂在 html.js-ready 下：SSR 壳、禁 JS 访问与 Vite 首帧都不带这个类，
+   内容默认可见。App 首次挂载后加 js-ready，未进入视口的模块才隐藏等待 reveal。
+   这样「JS 没加载 → 内容不可见」的路径根本不存在。 */
+html.js-ready .reveal {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+}
+
+html.js-ready .reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 跳转链接 ---------- */
 .skip-link {
   position: fixed;
   top: -60px;
