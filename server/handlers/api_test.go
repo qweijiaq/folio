@@ -2013,6 +2013,74 @@ func TestSEOMetaForNewRoutes(t *testing.T) {
 	}
 }
 
+// TestAboutMetaDescriptionIsPersonal 验证关于页的服务端描述讲「人」而不是产品功能：
+// 爬虫与禁 JS 首屏看到的正是这句，客户端 DOM 断言覆盖不到。
+func TestAboutMetaDescriptionIsPersonal(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "aboutmetaowner")
+	engine := seoTestEngine(t, s)
+	fetchAbout := func() string {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/about", nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("/about 应返回 200，实际 %d", rec.Code)
+		}
+		return rec.Body.String()
+	}
+	assertNeutral := func(page, wantOwner string) {
+		t.Helper()
+		for _, banned := range []string{"系统了解", "管理与存储"} {
+			if strings.Contains(page, banned) {
+				t.Fatalf("关于页描述不应含产品说明书口径 %q: %s", banned, page)
+			}
+		}
+		want := fmt.Sprintf(`name="description" content="了解 %s：在做的事、擅长领域、精选作品与联系方式。"`, wantOwner)
+		if !strings.Contains(page, want) {
+			t.Fatalf("关于页描述应为中性个人口径 %q: %s", want, page)
+		}
+		if !strings.Contains(page, `property="og:description" content="了解 `+wantOwner) ||
+			!strings.Contains(page, `name="twitter:description" content="了解 `+wantOwner) {
+			t.Fatalf("og/twitter 描述应与 meta description 同口径: %s", page)
+		}
+	}
+
+	// 未写自述时回落中性文案，主语取站主名（Cfg.SiteOwner 默认 tester）。
+	assertNeutral(fetchAbout(), "tester")
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉",
+		"ownerBio": "独立开发者，用 Go 和 Vue 做自托管的小工具。",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存站主自述失败: %d %v", status, updated)
+	}
+	withBio := fetchAbout()
+	if !strings.Contains(withBio, "独立开发者，用 Go 和 Vue 做自托管的小工具。") {
+		t.Fatalf("写过自述后关于页描述应直接用 bio: %s", withBio)
+	}
+	if strings.Contains(withBio, "了解 维嘉：") {
+		t.Fatalf("有自述时不应再拼中性文案: %s", withBio)
+	}
+
+	// 自述可能带换行与超长文本：meta content 里必须是单行，且不无限膨胀。
+	longBio := "第一行\n第二行\t" + strings.Repeat("写", 200)
+	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉", "ownerBio": longBio,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存长自述失败: %d %v", status, updated)
+	}
+	page := fetchAbout()
+	if !strings.Contains(page, `content="第一行 第二行 `) {
+		t.Fatalf("自述里的换行应压成空格: %s", page)
+	}
+	if strings.Contains(page, strings.Repeat("写", 121)) {
+		t.Fatalf("自述超过 120 字应截断: %s", page)
+	}
+}
+
 // TestSitemapIncludesSeriesAndProjects 验证 sitemap 收录合集列表与每个合集页。
 func TestSitemapIncludesSeriesAndProjects(t *testing.T) {
 	s := newTestAPI(t)

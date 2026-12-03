@@ -19,15 +19,21 @@ const projects = ref([])
 const catalog = ref(null)
 const loading = ref(true)
 
+// 回退文案与服务端 seo.go 的 aboutDescription 保持同口径，否则禁 JS 首屏与
+// 客户端接管后会出现两种描述。
+const aboutDescription = computed(
+  () => ownerBio.value || `了解 ${ownerName.value}：在做的事、擅长领域、精选作品与联系方式。`
+)
+
 usePageMeta(() => ({
   title: '关于',
-  description: ownerBio.value || '站主是谁、在做的事、擅长领域、联系方式与代表作。',
+  description: aboutDescription.value,
   url: '/about',
   jsonLd: {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
     name: `关于 ${ownerName.value}`,
-    description: ownerBio.value || '站主是谁、在做的事、擅长领域、联系方式与代表作。',
+    description: aboutDescription.value,
     url: window.location.origin + '/about'
   }
 }))

@@ -119,6 +119,22 @@ func (a *API) siteMeta() (name, description string) {
 	return settingText(setting.SiteName, a.Cfg.SiteName), settingText(setting.SiteDesc, a.Cfg.SiteDesc)
 }
 
+// aboutDescription 返回关于页的 meta 描述。关于页讲的是「人」不是产品功能，
+// 所以站主自述优先（与 web/src/views/About.vue 的 usePageMeta 同口径），
+// 没写自述才回落一句中性文案；站主名取不到时用站名，避免出现空主语。
+func (a *API) aboutDescription(siteName string) string {
+	setting := a.siteSetting()
+	// 自述可能来自多行文本框，压成一行再截断，免得 meta content 里带换行。
+	if bio := strings.Join(strings.Fields(setting.OwnerBio), " "); bio != "" {
+		return clipText(bio, 120)
+	}
+	ownerName := strings.TrimSpace(settingText(setting.SiteOwner, a.Cfg.SiteOwner))
+	if ownerName == "" {
+		ownerName = siteName
+	}
+	return fmt.Sprintf("了解 %s：在做的事、擅长领域、精选作品与联系方式。", ownerName)
+}
+
 func (a *API) RSSFeed(c *gin.Context) {
 	base := a.publicBaseURL(c)
 	name, description := a.siteMeta()
@@ -428,7 +444,9 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		}
 	case path == "/about":
 		meta.Title = "关于"
-		meta.Description = "系统了解知微的功能：文章、知识库、写作、评论、私信、AI 问答、管理与存储。"
+		// 关于页是「人」的页面：爬虫与禁 JS 首屏只看到这句描述，
+		// 所以优先用站主自述（与客户端 usePageMeta 同口径），没有自述才回落中性文案。
+		meta.Description = a.aboutDescription(name)
 		meta.Image = base + "/api/art/cover.png?seed=about&kind=site"
 		meta.JSONLD = map[string]any{
 			"@context":    "https://schema.org",
