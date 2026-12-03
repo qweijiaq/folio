@@ -1,7 +1,7 @@
 /* ---------- 发布助手 ---------- */
 
 .publish-page {
-  padding: 34px 0 80px;
+  padding: var(--space-4) 0 var(--space-10);
 }
 
 .publish-head {

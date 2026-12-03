@@ -1,7 +1,7 @@
 /* ---------- 404 ---------- */
 
 .notfound-page {
-  padding-top: 80px;
+  padding-top: var(--space-10);
 }
 
 /* 404 里的搜索框复用搜索页的 .search-form（那边是 hero 通栏），

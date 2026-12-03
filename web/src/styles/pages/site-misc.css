@@ -149,8 +149,8 @@
 /* ---------- 私密阅读申请 ---------- */
 
 .private-access-page {
-  padding-top: 48px;
-  padding-bottom: 80px;
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-10);
 }
 
 .private-access-card {
@@ -566,8 +566,8 @@
 }
 
 .series-hero {
-  padding-top: 58px;
-  padding-bottom: 34px;
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-4);
   border-bottom: 1px dashed var(--line);
 }
 
@@ -769,7 +769,7 @@
 
 .timeline-shell {
   max-width: 980px;
-  padding-bottom: 80px;
+  padding-bottom: var(--space-10);
 }
 
 .timeline-toolbar {
@@ -991,7 +991,7 @@
 
 /* 每个分组自带下边距，整页留白由最后一组收尾（原先的 padding-bottom 会叠三层）。 */
 .project-section:last-child .project-grid {
-  padding-bottom: 80px;
+  padding-bottom: var(--space-10);
 }
 
 .project-grid {

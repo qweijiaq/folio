@@ -2,14 +2,16 @@
    知微 · 正文排版与代码高亮
    ============================================================ */
 
+/* 正文行宽 44rem：17.5px 字号下约 40 字/行，中文长句的回扫成本可控。
+   阅读工具的三档宽度（窄/标准/宽）以 44rem 为「标准」，与这里同值。 */
 .article-body .prose,
 .docs-article .prose {
-  max-width: var(--reading-width, 760px);
+  max-width: var(--reading-width, 44rem);
   font-size: var(--reading-font-size, 17.5px);
 }
 
 .prose {
-  max-width: 740px;
+  max-width: 44rem;
   color: var(--ink);
   font-family: var(--serif);
   font-size: 17.5px;
@@ -644,7 +646,7 @@ body.reading-focus .docs-layout {
 
 body.reading-focus .article-body,
 body.reading-focus .docs-article {
-  max-width: var(--reading-width, 760px);
+  max-width: var(--reading-width, 44rem);
   margin: 0 auto;
   padding: 0 24px;
 }

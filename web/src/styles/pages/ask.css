@@ -219,8 +219,8 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.65fr);
   gap: 56px;
   align-items: start;
-  padding-top: 70px;
-  padding-bottom: 44px;
+  padding-top: var(--space-10);
+  padding-bottom: var(--space-5);
 }
 
 .about-person {
@@ -725,7 +725,7 @@
 /* 页尾 CTA */
 
 .about-cta {
-  padding-bottom: 96px;
+  padding-bottom: var(--space-12);
 }
 
 .about-cta p {

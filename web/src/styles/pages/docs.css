@@ -68,7 +68,7 @@
 @media (min-width: 900px) { /* 断点 900 档：与下方 max-width 899 互补配对，勿单独改动 */
   .docs-layout--toc,
   .article-layout {
-    --reading-expanded-width: min(900px, calc(var(--reading-width, 760px) + 160px));
+    --reading-expanded-width: min(900px, calc(var(--reading-width, 44rem) + 160px));
   }
 
   .docs-layout--toc.left-collapsed {
@@ -256,8 +256,8 @@
 /* ---------- 搜索 ---------- */
 
 .search-hero {
-  padding-top: 70px;
-  padding-bottom: 36px;
+  padding-top: var(--space-10);
+  padding-bottom: var(--space-5);
 }
 
 .search-form {
@@ -309,7 +309,7 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 80px 20px;
+  padding: var(--space-10) 20px;
   color: var(--ink-faint);
   text-align: center;
 }
