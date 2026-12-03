@@ -443,7 +443,7 @@ export function drawAvatar(canvas, { seed = 'folio', label = '' } = {}) {
   })
 
   ctx.fillStyle = h % 4 === 0 ? colors.accent : colors.ink
-  ctx.font = `500 ${Math.round(size * 0.44)}px "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", Georgia, serif`
+  ctx.font = `500 ${Math.round(size * 0.44)}px ${coverHandFont}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(firstGlyph(label || seed), size / 2, size * 0.53)

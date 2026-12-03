@@ -40,9 +40,15 @@
   --line-width: 1px;
   --line-width-strong: 2px;
   --line-width-heavy: 3px;
-  --hand: "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "Kaiti", "Songti SC", Georgia, serif;
-  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif;
-  --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system,
+  /* 字体栈双写约定：CSS 不能 import JS，--hand / --serif / --sans 与
+     web/src/utils/fonts.js 的 HAND_FONT_STACK / SERIF_FONT_STACK / SANS_FONT_STACK
+     必须逐字同序（fonts.test.js 会解析本文件比对），改一处就同步另一处。
+     --hand 次序按「平台真装了什么」排：mac 手写/楷体 → Windows 楷体 → 思源宋体
+     （Linux/Android/部分 Windows）→ Songti/SimSun → Georgia。Noto 系必须排在
+     Songti 之前，否则非 Mac 第一站就落成宋体，手绘气质最早丢。 */
+  --hand: "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "Kaiti", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --max: 1200px;
