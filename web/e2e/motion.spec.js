@@ -31,6 +31,44 @@ test.describe('首页模块入场', () => {
   })
 })
 
+// 回归守卫：SPA 内从其他页导航回 / 时没有 boot 引导数据，首页先渲染骨架，
+// 挂载瞬间 DOM 里一个 .reveal 都没有。观察器若因为「没有目标」而没建起来，
+// 数据晚到后的 refresh 就扫不到任何东西，下方模块会永久停在 opacity:0、滚动也不恢复。
+test.describe('SPA 回访首页', () => {
+  test('站内导航回 / 后滚动到底，下方模块可见', async ({ page }) => {
+    // /articles 不被 Go 注入 folio-boot（只有 / 注入），所以回到首页一定走
+    // 「骨架 → fetch /site → refresh 补扫」这条非 boot 路径。
+    await page.goto('/articles')
+    await page.evaluate(() => {
+      window.__spaMarker = 'kept'
+    })
+
+    await page.locator('.site-header .brand').click()
+    await page.waitForURL((url) => new URL(url).pathname === '/')
+
+    // 仍是同一个文档：确认这是 client-side 导航，没有经过二次 boot。
+    expect(await page.evaluate(() => window.__spaMarker)).toBe('kept')
+
+    const cta = page.locator('.home-cta.reveal')
+    const split = page.locator('.home-split.reveal')
+    // 骨架期没有 .reveal，只有数据到齐后才出现这几个 section。
+    await expect(cta).toHaveCount(1)
+    await expect(page.locator('html')).toHaveClass(/js-ready/)
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect(cta).toHaveClass(/is-revealed/)
+    await expect.poll(() => opacityOf(cta)).toBe('1')
+
+    await split.scrollIntoViewIfNeeded()
+    await expect(split).toHaveClass(/is-revealed/)
+    await expect.poll(() => opacityOf(split)).toBe('1')
+  })
+})
+
+function opacityOf(locator) {
+  return locator.evaluate((el) => getComputedStyle(el).opacity)
+}
+
 test.describe('减少动效', () => {
   test.use({ reducedMotion: 'reduce' })
 

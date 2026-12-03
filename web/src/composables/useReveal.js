@@ -31,38 +31,21 @@ export function useReveal(selector = '.reveal', options = {}) {
     if (once) observer?.unobserve(el)
   }
 
+  // scan 只负责「登记新增目标」，不再承担 observer 的创建。
+  // 观察器与目标解耦的原因：SPA 内回到首页时先渲染的是骨架，挂载瞬间一个 .reveal 都没有，
+  // 若在这里因为 targets 为空而提前 return 掉 observer，数据晚到后的 refresh 就永远扫不到东西，
+  // 首页下方模块会一直停在 opacity:0。
   function scan() {
-    if (!observer) return
+    if (typeof document === 'undefined') return
     for (const el of document.querySelectorAll(selector)) {
       // 已经点亮或已在观察的节点跳过：反复 refresh 不应重复登记。
       if (seen.has(el) || el.classList.contains('is-revealed')) continue
       seen.add(el)
-      observer.observe(el)
-    }
-  }
-
-  onMounted(() => {
-    const targets = Array.from(document.querySelectorAll(selector))
-    if (!targets.length) return
-
-    // 不支持 IntersectionObserver 的环境（老浏览器 / 测试环境）直接全亮，
-    // 宁可不做动画，也不能让内容停在隐藏态。
-    if (typeof IntersectionObserver === 'undefined') {
-      targets.forEach((el) => el.classList.add('is-revealed'))
-      return
-    }
-
-    observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) reveal(entry.target)
-        }
-      },
-      { rootMargin, threshold: 0 }
-    )
-
-    for (const el of targets) {
-      seen.add(el)
+      // 不支持 IntersectionObserver 的环境：直接全亮，宁可不做动画也不能把内容锁死。
+      if (!observer) {
+        reveal(el)
+        continue
+      }
       // 首屏已进入视野的模块立即点亮：加载一瞬间不应看到「先藏后现」的闪烁。
       const rect = el.getBoundingClientRect()
       if (rect.top < window.innerHeight && rect.bottom > 0) {
@@ -71,6 +54,21 @@ export function useReveal(selector = '.reveal', options = {}) {
       }
       observer.observe(el)
     }
+  }
+
+  onMounted(() => {
+    // observer 无条件创建，与当前 DOM 里有没有目标无关（见 scan 的注释）。
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) reveal(entry.target)
+          }
+        },
+        { rootMargin, threshold: 0 }
+      )
+    }
+    scan()
   })
 
   onBeforeUnmount(() => {

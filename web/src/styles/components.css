@@ -935,7 +935,9 @@
   height: 100%;
   background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--accent-strong)));
   transform-origin: 0 50%;
-  transition: transform var(--dur-fast) linear;
+  /* 例外：进度条跟随滚动位移，属实时反馈。160ms（--dur-fast）会让条子明显落后于滚动，
+     这里刻意脱离三档时长令牌，压到 80ms linear（linear 保证位移与滚动匀速一致）。 */
+  transition: transform 80ms linear;
 }
 
 .toc a.active {
