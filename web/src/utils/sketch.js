@@ -51,6 +51,10 @@ function displayScale(canvas) {
   return canvas.width / Math.max(width, 1)
 }
 
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
 function seededRandom(seed) {
   let state = (seed >>> 0) || 0x9e3779b9
   return () => {
@@ -77,7 +81,8 @@ function drawGrain(ctx, width, height, colors, random) {
   }
   ctx.globalAlpha = 0.09
   ctx.strokeStyle = colors.ink
-  ctx.lineWidth = 1
+  // 发丝线跟着画布宽走：352px 卡上 1px 画布线缩放后只剩 0.3px，等于没画。
+  ctx.lineWidth = Math.max(1, width / 900)
   for (let i = 0; i < 12; i += 1) {
     const x = 40 + random() * (width - 80)
     const y = 30 + random() * (height - 60)
@@ -205,76 +210,94 @@ export function drawCover(canvas, {
   const typeLabel = kind === 'doc' ? '文档' : '文章'
   const eyebrow = categoryText ? `${categoryText} · ${typeLabel}` : typeLabel
 
-  const cardX = 90
-  const cardY = 56
+  // 版面按画布宽度的比例排布：同一份绘制代码在 352px 卡和 1200px 详情页
+  // 都要落在「卡上能读、大图不散」的区间，所以字号与内边距都跟 w 走。
+  const cardX = Math.round(width * 0.075)
+  const cardY = Math.round(height * 0.093)
   const cardW = width - cardX * 2
   const cardH = height - cardY * 2
+  const padX = Math.round(width * 0.042)
+  const textX = cardX + padX
+  const textW = cardW - padX * 2
+
+  const titleSize = clamp(Math.round(width * 0.062), 34, 72)
+  const abstractSize = Math.max(22, Math.round(width * 0.026))
+  const tagSize = Math.max(19, Math.round(width * 0.022))
+  const eyebrowSize = Math.max(19, Math.round(width * 0.02))
+  const hairLine = Math.max(1, width / 900)
+
   ctx.save()
-  ctx.globalAlpha = 0.82
+  ctx.globalAlpha = 0.86
   ctx.fillStyle = colors.surface
-  roundRectPath(ctx, cardX, cardY, cardW, cardH, 18)
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, Math.round(width * 0.015))
   ctx.fill()
-  ctx.globalAlpha = 0.7
-  ctx.strokeStyle = colors.line
-  ctx.lineWidth = Math.max(1, 1.1 * scale)
-  ctx.stroke()
   ctx.restore()
 
-  const textX = cardX + 50
-  const textW = cardW - 100
+  // 卡框交给 rough：手绘抖动是这套视觉的签名，以前只有一个 roundRect 描边。
+  // seed 由文档 id 派生，同一篇每次重绘的抖动一致，不会一刷新就变一张脸。
+  const rc = rough.canvas(canvas)
+  rc.rectangle(cardX, cardY, cardW, cardH, {
+    stroke: colors.line,
+    strokeWidth: Math.max(1, 1.2 * scale),
+    roughness: 1.2,
+    bowing: 0.8,
+    seed: (h % 90000) + 11
+  })
+
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
 
   ctx.fillStyle = colors.accent
-  ctx.fillRect(textX, cardY + 42, 44, Math.max(2, 1.6 * scale))
+  ctx.fillRect(textX, cardY + Math.round(cardH * 0.09), Math.round(width * 0.037), Math.max(2, 1.6 * scale))
 
-  ctx.font = `500 17px ${coverHandFont}`
+  ctx.font = `500 ${eyebrowSize}px ${coverHandFont}`
   ctx.fillStyle = colors.inkSoft
-  ctx.fillText(truncateCanvasText(ctx, eyebrow, textW), textX, cardY + 90)
+  ctx.fillText(truncateCanvasText(ctx, eyebrow, textW), textX, cardY + Math.round(cardH * 0.185))
 
-  const titleChars = Array.from(displayTitle).length
-  let titleSize = 60
-  if (titleChars > 11) titleSize = 54
-  if (titleChars > 18) titleSize = 48
-  if (titleChars > 27) titleSize = 44
   ctx.font = `600 ${titleSize}px ${coverHandFont}`
   ctx.fillStyle = colors.ink
   const titleLines = wrapCoverText(ctx, displayTitle, textW, 2)
-  const titleStart = cardY + 180
-  const titleLineHeight = titleSize * 1.2
+  const titleStart = cardY + Math.round(cardH * 0.37)
+  const titleLineHeight = Math.round(titleSize * 1.2)
   titleLines.forEach((line, index) => {
     ctx.fillText(line, textX, titleStart + index * titleLineHeight)
   })
   const lastTitleBaseline = titleStart + (titleLines.length - 1) * titleLineHeight
 
   if (abstractText) {
-    ctx.font = `19px ${coverHandFont}`
+    ctx.font = `${abstractSize}px ${coverHandFont}`
     ctx.fillStyle = colors.inkSoft
-    ctx.globalAlpha = 0.86
+    ctx.globalAlpha = 0.88
+    // 摘要最多两行：卡面上三行小字就成灰雾了，宁可截。
     const abstractLines = wrapCoverText(ctx, abstractText, textW, 2)
-    const abstractStart = Math.max(lastTitleBaseline + 50, cardY + 268)
+    const abstractStart = Math.max(
+      lastTitleBaseline + Math.round(abstractSize * 1.6),
+      cardY + Math.round(cardH * 0.54)
+    )
+    const abstractLineHeight = Math.round(abstractSize * 1.42)
     abstractLines.forEach((line, index) => {
-      ctx.fillText(line, textX, abstractStart + index * 28)
+      ctx.fillText(line, textX, abstractStart + index * abstractLineHeight)
     })
     ctx.globalAlpha = 1
   }
 
-  const tagY = cardY + cardH - 40
+  const tagBaseline = cardY + cardH - Math.round(cardH * 0.065)
   if (tagList.length) {
+    // 唯一一条平直基线：手绘框里留一根尺，反而更像真的索引卡。
     ctx.save()
     ctx.globalAlpha = 0.36
     ctx.strokeStyle = colors.line
     ctx.lineWidth = Math.max(1, scale)
     ctx.beginPath()
-    ctx.moveTo(textX, tagY - 28)
-    ctx.lineTo(textX + textW, tagY - 28)
+    ctx.moveTo(textX, tagBaseline - Math.round(tagSize * 1.5))
+    ctx.lineTo(textX + textW, tagBaseline - Math.round(tagSize * 1.5))
     ctx.stroke()
     ctx.restore()
 
-    ctx.font = `17px ${coverHandFont}`
+    ctx.font = `${tagSize}px ${coverHandFont}`
     ctx.fillStyle = colors.inkSoft
     const tagLine = tagList.map((tag) => `#${tag}`).join('  ·  ')
-    ctx.fillText(truncateCanvasText(ctx, tagLine, textW), textX, tagY)
+    ctx.fillText(truncateCanvasText(ctx, tagLine, textW), textX, tagBaseline)
   }
 }
 
