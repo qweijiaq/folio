@@ -371,9 +371,11 @@
   border-top: 1px solid var(--line);
 }
 
+/* 三块并排的小标题与「精选代表作」是同一层（都是页内 h2），走 heading 档。
+   原先固定 1.3rem(20.8px) 与 section h2(22.4px) 只差 1.6px，同页两套 h2 近同层。 */
 .about-org h2 {
   font-family: var(--hand);
-  font-size: 1.3rem;
+  font-size: var(--fs-heading);
   font-weight: 500;
 }
 

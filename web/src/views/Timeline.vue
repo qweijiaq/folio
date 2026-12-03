@@ -174,7 +174,9 @@ onMounted(() => load(true))
           </header>
 
           <div v-for="monthGroup in yearGroup.months" :key="`${yearGroup.year}-${monthGroup.month}`" class="timeline-month-block">
-            <h3 class="timeline-month">{{ String(monthGroup.month).padStart(2, '0') }} 月</h3>
+            <!-- 月份是日期分隔标签（12px 的小字），不是层级标题：用 <p> 才不会在
+                 大纲里出现"12px 的 h3 排在 19.2px 的 h3 之上"这种字号倒挂。 -->
+            <p class="timeline-month">{{ String(monthGroup.month).padStart(2, '0') }} 月</p>
 
             <article v-for="item in monthGroup.items" :key="item.id" class="timeline-entry">
               <time class="timeline-date" :datetime="item.dateTime">
@@ -187,7 +189,7 @@ onMounted(() => load(true))
                   <span v-if="item.author?.nickname">{{ item.author.nickname }}</span>
                   <span v-if="item.viewCount">{{ item.viewCount }} 阅读</span>
                 </div>
-                <h4><RouterLink :to="docLink(item)">{{ item.title }}</RouterLink></h4>
+                <h3><RouterLink :to="docLink(item)">{{ item.title }}</RouterLink></h3>
                 <p v-if="item.abstract">{{ item.abstract }}</p>
                 <div v-if="item.tags?.length" class="timeline-tags">
                   <span v-for="tag in item.tags.slice(0, 4)" :key="tag">#{{ tag }}</span>
