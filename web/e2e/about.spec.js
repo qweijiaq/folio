@@ -82,4 +82,14 @@ test.describe('关于页（个人介绍）', () => {
     await expect(page.locator('.about-cta-actions a').first()).toHaveAttribute('href', /\/messages\?with=/)
     await expect(page.locator('.about-contact-list a[href^="mailto:"]')).toHaveCount(0)
   })
+
+  // AI 回答里的来源链接是 /about#<feature-id>；折叠区默认收起，
+  // 命中锚点必须自动展开，否则点进来的人只会看到一行标题。
+  test('带功能锚点进入时自动展开折叠区', async ({ page }) => {
+    await page.goto('/about#wiki-links')
+    const details = page.locator('.about-stack-details')
+    await expect(details).toHaveAttribute('open', '')
+    await expect(page.locator('#wiki-links')).toBeVisible()
+    await expect(page.locator('#wiki-links')).toContainText('双向链接')
+  })
 })

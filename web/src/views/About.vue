@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api/client'
 import { mergeSite, site } from '../stores/site'
 import Icon from '../components/Icon.vue'
@@ -83,7 +83,8 @@ const contacts = computed(() => {
     items.push({ key: 'twitter', icon: 'share', label: 'Twitter', value: owner.value.twitter.replace(/^https?:\/\//, ''), href: owner.value.twitter, external: true })
   }
   // 站内私信始终可用：没有外部联系方式的人也不至于无处可去。
-  items.push({ key: 'message', icon: 'send', label: '站内私信', value: '先登录，再直接发消息', href: `/messages?with=${encodeURIComponent(ownerName.value)}` })
+  // 站内落点用 RouterLink（to），外部链接用 <a>（href），走 SPA 不整页刷新。
+  items.push({ key: 'message', icon: 'send', label: '站内私信', value: '先登录，再直接发消息', to: `/messages?with=${encodeURIComponent(ownerName.value)}` })
   return items
 })
 
@@ -93,9 +94,9 @@ const cta = computed(() => {
   if (owner.value.email) {
     items.push({ label: '写封邮件', href: `mailto:${owner.value.email}`, primary: true })
   } else {
-    items.push({ label: '站内私信', href: `/messages?with=${encodeURIComponent(ownerName.value)}`, primary: true })
+    items.push({ label: '站内私信', to: `/messages?with=${encodeURIComponent(ownerName.value)}`, primary: true })
   }
-  items.push({ label: '看项目', href: '/projects' })
+  items.push({ label: '看项目', to: '/projects' })
   items.push({ label: '读精选', href: '#about-works' })
   return items
 })
@@ -104,8 +105,25 @@ const talkingPoints = ['Go 后端', '独立产品', '自托管']
 
 const stackCategories = computed(() => catalog.value?.categories || [])
 const stackCount = computed(() => stackCategories.value.reduce((sum, category) => sum + category.features.length, 0))
+const stackEl = ref(null)
+
+// AI 回答里的来源链接会带 /about#<feature-id>：折叠区默认收起时锚点看不到，
+// 命中功能 id 就先展开再滚动，否则访客会以为链接坏了。
+async function openStackForHash() {
+  const id = (window.location.hash || '').replace(/^#/, '')
+  if (!id) return
+  await nextTick()
+  if (!stackEl.value) return
+  const target = stackEl.value.querySelector(`#${CSS.escape(id)}`)
+  if (!target) return
+  stackEl.value.open = true
+  await nextTick()
+  target.scrollIntoView({ block: 'center' })
+}
 
 onMounted(async () => {
+  // 同页内再点一次带锚点的来源链接不会重新挂载组件，靠 hashchange 兜住。
+  window.addEventListener('hashchange', openStackForHash)
   try {
     const [home, articleList, projectList, featureList] = await Promise.all([
       api.get('/site'),
@@ -119,12 +137,16 @@ onMounted(async () => {
     articles.value = articleList.items || []
     projects.value = projectList.items || []
     catalog.value = featureList.catalog
+    // 目录到手后再解锚点：条目 DOM 此刻才存在。
+    openStackForHash()
   } catch {
     // 关于页的「人」不依赖接口：任意一块数据缺失时其余部分照常展示。
   } finally {
     loading.value = false
   }
 })
+
+onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
 </script>
 
 <template>
@@ -190,11 +212,14 @@ onMounted(async () => {
         <h2>联系方式</h2>
         <ul class="about-contact-list">
           <li v-for="item in contacts" :key="item.key">
-            <a :href="item.href" :target="item.external ? '_blank' : undefined" :rel="item.external ? 'noopener' : undefined">
+            <component
+              :is="item.to ? 'RouterLink' : 'a'"
+              v-bind="item.to ? { to: item.to } : { href: item.href, target: item.external ? '_blank' : undefined, rel: item.external ? 'noopener' : undefined }"
+            >
               <Icon :name="item.icon" :size="15" />
               <span class="about-contact-label">{{ item.label }}</span>
               <span class="about-contact-value">{{ item.value }}</span>
-            </a>
+            </component>
           </li>
         </ul>
       </article>
@@ -241,7 +266,7 @@ onMounted(async () => {
     </section>
 
     <section class="about-stack container">
-      <details class="about-stack-details">
+      <details ref="stackEl" class="about-stack-details">
         <summary>
           这个站点怎么搭的
           <span v-if="stackCount" class="about-stack-count">{{ stackCount }} 项公开能力</span>
@@ -254,7 +279,8 @@ onMounted(async () => {
           <h3>{{ category.title }}</h3>
           <p class="about-stack-group-summary">{{ category.summary }}</p>
           <ul>
-            <li v-for="feature in category.features" :key="feature.id">
+            <!-- id 保留旧目录锚点（/about#feature-id）：AI 回答里的来源链接仍能落到这里。 -->
+            <li v-for="feature in category.features" :id="feature.id" :key="feature.id">
               <strong>{{ feature.title }}</strong>
               <span>{{ feature.summary }}</span>
             </li>
@@ -266,13 +292,14 @@ onMounted(async () => {
     <section class="about-cta container">
       <p>想继续聊，或者只是想找点东西读？</p>
       <div class="about-cta-actions">
-        <a
+        <component
           v-for="item in cta"
+          :is="item.to ? 'RouterLink' : 'a'"
           :key="item.label"
           class="btn"
           :class="item.primary ? 'btn-primary' : 'btn-ghost'"
-          :href="item.href"
-        >{{ item.label }}</a>
+          v-bind="item.to ? { to: item.to } : { href: item.href }"
+        >{{ item.label }}</component>
       </div>
     </section>
   </div>
