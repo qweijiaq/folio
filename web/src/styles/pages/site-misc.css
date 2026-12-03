@@ -960,11 +960,44 @@
 
 /* ---------- 项目墙 ---------- */
 
+/* 三个分组小节：代表作 / 在做 / 归档。空组由模板直接不渲染。 */
+.project-section {
+  padding-bottom: 8px;
+}
+
+.project-section + .project-section {
+  margin-top: 44px;
+  padding-top: 34px;
+  border-top: 1px dashed var(--line);
+}
+
+.project-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.project-section-head h2 {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.project-section--archived .project-section-head h2 {
+  color: var(--ink-soft);
+}
+
+/* 每个分组自带下边距，整页留白由最后一组收尾（原先的 padding-bottom 会叠三层）。 */
+.project-section:last-child .project-grid {
+  padding-bottom: 80px;
+}
+
 .project-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 22px;
-  padding-bottom: 80px;
 }
 
 .project-card {
@@ -1061,7 +1094,7 @@
   gap: 10px;
 }
 
-.project-head h2 {
+.project-head h3 {
   margin: 0;
   font-family: var(--hand);
   font-size: 1.45rem;
@@ -1075,14 +1108,67 @@
   font-size: 11px;
 }
 
-.project-summary {
-  flex: 1;
+/* 卡片叙事顺序：标题 → 成果一行 → 标签 → 角色·周期 → 长说明（折叠）→ 双链。 */
+.project-outcome {
   margin: 0;
+  color: var(--ink);
+  font-size: 13.4px;
+  line-height: 1.7;
+}
+
+.project-meta-line {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.project-details {
+  margin-top: 2px;
+}
+
+.project-details summary {
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.project-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.project-details summary::after {
+  content: ' +';
+  font-size: 11px;
+}
+
+.project-details[open] summary::after {
+  content: ' −';
+}
+
+.project-details p {
+  margin: 8px 0 0;
   color: var(--ink-soft);
   font-size: 13px;
   line-height: 1.78;
 }
 
+/* 无链项目：卡片内给一枚「整理中」徽标，整卡同时压一档，视觉上排在末位。 */
+.project-card--shelved .project-cover {
+  opacity: 0.86;
+}
+
+.project-badge {
+  padding: 1px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+/* 卡片底部双链靠底：长短不一的说明不会把按钮顶到不同高度。
+   与下面的 .project-links 合并：margin-top: auto 覆盖原来的 4px。 */
 .project-tags {
   display: flex;
   flex-wrap: wrap;
@@ -1099,12 +1185,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 4px;
-}
-
-.project-muted {
-  color: var(--ink-faint);
-  font-size: 12px;
+  margin-top: auto;
 }
 
 .project-admin-form {
@@ -1113,6 +1194,15 @@
 
 .project-admin-form .sort-input {
   max-width: 100px;
+}
+
+/* 复选框字段组的小标题：与 .field label 同字号，但不与某个 input 绑定
+   （下面的 checkbox 自己有 label）。 */
+.project-admin-form .field-caption {
+  margin: 0 0 2px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .project-admin-list {
