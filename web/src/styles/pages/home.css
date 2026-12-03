@@ -116,7 +116,7 @@
 }
 
 .hero-feature-body h2 {
-  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-size: var(--fs-heading);
   line-height: 1.35;
 }
 
@@ -351,7 +351,7 @@
   max-width: 780px;
   margin: 0 auto;
   font-family: var(--serif);
-  font-size: clamp(1.3rem, 2.4vw, 1.75rem);
+  font-size: var(--fs-heading);
   line-height: 1.6;
 }
 

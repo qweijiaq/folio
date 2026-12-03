@@ -494,7 +494,7 @@
 
 .hero-feature-body h2 {
   font-family: var(--hand);
-  font-size: clamp(1.45rem, 2.3vw, 1.85rem);
+  font-size: var(--fs-heading);
   font-weight: 500;
 }
 
@@ -526,7 +526,7 @@
 
 .home-cta blockquote {
   font-family: var(--hand);
-  font-size: clamp(1.45rem, 2.6vw, 1.95rem);
+  font-size: var(--fs-heading);
   font-weight: 500;
   line-height: 1.6;
 }
