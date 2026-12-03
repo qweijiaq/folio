@@ -14,8 +14,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1.3px solid var(--line-strong);
-  border-radius: var(--sketch);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius);
   background: var(--surface);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -27,19 +27,18 @@
   color: inherit;
 }
 
-.doc-grid > .doc-card:nth-child(3n + 2) {
-  border-radius: 8px 17px 6px 18px / 17px 6px 18px 8px;
-}
-
-.doc-grid > .doc-card:nth-child(3n) {
-  border-radius: 18px 8px 16px 6px / 6px 18px 8px 16px;
+/* 卡片圆角只从三组令牌里轮换：奇数卡 --radius、偶数卡 --radius-sm。
+   原先两档 nth-child 各自写死一套不对称半径（8/17/6/18 与 18/8/16/6），
+   hover 时再加旋转，卡片组的"手绘随机感"反而成了四种互不相干的形状。 */
+.doc-grid > .doc-card:nth-child(2n) {
+  border-radius: var(--radius-sm);
 }
 
 .doc-card-cover {
   position: relative;
   aspect-ratio: 16 / 8;
   overflow: hidden;
-  border-bottom: 1.2px dashed var(--line-strong);
+  border-bottom: var(--line-width) dashed var(--line-strong);
   background: var(--surface-2);
 }
 
@@ -48,8 +47,8 @@
   top: 11px;
   left: 12px;
   padding: 1px 8px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--ink-soft);
   font-family: var(--sans);
@@ -64,8 +63,8 @@
   align-items: center;
   gap: 4px;
   padding: 1px 8px;
-  border: 1px dashed var(--accent);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--accent);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--accent);
   font-family: var(--sans);
@@ -138,7 +137,7 @@
   flex-shrink: 0;
   width: 260px;
   aspect-ratio: auto;
-  border-right: 1.2px dashed var(--line-strong);
+  border-right: var(--line-width) dashed var(--line-strong);
   border-bottom: 0;
 }
 
@@ -159,7 +158,7 @@
   gap: 14px;
   align-items: baseline;
   padding: 16px 4px;
-  border-bottom: 1px dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
   transition: padding 0.16s ease, color 0.16s ease;
 }
 
@@ -216,8 +215,8 @@
 .aside-card {
   margin-bottom: 18px;
   padding: 20px 22px;
-  border: 1.3px dashed var(--line-strong);
-  border-radius: var(--sketch);
+  border: var(--line-width-strong) dashed var(--line-strong);
+  border-radius: var(--radius);
   background: transparent;
 }
 
@@ -247,7 +246,7 @@
   align-items: center;
   gap: 10px;
   padding: 6px;
-  border-radius: var(--sketch-sm);
+  border-radius: var(--radius-sm);
 }
 
 .people-row:hover {
@@ -282,7 +281,7 @@
 
 .toc a {
   padding-left: 10px;
-  border-left: 1.5px dashed transparent;
+  border-left: var(--line-width-heavy) dashed transparent;
   color: var(--ink-soft);
   line-height: 1.5;
 }
@@ -323,7 +322,7 @@
 .comment-section {
   margin-top: 70px;
   padding-top: 34px;
-  border-top: 1.5px dashed var(--line-strong);
+  border-top: var(--line-width-heavy) dashed var(--line-strong);
 }
 
 .comment-section .count {
@@ -343,8 +342,8 @@
 .comment-form-main {
   flex: 1;
   overflow: hidden;
-  border: 1.3px solid var(--line-strong);
-  border-radius: var(--sketch);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius);
   background: var(--surface);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -369,7 +368,7 @@
   align-items: center;
   gap: 8px;
   padding: 7px 13px;
-  border-bottom: 1px dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
   background: var(--surface-2);
   color: var(--ink-soft);
   font-size: 12px;
@@ -390,7 +389,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 9px 11px;
-  border-top: 1px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .comment-login {
@@ -400,8 +399,8 @@
   gap: 16px;
   margin: 22px 0 28px;
   padding: 16px 18px;
-  border: 1.3px dashed var(--line-strong);
-  border-radius: var(--sketch);
+  border: var(--line-width-strong) dashed var(--line-strong);
+  border-radius: var(--radius);
   background: transparent;
 }
 
@@ -414,7 +413,7 @@
   display: flex;
   gap: 13px;
   padding: 22px 0;
-  border-top: 1px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .comment:first-child {
@@ -519,7 +518,7 @@
 .comment-replies {
   margin-top: 14px;
   padding-left: 14px;
-  border-left: 1.3px dashed var(--line-strong);
+  border-left: var(--line-width-strong) dashed var(--line-strong);
 }
 
 /* ---------- 文档树 ---------- */
@@ -536,7 +535,7 @@
 .doc-tree--nested {
   margin-top: 1px;
   padding-left: 12px;
-  border-left: 1px dashed var(--line-strong);
+  border-left: var(--line-width) dashed var(--line-strong);
 }
 
 .doc-tree-row {
@@ -545,7 +544,7 @@
   gap: 3px;
   min-height: 31px;
   padding: 2px 6px 2px 0;
-  border-radius: var(--sketch-sm);
+  border-radius: var(--radius-sm);
 }
 
 .doc-tree-row:hover {
@@ -615,7 +614,7 @@
 .people-table {
   display: flex;
   flex-direction: column;
-  border-top: 1.2px dashed var(--line-strong);
+  border-top: var(--line-width) dashed var(--line-strong);
 }
 
 .people-table-row {
@@ -623,7 +622,7 @@
   align-items: center;
   gap: 18px;
   padding: 15px 0;
-  border-bottom: 1px dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
 }
 
 .people-table-user {
@@ -707,14 +706,14 @@
     width: 100%;
     aspect-ratio: 16 / 8;
     border-right: 0;
-    border-bottom: 1.2px dashed var(--line-strong);
+    border-bottom: var(--line-width) dashed var(--line-strong);
   }
 }
 
 .comment-closed {
   padding: 14px 18px;
-  border: 1.2px dashed var(--line-strong);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
   color: var(--ink-faint);
   font-size: 13px;
   line-height: 1.7;
@@ -737,8 +736,8 @@
 .command-panel {
   width: min(620px, 100%);
   overflow: hidden;
-  border: 1.4px solid var(--line-strong);
-  border-radius: 14px 7px 16px 8px / 8px 16px 7px 14px;
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.22), 5px 5px 0 rgba(30, 30, 26, 0.1);
 }
@@ -748,7 +747,7 @@
   align-items: center;
   gap: 11px;
   padding: 15px 17px;
-  border-bottom: 1.2px dashed var(--line-strong);
+  border-bottom: var(--line-width) dashed var(--line-strong);
   color: var(--ink-faint);
 }
 
@@ -773,7 +772,7 @@
   min-width: 19px;
   height: 19px;
   padding: 0 4px;
-  border: 1px dashed var(--line-strong);
+  border: var(--line-width) dashed var(--line-strong);
   border-radius: 4px;
   background: var(--surface-2);
   color: var(--ink-faint);
@@ -795,7 +794,7 @@
   width: 100%;
   padding: 10px 11px;
   border: 1px solid transparent;
-  border-radius: var(--sketch-sm);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   text-align: left;
@@ -813,7 +812,7 @@
   place-items: center;
   width: 31px;
   height: 31px;
-  border: 1px dashed var(--line-strong);
+  border: var(--line-width) dashed var(--line-strong);
   border-radius: 50% 46% 48% 44%;
   color: var(--accent);
 }
@@ -852,7 +851,7 @@
   align-items: center;
   gap: 15px;
   padding: 9px 16px;
-  border-top: 1.2px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
   color: var(--ink-faint);
   font-size: 11px;
 }
@@ -897,7 +896,7 @@
   }
 
   .command-panel {
-    border-radius: 12px 6px 14px 7px / 7px 14px 6px 12px;
+    border-radius: var(--radius-lg);
   }
 
   .command-foot {
@@ -945,7 +944,7 @@
   background: linear-gradient(100deg, var(--surface-2) 18%, var(--surface-3) 38%, var(--surface-2) 58%);
   background-size: 220% 100%;
   animation: skeleton-sheen 1.7s ease-in-out infinite;
-  border-radius: var(--sketch-sm);
+  border-radius: var(--radius-sm);
 }
 
 .skeleton-line {
@@ -1030,13 +1029,13 @@
   gap: 12px;
   margin-top: 10px;
   padding-top: 20px;
-  border-top: 1px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .article-skeleton-cover {
   aspect-ratio: 16 / 6.4;
   margin-bottom: 52px;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
 }
 
@@ -1086,7 +1085,7 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px dashed transparent;
+  border: var(--line-width) dashed transparent;
   border-radius: 50%;
   background: transparent;
   color: var(--ink-faint);
@@ -1113,7 +1112,7 @@
 
 .hero-feature--skeleton .skeleton-cover {
   aspect-ratio: 16 / 8.4;
-  border-bottom: 1.2px dashed var(--line-strong);
+  border-bottom: var(--line-width) dashed var(--line-strong);
 }
 
 .hero-feature--skeleton .hero-feature-body {
@@ -1136,8 +1135,8 @@
 .share-card {
   width: min(440px, 100%);
   padding: 18px;
-  border: 1.4px solid var(--line-strong);
-  border-radius: 14px 7px 16px 8px / 8px 16px 7px 14px;
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24), 5px 5px 0 rgba(30, 30, 26, 0.1);
 }
@@ -1156,8 +1155,8 @@
 .share-card-preview {
   aspect-ratio: 16 / 8;
   overflow: hidden;
-  border: 1.2px solid var(--line-strong);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 
@@ -1195,15 +1194,15 @@
   flex-wrap: wrap;
   gap: 7px;
   padding-top: 12px;
-  border-top: 1.2px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .share-card-url {
   margin-top: 12px;
   overflow: hidden;
   padding: 7px 9px;
-  border: 1px dashed var(--line);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
   color: var(--ink-faint);
   font-family: var(--mono);
   font-size: 10.5px;
@@ -1309,8 +1308,8 @@
   width: min(1040px, 100%);
   max-height: min(82vh, 760px);
   padding: 18px;
-  border: 1.4px solid var(--line-strong);
-  border-radius: 14px 7px 16px 8px / 8px 16px 7px 14px;
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24), 5px 5px 0 rgba(30, 30, 26, 0.1);
 }
@@ -1343,7 +1342,7 @@
   max-height: 62vh;
   overflow-y: auto;
   padding-right: 4px;
-  border-right: 1.2px dashed var(--line);
+  border-right: var(--line-width) dashed var(--line);
 }
 
 .revision-item {
@@ -1352,7 +1351,7 @@
   gap: 2px;
   padding: 9px 10px;
   border: 1px solid transparent;
-  border-radius: var(--sketch-sm);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   text-align: left;
@@ -1403,7 +1402,7 @@
   gap: 14px;
   margin-bottom: 14px;
   padding-bottom: 12px;
-  border-bottom: 1.2px dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
 }
 
 .revision-preview-head h3 {
@@ -1429,7 +1428,7 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 999px;
   background: var(--surface-2);
 }
@@ -1467,8 +1466,8 @@
   max-height: 62vh;
   overflow: auto;
   padding: 12px 0;
-  border: 1px solid var(--line);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font-family: var(--mono);
   font-size: 12.5px;
@@ -1525,7 +1524,7 @@
   .revision-list {
     max-height: 160px;
     border-right: 0;
-    border-bottom: 1.2px dashed var(--line);
+    border-bottom: var(--line-width) dashed var(--line);
   }
 
   .revision-preview-actions {
@@ -1546,8 +1545,8 @@
   align-items: center;
   gap: 4px;
   padding: 1px 8px;
-  border: 1px dashed var(--accent);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--accent);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   color: var(--accent);
   font-family: var(--sans);
@@ -1582,7 +1581,7 @@
 .confirm-panel {
   width: min(420px, 100%);
   padding: 26px 28px;
-  border: 1.5px solid var(--line-strong);
+  border: var(--line-width-heavy) solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 8px 8px 0 color-mix(in srgb, var(--ink) 14%, transparent);

@@ -7,8 +7,8 @@
   gap: 10px;
   margin-top: 20px;
   padding: 11px 15px;
-  border: 1.2px dashed var(--accent);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--accent);
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 13px;
@@ -64,8 +64,8 @@
   gap: 8px;
   margin: 0 0 18px;
   padding: 9px 12px;
-  border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
   color: var(--ink-soft);
   font-size: 12.5px;
@@ -91,7 +91,7 @@
 
 .ask-feedback button {
   padding: 3px 9px;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 999px;
   background: transparent;
   color: var(--ink-soft);
@@ -167,7 +167,7 @@
 .ask-sources {
   margin-top: 28px;
   padding-top: 18px;
-  border-top: 1.2px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .ask-sources h3 {
@@ -181,7 +181,7 @@
   align-items: center;
   gap: 9px;
   padding: 9px 2px;
-  border-bottom: 1px dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
   color: var(--ink-soft);
   font-size: 12.5px;
 }
@@ -210,7 +210,7 @@
 .about-page {
   background-image:
     radial-gradient(ellipse 56% 38% at 4% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
-    radial-gradient(ellipse 42% 34% at 98% 10%, color-mix(in srgb, var(--success) 5%, transparent), transparent 70%);
+    radial-gradient(ellipse 42% 34% at 98% 10%, color-mix(in srgb, var(--accent-soft) 55%, transparent), transparent 70%);
 }
 
 .about-hero {
@@ -232,7 +232,7 @@
   flex: 0 0 auto;
   width: 96px;
   height: 96px;
-  border: 1.4px solid var(--line-strong);
+  border: var(--line-width-strong) solid var(--line-strong);
   border-radius: 54% 46% 52% 48% / 48% 54% 46% 52%;
   background: var(--surface-2);
   box-shadow: var(--shadow-sm);
@@ -290,7 +290,7 @@
 .about-note {
   position: relative;
   padding: 22px 22px 18px;
-  border: 1.2px dashed var(--line-strong);
+  border: var(--line-width) dashed var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface-2);
   font-family: var(--serif);
@@ -343,7 +343,7 @@
 .about-talk-foot {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
   color: var(--ink-faint);
   font-size: 12px;
 }
@@ -367,7 +367,7 @@
   gap: 26px;
   padding-top: 34px;
   padding-bottom: 52px;
-  border-top: 1px solid var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 /* 三块并排的小标题与「精选代表作」是同一层（都是页内 h2），走 heading 档。
@@ -386,7 +386,7 @@
 
 .about-strength-list li {
   padding-bottom: 14px;
-  border-bottom: 1px dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
 }
 
 .about-strength-list li:last-child {
@@ -420,7 +420,7 @@
   gap: 14px;
   margin-top: 16px;
   padding-left: 14px;
-  border-left: 1.4px dashed var(--line-strong);
+  border-left: var(--line-width-strong) dashed var(--line-strong);
 }
 
 .about-timeline li {
@@ -435,7 +435,7 @@
   left: -21px;
   width: 7px;
   height: 7px;
-  border: 1.2px solid var(--accent);
+  border: var(--line-width-strong) solid var(--accent);
   border-radius: 50%;
   background: var(--paper);
 }
@@ -484,7 +484,7 @@
   align-items: baseline;
   gap: 8px;
   padding: 9px 10px;
-  border-radius: var(--sketch-sm);
+  border-radius: var(--radius-sm);
   color: var(--ink-soft);
   font-size: 12.5px;
   transition: background 0.15s ease, color 0.15s ease;
@@ -522,7 +522,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 14px;
-  border-bottom: 1.2px dashed var(--line-strong);
+  border-bottom: var(--line-width) dashed var(--line-strong);
 }
 
 /* 与 docs / 时间线的小节标题同层，走 heading 档（固定 1.5rem 在 375 档贴住 h1）。 */
@@ -551,8 +551,8 @@
   gap: 7px;
   height: 100%;
   padding: 18px 18px 15px;
-  border: 1.2px solid var(--line);
-  border-radius: 12px 7px 14px 8px / 8px 14px 7px 12px;
+  border: var(--line-width-strong) solid var(--line);
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   transition: border-color 0.15s ease, transform 0.15s ease;
@@ -590,7 +590,7 @@
 .about-subhead {
   margin-top: 40px;
   padding-bottom: 12px;
-  border-bottom: 1.2px dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
   font-family: var(--serif);
   font-size: var(--fs-body);
   font-weight: 500;
@@ -609,8 +609,8 @@
   gap: 5px;
   height: 100%;
   padding: 14px 16px;
-  border: 1.2px dashed var(--line);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 
@@ -636,8 +636,8 @@
 }
 
 .about-stack-details {
-  border: 1.2px solid var(--line);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width-strong) solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 
@@ -683,7 +683,7 @@
 
 .about-stack-group {
   padding: 14px 20px;
-  border-top: 1px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .about-stack-group h3 {
@@ -809,8 +809,8 @@
   gap: 8px;
   margin-top: 16px;
   padding: 10px 13px;
-  border: 1.2px dashed var(--line-strong);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
   font-size: 11.5px;
@@ -846,8 +846,8 @@
   align-items: flex-start;
   gap: 2px;
   padding: 9px 12px;
-  border: 1.2px solid var(--line-strong);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink-soft);
   font-family: var(--sans);
@@ -909,7 +909,7 @@
 .ask-user-bubble {
   max-width: 88%;
   padding: 10px 14px;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 14px 5px 13px 6px / 6px 13px 5px 14px;
   background: var(--surface-2);
   color: var(--ink);
@@ -938,7 +938,7 @@
 }
 
 .ask-source-item {
-  border-bottom: 1px dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
   padding: 8px 0;
 }
 

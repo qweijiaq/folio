@@ -4,7 +4,7 @@
   position: relative;
   height: 250px;
   overflow: hidden;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
 }
 
 .profile-banner .cover-img {
@@ -31,7 +31,7 @@
 
 .profile-avatar {
   padding: 6px;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 50%;
   background: var(--paper);
 }
@@ -83,8 +83,8 @@
   gap: 48px;
   margin-top: 30px;
   padding: 18px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  border-top: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
 }
 
 .profile-stats div {
@@ -127,7 +127,7 @@
   display: flex;
   min-height: 600px;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 26px;
 }
 
