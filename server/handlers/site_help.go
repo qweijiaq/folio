@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -54,7 +55,49 @@ func init() {
 
 func (a *API) SiteFeatures(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"catalog": siteHelpData})
+	c.JSON(http.StatusOK, gin.H{"catalog": publicSiteHelpCatalog(siteHelpData)})
+}
+
+// publicSiteHelpCatalog 返回只含公开条目的目录副本：关于页是给访客看的，
+// 后台管理、存储设置、部署运维这些 audience=staff 的条目一律不出境。
+// 缺省 audience（空串）按公开处理，旧数据不会因为没写字段而整体消失。
+// 过滤后为空的分类整块去掉，避免页面上出现只有标题的空组。
+func publicSiteHelpCatalog(catalog siteHelpCatalog) siteHelpCatalog {
+	out := catalog
+	out.Categories = make([]siteHelpCategory, 0, len(catalog.Categories))
+	for _, category := range catalog.Categories {
+		features := make([]siteHelpFeature, 0, len(category.Features))
+		for _, feature := range category.Features {
+			if feature.Audience == "staff" {
+				continue
+			}
+			// 条目内的「管理后台 → …」步骤属于操作说明，公开页不展开这些路径。
+			feature.Details = publicDetails(feature.Details)
+			features = append(features, feature)
+		}
+		if len(features) == 0 {
+			continue
+		}
+		category.Features = features
+		out.Categories = append(out.Categories, category)
+	}
+	return out
+}
+
+// publicDetails 丢弃正文里直接指导进管理后台的操作细节；摘要与标题不动，
+// 因此公开条目描述「读者能做什么」的能力仍然完整。
+func publicDetails(details []string) []string {
+	if len(details) == 0 {
+		return details
+	}
+	kept := make([]string, 0, len(details))
+	for _, detail := range details {
+		if strings.Contains(detail, "管理后台") {
+			continue
+		}
+		kept = append(kept, detail)
+	}
+	return kept
 }
 
 func siteHelpEntries(staff bool) []siteHelpEntry {

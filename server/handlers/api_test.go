@@ -3029,7 +3029,9 @@ func TestSiteFeaturesCatalog(t *testing.T) {
 		t.Fatalf("读取站点功能目录失败: %d %v", status, data)
 	}
 	catalog := obj(data, "catalog")
-	if catalog["version"] == "" || len(list(catalog, "categories")) < 8 {
+	// 公开目录整体隐藏「管理与运营」「部署与数据」两个后台分组，
+	// 因此数量上限低于原始数据的 9 组；这里只守住内容侧的分组仍在。
+	if catalog["version"] == "" || len(list(catalog, "categories")) < 7 {
 		t.Fatalf("站点功能目录不完整: %v", catalog)
 	}
 	found := false
@@ -3044,6 +3046,49 @@ func TestSiteFeaturesCatalog(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("站点功能目录缺少邀请注册")
+	}
+}
+
+func TestSiteFeaturesPublicOnly(t *testing.T) {
+	s := newTestAPI(t)
+	status, data := s.do(t, "GET", "/api/site/features", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取站点功能目录失败: %d %v", status, data)
+	}
+	catalog := obj(data, "catalog")
+
+	staffIDs := map[string]bool{"admin-overview": true, "storage-settings": true, "docker-deploy": true}
+	var ids, titles, details []string
+	for _, item := range list(catalog, "categories") {
+		category := item.(map[string]any)
+		if category["id"] == "admin" || category["id"] == "operations" {
+			t.Fatalf("公开目录不应包含后台分组: %v", category["id"])
+		}
+		for _, f := range list(category, "features") {
+			feature := f.(map[string]any)
+			id, _ := feature["id"].(string)
+			title, _ := feature["title"].(string)
+			if feature["audience"] == "staff" || staffIDs[id] {
+				t.Fatalf("公开目录泄露了后台条目: %s %s", id, title)
+			}
+			ids = append(ids, id)
+			titles = append(titles, title)
+			for _, d := range list(feature, "details") {
+				text, _ := d.(string)
+				details = append(details, text)
+			}
+		}
+	}
+	// 标题与正文里都不能出现「管理后台 / 存储设置」这类后台措辞。
+	blob := strings.Join(append(append([]string{}, titles...), details...), "\n")
+	for _, banned := range []string{"管理后台", "存储设置"} {
+		if strings.Contains(blob, banned) {
+			t.Fatalf("公开目录含有后台措辞「%s」", banned)
+		}
+	}
+	// 公开能力不能因为过滤而整体消失。
+	if len(ids) < 40 {
+		t.Fatalf("公开条目过少: %d", len(ids))
 	}
 }
 
