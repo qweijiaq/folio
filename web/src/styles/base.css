@@ -273,7 +273,7 @@ kbd {
 
 .page-count {
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
 }
 
@@ -322,7 +322,7 @@ kbd {
 
 .hint {
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
 }
 
 .eyebrow {

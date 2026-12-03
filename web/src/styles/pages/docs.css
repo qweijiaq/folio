@@ -17,7 +17,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
 }
 
 .breadcrumb a {
