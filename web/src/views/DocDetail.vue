@@ -30,6 +30,7 @@ import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
+import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
 import '../styles/pages/docs.css'
 import '../styles/pages/site-misc.css'
@@ -147,6 +148,7 @@ async function load() {
       return
     }
     doc.value = docData.doc
+    recordVisit({ path: `/docs/${docData.doc.id}`, title: docData.doc.title, kind: 'doc' })
     recentViews.value = docData.recentViews || 0
     setInteractions(docData)
     treeItems.value = treeData.items

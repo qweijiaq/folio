@@ -2119,3 +2119,12 @@
     transition: none;
   }
 }
+
+/* 命令面板分组标题 */
+.command-group-label {
+  margin: 8px 0 2px;
+  padding: 0 4px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}

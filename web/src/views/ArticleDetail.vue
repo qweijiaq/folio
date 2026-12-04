@@ -25,6 +25,7 @@ import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
+import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
 import { guardBusy } from '../composables/useRequest'
 import { formatDate, formatNumber, readingTime, shortDate } from '../utils/format'
@@ -107,6 +108,7 @@ async function load() {
       return
     }
     doc.value = data.doc
+    recordVisit({ path: `/articles/${data.doc.id}`, title: data.doc.title, kind: 'article' })
     recentViews.value = data.recentViews || 0
     setInteractions(data)
     following.value = data.followingAuthor
