@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { auth } from '../stores/auth'
 import { ui } from '../stores/ui'
 import { useModal } from '../composables/useModal'
+import { matchEgg } from '../data/easterEggs'
+import { toast } from '../stores/toast'
 import Icon from './Icon.vue'
 
 const router = useRouter()
@@ -52,6 +54,18 @@ const results = computed(() => {
     return `${item.label} ${item.hint} ${item.keywords}`.toLowerCase().includes(q)
   })
   const items = [...links]
+  // 彩蛋优先展示在最前：命中特定词时给一条特殊结果，不挤掉普通搜索「搜索「x」」项。
+  const egg = matchEgg(query.value, { staff: staff.value })
+  if (egg) {
+    items.unshift({
+      key: `egg-${egg.word}`,
+      label: `🥚 ${egg.label}`,
+      hint: egg.hint,
+      icon: 'spark',
+      to: egg.to,
+      toast: egg.toast
+    })
+  }
   if (q) {
     items.unshift({
       key: 'search',
@@ -71,6 +85,7 @@ function close() {
 function jump(item) {
   if (!item) return
   close()
+  if (item.toast) toast(item.toast)
   router.push(item.to)
 }
 
