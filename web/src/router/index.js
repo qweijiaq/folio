@@ -14,6 +14,7 @@ const routes = [
   { path: '/docs/:id', name: 'doc', component: () => import('../views/DocDetail.vue'), meta: { title: '文档' } },
   { path: '/search', name: 'search', component: () => import('../views/Search.vue'), meta: { title: '搜索' } },
   { path: '/about', name: 'about', component: () => import('../views/About.vue'), meta: { title: '关于' } },
+  { path: '/graph', name: 'graph', component: () => import('../views/Graph.vue'), meta: { title: '知识图谱' } },
   {
     path: '/build-map',
     name: 'build-map',

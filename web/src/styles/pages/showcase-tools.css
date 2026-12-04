@@ -148,3 +148,114 @@ a.build-map-block:focus-visible {
     transition: none;
   }
 }
+
+/* ---------- 知识图谱 ---------- */
+.graph-truncated {
+  margin: 0 0 var(--space-2);
+  padding: 8px 12px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.graph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.graph-scroll {
+  overflow-x: auto;
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.graph-canvas {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+}
+
+.graph-edge {
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+  opacity: 0.5;
+  /* 边线不接收指针：悬停高亮由节点触发，否则线会盖住圆点导致点不中 */
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out), stroke var(--dur-fast) var(--ease-out);
+}
+
+.graph-edge.is-bi {
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}
+
+.graph-edge.is-active {
+  opacity: 1;
+  stroke-width: 2;
+}
+
+.graph-edge.is-dim {
+  opacity: 0.12;
+}
+
+.graph-node {
+  cursor: pointer;
+  outline: none;
+}
+
+.graph-dot {
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  transition: r var(--dur-fast) var(--ease-out);
+}
+
+.graph-dot--article {
+  fill: var(--accent);
+}
+
+.graph-dot--doc {
+  fill: var(--success);
+}
+
+.graph-node:hover .graph-dot,
+.graph-node:focus-visible .graph-dot {
+  r: 9;
+}
+
+.graph-label {
+  fill: var(--ink-soft);
+  font-size: 11px;
+  font-family: var(--sans);
+  pointer-events: none;
+}
+
+.graph-node:focus-visible .graph-label {
+  fill: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .graph-canvas {
+    min-width: 480px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-edge,
+  .graph-dot {
+    transition: none;
+  }
+}

@@ -72,6 +72,7 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/series", a.SeriesList)
 	g.GET("/series/:id", a.SeriesDetail)
 	g.GET("/doc-links", a.OptionalAuth(), a.DocLinks)
+	g.GET("/graph", a.OptionalAuth(), a.Graph)
 	g.GET("/docs", a.OptionalAuth(), a.DocList)
 	g.GET("/docs/:id", a.OptionalAuth(), a.DocDetail)
 	g.GET("/docs/:id/access", a.OptionalAuth(), a.docAccessInfo)

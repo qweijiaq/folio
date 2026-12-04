@@ -33,6 +33,7 @@ const quickLinks = computed(() => {
     { key: 'docs', label: '知识库', hint: '手册、速查与清单', icon: 'book', to: { name: 'docs' }, keywords: 'docs 文档 知识库 手册' },
     { key: 'series', label: '合集', hint: '按系列阅读文章', icon: 'layers', to: { name: 'series' }, keywords: 'series 合集 系列' },
     { key: 'about', label: '关于', hint: '了解站点全部功能', icon: 'info', to: { name: 'about' }, keywords: 'about 关于 功能 帮助 介绍' },
+    { key: 'graph', label: '知识图谱', hint: '双向链接关系图', icon: 'share', to: { name: 'graph' }, keywords: 'graph 图谱 关系 双链 网络' },
     { key: 'wander', label: '随机读一篇', hint: '让运气帮你挑', icon: 'spark', action: wander, keywords: 'random 随机 漫游 骰子' }
   ]
   if (auth.user) {
