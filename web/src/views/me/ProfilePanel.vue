@@ -9,6 +9,12 @@ import { toast, toastError } from '../../stores/toast'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { applySketchCursor, setSketchCursor, sketchCursor } from '../../composables/useSketchCursor'
 import { setDynamicCover, setFestivalDecor, ui } from '../../stores/ui'
+import { clearOfflineCaches } from '../../composables/useServiceWorker'
+
+async function clearOffline() {
+  const ok = await clearOfflineCaches()
+  toast(ok ? '离线缓存已清理' : '当前环境不支持离线缓存')
+}
 
 const emit = defineEmits(['loaded'])
 
@@ -185,6 +191,10 @@ onMounted(async () => {
         <span>节日装饰</span>
         <span class="hint">开启后，命中节日的日期会在页面角落显示一枚小装饰。默认关闭。</span>
       </label>
+      <div class="switch-row">
+        <button type="button" class="btn btn-ghost btn-sm" @click="clearOffline">清理离线缓存</button>
+        <span class="hint">清掉已缓存的文章与静态资源；下次访问会重新下载。</span>
+      </div>
     </section>
   </div>
 </template>
