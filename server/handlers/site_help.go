@@ -38,6 +38,16 @@ type siteHelpFeature struct {
 	Keywords    []string `json:"keywords"`
 	Screenshots []string `json:"screenshots,omitempty"`
 	Video       string   `json:"video,omitempty"`
+	// Impl 是「这是怎么实现的」的可选解剖信息；所有字段可空，空则不渲染对应行。
+	Impl *siteHelpImpl `json:"impl,omitempty"`
+}
+
+type siteHelpImpl struct {
+	Component  string `json:"component,omitempty"`
+	API        string `json:"api,omitempty"`
+	Table      string `json:"table,omitempty"`
+	Decision   string `json:"decision,omitempty"`
+	SourcePath string `json:"sourcePath,omitempty"`
 }
 
 type siteHelpEntry struct {
@@ -73,6 +83,8 @@ func publicSiteHelpCatalog(catalog siteHelpCatalog) siteHelpCatalog {
 			}
 			// 条目内的「管理后台 → …」步骤属于操作说明，公开页不展开这些路径。
 			feature.Details = publicDetails(feature.Details)
+			// impl 里的 sourcePath/component 若指向 staff 区域，公开页同样不应展示。
+			feature.Impl = publicImpl(feature.Impl)
 			features = append(features, feature)
 		}
 		if len(features) == 0 {
@@ -98,6 +110,24 @@ func publicDetails(details []string) []string {
 		kept = append(kept, detail)
 	}
 	return kept
+}
+
+// publicImpl 过滤 impl 里可能指向管理端/服务端的路径：public 条目不能借解剖
+// 信息把 staff 目录、后台组件暴露给访客。任一字段命中敏感词就整体丢弃 impl。
+func publicImpl(impl *siteHelpImpl) *siteHelpImpl {
+	if impl == nil {
+		return nil
+	}
+	sensitive := []string{"admin", "管理后台", "super_admin"}
+	for _, field := range []string{impl.Component, impl.SourcePath, impl.API, impl.Table} {
+		lower := strings.ToLower(field)
+		for _, word := range sensitive {
+			if strings.Contains(lower, strings.ToLower(word)) {
+				return nil
+			}
+		}
+	}
+	return impl
 }
 
 func siteHelpEntries(staff bool) []siteHelpEntry {

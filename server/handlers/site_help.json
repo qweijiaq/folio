@@ -287,7 +287,12 @@
           ],
           "screenshots": [
             "/about/article.jpg"
-          ]
+          ],
+          "impl": {
+            "component": "web/src/views/ArticleDetail.vue",
+            "decision": "详情首屏走 SSR 骨架 + 引导数据，正文由 MarkdownView 客户端渲染；同一份 Markdown 进，文章、文档与 AI 检索共用一套索引。",
+            "sourcePath": "server/handlers/home_shell.go"
+          }
         },
         {
           "id": "wiki-links",
@@ -307,7 +312,14 @@
             "wiki",
             "[[ ]]",
             "知识网络"
-          ]
+          ],
+          "impl": {
+            "component": "web/src/components/MarkdownView.vue",
+            "api": "GET /api/doc-links · GET /api/docs/:id/backlinks",
+            "table": "doc_references (source_id, title)",
+            "decision": "双链用「引用索引表 + 正文 LIKE 兜底」：[[标题]] 写入时同步刷新 doc_references，反链按索引命中；索引失效时仍能从正文回退，避免漏链。",
+            "sourcePath": "server/handlers/wiki.go"
+          }
         },
         {
           "id": "docs",
@@ -332,7 +344,14 @@
           ],
           "screenshots": [
             "/about/docs.jpg"
-          ]
+          ],
+          "impl": {
+            "component": "web/src/components/DocTree.vue",
+            "api": "GET /api/doc-tree",
+            "table": "documents (parent_id)",
+            "decision": "目录树用邻接表而非嵌套集：读写都简单、层数浅，查询一次拿全量再在前端构树；私密子树在接口层按可见性剪掉。",
+            "sourcePath": "web/src/components/DocTree.vue"
+          }
         },
         {
           "id": "doc-detail",
@@ -733,7 +752,14 @@
             "关闭评论",
             "删除评论",
             "@提及"
-          ]
+          ],
+          "impl": {
+            "component": "web/src/components/CommentSection.vue",
+            "api": "GET /api/docs/:id/comments · POST /api/docs/:id/comments",
+            "table": "comments (parent_id)",
+            "decision": "评论用父子两表结构（根评论分页、回复按根分桶截断），避免热门帖把整棵回复树一次读进内存。",
+            "sourcePath": "server/handlers/comments.go"
+          }
         },
         {
           "id": "likes",
@@ -970,7 +996,13 @@
           ],
           "screenshots": [
             "/about/ask.jpg"
-          ]
+          ],
+          "impl": {
+            "component": "web/src/views/Ask.vue",
+            "api": "POST /api/ai/ask · POST /api/ai/ask/stream",
+            "decision": "问答走「分块检索 + 流式输出」：先用站内内容检索候选，再让模型在候选上下文里回答，流式帧经 SSE 逐段下发。",
+            "sourcePath": "server/handlers/ai_qa.go"
+          }
         },
         {
           "id": "ai-providers",
@@ -1366,7 +1398,13 @@
             "手绘",
             "索引卡",
             "标签封面"
-          ]
+          ],
+          "impl": {
+            "component": "web/src/components/CoverImage.vue",
+            "api": "GET /api/art/cover.svg · GET /api/art/cover.png",
+            "decision": "封面按 seed 哈希选底色，用 rough.js 手绘线条；同一篇永远同一张，尺寸按 CSS 宽 × DPR（封顶 2）算画布，避免 3 倍过采样烧显存。",
+            "sourcePath": "web/src/utils/sketch.js"
+          }
         },
         {
           "id": "generated-avatars",
@@ -1417,7 +1455,12 @@
             "快捷键",
             "搜索快捷键",
             "⌘K"
-          ]
+          ],
+          "impl": {
+            "component": "web/src/components/CommandPalette.vue",
+            "decision": "/ 与 ⌘K 共用一个浮层，Esc/焦点陷阱/滚动锁统一走 useModal；结果列表静态入口 + 搜索项，不在首屏发起任何请求。",
+            "sourcePath": "web/src/components/CommandPalette.vue"
+          }
         },
         {
           "id": "reading-experience",
@@ -1444,7 +1487,12 @@
             "专注模式",
             "打印",
             "锚点"
-          ]
+          ],
+          "impl": {
+            "component": "web/src/composables/useReadingProgress.js",
+            "decision": "滚动进度用 rAF 节流的 scroll 监听，标题高亮按 getBoundingClientRect 判定当前节；不引入滚动库，阅读条与目录共用同一份进度。",
+            "sourcePath": "web/src/composables/useReadingProgress.js"
+          }
         },
         {
           "id": "print-original",

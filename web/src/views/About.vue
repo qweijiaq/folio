@@ -8,6 +8,8 @@ import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
 import { usePageMeta } from '../composables/usePageMeta'
 import { contentItems, engineeringItems, siteMetrics } from '../data/siteMetrics'
 import ContributionHeatmap from '../components/ContributionHeatmap.vue'
+import SystemStatus from '../components/SystemStatus.vue'
+import ImplDrawer from '../components/ImplDrawer.vue'
 import '../styles/pages/ask.css'
 import '../styles/pages/heatmap.css'
 
@@ -153,6 +155,8 @@ const talkingPoints = ['Go 后端', '独立产品', '自托管']
 const stackCategories = computed(() => catalog.value?.categories || [])
 const stackCount = computed(() => stackCategories.value.reduce((sum, category) => sum + category.features.length, 0))
 const stackEl = ref(null)
+// 功能解剖抽屉：存当前展示的 feature 对象，null 时不渲染（不进 SSR 首屏）。
+const implFeature = ref(null)
 
 // AI 回答里的来源链接会带 /about#<feature-id>：折叠区默认收起时锚点看不到，
 // 命中功能 id 就先展开再滚动，否则访客会以为链接坏了。
@@ -414,6 +418,15 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
             <li v-for="feature in category.features" :id="feature.id" :key="feature.id">
               <strong>{{ feature.title }}</strong>
               <span>{{ feature.summary }}</span>
+              <!-- 只有带 impl 的条目才有「看实现」：空 impl 不渲染按钮，不拿空壳糊弄。 -->
+              <button
+                v-if="feature.impl"
+                type="button"
+                class="about-impl-btn"
+                @click="implFeature = feature"
+              >
+                看实现
+              </button>
             </li>
           </ul>
         </div>
@@ -424,8 +437,17 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
           <RouterLink to="/build-map" class="text-link">构建地图</RouterLink>
           <span class="muted">（仅管理员可见）</span>
         </p>
+
+        <!-- 系统自检：服务/数据库/缓存/存储四项，只读公开聚合状态。 -->
+        <div class="about-status-panel">
+          <h3>系统自检</h3>
+          <p class="about-stack-group-summary">这个站跑在哪、健不健康，点开自己看。</p>
+          <SystemStatus />
+        </div>
       </details>
     </section>
+
+    <ImplDrawer v-if="implFeature" :feature="implFeature" @close="implFeature = null" />
 
     <section class="about-cta container">
       <p>想继续聊，或者只是想找点东西读？</p>

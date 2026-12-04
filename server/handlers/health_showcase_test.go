@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -53,10 +54,17 @@ func TestHealthUptimeNonNegative(t *testing.T) {
 	}
 }
 
-// DemoBootSeconds 只在演示模式透出：正式站即便环境变量被误设也必须是 0。
+// DemoBootSeconds 只在演示模式透出：正式站即便文件/环境变量被误设也必须是 0。
 func TestSiteInfoDemoBootSeconds(t *testing.T) {
-	os.Setenv("FOLIO_DEMO_BOOT_SECONDS", "12")
-	t.Cleanup(func() { os.Unsetenv("FOLIO_DEMO_BOOT_SECONDS") })
+	bootFile := filepath.Join(t.TempDir(), "demo-boot")
+	if err := os.WriteFile(bootFile, []byte("12"), 0o644); err != nil {
+		t.Fatalf("写临时启动文件失败: %v", err)
+	}
+	os.Setenv("FOLIO_DEMO_BOOT_FILE", bootFile)
+	t.Cleanup(func() {
+		os.Unsetenv("FOLIO_DEMO_BOOT_FILE")
+		os.Unsetenv("FOLIO_DEMO_BOOT_SECONDS")
+	})
 
 	s := newTestAPI(t)
 	_, home := s.do(t, "GET", "/api/site", "", nil)
@@ -69,10 +77,10 @@ func TestSiteInfoDemoBootSeconds(t *testing.T) {
 		t.Fatalf("非 demo 模式 demoBootSeconds 必须为 0，实得 %v", got)
 	}
 
-	demo := newTestAPI(t, func(cfg *config.Config) { cfg.Demo = true; cfg.DemoBootSeconds = 12 })
+	demo := newTestAPI(t, func(cfg *config.Config) { cfg.Demo = true })
 	_, demoHome := demo.do(t, "GET", "/api/site", "", nil)
 	demoSite, _ := demoHome["site"].(map[string]any)
 	if got, _ := demoSite["demoBootSeconds"].(float64); got != 12 {
-		t.Fatalf("demo 模式应透出 12，实得 %v", got)
+		t.Fatalf("demo 模式应从文件读到 12，实得 %v", got)
 	}
 }

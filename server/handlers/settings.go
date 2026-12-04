@@ -113,7 +113,7 @@ func (a *API) siteInfo() gin.H {
 		"icpBeian":      setting.ICPBeian,
 		"policeBeian":   setting.PoliceBeian,
 		// 仅演示模式携带：Mock 模式从命令到 health 通过的实测秒数，非 demo 恒为 0。
-		"demoBootSeconds": a.Cfg.DemoBootSeconds,
+		"demoBootSeconds": a.demoBootSeconds(),
 	}
 }
 

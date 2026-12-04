@@ -187,6 +187,17 @@
   font-size: 12px;
 }
 
+/* Mock 模式启动耗时：只在演示模式出现，克制地跟在统计行下方 */
+.hero-boot {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.hero-boot-note {
+  color: var(--ink-faint);
+}
+
 /* ---------- 精选层（推荐先读） ---------- */
 
 .curated-list {

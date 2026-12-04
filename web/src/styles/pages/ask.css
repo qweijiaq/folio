@@ -1249,3 +1249,113 @@
   border-top: var(--line-width) dashed var(--line);
   font-size: var(--fs-meta);
 }
+
+/* 功能解剖入口按钮：与功能条目的字号一致，克制不抢正文 */
+.about-impl-btn {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-style: dotted;
+}
+
+.about-impl-btn:hover,
+.about-impl-btn:focus-visible {
+  color: var(--accent-strong);
+}
+
+/* 折叠区里的系统自检块 */
+.about-status-panel {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: var(--line-width) dashed var(--line);
+}
+
+.about-status-panel h3 {
+  margin: 0 0 4px;
+  font-size: var(--fs-subtitle);
+}
+
+/* ---------- 系统自检四卡 ---------- */
+.system-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: var(--space-2) 0 0;
+}
+
+.system-status-card {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.system-status-card dt {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.system-status-card dd {
+  margin: 1px 0;
+  color: var(--ink);
+  font-size: var(--fs-meta);
+}
+
+.system-status-card p {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.system-status-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--muted, var(--ink-faint));
+}
+
+.system-status-card.is-ok .system-status-dot {
+  background: var(--success);
+}
+
+.system-status-card.is-down .system-status-dot {
+  background: var(--danger);
+}
+
+.system-status-card.is-muted .system-status-dot {
+  background: var(--line-strong);
+}
+
+.system-status-foot {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.system-status-foot code {
+  font-family: var(--mono);
+}
+
+@media (max-width: 760px) {
+  .system-status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .system-status-grid {
+    grid-template-columns: 1fr;
+  }
+}

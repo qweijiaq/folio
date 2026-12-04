@@ -38,6 +38,13 @@ const identityLinks = computed(() => {
 // 阅读时长由 homeData 在装载时算好（runeLen/400），列表页的 DocCard 没有正文可用。
 const featureMinutes = computed(() => data.value?.featured?.readingMinutes || 0)
 
+// Mock 模式启动耗时：仅演示模式且为正数才显示，正式站 site.demoBootSeconds 恒为 0。
+// 文案明说「从命令到可用」，不含前端构建，不夸大成完整启动时间。
+const demoBootSeconds = computed(() => {
+  const value = Number(site.demoBootSeconds) || 0
+  return value > 0 ? value : 0
+})
+
 // 后端允许 curated 与 recent 重叠（小站后端排除会把推荐层吞掉），
 // 这里在渲染前剔除已在「推荐先读」里出现的条目，保证同一篇不在两层重复。
 // featured 置顶卡也要排除：它在首屏上方已经出现过一次。
@@ -144,6 +151,10 @@ onMounted(async () => {
           </div>
         </dl>
         <p v-if="data?.stats?.lastUpdated" class="hero-updated">最近更新 {{ timeAgo(data.stats.lastUpdated) }}</p>
+        <p v-if="demoBootSeconds" class="hero-boot">
+          本次从命令到可用：{{ demoBootSeconds }} 秒
+          <span class="hero-boot-note">（Mock 模式，不含前端构建）</span>
+        </p>
       </div>
 
       <!-- 手机端（≤900）用 flex order 把这张卡提到 h1 之后、stats 之前；
