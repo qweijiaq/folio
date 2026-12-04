@@ -1,5 +1,6 @@
 // 全站入口清单：头部资源下拉、移动端菜单与 footer 的唯一数据源。
-// 分组顺序即展示顺序；staffOnly 表示整组只对 staff 展示。
+// 分组顺序即展示顺序。
+// 项级标记：staffOnly 只对 staff 展示；needsAuth 只对已登录用户展示（公开路由但需登录才有内容）。
 export const siteMenu = [
   {
     group: '读',
@@ -13,6 +14,7 @@ export const siteMenu = [
   {
     group: '看',
     items: [
+      { label: '资源库', to: '/media' },
       { label: '项目墙', to: '/projects' },
       { label: '时间线', to: '/timeline' },
       { label: '合集', to: '/series' },
@@ -40,12 +42,13 @@ export const siteMenu = [
   },
   {
     group: '参与',
-    staffOnly: true,
     items: [
       { label: '写文章', to: '/write', staffOnly: true },
       { label: '发布助手', to: '/publish', staffOnly: true },
       { label: '管理后台', to: '/admin', staffOnly: true },
-      { label: '媒体库', to: '/media', staffOnly: true }
+      { label: '消息', to: '/messages', needsAuth: true },
+      { label: '我的主页', to: '/me', needsAuth: true },
+      { label: '问 AI', to: '/ask', needsAuth: true }
     ]
   }
 ]

@@ -110,15 +110,12 @@ function matchRoute(to) {
 }
 
 describe('siteMenu 结构', () => {
-  it('分组与项都非空', () => {
-    expect(siteMenu.length).toBeGreaterThan(0)
-    const groups = siteMenu.map((group) => group.group)
-    expect(new Set(groups).size).toBe(groups.length)
+  it('分组名恰好为 读/看/玩/工具/参与，且每组都有项', () => {
+    expect(siteMenu.map((group) => group.group)).toEqual(['读', '看', '玩', '工具', '参与'])
     for (const group of siteMenu) {
       expect(typeof group.group).toBe('string')
-      expect(group.group.length).toBeGreaterThan(0)
       expect(Array.isArray(group.items)).toBe(true)
-      expect(group.items.length).toBeGreaterThan(0)
+      expect(group.items.length, `${group.group} 组没有项`).toBeGreaterThan(0)
     }
   })
 
@@ -142,11 +139,48 @@ describe('siteMenu 结构', () => {
     expect(dupes).toEqual([])
   })
 
-  it('至少有一组是 staffOnly（参与类入口整组隐藏）', () => {
-    expect(siteMenu.some((group) => group.staffOnly)).toBe(true)
-    for (const group of siteMenu.filter((g) => g.staffOnly)) {
-      expect(group.items.length).toBeGreaterThan(0)
-    }
+  it('参与组里有 staffOnly 项，也有 needsAuth 项', () => {
+    const staffItems = siteMenu.flatMap((group) => group.items).filter((item) => item.staffOnly)
+    expect(staffItems.length).toBeGreaterThan(0)
+    const authItems = siteMenu.flatMap((group) => group.items).filter((item) => item.needsAuth)
+    expect(authItems.length).toBeGreaterThan(0)
+    // staffOnly 与 needsAuth 是两种不同的可见性，不应混标在同一个项上。
+    expect(staffItems.filter((item) => item.needsAuth)).toEqual([])
+  })
+
+  it('资源库 /media 是公开入口，不在 staffOnly 项里', () => {
+    const media = siteMenu.flatMap((group) => group.items).find((item) => item.to === '/media')
+    expect(media, '/media 不在清单里').toBeTruthy()
+    expect(media.staffOnly).toBeFalsy()
+    expect(media.needsAuth).toBeFalsy()
+  })
+
+  it('原有 footer 的 18 条公开链一条都不少', () => {
+    // 迁移自 footer 第一列（17 条 RouterLink + RSS），写死以便整组被删时报警。
+    const footerPublicLinks = [
+      '/articles',
+      '/docs',
+      '/media',
+      '/faq',
+      '/reading',
+      '/reports',
+      '/shouts',
+      '/questions',
+      '/collections',
+      '/timeline',
+      '/knowledge-map',
+      '/projects',
+      '/series',
+      '/search',
+      '/links',
+      '/changelog',
+      '/about',
+      '/feed.xml'
+    ]
+    expect(footerPublicLinks.length).toBe(18)
+    const allTo = new Set(siteMenu.flatMap((group) => group.items.map((item) => item.to)))
+    const missing = footerPublicLinks.filter((to) => !allTo.has(to))
+    expect(missing, `siteMenu 丢失了 footer 公开链：\n${missing.join('\n')}`).toEqual([])
   })
 })
 
