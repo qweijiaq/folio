@@ -14,6 +14,7 @@ import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
 import { pickRandomDoc } from '../utils/randomDoc'
+import BlindReveal from '../components/BlindReveal.vue'
 import { toast } from '../stores/toast'
 import '../styles/pages/articles.css'
 import '../styles/pages/site-misc.css'
@@ -112,14 +113,22 @@ function changePage(p) {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-// 随机漫游：从当前已加载列表里抽一篇直接跳。列表空时按钮已禁用，这里再兜一层。
+// 随机漫游：从当前已加载列表里抽一篇，先弹盲盒揭晓，再决定是否进入。
+const blindDoc = ref(null)
 function wander() {
   const doc = pickRandomDoc(docs.value)
   if (!doc) {
     toast('没有可随机的内容', 'error')
     return
   }
+  blindDoc.value = doc
+}
+function openBlind(doc) {
+  blindDoc.value = null
   router.push(`/articles/${doc.id}`)
+}
+function rerollBlind() {
+  blindDoc.value = pickRandomDoc(docs.value)
 }
 
 // 筛选/页码统一由 URL 驱动：route.query 变化即重新加载（守卫会取消旧请求）。
@@ -220,5 +229,6 @@ onMounted(() => {
 
       <Pagination v-if="!loading" :page="page" :total="total" :page-size="pageSize" @change="changePage" />
     </div>
+    <BlindReveal v-if="blindDoc" :doc="blindDoc" :pool-size="docs.length" @open="openBlind" @reroll="rerollBlind" @close="blindDoc = null" />
   </div>
 </template>

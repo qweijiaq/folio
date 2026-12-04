@@ -1810,3 +1810,21 @@ kbd {
   width: 108px;
   flex: none;
 }
+
+/* Logo 手绘入场：仅首页首次，描边 700ms；减少动效时不动 */
+.brand-mark-svg svg.is-drawing path {
+  transition: stroke-dashoffset 700ms var(--ease-out);
+}
+.brand-mark-svg svg.is-drawing:not(.is-drawn) path {
+  stroke-dashoffset: var(--draw-len, 120);
+}
+.brand-mark-svg svg.is-drawing.is-drawn path {
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark-svg svg.is-drawing path {
+    transition: none;
+    stroke-dashoffset: 0;
+  }
+}

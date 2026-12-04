@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ui } from '../stores/ui'
+import { coverTintOffset, ui } from '../stores/ui'
 import { computeCoverSize, drawCover } from '../utils/sketch'
 
 const props = defineProps({
@@ -68,7 +68,9 @@ function render() {
     label: label.value,
     abstract: abstractText.value,
     tags: coverTags.value,
-    category: categoryName.value
+    category: categoryName.value,
+    // 动态封面开启时按当前时段微调底色；关闭时为 0，行为与原来一致。
+    tintOffset: coverTintOffset()
   })
 }
 

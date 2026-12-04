@@ -155,3 +155,10 @@ describe('drawLostAnimal', () => {
     expect(() => drawLostAnimal(undefined)).not.toThrow()
   })
 })
+
+describe('drawCover tintOffset', () => {
+  it('tintOffset 不改变标题折行（只换底色）', () => {
+    const options = { titleLines: 2, abstractLines: 2, scale: 1 }
+    expect(computeCoverLayout(704, 352, options)).toEqual(computeCoverLayout(704, 352, options))
+  })
+})

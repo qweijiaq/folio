@@ -1975,3 +1975,147 @@
     transition: none;
   }
 }
+
+/* ---------- 节日装饰：右下角一枚小标记，不挡点击 ---------- */
+.festival-decor {
+  position: fixed;
+  right: 18px;
+  bottom: 64px;
+  z-index: calc(var(--z-drawer) - 30);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  padding: 8px 12px;
+  border: var(--line-width) dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  pointer-events: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.festival-mark {
+  font-size: 18px;
+  color: var(--accent);
+}
+
+.festival-text {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .festival-decor {
+    right: 12px;
+    bottom: 56px;
+    max-width: 60vw;
+  }
+}
+
+/* ---------- 随机漫游盲盒揭晓 ---------- */
+.blind-reveal {
+  width: min(360px, 100%);
+  padding: var(--space-3);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24);
+  text-align: center;
+}
+
+.blind-reveal-eyebrow {
+  margin: 0 0 var(--space-2);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+.blind-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  perspective: 900px;
+}
+
+.blind-face {
+  position: absolute;
+  inset: 0;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius);
+  backface-visibility: hidden;
+  transition: transform 360ms var(--ease-in-out);
+  overflow: hidden;
+}
+
+.blind-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--accent-soft);
+  cursor: pointer;
+}
+
+.blind-q {
+  font-family: var(--hand);
+  font-size: 3rem;
+  color: var(--accent);
+}
+
+.blind-hint {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.blind-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotateY(180deg);
+  background: var(--surface-2);
+}
+
+.blind-back h3 {
+  margin: 8px 12px 0;
+  font-size: var(--fs-subtitle);
+}
+
+.blind-cover {
+  width: 100%;
+  height: 60%;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.blind-card.is-flipped .blind-front {
+  transform: rotateY(-180deg);
+}
+
+.blind-card.is-flipped .blind-back {
+  transform: rotateY(0);
+}
+
+.blind-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: var(--space-3);
+}
+
+.blind-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blind-face {
+    transition: none;
+  }
+}

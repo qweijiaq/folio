@@ -8,6 +8,7 @@ import { auth, refreshMe } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { applySketchCursor, setSketchCursor, sketchCursor } from '../../composables/useSketchCursor'
+import { setDynamicCover, setFestivalDecor, ui } from '../../stores/ui'
 
 const emit = defineEmits(['loaded'])
 
@@ -165,6 +166,24 @@ onMounted(async () => {
         />
         <span>手绘光标（实验性）</span>
         <span class="hint">把鼠标箭头换成手绘铅笔；输入框仍是普通光标。默认关闭。</span>
+      </label>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          :checked="ui.dynamicCover"
+          @change="setDynamicCover($event.target.checked)"
+        />
+        <span>动态封面（按时段配色）</span>
+        <span class="hint">封面底色随早晚微调，文字不变。默认关闭，保持「同一篇永远同一张封面」。</span>
+      </label>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          :checked="ui.festivalDecor"
+          @change="setFestivalDecor($event.target.checked)"
+        />
+        <span>节日装饰</span>
+        <span class="hint">开启后，命中节日的日期会在页面角落显示一枚小装饰。默认关闭。</span>
       </label>
     </section>
   </div>

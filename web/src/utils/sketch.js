@@ -267,7 +267,8 @@ export function drawCover(canvas, {
   label = '',
   abstract = '',
   tags = [],
-  category = ''
+  category = '',
+  tintOffset = 0
 } = {}) {
   if (!canvas) return
   const ctx = canvas.getContext('2d')
@@ -279,7 +280,10 @@ export function drawCover(canvas, {
   const random = seededRandom(h ^ 0x9e3779b9)
 
   ctx.clearRect(0, 0, width, height)
-  ctx.fillStyle = colors.tints[h % colors.tints.length]
+  // tintOffset 只在 4 色 tint 之间轮转一位（可选，默认 0 与既有行为完全一致），
+  // 绝不改标题/标签排版与 seed，保证同一篇的文字永远不变。
+  const tintIndex = (((h + (Number(tintOffset) || 0)) % colors.tints.length) + colors.tints.length) % colors.tints.length
+  ctx.fillStyle = colors.tints[tintIndex]
   ctx.fillRect(0, 0, width, height)
   drawGrain(ctx, width, height, colors, random)
 

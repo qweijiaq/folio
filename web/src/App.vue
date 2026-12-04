@@ -21,6 +21,7 @@ import PerfHud from './components/PerfHud.vue'
 import ShortcutPanel from './components/ShortcutPanel.vue'
 import DeveloperCard from './components/DeveloperCard.vue'
 import RouteTransition from './components/RouteTransition.vue'
+import FestivalDecor from './components/FestivalDecor.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -205,7 +206,7 @@ onBeforeUnmount(() => {
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="container header-inner">
         <RouterLink to="/" class="brand" aria-label="知微首页">
-          <span class="brand-mark"><BrandMark /></span>
+          <span class="brand-mark"><BrandMark :animate="route.path === '/'" /></span>
           <span class="brand-name">{{ site.name }}</span>
         </RouterLink>
 
@@ -377,6 +378,7 @@ onBeforeUnmount(() => {
       </button>
     </Transition>
     <ToastHost />
+    <FestivalDecor :enabled="ui.festivalDecor" />
     <PerfHud />
     <ShortcutPanel v-model:open="shortcutOpen" />
     <DeveloperCard v-model:open="konamiOpen" />
