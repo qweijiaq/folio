@@ -354,6 +354,22 @@ type UserSetting struct {
 	GithubURL string `gorm:"size:200" json:"githubURL"`
 }
 
+// AboutQAItem 是「关于我」里的一条问答。Link 只存站内路径（"/" 开头），
+// 由 handler 清洗，渲染端直接当 RouterLink 的 to 用。
+type AboutQAItem struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+	Link     string `json:"link"`
+}
+
+// AboutMilestone 是「关于我」时间线上的人工节点，与自动节点（站点上线、
+// 第一篇文章）并存：At 是展示用字符串（"2021" 或 "2026-12"），不做日期解析。
+type AboutMilestone struct {
+	At    string `json:"at"`
+	Title string `json:"title"`
+	Note  string `json:"note"`
+}
+
 // SiteSetting 是单行站点设置，后台修改后立即生效。
 type SiteSetting struct {
 	Base
@@ -371,6 +387,15 @@ type SiteSetting struct {
 	OwnerEmail   string `gorm:"size:128" json:"ownerEmail"`
 	OwnerTwitter string `gorm:"size:200" json:"ownerTwitter"`
 	OwnerSince   int    `json:"ownerSince"`
+	// 关于页强化字段：长介绍按空行分段、状态行是当前在做的一句话，
+	// 问答 / 里程碑 / 此刻在做是 JSON 存 text 的切片（条数与长度在 handler 里拦成 400）。
+	OwnerIntro      string           `gorm:"type:text" json:"ownerIntro"`
+	OwnerStatus     string           `gorm:"size:200" json:"ownerStatus"`
+	AboutQA         []AboutQAItem    `gorm:"type:text;serializer:json" json:"aboutQA"`
+	AboutMilestones []AboutMilestone `gorm:"type:text;serializer:json" json:"aboutMilestones"`
+	AboutNow        []string         `gorm:"type:text;serializer:json" json:"aboutNow"`
+	// NowUpdated 是「此刻在做」的更新日期，形如 2026-12-04；留空表示未标注。
+	NowUpdated string `gorm:"size:16" json:"nowUpdated"`
 }
 
 // StorageSetting 是单行图片存储设置。密钥加密后保存，接口不会回显。

@@ -96,6 +96,18 @@ func (a *API) siteInfo() gin.H {
 			"twitter": setting.OwnerTwitter,
 			"since":   setting.OwnerSince,
 		},
+		// about 是「关于我」强化区：渲染端按 section 判空逐段跳过，
+		// 所以切片必须输出 [] 而不是 null——null 在 Vue 里不能直接 .length。
+		"about": gin.H{
+			"intro":      setting.OwnerIntro,
+			"status":     setting.OwnerStatus,
+			"qa":         aboutQAOut(setting.AboutQA),
+			"milestones": aboutMilestonesOut(setting.AboutMilestones),
+			"now": gin.H{
+				"items":   aboutNowOut(setting.AboutNow),
+				"updated": setting.NowUpdated,
+			},
+		},
 		"year":          time.Now().Year(),
 		"allowRegister": setting.AllowRegister,
 		"icpBeian":      setting.ICPBeian,
@@ -103,13 +115,44 @@ func (a *API) siteInfo() gin.H {
 	}
 }
 
+// aboutQAOut 保证未填写时输出空数组：历史库里的 NULL 列与 nil 切片都归一成 []。
+func aboutQAOut(items []models.AboutQAItem) []models.AboutQAItem {
+	if items == nil {
+		return []models.AboutQAItem{}
+	}
+	return items
+}
+
+func aboutMilestonesOut(items []models.AboutMilestone) []models.AboutMilestone {
+	if items == nil {
+		return []models.AboutMilestone{}
+	}
+	return items
+}
+
+func aboutNowOut(items []string) []string {
+	if items == nil {
+		return []string{}
+	}
+	return items
+}
+
 func (a *API) AdminSettings(c *gin.Context) {
 	setting := a.siteSetting()
 	c.JSON(http.StatusOK, gin.H{
-		"settings":     setting,
+		// 管理端回显同样把切片归一成 []：后台表单直接绑定列表，null 会让循环报错。
+		"settings":     withAboutArrays(setting),
 		"qqConfigured": a.Cfg.QQEnabled(),
 		"qqLogin":      a.qqLoginEnabled(),
 	})
+}
+
+// withAboutArrays 让管理端回显的三个切片也输出 []，前端表单不必区分 null 与空。
+func withAboutArrays(setting models.SiteSetting) models.SiteSetting {
+	setting.AboutQA = aboutQAOut(setting.AboutQA)
+	setting.AboutMilestones = aboutMilestonesOut(setting.AboutMilestones)
+	setting.AboutNow = aboutNowOut(setting.AboutNow)
+	return setting
 }
 
 func (a *API) AdminAccess(c *gin.Context) {
@@ -160,18 +203,24 @@ func (a *API) AdminAccessUpdate(c *gin.Context) {
 
 func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	var in struct {
-		SiteName      string  `json:"siteName"`
-		SiteDesc      string  `json:"siteDesc"`
-		SiteOwner     string  `json:"siteOwner"`
-		AllowRegister *bool   `json:"allowRegister"`
-		LoginCaptcha  *bool   `json:"loginCaptcha"`
-		ICPBeian      *string `json:"icpBeian"`
-		PoliceBeian   *string `json:"policeBeian"`
-		OwnerBio      *string `json:"ownerBio"`
-		OwnerGithub   *string `json:"ownerGithub"`
-		OwnerEmail    *string `json:"ownerEmail"`
-		OwnerTwitter  *string `json:"ownerTwitter"`
-		OwnerSince    *int    `json:"ownerSince"`
+		SiteName        string                   `json:"siteName"`
+		SiteDesc        string                   `json:"siteDesc"`
+		SiteOwner       string                   `json:"siteOwner"`
+		AllowRegister   *bool                    `json:"allowRegister"`
+		LoginCaptcha    *bool                    `json:"loginCaptcha"`
+		ICPBeian        *string                  `json:"icpBeian"`
+		PoliceBeian     *string                  `json:"policeBeian"`
+		OwnerBio        *string                  `json:"ownerBio"`
+		OwnerGithub     *string                  `json:"ownerGithub"`
+		OwnerEmail      *string                  `json:"ownerEmail"`
+		OwnerTwitter    *string                  `json:"ownerTwitter"`
+		OwnerSince      *int                     `json:"ownerSince"`
+		OwnerIntro      *string                  `json:"ownerIntro"`
+		OwnerStatus     *string                  `json:"ownerStatus"`
+		AboutQA         *[]models.AboutQAItem    `json:"aboutQA"`
+		AboutMilestones *[]models.AboutMilestone `json:"aboutMilestones"`
+		AboutNow        *[]string                `json:"aboutNow"`
+		NowUpdated      *string                  `json:"nowUpdated"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "请求格式错误")
@@ -248,6 +297,49 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		bad(c, "开始写作年份不正确")
 		return
 	}
+	// 关于我强化字段：文本超限 400，切片超条数/超长也 400；链接与日期是"清洗"
+	// 而非拒绝（作者多半只是手误，整表单不该为它失败）。
+	if in.OwnerIntro != nil {
+		*in.OwnerIntro = trim(*in.OwnerIntro)
+		if !validIdentityText(*in.OwnerIntro, aboutIntroLimit) {
+			bad(c, "关于我长介绍最多 3000 个字符")
+			return
+		}
+	}
+	if in.OwnerStatus != nil {
+		*in.OwnerStatus = trim(*in.OwnerStatus)
+		if !validIdentityText(*in.OwnerStatus, aboutStatusLimit) {
+			bad(c, "状态行最多 200 个字符")
+			return
+		}
+	}
+	var qa []models.AboutQAItem
+	if in.AboutQA != nil {
+		cleaned, msg := cleanAboutQA(*in.AboutQA)
+		if msg != "" {
+			bad(c, msg)
+			return
+		}
+		qa = cleaned
+	}
+	var milestones []models.AboutMilestone
+	if in.AboutMilestones != nil {
+		cleaned, msg := cleanAboutMilestones(*in.AboutMilestones)
+		if msg != "" {
+			bad(c, msg)
+			return
+		}
+		milestones = cleaned
+	}
+	var nowItems []string
+	if in.AboutNow != nil {
+		cleaned, msg := cleanAboutNow(*in.AboutNow)
+		if msg != "" {
+			bad(c, msg)
+			return
+		}
+		nowItems = cleaned
+	}
 
 	// 用库里的基线行回写，避免 First 失败时拿零值结构体把 qq_login 等本接口不管辖的列清空。
 	setting, err := a.siteSettingRow()
@@ -285,13 +377,33 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	if in.OwnerSince != nil {
 		setting.OwnerSince = *in.OwnerSince
 	}
+	if in.OwnerIntro != nil {
+		setting.OwnerIntro = *in.OwnerIntro
+	}
+	if in.OwnerStatus != nil {
+		setting.OwnerStatus = *in.OwnerStatus
+	}
+	// 切片用 nil 区分"本接口不关心"与"清空"：前端删掉最后一行时会提交 []，
+	// 保存成空切片而不是保留旧值。
+	if in.AboutQA != nil {
+		setting.AboutQA = qa
+	}
+	if in.AboutMilestones != nil {
+		setting.AboutMilestones = milestones
+	}
+	if in.AboutNow != nil {
+		setting.AboutNow = nowItems
+	}
+	if in.NowUpdated != nil {
+		setting.NowUpdated = cleanAboutDate(*in.NowUpdated)
+	}
 	if err := a.DB.Save(&setting).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "保存站点设置失败")
 		return
 	}
-	a.logAction(c, "更新设置", "site", setting.ID, "更新站点名称、站主身份、注册开关或图形验证码")
+	a.logAction(c, "更新设置", "site", setting.ID, "更新站点名称、站主身份、关于我与注册开关")
 	// 站点设置会出现在首页 payload 的 site 里：管理员改名/关注册后期望立刻看到，
 	// 不能等 10 秒 TTL 自然过期。内容写入不失效（个人站可接受 10 秒内的陈旧）。
 	a.home.invalidate()
-	c.JSON(http.StatusOK, gin.H{"settings": setting, "site": a.siteInfo()})
+	c.JSON(http.StatusOK, gin.H{"settings": withAboutArrays(setting), "site": a.siteInfo()})
 }

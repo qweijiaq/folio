@@ -6658,3 +6658,241 @@ func TestUserIdentityExposed(t *testing.T) {
 		t.Fatalf("超长 GitHub 链接应返回 400，实际 %d", status)
 	}
 }
+
+// TestAboutFieldsRoundtrip 「关于我」强化字段：后台保存后 /api/site 的 about 对象
+// 要原样回读（介绍 / 状态行 / 问答 / 里程碑 / 此刻在做），且空字段输出空数组而不是 null——
+// 前端按 about.qa.length 判空，null 会直接抛错。
+func TestAboutFieldsRoundtrip(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "aboutowner")
+
+	// 未保存时 about 也必须存在：/{about} 页首屏没有数据就整段跳过，不能是 undefined。
+	status, siteData := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取站点失败: %d %v", status, siteData)
+	}
+	about := obj(obj(siteData, "site"), "about")
+	if about == nil {
+		t.Fatalf("站点信息缺少 about 对象: %v", siteData)
+	}
+	if about["intro"] != "" || about["status"] != "" {
+		t.Fatalf("about 默认文本应为空: %v", about)
+	}
+	for _, key := range []string{"qa", "milestones"} {
+		items, ok := about[key].([]any)
+		if !ok || items == nil {
+			t.Fatalf("about.%s 应为空数组而不是 null: %v", key, about)
+		}
+	}
+	now := obj(about, "now")
+	if items, ok := now["items"].([]any); !ok || items == nil {
+		t.Fatalf("about.now.items 应为空数组而不是 null: %v", about)
+	}
+	if now["updated"] != "" {
+		t.Fatalf("about.now.updated 默认应为空: %v", now)
+	}
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName":  "测试站",
+		"siteOwner": "tester",
+		"ownerIntro": "第一段：一个人维护这个站。" +
+			"\n\n第二段：从鉴权到渲染都在同一条链路上。\n\n第三段：还在继续写。",
+		"ownerStatus": "一个人维护这个站：文章、知识库和工具放在一起。",
+		"aboutQA": []map[string]any{
+			{"question": "为什么是 Go，而不是 Node？", "answer": "部署简单，单二进制交付。", "link": "/projects"},
+			{"question": "为什么自托管？", "answer": "想完整拥有数据和渲染链路。", "link": ""},
+		},
+		"aboutMilestones": []map[string]any{
+			{"at": "2021", "title": "站点上线", "note": "把零散的笔记收进一个站。"},
+			{"at": "2026-12", "title": "门面升级", "note": "整体重做首页与关于页。"},
+		},
+		"aboutNow":   []string{"重写关于页", "整理知识库"},
+		"nowUpdated": "2026-12-04",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存关于我强化字段失败: %d %v", status, updated)
+	}
+
+	status, siteData = s.do(t, "GET", "/api/site", "", nil)
+	about = obj(obj(siteData, "site"), "about")
+	if status != http.StatusOK || about == nil {
+		t.Fatalf("读取站点失败: %d %v", status, siteData)
+	}
+	if about["intro"] != "第一段：一个人维护这个站。\n\n第二段：从鉴权到渲染都在同一条链路上。\n\n第三段：还在继续写。" {
+		t.Fatalf("长介绍未原样回读: %v", about["intro"])
+	}
+	if about["status"] != "一个人维护这个站：文章、知识库和工具放在一起。" {
+		t.Fatalf("状态行未生效: %v", about["status"])
+	}
+	qa := list(about, "qa")
+	if len(qa) != 2 {
+		t.Fatalf("问答应有 2 条: %v", qa)
+	}
+	first, _ := qa[0].(map[string]any)
+	if first["question"] != "为什么是 Go，而不是 Node？" || first["answer"] != "部署简单，单二进制交付。" || first["link"] != "/projects" {
+		t.Fatalf("问答首条回读不正确: %v", first)
+	}
+	milestones := list(about, "milestones")
+	if len(milestones) != 2 {
+		t.Fatalf("里程碑应有 2 条: %v", milestones)
+	}
+	node, _ := milestones[1].(map[string]any)
+	if node["at"] != "2026-12" || node["title"] != "门面升级" || node["note"] != "整体重做首页与关于页。" {
+		t.Fatalf("里程碑回读不正确: %v", node)
+	}
+	now = obj(about, "now")
+	if items := list(now, "items"); len(items) != 2 || items[0] != "重写关于页" || items[1] != "整理知识库" {
+		t.Fatalf("此刻在做回读不正确: %v", now)
+	}
+	if now["updated"] != "2026-12-04" {
+		t.Fatalf("此刻在做的更新日期未生效: %v", now)
+	}
+
+	// 后台回显同一份数据（表单据此回填）。
+	status, adminData := s.do(t, "GET", "/api/admin/settings", token, nil)
+	setting := obj(adminData, "settings")
+	if status != http.StatusOK || setting["ownerIntro"] == "" || len(list(setting, "aboutQA")) != 2 {
+		t.Fatalf("后台设置未回显关于我强化字段: %d %v", status, setting)
+	}
+}
+
+// TestAboutValidation 关于我强化字段的入参边界：超条数 / 超长一律 400（中文文案），
+// 站内链接不以 / 开头时清空而不是报错——作者多半只是手误贴了整条 URL。
+func TestAboutValidation(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "aboutguard")
+
+	base := func() map[string]any {
+		return map[string]any{"siteName": "测试站", "siteOwner": "tester"}
+	}
+	put := func(body map[string]any) (int, map[string]any) {
+		t.Helper()
+		payload := base()
+		for key, value := range body {
+			payload[key] = value
+		}
+		return s.do(t, "PUT", "/api/admin/settings", token, payload)
+	}
+	qaItem := func(question, answer string) map[string]any {
+		return map[string]any{"question": question, "answer": answer}
+	}
+
+	nineQA := make([]map[string]any, 0, 9)
+	for i := 0; i < 9; i++ {
+		nineQA = append(nineQA, qaItem(fmt.Sprintf("问题 %d", i+1), "回答"))
+	}
+	if status, data := put(map[string]any{"aboutQA": nineQA}); status != http.StatusBadRequest {
+		t.Fatalf("问答第 9 条应返回 400: %d %v", status, data)
+	}
+	if status, data := put(map[string]any{"aboutQA": []map[string]any{
+		qaItem("正常问题", strings.Repeat("答", 401)),
+	}}); status != http.StatusBadRequest {
+		t.Fatalf("回答 401 字应返回 400: %d %v", status, data)
+	}
+	if status, data := put(map[string]any{"aboutQA": []map[string]any{
+		qaItem(strings.Repeat("问", 81), "回答"),
+	}}); status != http.StatusBadRequest {
+		t.Fatalf("问题 81 字应返回 400: %d %v", status, data)
+	}
+
+	tooManyMilestones := make([]map[string]any, 0, 13)
+	for i := 0; i < 13; i++ {
+		tooManyMilestones = append(tooManyMilestones, map[string]any{"at": "2020", "title": "节点", "note": ""})
+	}
+	if status, data := put(map[string]any{"aboutMilestones": tooManyMilestones}); status != http.StatusBadRequest {
+		t.Fatalf("里程碑第 13 条应返回 400: %d %v", status, data)
+	}
+	if status, data := put(map[string]any{"aboutMilestones": []map[string]any{
+		{"at": "2020", "title": strings.Repeat("题", 41), "note": ""},
+	}}); status != http.StatusBadRequest {
+		t.Fatalf("里程碑标题 41 字应返回 400: %d %v", status, data)
+	}
+
+	if status, data := put(map[string]any{"ownerIntro": strings.Repeat("字", 3001)}); status != http.StatusBadRequest {
+		t.Fatalf("长介绍 3001 字应返回 400: %d %v", status, data)
+	}
+	if status, data := put(map[string]any{"ownerStatus": strings.Repeat("状", 201)}); status != http.StatusBadRequest {
+		t.Fatalf("状态行 201 字应返回 400: %d %v", status, data)
+	}
+
+	status, data := put(map[string]any{"aboutNow": []string{"一", "二", "三", "四", "五", "六"}})
+	if status != http.StatusBadRequest {
+		t.Fatalf("此刻在做第 6 条应返回 400: %d %v", status, data)
+	}
+	status, data = put(map[string]any{"aboutNow": []string{strings.Repeat("在", 81)}})
+	if status != http.StatusBadRequest {
+		t.Fatalf("此刻在做单条 81 字应返回 400: %d %v", status, data)
+	}
+
+	// 站内链接：不以 / 开头的整条 URL 直接清空，其余字段照常保存。
+	status, data = put(map[string]any{
+		"aboutQA": []map[string]any{
+			{"question": "站外链接？", "answer": "清空即可。", "link": "https://example.com/x"},
+		},
+		"nowUpdated": "2026/12/04",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("危险链接应清空而不是拒绝: %d %v", status, data)
+	}
+	_, siteData := s.do(t, "GET", "/api/site", "", nil)
+	about := obj(obj(siteData, "site"), "about")
+	qa := list(about, "qa")
+	first, _ := qa[0].(map[string]any)
+	if len(qa) != 1 || first["link"] != "" {
+		t.Fatalf("非站内链接应清空: %v", qa)
+	}
+	if obj(about, "now")["updated"] != "" {
+		t.Fatalf("非法日期格式应清空: %v", about)
+	}
+}
+
+// TestAboutDraftSeedsOnce 空库首次启动写入草稿（6 条问答 + 非空介绍），
+// 但用户改过之后再次启动不得覆盖——草稿只是一次性起点。
+func TestAboutDraftSeedsOnce(t *testing.T) {
+	s := newTestAPI(t)
+	// newTestAPI 不写设置行：EnsureSiteSetting 是草稿种子的唯一入口。
+	if err := db.EnsureSiteSetting(s.api.DB, s.api.Cfg); err != nil {
+		t.Fatalf("首次补齐站点设置失败: %v", err)
+	}
+	var setting models.SiteSetting
+	if err := s.api.DB.First(&setting, 1).Error; err != nil {
+		t.Fatalf("读取站点设置失败: %v", err)
+	}
+	if len(setting.AboutQA) != 6 {
+		t.Fatalf("草稿应有 6 条问答，实际 %d", len(setting.AboutQA))
+	}
+	if strings.TrimSpace(setting.OwnerIntro) == "" || strings.TrimSpace(setting.OwnerStatus) == "" {
+		t.Fatalf("草稿缺少长介绍或状态行: %q / %q", setting.OwnerIntro, setting.OwnerStatus)
+	}
+	if len(setting.AboutMilestones) != 0 || len(setting.AboutNow) != 0 {
+		t.Fatalf("草稿不该替用户编里程碑与此刻在做: %v / %v", setting.AboutMilestones, setting.AboutNow)
+	}
+	if !strings.Contains(setting.OwnerIntro, "\n\n") {
+		t.Fatalf("草稿长介绍应按空行分段: %q", setting.OwnerIntro)
+	}
+
+	token, _ := s.register(t, "aboutdraft")
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName":   "测试站",
+		"siteOwner":  "tester",
+		"ownerIntro": "我自己写的一段介绍。",
+		"aboutQA": []map[string]any{
+			{"question": "只有一条问答？", "answer": "对，删掉了草稿。"},
+		},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存自定义关于我失败: %d %v", status, updated)
+	}
+
+	// 再次启动：已存在的设置行不得被草稿覆盖。
+	if err := db.EnsureSiteSetting(s.api.DB, s.api.Cfg); err != nil {
+		t.Fatalf("二次补齐站点设置失败: %v", err)
+	}
+	if err := s.api.DB.First(&setting, 1).Error; err != nil {
+		t.Fatalf("二次读取站点设置失败: %v", err)
+	}
+	if setting.OwnerIntro != "我自己写的一段介绍。" || len(setting.AboutQA) != 1 ||
+		setting.AboutQA[0].Question != "只有一条问答？" {
+		t.Fatalf("再次 Ensure 不应覆盖用户改动: %q / %v", setting.OwnerIntro, setting.AboutQA)
+	}
+}
