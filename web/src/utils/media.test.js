@@ -4,10 +4,12 @@ import {
   MEDIA_TYPES,
   RATIO_TOLERANCE,
   WALLPAPER_RATIOS,
+  downloadMeta,
   groupPhotosByAlbum,
   isValidAssetType,
   matchRatio,
   mediaTypeConfig,
+  normalizeChapters,
   parseExtra,
   pickExif,
   prefixedTag,
@@ -147,5 +149,39 @@ describe('pickExif', () => {
   it('非法 extra 返回空对象', () => {
     expect(pickExif('')).toEqual({})
     expect(pickExif('{bad')).toEqual({})
+  })
+})
+
+describe('normalizeChapters', () => {
+  it('清洗章节数组，丢弃非法 time/title', () => {
+    const extra = JSON.stringify({
+      chapters: [
+        { time: 0, title: '开场' },
+        { time: 65, title: ' 第二节 ' },
+        { time: -1, title: '负时间' },
+        { time: 'abc', title: '坏时间' },
+        { time: 10, title: '' },
+        'garbage'
+      ]
+    })
+    expect(normalizeChapters(extra)).toEqual([
+      { time: 0, title: '开场' },
+      { time: 65, title: '第二节' }
+    ])
+  })
+
+  it('无 chapters 或非法 extra 返回空数组', () => {
+    expect(normalizeChapters('')).toEqual([])
+    expect(normalizeChapters('{"chapters":5}')).toEqual([])
+    expect(normalizeChapters('{bad')).toEqual([])
+  })
+})
+
+describe('downloadMeta', () => {
+  const fmt = (b) => `${Math.round(b / 1024)}KB`
+  it('按 版本 · 大小 · 下载次数 组合，缺省项省略', () => {
+    expect(downloadMeta({ extra: '{"version":"v1.2"}', size: 2048, downloadCount: 128 }, fmt)).toEqual(['v1.2', '2KB', '下载 128 次'])
+    expect(downloadMeta({ extra: '', size: 1024, downloadCount: 0 }, fmt)).toEqual(['1KB'])
+    expect(downloadMeta({}, fmt)).toEqual([])
   })
 })

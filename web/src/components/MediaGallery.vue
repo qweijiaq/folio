@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import Icon from './Icon.vue'
-import { groupPhotosByAlbum, mediaTypeConfig, parseExtra } from '../utils/media'
-import { formatNumber, formatDuration } from '../utils/format'
+import { groupPhotosByAlbum, mediaTypeConfig, downloadMeta, parseExtra } from '../utils/media'
+import { formatNumber, formatDuration, formatBytes } from '../utils/format'
 
 // MediaGallery 是基座的统一卡片网格：按 type 从 media.js 取布局配置，
 // 渲染瀑布流 / 等宽网格 / 宽幅 / 列表四种形态。点击卡片触发 open(index)。
@@ -96,10 +96,13 @@ function stars(extra) {
             <span v-if="showDescription && entry.item.description" class="media-card-desc">{{ entry.item.description }}</span>
             <span class="media-card-meta">
               <span v-if="entry.config.showResolution && resolutionText(entry.item)">{{ resolutionText(entry.item) }}</span>
+              <span v-if="entry.config.lightbox === 'download' && downloadMeta(entry.item, formatBytes).length" class="media-card-download-meta">
+                {{ downloadMeta(entry.item, formatBytes).join(' · ') }}
+              </span>
               <span v-if="stars(entry.item.extra)" class="media-card-stars" :aria-label="`评分 ${stars(entry.item.extra)} 星`">
                 <Icon v-for="n in stars(entry.item.extra)" :key="n" name="star" :size="12" />
               </span>
-              <span v-if="entry.item.downloadCount" class="media-card-downloads">{{ formatNumber(entry.item.downloadCount) }} 次下载</span>
+              <span v-if="entry.item.downloadCount && entry.config.lightbox !== 'download'" class="media-card-downloads">{{ formatNumber(entry.item.downloadCount) }} 次下载</span>
             </span>
           </span>
         </button>

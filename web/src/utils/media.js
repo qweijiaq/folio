@@ -155,3 +155,29 @@ export function pickExif(extra) {
   }
   return out
 }
+
+// normalizeChapters 把 extra.chapters 清洗成 [{time:number(秒), title:string}]，
+// 丢弃 time 非有限数、title 空或非法的条目；无有效条目返回 []。
+export function normalizeChapters(extra) {
+  const raw = parseExtra(extra).chapters
+  if (!Array.isArray(raw)) return []
+  const out = []
+  for (const ch of raw) {
+    if (!ch || typeof ch !== 'object') continue
+    const time = Number(ch.time)
+    const title = typeof ch.title === 'string' ? ch.title.trim() : ''
+    if (!Number.isFinite(time) || time < 0 || !title) continue
+    out.push({ time, title })
+  }
+  return out
+}
+
+// downloadMeta 生成下载类卡片的信息行：版本 · 大小 · 下载次数（缺省项自动省略）。
+export function downloadMeta(item, formatBytes) {
+  const parts = []
+  const version = parseExtra(item?.extra).version
+  if (typeof version === 'string' && version.trim()) parts.push(version.trim())
+  if (item?.size > 0 && typeof formatBytes === 'function') parts.push(formatBytes(item.size))
+  if (item?.downloadCount > 0) parts.push(`下载 ${item.downloadCount} 次`)
+  return parts
+}

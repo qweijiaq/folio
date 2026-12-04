@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { useModal } from '../composables/useModal'
-import { mediaTypeConfig, parseExtra } from '../utils/media'
+import { mediaTypeConfig, normalizeChapters, parseExtra, pickExif } from '../utils/media'
 import { formatDuration, formatBytes } from '../utils/format'
 
 // MediaLightbox 按资源类型渲染不同主体：图片/视频/音频/PDF/下载。
@@ -52,8 +52,8 @@ watch(
 
 // EXIF 展示字段：只显示用户手填的文字地点，绝不生成地图（合规）。
 const exifRows = computed(() => {
-  const e = extra.value
   if (current.value?.assetType !== 'photo') return []
+  const e = pickExif(current.value.extra)
   return [
     ['相机', e.camera], ['镜头', e.lens], ['焦距', e.focalLength],
     ['光圈', e.aperture], ['快门', e.shutter], ['ISO', e.iso],
@@ -63,7 +63,7 @@ const exifRows = computed(() => {
 
 const chapters = computed(() => {
   if (current.value?.assetType !== 'video') return []
-  return Array.isArray(extra.value.chapters) ? extra.value.chapters : []
+  return normalizeChapters(current.value.extra)
 })
 
 const videoEl = ref(null)
