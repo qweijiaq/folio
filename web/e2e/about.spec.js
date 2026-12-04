@@ -92,4 +92,68 @@ test.describe('关于页（个人介绍）', () => {
     await expect(page.locator('#wiki-links')).toBeVisible()
     await expect(page.locator('#wiki-links')).toContainText('双向链接')
   })
+
+  // 问答区由后端草稿填充（6 条），渲染端只需把第一条问题原样显示出来。
+  // 断言用草稿原文而不是「有几条」：条数会随作者增删，原文只验证渲染链路通了。
+  test('问答区渲染草稿问题与回答', async ({ page }) => {
+    await page.goto('/about')
+    const qa = page.locator('.about-qa')
+    await expect(qa).toBeVisible()
+    await expect(qa.locator('.about-qa-item dt').first()).toHaveText('为什么是 Go，而不是 Node？')
+    await expect(qa.locator('.about-qa-item dd').first()).toContainText('单二进制')
+    // 问答是 <dl>：问题/回答必须是 dt/dd 配对，屏读器才读得懂这层结构。
+    await expect(qa.locator('dt')).toHaveCount(await qa.locator('dd').count())
+  })
+
+  // 性能卡常驻（不依赖后台配置）：首访体积与部署形态是最能一眼看懂的两个数。
+  test('性能卡给出实测数字与实测月份', async ({ page }) => {
+    await page.goto('/about')
+    const card = page.locator('.about-metrics-card')
+    await expect(card).toBeVisible()
+    await expect(card).toContainText('这个站本身')
+    await expect(card).toContainText('106KB')
+    await expect(card).toContainText('单 Go 二进制')
+    // 数字必须带日期，否则访客无法判断这是不是旧成绩。
+    await expect(card.locator('.about-metrics-stamp')).toContainText(/^实测 \d{4}-\d{2}$/)
+  })
+
+  // /now 卡只在作者写了内容时出现：先 PUT 写入，再访问确认渲染，最后清空还原。
+  test('设置「此刻在做」后出现 /now 卡，清空后整块消失', async ({ page, request }) => {
+    const token = await apiLogin(request, 'weijia', loginHeadersWithIP('10.9.5.3'))
+    const current = await (await request.get('/api/admin/settings', { headers: authHeader(token) })).json()
+    const base = current.settings || {}
+    const payload = (extra) => ({
+      siteName: base.siteName || '知微',
+      siteDesc: base.siteDesc || '',
+      siteOwner: base.siteOwner || 'weijia',
+      ...extra
+    })
+
+    const saved = await request.put('/api/admin/settings', {
+      headers: authHeader(token),
+      data: payload({
+        aboutNow: ['把搜索从关键词换成向量检索。', '重写关于页的问答区。'],
+        nowUpdated: '2026-12-04'
+      })
+    })
+    expect(saved.ok()).toBeTruthy()
+
+    try {
+      await page.goto('/about')
+      const now = page.locator('.about-now')
+      await expect(now).toBeVisible()
+      await expect(now).toContainText('把搜索从关键词换成向量检索。')
+      await expect(now).toContainText('更新于 2026-12-04')
+      await expect(now.locator('.about-now-list li')).toHaveCount(2)
+    } finally {
+      await request.put('/api/admin/settings', {
+        headers: authHeader(token),
+        data: payload({ aboutNow: [], nowUpdated: '' })
+      })
+    }
+
+    // 清空后整块（含标题）都不该留在 DOM 里。
+    await page.reload()
+    await expect(page.locator('.about-now')).toHaveCount(0)
+  })
 })
