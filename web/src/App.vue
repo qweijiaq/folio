@@ -6,6 +6,7 @@ import { createRealtimeLoginSync } from './composables/useRealtime'
 import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
 import { applyTheme, currentThemeLabel, setTheme, toggleTheme, ui } from './stores/ui'
+import { applySketchCursor } from './composables/useSketchCursor'
 import { createKonami } from './utils/konami'
 import { toast } from './stores/toast'
 import Icon from './components/Icon.vue'
@@ -19,6 +20,7 @@ import ConfirmHost from './components/ConfirmHost.vue'
 import PerfHud from './components/PerfHud.vue'
 import ShortcutPanel from './components/ShortcutPanel.vue'
 import DeveloperCard from './components/DeveloperCard.vue'
+import RouteTransition from './components/RouteTransition.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -164,6 +166,7 @@ onMounted(() => {
   // 所以 SSR 壳与禁 JS 访问始终可见（见 styles/base.css 的首页模块入场段）。
   markJsReady()
   applyTheme()
+  applySketchCursor()
   loadSite()
   refreshMe()
   onScroll()
@@ -321,7 +324,7 @@ onBeforeUnmount(() => {
     </header>
 
     <main id="main" class="site-main">
-      <RouterView />
+      <RouteTransition />
     </main>
 
     <footer class="site-footer">

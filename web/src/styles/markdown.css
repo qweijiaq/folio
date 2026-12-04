@@ -650,3 +650,75 @@ body.reading-focus .docs-article {
   margin: 0 auto;
   padding: 0 24px;
 }
+
+/* ---------- 手绘印章彩蛋 ---------- */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 2px;
+  padding: 1px 6px 1px 4px;
+  border: var(--line-width) dashed var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.stamp:hover,
+.stamp:focus-visible {
+  transform: scale(1.06);
+}
+
+.stamp-mark {
+  width: 9px;
+  height: 9px;
+  border: var(--line-width-strong) solid var(--accent);
+  border-radius: 50%;
+  transform: rotate(-8deg);
+}
+
+/* 小卡片（复用 revision 遮罩，卡片窄） */
+.stamp-card {
+  width: min(380px, 100%);
+  padding: var(--space-3);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.stamp-card-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.stamp-card h3 {
+  margin: 4px 0 var(--space-2);
+  font-family: var(--hand);
+  font-size: 1.4rem;
+}
+
+.stamp-card-story {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  line-height: 1.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp {
+    transition: none;
+  }
+  .stamp:hover,
+  .stamp:focus-visible {
+    transform: none;
+  }
+}

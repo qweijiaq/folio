@@ -141,3 +141,35 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 资料设置里的实验性区块 */
+.profile-experimental {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: var(--line-width) dashed var(--line);
+}
+
+.profile-experimental h3 {
+  margin: 0 0 4px;
+  font-size: var(--fs-subtitle);
+}
+
+.profile-experimental > header p {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-faint);
+  font-size: var(--fs-meta);
+}
+
+.profile-experimental .switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-meta);
+}
+
+.profile-experimental .switch-row .hint {
+  flex-basis: 100%;
+  color: var(--ink-faint);
+  font-size: 12px;
+}

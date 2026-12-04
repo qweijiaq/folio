@@ -7,6 +7,7 @@ import { api } from '../../api/client'
 import { auth, refreshMe } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import UserAvatar from '../../components/UserAvatar.vue'
+import { applySketchCursor, setSketchCursor, sketchCursor } from '../../composables/useSketchCursor'
 
 const emit = defineEmits(['loaded'])
 
@@ -149,5 +150,22 @@ onMounted(async () => {
         </button>
       </div>
     </form>
+
+    <!-- 实验性外观开关：默认关闭，只影响本机（localStorage），触屏设备自动不生效。 -->
+    <section class="profile-experimental">
+      <header>
+        <h3>实验性</h3>
+        <p>只影响你自己的浏览体验，不会同步给其他人。</p>
+      </header>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          :checked="sketchCursor.enabled"
+          @change="setSketchCursor($event.target.checked)"
+        />
+        <span>手绘光标（实验性）</span>
+        <span class="hint">把鼠标箭头换成手绘铅笔；输入框仍是普通光标。默认关闭。</span>
+      </label>
+    </section>
   </div>
 </template>

@@ -46,3 +46,18 @@ describe('markdown rendering', () => {
     expect(html).not.toContain('<script>')
   })
 })
+
+describe('手绘印章', () => {
+  it('已知 stamp 渲染成按钮，不被 wiki 双链吞掉', () => {
+    const { html } = renderMarkdown('正文 [[stamp:first-commit]] 结束')
+    expect(html).toContain('class="stamp"')
+    expect(html).toContain('data-stamp="first-commit"')
+    expect(html).not.toContain('wiki-link--missing')
+  })
+
+  it('未知 stamp 原样保留文本', () => {
+    const { html } = renderMarkdown('看看 [[stamp:not-exist]] 这个')
+    expect(html).toContain('[[stamp:not-exist]]')
+    expect(html).not.toContain('class="stamp"')
+  })
+})

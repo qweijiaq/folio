@@ -5,6 +5,7 @@ import { toast } from '../stores/toast'
 import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
 import { useDocLinks } from '../composables/useDocLinks'
+import { STAMPS } from '../data/stamps'
 import '../styles/markdown.css'
 
 const props = defineProps({
@@ -15,10 +16,14 @@ const emit = defineEmits(['toc'])
 const { linkMap, loadDocLinks } = useDocLinks()
 const lightbox = ref(null)
 const lightboxPanel = ref(null)
+const stampCard = ref(null)
+const stampPanel = ref(null)
 
 // 灯箱可从正文、分享卡片或历史版本之上打开：useModal 的滚动锁计数与
 // modalStack 保证 Esc 只关最上层、全关后 body 恢复原值。
 useModal(lightbox, { containerRef: lightboxPanel, onClose: closeLightbox })
+// 印章小卡片：与灯箱共用 useModal 栈，Esc 只关最上层。
+useModal(stampCard, { containerRef: stampPanel, onClose: () => (stampCard.value = null) })
 
 const rendered = computed(() => renderMarkdown(props.source, linkMap.value))
 watch(
@@ -48,6 +53,13 @@ function onKeydown(event) {
 onMounted(loadDocLinks)
 
 function onClick(event) {
+  const stamp = event.target.closest('.stamp')
+  if (stamp) {
+    const id = stamp.getAttribute('data-stamp')
+    const data = STAMPS[id]
+    if (data) stampCard.value = { label: data.label, story: data.story }
+    return
+  }
   const anchor = event.target.closest('.heading-anchor')
   if (anchor) {
     event.preventDefault()
@@ -124,6 +136,18 @@ function onClick(event) {
           <figcaption v-if="lightbox.alt">{{ lightbox.alt }}</figcaption>
         </figure>
         <a class="image-lightbox-link" :href="lightbox.src" target="_blank" rel="noopener">查看原图</a>
+      </div>
+    </Transition>
+  </Teleport>
+  <Teleport to="body">
+    <Transition name="share-card" appear>
+      <div v-if="stampCard" class="revision-overlay" @mousedown.self="stampCard = null">
+        <section ref="stampPanel" class="stamp-card" role="dialog" aria-modal="true" aria-label="创作幕后" tabindex="-1">
+          <p class="stamp-card-eyebrow">手绘印章 · 幕后</p>
+          <h3>{{ stampCard.label }}</h3>
+          <p class="stamp-card-story">{{ stampCard.story }}</p>
+          <button type="button" class="btn btn-ghost btn-sm" @click="stampCard = null">收下</button>
+        </section>
       </div>
     </Transition>
   </Teleport>

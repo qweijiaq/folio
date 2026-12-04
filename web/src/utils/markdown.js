@@ -13,6 +13,7 @@ import yaml from 'highlight.js/lib/languages/yaml'
 import markdown from 'highlight.js/lib/languages/markdown'
 import ini from 'highlight.js/lib/languages/ini'
 import diff from 'highlight.js/lib/languages/diff'
+import { applyStamps } from '../data/stamps'
 
 const languages = { javascript, typescript, go, python, bash, json, css, xml, sql, yaml, markdown, ini, diff }
 Object.entries(languages).forEach(([name, def]) => hljs.registerLanguage(name, def))
@@ -39,6 +40,9 @@ md.inline.ruler.before('link', 'wiki_link', (state, silent) => {
   if (end < 0) return false
   const title = state.src.slice(start + 2, end).trim()
   if (!title || /[\r\n]/.test(title)) return false
+  // [[stamp:id]] 是印章彩蛋，不是 wiki 链接：让位给后续的纯文本替换，
+  // 否则会被当作缺失的双链包成 wiki-link--missing。
+  if (title.startsWith('stamp:')) return false
   if (!silent) {
     const token = state.push('wiki_link', 'a', 0)
     token.content = title
@@ -100,5 +104,8 @@ export function renderMarkdown(source, linkMap = {}) {
     return `<h${level} id="${id}">${inner}<a class="heading-anchor" href="#${id}" aria-label="复制本节链接" title="复制本节链接">#</a></h${level}>`
   })
   html = html.replace(/<img /g, '<img loading="lazy" tabindex="0" ')
-  return { html, toc }
+  // 手绘印章：正文里的 [[stamp:id]] 在渲染后变成可点按钮；未知 id 原样保留。
+  // 放在最后一步，避免标记被 wiki_link/link 规则先行吞掉或转义。
+  const stamped = applyStamps(html)
+  return { html: stamped.html, toc }
 }
