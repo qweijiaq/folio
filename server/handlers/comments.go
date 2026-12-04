@@ -38,7 +38,27 @@ type commentOut struct {
 	LikeCount   int          `json:"likeCount"`
 	Liked       bool         `json:"liked"`
 	ReplyToName string       `json:"replyToName"`
+	Anchor      string       `json:"anchor,omitempty"`
+	Quote       string       `json:"quote,omitempty"`
 	Replies     []commentOut `json:"replies"`
+}
+
+// normalizeAnchor / normalizeQuote 服务端校验选区评论：anchor 截断到 120、quote 到 200，
+// 不信任前端。anchor 为空即文章级评论（与旧行为一致）。
+func normalizeAnchor(raw string) string {
+	raw = strings.TrimSpace(raw)
+	raw = truncateRunes(raw, 120)
+	// 只允许安全字符集（hash 十六进制或 heading id 形如 h-1）。
+	for _, r := range raw {
+		if !(r == '-' || r == '_' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
+			return ""
+		}
+	}
+	return raw
+}
+
+func normalizeQuote(raw string) string {
+	return truncateRunes(strings.TrimSpace(raw), 200)
 }
 
 // commentReplyLimit 给单页回复总量一个上限：根评论分页了，但每条根评论的回复
@@ -63,14 +83,27 @@ func (a *API) CommentList(c *gin.Context) {
 	}
 	viewer := currentUser(c)
 
+	// ?anchor= 只取某段的根评论；缺省取全部（文章级 + 各段落）。
+	anchorFilter := normalizeAnchor(c.Query("anchor"))
+	rootQuery := func() *gorm.DB {
+		q := a.DB.Model(&models.Comment{}).Where("doc_id = ? AND parent_id IS NULL", id)
+		if anchorFilter != "" {
+			q = q.Where("anchor = ?", anchorFilter)
+		}
+		return q
+	}
+
 	var total int64
-	a.DB.Model(&models.Comment{}).Where("doc_id = ? AND parent_id IS NULL", id).Count(&total)
+	rootQuery().Count(&total)
 
 	var roots []models.Comment
-	a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
+	rootsQ := a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-	}).Where("doc_id = ? AND parent_id IS NULL", id).
-		Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&roots)
+	}).Where("doc_id = ? AND parent_id IS NULL", id)
+	if anchorFilter != "" {
+		rootsQ = rootsQ.Where("anchor = ?", anchorFilter)
+	}
+	rootsQ.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&roots)
 
 	rootIDs := make([]uint, 0, len(roots))
 	for _, r := range roots {
@@ -116,6 +149,8 @@ func (a *API) CommentList(c *gin.Context) {
 			LikeCount:   cm.LikeCount,
 			Liked:       likedSet[cm.ID],
 			ReplyToName: cm.ReplyToName,
+			Anchor:      cm.Anchor,
+			Quote:       cm.Quote,
 			Replies:     []commentOut{},
 		}
 		return out
@@ -129,7 +164,28 @@ func (a *API) CommentList(c *gin.Context) {
 		}
 		items = append(items, out)
 	}
-	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
+	// 分组视图：文章级评论 + 各段落评论（按 anchor）。旧前端仍可用 items。
+	articleLevel := make([]commentOut, 0)
+	anchorGroups := make([]gin.H, 0)
+	index := map[string]int{}
+	for _, item := range items {
+		if item.Anchor == "" {
+			articleLevel = append(articleLevel, item)
+			continue
+		}
+		pos, ok := index[item.Anchor]
+		if !ok {
+			pos = len(anchorGroups)
+			index[item.Anchor] = pos
+			anchorGroups = append(anchorGroups, gin.H{"anchor": item.Anchor, "quote": item.Quote, "comments": []commentOut{}})
+		}
+		group := anchorGroups[pos]
+		group["comments"] = append(group["comments"].([]commentOut), item)
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"items": items, "total": total, "page": page, "pageSize": size,
+		"articleLevel": articleLevel, "anchors": anchorGroups,
+	})
 }
 
 func (a *API) CommentCreate(c *gin.Context) {
@@ -148,6 +204,8 @@ func (a *API) CommentCreate(c *gin.Context) {
 	var in struct {
 		Content  string `json:"content"`
 		ParentID *uint  `json:"parentID"`
+		Anchor   string `json:"anchor"`
+		Quote    string `json:"quote"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "请求格式错误")
@@ -164,6 +222,11 @@ func (a *API) CommentCreate(c *gin.Context) {
 		return
 	}
 	cm := models.Comment{DocID: doc.ID, UserID: u.ID, Content: in.Content}
+	// 段落级评论只允许挂在根评论上（回复继承父评论的段落）。
+	if in.ParentID == nil {
+		cm.Anchor = normalizeAnchor(in.Anchor)
+		cm.Quote = normalizeQuote(in.Quote)
+	}
 	recipient := doc.AuthorID
 	if in.ParentID != nil {
 		var parent models.Comment
@@ -177,6 +240,17 @@ func (a *API) CommentCreate(c *gin.Context) {
 		}
 		cm.ParentID = &rootID
 		cm.ReplyToName = parent.User.Nickname
+		// 回复继承根评论的段落归属，保证同一段的讨论聚在一起。
+		if parent.ParentID == nil {
+			cm.Anchor = parent.Anchor
+			cm.Quote = parent.Quote
+		} else {
+			var rootComment models.Comment
+			if err := a.DB.First(&rootComment, rootID).Error; err == nil {
+				cm.Anchor = rootComment.Anchor
+				cm.Quote = rootComment.Quote
+			}
+		}
 		recipient = parent.UserID
 	}
 	if err := a.DB.Create(&cm).Error; err != nil {
@@ -215,6 +289,8 @@ func (a *API) CommentCreate(c *gin.Context) {
 		Content:     cm.Content,
 		User:        toBrief(cm.User),
 		ReplyToName: cm.ReplyToName,
+		Anchor:      cm.Anchor,
+		Quote:       cm.Quote,
 		Replies:     []commentOut{},
 	}})
 }

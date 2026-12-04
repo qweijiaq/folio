@@ -2128,3 +2128,49 @@
   font-size: 11px;
   letter-spacing: 0.06em;
 }
+
+/* 正文选区浮出的「评这段」按钮 */
+.quote-tip {
+  position: fixed;
+  z-index: calc(var(--z-drawer) + 5);
+  transform: translate(-50%, calc(-100% - 8px));
+  padding: 4px 10px;
+  border: var(--line-width) solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.quote-tip:hover,
+.quote-tip:focus-visible {
+  background: var(--accent-strong);
+}
+
+/* 评论框里的选区引用条 */
+.quote-banner {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 12px;
+}
+
+.quote-banner q {
+  flex: 1;
+  color: var(--ink-soft);
+  quotes: "「" "」";
+}
+
+.quote-banner button {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}

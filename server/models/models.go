@@ -182,6 +182,10 @@ type Comment struct {
 	ParentID    *uint  `gorm:"index" json:"parentID"`
 	ReplyToName string `gorm:"size:32" json:"replyToName"`
 	LikeCount   int    `json:"likeCount"`
+	// Anchor 是段落级评论的稳定标识（heading id 或段落原文哈希）；空串表示文章级评论。
+	Anchor string `gorm:"size:120;index" json:"anchor"`
+	// Quote 是被评论段落的前若干字，≤200 字；仅展示用。
+	Quote string `gorm:"size:400" json:"quote"`
 }
 
 type CommentLike struct {
