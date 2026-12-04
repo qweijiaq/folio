@@ -1,0 +1,307 @@
+/* ---------- 构建地图：按 gzip 面积的方块图 ---------- */
+
+.build-map-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.build-map-summary div {
+  padding: var(--space-2);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.build-map-summary dt {
+  color: var(--ink-faint);
+  font-size: var(--fs-meta);
+}
+
+.build-map-summary dd {
+  margin: 4px 0;
+  font-family: var(--mono);
+  font-size: 1.5rem;
+  color: var(--ink);
+}
+
+.build-map-summary p {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.build-map-foot {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.build-map-treemap {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 92px;
+  gap: 10px;
+}
+
+.build-map-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 10px 12px;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+a.build-map-block:hover,
+a.build-map-block:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.build-map-block-name {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.build-map-block-size {
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+
+.build-map-block-route {
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.build-map-hint {
+  margin-top: var(--space-2);
+}
+
+/* ---------- 代码考古 ---------- */
+
+.code-history-group {
+  margin-bottom: var(--space-6);
+}
+
+.code-history-head h2 {
+  margin: 0 0 4px;
+  font-size: var(--fs-heading);
+}
+
+.code-history-head code {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.code-history-timeline {
+  margin-top: var(--space-3);
+}
+
+.code-history-hash {
+  margin-left: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 900px) {
+  .build-map-treemap {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .build-map-block {
+    grid-column: span 1 !important;
+    grid-row: span 1 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .build-map-summary {
+    grid-template-columns: 1fr;
+  }
+  .build-map-treemap {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .build-map-block {
+    transition: none;
+  }
+}
+
+/* ---------- 知识图谱 ---------- */
+.graph-truncated {
+  margin: 0 0 var(--space-2);
+  padding: 8px 12px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.graph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.graph-scroll {
+  overflow-x: auto;
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.graph-canvas {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+}
+
+.graph-edge {
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+  opacity: 0.5;
+  /* 边线不接收指针：悬停高亮由节点触发，否则线会盖住圆点导致点不中 */
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out), stroke var(--dur-fast) var(--ease-out);
+}
+
+.graph-edge.is-bi {
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}
+
+.graph-edge.is-active {
+  opacity: 1;
+  stroke-width: 2;
+}
+
+.graph-edge.is-dim {
+  opacity: 0.12;
+}
+
+.graph-node {
+  cursor: pointer;
+  outline: none;
+}
+
+.graph-dot {
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  transition: r var(--dur-fast) var(--ease-out);
+}
+
+.graph-dot--article {
+  fill: var(--accent);
+}
+
+.graph-dot--doc {
+  fill: var(--success);
+}
+
+.graph-node:hover .graph-dot,
+.graph-node:focus-visible .graph-dot {
+  r: 9;
+}
+
+.graph-label {
+  fill: var(--ink-soft);
+  font-size: 11px;
+  font-family: var(--sans);
+  pointer-events: none;
+}
+
+.graph-node:focus-visible .graph-label {
+  fill: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .graph-canvas {
+    min-width: 480px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-edge,
+  .graph-dot {
+    transition: none;
+  }
+}
+
+/* ---------- 邮件周报 ---------- */
+.weekly-body {
+  max-width: 560px;
+}
+
+.weekly-result {
+  margin-bottom: var(--space-3);
+  padding: 10px 14px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.weekly-form label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.weekly-input-row {
+  display: flex;
+  gap: 10px;
+}
+
+.weekly-input-row input {
+  flex: 1;
+}
+
+.weekly-msg {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.weekly-msg.is-error {
+  color: var(--danger);
+}
+
+.weekly-note {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}

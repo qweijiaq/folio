@@ -182,6 +182,10 @@ type Comment struct {
 	ParentID    *uint  `gorm:"index" json:"parentID"`
 	ReplyToName string `gorm:"size:32" json:"replyToName"`
 	LikeCount   int    `json:"likeCount"`
+	// Anchor 是段落级评论的稳定标识（heading id 或段落原文哈希）；空串表示文章级评论。
+	Anchor string `gorm:"size:120;index" json:"anchor"`
+	// Quote 是被评论段落的前若干字，≤200 字；仅展示用。
+	Quote string `gorm:"size:400" json:"quote"`
 }
 
 type CommentLike struct {
@@ -464,4 +468,14 @@ type ViewHistory struct {
 	Base
 	UserID uint `gorm:"uniqueIndex:idx_history_user_doc" json:"userID"`
 	DocID  uint `gorm:"uniqueIndex:idx_history_user_doc;index" json:"docID"`
+}
+
+// WeeklySubscription 是邮件周报订阅（double opt-in：确认后才算生效）。
+// Token 用于确认与退订链接，不对外暴露邮箱名单。
+type WeeklySubscription struct {
+	Base
+	Email          string     `gorm:"size:128;uniqueIndex;not null" json:"email"`
+	Token          string     `gorm:"size:64;uniqueIndex;not null" json:"-"`
+	Confirmed      bool       `gorm:"index" json:"confirmed"`
+	UnsubscribedAt *time.Time `json:"unsubscribedAt"`
 }

@@ -1465,3 +1465,184 @@
 .attachment-link-form input {
   font-size: 12px;
 }
+
+/* 文章页 hero 右侧：计数 + 随机漫游按钮 */
+.page-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.random-wander {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.random-wander:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 合集视图切换（列表 / 路径） */
+.series-view-toggle {
+  display: inline-flex;
+  gap: 4px;
+  margin: var(--space-2) 0;
+  padding: 3px;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: 999px;
+}
+
+.series-view-btn {
+  padding: 4px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.series-view-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 学习路径 */
+.learning-path-note {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.learning-path-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  border: var(--line-width-strong) dashed var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.learning-path-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.learning-path-abstract {
+  margin: 4px 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.learning-path-meta {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.learning-path-read {
+  margin-left: 8px;
+  color: var(--success);
+}
+
+.learning-path-list li.is-read .learning-path-order {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+/* 搜索页：普通搜索 / 问 AI 找 切换 */
+.search-mode-toggle {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: var(--space-2);
+  padding: 3px;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: 999px;
+}
+
+.search-mode-toggle button {
+  padding: 4px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.search-mode-toggle button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* AI 导航面板 */
+.navigate-panel {
+  margin-top: var(--space-3);
+}
+
+.navigate-note {
+  margin: 8px 0 var(--space-2);
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.navigate-error {
+  color: var(--danger);
+  font-size: var(--fs-meta);
+}
+
+.navigate-answer {
+  margin: 0 0 var(--space-2);
+  padding: 12px 14px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  line-height: 1.75;
+}
+
+.navigate-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.navigate-card-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.navigate-card-link:hover {
+  border-color: var(--accent);
+}
+
+.navigate-card-reason {
+  color: var(--ink);
+  font-size: var(--fs-meta);
+}
+
+.navigate-card-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}

@@ -1,0 +1,250 @@
+/* ---------- 性能 HUD（本次会话实测指标 + 请求瀑布） ---------- */
+
+.perf-hud {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  /* 固定在抽屉层以下、正文之上：不压 modal，也不与回顶按钮重叠（回顶在 scroll 后出现） */
+  z-index: calc(var(--z-drawer) - 20);
+}
+
+.perf-hud-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.perf-hud-trigger:hover,
+.perf-hud-trigger:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.perf-hud-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 20);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 20px;
+  pointer-events: none;
+}
+
+.perf-hud-panel {
+  pointer-events: auto;
+  width: min(460px, 100%);
+  max-height: min(78vh, 640px);
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.perf-hud-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.perf-hud-head h2 {
+  margin: 2px 0 0;
+  font-size: var(--fs-subtitle);
+}
+
+.perf-hud-close {
+  display: inline-flex;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.perf-hud-close:hover,
+.perf-hud-close:focus-visible {
+  color: var(--danger);
+}
+
+.perf-hud-tabs {
+  display: flex;
+  gap: 6px;
+  margin: var(--space-2) 0;
+}
+
+.perf-hud-tab {
+  padding: 4px 12px;
+  border: var(--line-width) solid transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.perf-hud-tab.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.perf-hud-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.perf-hud-item {
+  padding: 12px 14px;
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.perf-hud-item dt {
+  color: var(--ink-faint);
+  font-size: var(--fs-meta);
+}
+
+.perf-hud-item dd {
+  margin: 2px 0;
+  font-family: var(--mono);
+  font-size: 1.45rem;
+  color: var(--ink);
+}
+
+.perf-hud-note,
+.perf-hud-source {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.perf-hud-hint,
+.perf-hud-foot {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.perf-hud-foot {
+  padding-top: var(--space-2);
+  border-top: var(--line-width) dashed var(--line);
+  color: var(--ink-faint);
+}
+
+/* ---------- 请求瀑布 ---------- */
+
+.request-waterfall-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request-waterfall-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) 52px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.request-waterfall-name {
+  overflow: hidden;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.request-waterfall-track {
+  position: relative;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.request-waterfall-bar {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.72;
+}
+
+.request-waterfall-bar.tone-script {
+  background: var(--accent);
+}
+.request-waterfall-bar.tone-css {
+  background: var(--success);
+}
+.request-waterfall-bar.tone-xhr,
+.request-waterfall-bar.tone-fetch {
+  background: var(--ink-soft);
+}
+.request-waterfall-bar.tone-img {
+  background: var(--line-strong);
+}
+
+.request-waterfall-ms {
+  text-align: right;
+  color: var(--ink-faint);
+  font-family: var(--mono);
+}
+
+.request-waterfall-foot {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .perf-hud {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .perf-hud-trigger-text {
+    display: none;
+  }
+
+  .perf-hud-panel {
+    width: 100%;
+  }
+
+  .perf-hud-overlay {
+    padding: 10px;
+  }
+}
+
+.perf-hud-enter-active,
+.perf-hud-leave-active {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.perf-hud-enter-from,
+.perf-hud-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perf-hud-enter-active,
+  .perf-hud-leave-active,
+  .perf-hud-trigger {
+    transition: none;
+  }
+}

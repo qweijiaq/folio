@@ -24,6 +24,28 @@ type wsClient struct {
 	send      chan []byte
 	closed    chan struct{}
 	closeOnce sync.Once
+	// presenceDoc + presenceAt 记录该连接当前「正在读」的文档与心跳时刻（共读状态用）。
+	presenceMu  sync.Mutex
+	presenceDoc uint
+	presenceAt  time.Time
+}
+
+// setPresence 更新本连接关注的文档；docID=0 表示离开。
+func (c *wsClient) setPresence(docID uint) {
+	c.presenceMu.Lock()
+	c.presenceDoc = docID
+	c.presenceAt = time.Now()
+	c.presenceMu.Unlock()
+}
+
+// presence 返回当前文档与是否仍在 TTL 内（45 秒）。
+func (c *wsClient) presence(now time.Time, ttl time.Duration) uint {
+	c.presenceMu.Lock()
+	defer c.presenceMu.Unlock()
+	if c.presenceDoc == 0 || now.Sub(c.presenceAt) > ttl {
+		return 0
+	}
+	return c.presenceDoc
 }
 
 func newWSClient(conn *websocket.Conn, tokenID string) *wsClient {
@@ -169,6 +191,53 @@ func (h *wsHub) send(userIDs []uint, payload any) {
 	}
 }
 
+// presenceTTL 是共读状态的存活窗口：超过 45 秒没有心跳的连接不再计入。
+const presenceTTL = 45 * time.Second
+
+// presenceCounts 返回每个文档当前在读的「不同连接」数。纯读、持读锁。
+func (h *wsHub) presenceCounts(now time.Time) map[uint]int {
+	counts := map[uint]int{}
+	h.mu.RLock()
+	for _, set := range h.clients {
+		for client := range set {
+			if docID := client.presence(now, presenceTTL); docID != 0 {
+				counts[docID]++
+			}
+		}
+	}
+	h.mu.RUnlock()
+	return counts
+}
+
+// broadcastPresence 每 10 秒把各文档的在读人数推给「正在读该文档」的连接。
+// 只发聚合数字，不发任何身份信息；人数为 1 时不推送（前端回退到「最近读过」文案）。
+func (h *wsHub) broadcastPresence(now time.Time) {
+	counts := h.presenceCounts(now)
+	if len(counts) == 0 {
+		return
+	}
+	h.mu.RLock()
+	targets := make(map[uint][]*wsClient)
+	for _, set := range h.clients {
+		for client := range set {
+			docID := client.presence(now, presenceTTL)
+			if docID != 0 {
+				targets[docID] = append(targets[docID], client)
+			}
+		}
+	}
+	h.mu.RUnlock()
+	for docID, clients := range targets {
+		data, err := json.Marshal(gin.H{"type": "presence.count", "docID": docID, "count": counts[docID]})
+		if err != nil {
+			continue
+		}
+		for _, client := range clients {
+			client.enqueue(data)
+		}
+	}
+}
+
 // wsUpgrader 把 token 放进 WebSocket 子协议，避免 JWT 出现在 URL 和访问日志里。
 // 同时只允许同源、站点域名和本地开发地址发起连接。
 func (a *API) wsUpgrader(token string) websocket.Upgrader {
@@ -271,9 +340,44 @@ func (a *API) WebSocket(c *gin.Context) {
 	}()
 
 	for {
-		if _, _, err := conn.ReadMessage(); err != nil {
+		messageType, payload, err := conn.ReadMessage()
+		if err != nil {
 			break
+		}
+		if messageType != websocket.TextMessage {
+			continue
+		}
+		// 客户端通过 presence.view 上报「我正在读哪篇」；离开时 docID=0。
+		var msg struct {
+			Type  string `json:"type"`
+			DocID uint   `json:"docID"`
+		}
+		if json.Unmarshal(payload, &msg) == nil && msg.Type == "presence.view" {
+			client.setPresence(msg.DocID)
+			// 立回一次当前人数，避免等满 10 秒才显示。
+			if msg.DocID != 0 {
+				counts := a.Hub.presenceCounts(time.Now())
+				if count := counts[msg.DocID]; count > 0 {
+					_ = client.writeJSON(gin.H{"type": "presence.count", "docID": msg.DocID, "count": count})
+				}
+			}
 		}
 	}
 	close(done)
+}
+
+// StartPresenceBroadcast 起一个 10 秒周期的共读人数广播。由 main 在启动时调用一次。
+func (a *API) StartPresenceBroadcast(stop <-chan struct{}) {
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				a.Hub.broadcastPresence(time.Now())
+			}
+		}
+	}()
 }

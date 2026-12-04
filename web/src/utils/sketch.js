@@ -267,7 +267,8 @@ export function drawCover(canvas, {
   label = '',
   abstract = '',
   tags = [],
-  category = ''
+  category = '',
+  tintOffset = 0
 } = {}) {
   if (!canvas) return
   const ctx = canvas.getContext('2d')
@@ -279,7 +280,10 @@ export function drawCover(canvas, {
   const random = seededRandom(h ^ 0x9e3779b9)
 
   ctx.clearRect(0, 0, width, height)
-  ctx.fillStyle = colors.tints[h % colors.tints.length]
+  // tintOffset 只在 4 色 tint 之间轮转一位（可选，默认 0 与既有行为完全一致），
+  // 绝不改标题/标签排版与 seed，保证同一篇的文字永远不变。
+  const tintIndex = (((h + (Number(tintOffset) || 0)) % colors.tints.length) + colors.tints.length) % colors.tints.length
+  ctx.fillStyle = colors.tints[tintIndex]
   ctx.fillRect(0, 0, width, height)
   drawGrain(ctx, width, height, colors, random)
 
@@ -496,3 +500,64 @@ export function drawBrandMark(svg) {
   svg.appendChild(rc.circle(20, 20, 26, base))
   svg.appendChild(rc.line(14, 27, 27, 12, { ...base, stroke: colors.accent, seed: 13 }))
 }
+
+// 404 迷路动物：一只歪歪的小猫 + 头顶问号气泡。viewBox 0 0 120 120。
+// 线条取 --ink / --accent，与全站手绘语言一致；无 SVG 时直接返回不抛错。
+export function drawLostAnimal(svg) {
+  if (!svg) return
+  svg.innerHTML = ''
+  const colors = cssColors(svg)
+  const rc = rough.svg(svg)
+  const ink = { stroke: colors.ink, strokeWidth: 1.6, roughness: 1.8, bowing: 1.2, seed: 24 }
+  const accent = { ...ink, stroke: colors.accent, seed: 41 }
+  // 身体 + 圆脑袋
+  svg.appendChild(rc.ellipse(60, 80, 58, 44, ink))
+  svg.appendChild(rc.circle(58, 52, 40, ink))
+  // 两只耳朵（三角形，故意不对称）
+  svg.appendChild(rc.linearPath(
+    [
+      [42, 38],
+      [38, 20],
+      [54, 32]
+    ],
+    accent
+  ))
+  svg.appendChild(rc.linearPath(
+    [
+      [70, 33],
+      [86, 20],
+      [82, 40]
+    ],
+    accent
+  ))
+  // 眼睛 + 胡须
+  svg.appendChild(rc.circle(50, 52, 4, { ...ink, seed: 3 }))
+  svg.appendChild(rc.circle(66, 52, 4, { ...ink, seed: 5 }))
+  svg.appendChild(rc.line(60, 60, 58, 64, { ...ink, seed: 9 }))
+  svg.appendChild(rc.line(44, 60, 34, 58, { ...ink, seed: 11 }))
+  svg.appendChild(rc.line(44, 63, 34, 65, { ...ink, seed: 13 }))
+  svg.appendChild(rc.line(72, 60, 82, 58, { ...ink, seed: 15 }))
+  svg.appendChild(rc.line(72, 63, 82, 65, { ...ink, seed: 17 }))
+  // 尾巴
+  svg.appendChild(rc.curve(
+    [
+      [88, 86],
+      [104, 82],
+      [100, 98]
+    ],
+    ink
+  ))
+  // 头顶问号气泡
+  svg.appendChild(rc.circle(96, 26, 26, { ...accent, seed: 31 }))
+  svg.appendChild(rc.linearPath(
+    [
+      [90, 20],
+      [96, 16],
+      [102, 20],
+      [96, 25],
+      [96, 30]
+    ],
+    { ...accent, strokeWidth: 2, seed: 33 }
+  ))
+}
+

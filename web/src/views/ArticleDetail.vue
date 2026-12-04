@@ -9,6 +9,7 @@ import UserAvatar from '../components/UserAvatar.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import CommentSection from '../components/CommentSection.vue'
 import Backlinks from '../components/Backlinks.vue'
+import DocTimeline from '../components/DocTimeline.vue'
 import ReadingTools from '../components/ReadingTools.vue'
 import ArticleSkeleton from '../components/ArticleSkeleton.vue'
 import TagPill from '../components/TagPill.vue'
@@ -16,12 +17,15 @@ import AttachmentList from '../components/AttachmentList.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import ReadingBar from '../components/ReadingBar.vue'
+import { usePresence, presenceLabel } from '../composables/usePresence'
 import TocDrawer from '../components/TocDrawer.vue'
 import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
+import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
+import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
 import { guardBusy } from '../composables/useRequest'
 import { formatDate, formatNumber, readingTime, shortDate } from '../utils/format'
@@ -43,6 +47,7 @@ const loading = ref(true)
 const notFound = ref(false)
 const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
+const { level: temperatureLevel } = useReadingTemperature(progress)
 const { rightCollapsed, toggleSide } = useReadingLayout()
 
 const canEdit = computed(() => {
@@ -86,6 +91,10 @@ usePageMeta(() => {
   }
 })
 
+const recentViews = ref(0)
+const presence = usePresence(() => route.params.id, recentViews)
+const presenceText = computed(() => (doc.value ? presenceLabel(presence.count.value, recentViews.value) : ''))
+
 async function load() {
   loading.value = true
   notFound.value = false
@@ -99,6 +108,8 @@ async function load() {
       return
     }
     doc.value = data.doc
+    recordVisit({ path: `/articles/${data.doc.id}`, title: data.doc.title, kind: 'article' })
+    recentViews.value = data.recentViews || 0
     setInteractions(data)
     following.value = data.followingAuthor
     loadRelated(data.doc.id)
@@ -172,7 +183,7 @@ watch(
 
 <template>
   <div class="page article-page">
-    <ReadingBar v-if="doc && !loading" :progress="progress" />
+    <ReadingBar v-if="doc && !loading" :progress="progress" :level="temperatureLevel" />
     <TocDrawer v-if="doc && articleToc.length" :items="articleToc" :active-id="activeId" />
     <ArticleSkeleton v-if="loading" />
 
@@ -216,6 +227,7 @@ watch(
           </RouterLink>
           <div class="byline-meta">
             <span><Icon name="eye" :size="15" /> {{ formatNumber(doc.viewCount) }}</span>
+            <span v-if="presenceText" class="byline-presence">{{ presenceText }}</span>
             <span><Icon name="clock" :size="15" /> {{ readingTime(doc.content) }} 分钟</span>
             <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问 AI</RouterLink>
             <RouterLink v-if="canEdit" :to="`/write/${doc.id}`" class="text-link"><Icon name="edit" :size="14" /> 编辑</RouterLink>
@@ -324,6 +336,7 @@ watch(
             </div>
           </section>
 
+          <DocTimeline :doc-id="doc.id" :can-edit="canEdit" />
           <Backlinks :doc-id="doc.id" />
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />

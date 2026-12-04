@@ -44,6 +44,9 @@ func (a *API) Routes(r *gin.Engine) {
 	g := r.Group("/api")
 
 	g.GET("/health", a.Health)
+	g.POST("/weekly/subscribe", a.WeeklySubscribe)
+	g.GET("/weekly/confirm", a.WeeklyConfirm)
+	g.POST("/weekly/unsubscribe", a.WeeklyUnsubscribe)
 	g.GET("/ws", a.WebSocket)
 
 	// 生成式视觉资源
@@ -72,10 +75,12 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/series", a.SeriesList)
 	g.GET("/series/:id", a.SeriesDetail)
 	g.GET("/doc-links", a.OptionalAuth(), a.DocLinks)
+	g.GET("/graph", a.OptionalAuth(), a.Graph)
 	g.GET("/docs", a.OptionalAuth(), a.DocList)
 	g.GET("/docs/:id", a.OptionalAuth(), a.DocDetail)
 	g.GET("/docs/:id/access", a.OptionalAuth(), a.docAccessInfo)
 	g.GET("/docs/:id/backlinks", a.OptionalAuth(), a.DocBacklinks)
+	g.GET("/docs/:id/timeline", a.OptionalAuth(), a.DocTimeline)
 	g.GET("/docs/:id/related", a.OptionalAuth(), a.RelatedDocs)
 	g.GET("/docs/:id/neighbors", a.OptionalAuth(), a.DocNeighbors)
 	authedDocs := g.Group("")
@@ -155,6 +160,8 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.PUT("/ai/keys", a.AISaveKey)
 	authed.DELETE("/ai/keys/:provider", a.AIDeleteKey)
 	authed.POST("/ai/ask", a.AIAsk)
+	authed.POST("/ai/navigate", a.AINavigate)
+	authed.POST("/ai/explain-code", a.AIExplainCode)
 	authed.POST("/ai/ask/stream", a.AIAskStream)
 	authed.POST("/ai/feedback", a.AIFeedback)
 	authed.GET("/inbox", a.Inbox)
@@ -211,6 +218,22 @@ func (a *API) Routes(r *gin.Engine) {
 	admin.PUT("/users/:id/role", a.SuperAdminOnly(), a.AdminUpdateRole)
 }
 
+// healthMode 把 DB 驱动归一成对外可说的运行模式：demo 优先，其余按驱动名。
+// 只输出这三档，绝不暴露 DB 路径、SMTP 或 Redis 地址。
+func healthMode(cfg config.Config) string {
+	if cfg.Demo {
+		return "demo"
+	}
+	switch cfg.DBDriver {
+	case "sqlite", "memory":
+		return "sqlite"
+	case "mysql":
+		return "mysql"
+	default:
+		return cfg.DBDriver
+	}
+}
+
 func (a *API) Health(c *gin.Context) {
 	dbStatus := "up"
 	if sqlDB, err := a.DB.DB(); err != nil {
@@ -226,16 +249,30 @@ func (a *API) Health(c *gin.Context) {
 			redisStatus = "up"
 		}
 	}
+	storageProvider := "local"
+	if a.Storage != nil {
+		storageProvider = a.Storage.Provider()
+	}
+	uptime := int64(0)
+	if !a.startedAt.IsZero() {
+		uptime = int64(time.Since(a.startedAt).Seconds())
+		if uptime < 0 {
+			uptime = 0
+		}
+	}
 	status := http.StatusOK
 	if dbStatus != "up" {
 		status = http.StatusServiceUnavailable
 	}
 	c.JSON(status, gin.H{
-		"ok":       dbStatus == "up",
-		"db":       a.Cfg.DBDriver,
-		"dbStatus": dbStatus,
-		"redis":    redisStatus,
-		"time":     time.Now(),
+		"ok":            dbStatus == "up",
+		"db":            a.Cfg.DBDriver,
+		"dbStatus":      dbStatus,
+		"redis":         redisStatus,
+		"storage":       storageProvider,
+		"uptimeSeconds": uptime,
+		"mode":          healthMode(a.Cfg),
+		"time":          time.Now(),
 	})
 }
 

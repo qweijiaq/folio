@@ -7,6 +7,14 @@ import { api } from '../../api/client'
 import { auth, refreshMe } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import UserAvatar from '../../components/UserAvatar.vue'
+import { applySketchCursor, setSketchCursor, sketchCursor } from '../../composables/useSketchCursor'
+import { setDynamicCover, setFestivalDecor, ui } from '../../stores/ui'
+import { clearOfflineCaches } from '../../composables/useServiceWorker'
+
+async function clearOffline() {
+  const ok = await clearOfflineCaches()
+  toast(ok ? '离线缓存已清理' : '当前环境不支持离线缓存')
+}
 
 const emit = defineEmits(['loaded'])
 
@@ -149,5 +157,44 @@ onMounted(async () => {
         </button>
       </div>
     </form>
+
+    <!-- 实验性外观开关：默认关闭，只影响本机（localStorage），触屏设备自动不生效。 -->
+    <section class="profile-experimental">
+      <header>
+        <h3>实验性</h3>
+        <p>只影响你自己的浏览体验，不会同步给其他人。</p>
+      </header>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          :checked="sketchCursor.enabled"
+          @change="setSketchCursor($event.target.checked)"
+        />
+        <span>手绘光标（实验性）</span>
+        <span class="hint">把鼠标箭头换成手绘铅笔；输入框仍是普通光标。默认关闭。</span>
+      </label>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          :checked="ui.dynamicCover"
+          @change="setDynamicCover($event.target.checked)"
+        />
+        <span>动态封面（按时段配色）</span>
+        <span class="hint">封面底色随早晚微调，文字不变。默认关闭，保持「同一篇永远同一张封面」。</span>
+      </label>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          :checked="ui.festivalDecor"
+          @change="setFestivalDecor($event.target.checked)"
+        />
+        <span>节日装饰</span>
+        <span class="hint">开启后，命中节日的日期会在页面角落显示一枚小装饰。默认关闭。</span>
+      </label>
+      <div class="switch-row">
+        <button type="button" class="btn btn-ghost btn-sm" @click="clearOffline">清理离线缓存</button>
+        <span class="hint">清掉已缓存的文章与静态资源；下次访问会重新下载。</span>
+      </div>
+    </section>
   </div>
 </template>

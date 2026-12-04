@@ -3,11 +3,16 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api/client'
 import { loadHome, site } from '../stores/site'
 import Icon from '../components/Icon.vue'
+import SketchLink from '../components/SketchLink.vue'
 import { shortDate, formatNumber } from '../utils/format'
 import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
 import { usePageMeta } from '../composables/usePageMeta'
 import { contentItems, engineeringItems, siteMetrics } from '../data/siteMetrics'
+import ContributionHeatmap from '../components/ContributionHeatmap.vue'
+import SystemStatus from '../components/SystemStatus.vue'
+import ImplDrawer from '../components/ImplDrawer.vue'
 import '../styles/pages/ask.css'
+import '../styles/pages/heatmap.css'
 
 // 关于页是「人」的页面，不是产品说明书：首屏回答这是谁，其次才是做过什么、
 // 怎么联系、代表作。功能目录只留作折叠区的开发者视角，默认收起。
@@ -151,6 +156,8 @@ const talkingPoints = ['Go 后端', '独立产品', '自托管']
 const stackCategories = computed(() => catalog.value?.categories || [])
 const stackCount = computed(() => stackCategories.value.reduce((sum, category) => sum + category.features.length, 0))
 const stackEl = ref(null)
+// 功能解剖抽屉：存当前展示的 feature 对象，null 时不渲染（不进 SSR 首屏）。
+const implFeature = ref(null)
 
 // AI 回答里的来源链接会带 /about#<feature-id>：折叠区默认收起时锚点看不到，
 // 命中功能 id 就先展开再滚动，否则访客会以为链接坏了。
@@ -309,8 +316,7 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
     <section id="about-works" class="about-works container">
       <header class="about-section-head">
         <h2>精选代表作</h2>
-        <RouterLink to="/articles" class="text-link">全部文章 <Icon name="arrowRight" :size="13" /></RouterLink>
-      </header>
+        <SketchLink :to="{ path: '/articles' }">全部文章 <Icon name="arrowRight" :size="13" /></SketchLink>      </header>
 
       <p v-if="loading" class="muted loading-line">正在整理代表作…</p>
       <template v-else>
@@ -389,6 +395,11 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
       </div>
     </section>
 
+    <!-- 提交节奏：构建期从 git log 生成，运行时只读 JSON；镜像无 .git 时整块降级。 -->
+    <section class="about-heatmap container">
+      <ContributionHeatmap />
+    </section>
+
     <section class="about-stack container">
       <details ref="stackEl" class="about-stack-details">
         <summary>
@@ -407,11 +418,36 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
             <li v-for="feature in category.features" :id="feature.id" :key="feature.id">
               <strong>{{ feature.title }}</strong>
               <span>{{ feature.summary }}</span>
+              <!-- 只有带 impl 的条目才有「看实现」：空 impl 不渲染按钮，不拿空壳糊弄。 -->
+              <button
+                v-if="feature.impl"
+                type="button"
+                class="about-impl-btn"
+                @click="implFeature = feature"
+              >
+                看实现
+              </button>
             </li>
           </ul>
         </div>
+        <p class="about-stack-deeper">
+          看实现细节：
+          <RouterLink to="/code-history" class="text-link">代码考古</RouterLink>
+          ·
+          <RouterLink to="/build-map" class="text-link">构建地图</RouterLink>
+          <span class="muted">（仅管理员可见）</span>
+        </p>
+
+        <!-- 系统自检：服务/数据库/缓存/存储四项，只读公开聚合状态。 -->
+        <div class="about-status-panel">
+          <h3>系统自检</h3>
+          <p class="about-stack-group-summary">这个站跑在哪、健不健康，点开自己看。</p>
+          <SystemStatus />
+        </div>
       </details>
     </section>
+
+    <ImplDrawer v-if="implFeature" :feature="implFeature" @close="implFeature = null" />
 
     <section class="about-cta container">
       <p>想继续聊，或者只是想找点东西读？</p>

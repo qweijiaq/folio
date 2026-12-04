@@ -1660,3 +1660,517 @@
 .confirm-leave-to .confirm-panel {
   transform: translateY(8px) scale(0.985);
 }
+
+/* ---------- 功能解剖抽屉（复用 revision 浮层，收窄为详情卡） ---------- */
+
+.impl-panel {
+  width: min(560px, 100%);
+  max-height: min(82vh, 720px);
+  overflow-y: auto;
+}
+
+.impl-summary {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.impl-rows {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.impl-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--line-width) dashed var(--line);
+}
+
+.impl-row dt {
+  color: var(--ink-faint);
+  font-size: var(--fs-meta);
+}
+
+.impl-row dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  line-height: 1.7;
+}
+
+.impl-row dd.code {
+  font-family: var(--mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.impl-note {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.impl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: var(--line-width) solid var(--line);
+}
+
+/* ---------- 手绘下划线链接（SketchLink） ---------- */
+/* 用相对定位把 rough 下划线压在文字脚下；默认隐藏（dashoffset 拉满），
+   hover / 键盘聚焦时 240ms 内收回，减少动效时直接显示静态线。 */
+.text-link.sketch-link {
+  position: relative;
+  /* 关掉原生波浪线，改由手绘 SVG 承担下划线 */
+  text-decoration: none;
+}
+
+.sketch-link .sketch-link-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 8px;
+  pointer-events: none;
+}
+
+.sketch-link .sketch-link-line > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sketch-link .sketch-link-line path {
+  stroke-dashoffset: var(--dash-length, 200);
+  transition: stroke-dashoffset var(--dur-base) var(--ease-out);
+}
+
+.sketch-link:hover .sketch-link-line path,
+.sketch-link:focus-visible .sketch-link-line path {
+  stroke-dashoffset: 0;
+}
+
+.sketch-link:focus-visible .sketch-link-line path {
+  transition-duration: var(--dur-fast);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sketch-link .sketch-link-line path,
+  .sketch-link:hover .sketch-link-line path,
+  .sketch-link:focus-visible .sketch-link-line path {
+    transition: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- 快捷键面板 ---------- */
+.shortcuts-panel {
+  width: min(520px, 100%);
+}
+
+.shortcuts-head strong {
+  font-size: var(--fs-meta);
+  color: var(--ink);
+}
+
+.shortcuts-body {
+  padding: var(--space-3);
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+
+.shortcuts-body h3 {
+  margin: var(--space-2) 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.shortcuts-body h3:first-child {
+  margin-top: 0;
+}
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 var(--space-3);
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: var(--line-width) dashed var(--line);
+}
+
+.shortcuts-row dt {
+  color: var(--ink);
+  font-size: var(--fs-meta);
+}
+
+.shortcuts-row dd {
+  display: flex;
+  gap: 5px;
+  margin: 0;
+}
+
+.shortcuts-row kbd,
+.shortcuts-panel kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.shortcuts-entries {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shortcut-entry {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 8px;
+  border: var(--line-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+  text-align: left;
+}
+
+.shortcut-entry:hover,
+.shortcut-entry:focus-visible {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+.shortcut-entry-hint {
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.shortcuts-note {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+/* ---------- Konami 开发者名片 ---------- */
+.developer-card {
+  width: min(440px, 100%);
+  padding: var(--space-4);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24), 5px 5px 0 var(--accent-soft);
+}
+
+.developer-card-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+
+.developer-card h2 {
+  margin: 6px 0 var(--space-2);
+  font-family: var(--hand);
+  font-size: var(--fs-title);
+}
+
+.developer-card-line {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  line-height: 1.7;
+}
+
+.developer-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: var(--space-2);
+}
+
+/* ---------- 页面手绘转场：极短淡入淡出，只动 opacity/transform ---------- */
+.route-fade-enter-active,
+.route-fade-leave-active {
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.route-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.route-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-fade-enter-active,
+  .route-fade-leave-active {
+    transition: none;
+  }
+  .route-fade-enter-from,
+  .route-fade-leave-to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 阅读温度计：进度条末端一个小圆点，颜色随档位从淡到浓（复用 accent 变量） */
+.reading-temp-dot {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  transform: translateY(-50%);
+  transition: background var(--dur-base) var(--ease-out), left 80ms linear;
+}
+
+.reading-bar.temp-0 .reading-temp-dot { background: var(--accent-soft); }
+.reading-bar.temp-1 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 40%, var(--accent-soft)); }
+.reading-bar.temp-2 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 65%, var(--accent-soft)); }
+.reading-bar.temp-3 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 85%, var(--accent-soft)); }
+.reading-bar.temp-4 .reading-temp-dot { background: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-temp-dot {
+    transition: none;
+  }
+}
+
+/* ---------- 节日装饰：右下角一枚小标记，不挡点击 ---------- */
+.festival-decor {
+  position: fixed;
+  right: 18px;
+  bottom: 64px;
+  z-index: calc(var(--z-drawer) - 30);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  padding: 8px 12px;
+  border: var(--line-width) dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  pointer-events: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.festival-mark {
+  font-size: 18px;
+  color: var(--accent);
+}
+
+.festival-text {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .festival-decor {
+    right: 12px;
+    bottom: 56px;
+    max-width: 60vw;
+  }
+}
+
+/* ---------- 随机漫游盲盒揭晓 ---------- */
+.blind-reveal {
+  width: min(360px, 100%);
+  padding: var(--space-3);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24);
+  text-align: center;
+}
+
+.blind-reveal-eyebrow {
+  margin: 0 0 var(--space-2);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+.blind-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  perspective: 900px;
+}
+
+.blind-face {
+  position: absolute;
+  inset: 0;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius);
+  backface-visibility: hidden;
+  transition: transform 360ms var(--ease-in-out);
+  overflow: hidden;
+}
+
+.blind-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--accent-soft);
+  cursor: pointer;
+}
+
+.blind-q {
+  font-family: var(--hand);
+  font-size: 3rem;
+  color: var(--accent);
+}
+
+.blind-hint {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.blind-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotateY(180deg);
+  background: var(--surface-2);
+}
+
+.blind-back h3 {
+  margin: 8px 12px 0;
+  font-size: var(--fs-subtitle);
+}
+
+.blind-cover {
+  width: 100%;
+  height: 60%;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.blind-card.is-flipped .blind-front {
+  transform: rotateY(-180deg);
+}
+
+.blind-card.is-flipped .blind-back {
+  transform: rotateY(0);
+}
+
+.blind-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: var(--space-3);
+}
+
+.blind-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blind-face {
+    transition: none;
+  }
+}
+
+/* 命令面板分组标题 */
+.command-group-label {
+  margin: 8px 0 2px;
+  padding: 0 4px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+/* 正文选区浮出的「评这段」按钮 */
+.quote-tip {
+  position: fixed;
+  z-index: calc(var(--z-drawer) + 5);
+  transform: translate(-50%, calc(-100% - 8px));
+  padding: 4px 10px;
+  border: var(--line-width) solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.quote-tip:hover,
+.quote-tip:focus-visible {
+  background: var(--accent-strong);
+}
+
+/* 评论框里的选区引用条 */
+.quote-banner {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 12px;
+}
+
+.quote-banner q {
+  flex: 1;
+  color: var(--ink-soft);
+  quotes: "「" "」";
+}
+
+.quote-banner button {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}

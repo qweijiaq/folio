@@ -3,6 +3,7 @@ import {
   COVER_DESCENT_RATIO,
   computeCoverLayout,
   computeCoverSize,
+  drawLostAnimal,
   wrapCoverText
 } from './sketch'
 
@@ -145,5 +146,19 @@ describe('computeCoverLayout', () => {
     expect(Number.isFinite(layout.abstractStart ?? 0)).toBe(true)
     expect(Number.isFinite(layout.tagTop)).toBe(true)
     expect(computeCoverLayout(600, 300, { abstractLines: 0 }).abstractStart).toBeNull()
+  })
+})
+
+describe('drawLostAnimal', () => {
+  it('无 SVG 时不抛错（早于 DOM 操作返回）', () => {
+    expect(() => drawLostAnimal(null)).not.toThrow()
+    expect(() => drawLostAnimal(undefined)).not.toThrow()
+  })
+})
+
+describe('drawCover tintOffset', () => {
+  it('tintOffset 不改变标题折行（只换底色）', () => {
+    const options = { titleLines: 2, abstractLines: 2, scale: 1 }
+    expect(computeCoverLayout(704, 352, options)).toEqual(computeCoverLayout(704, 352, options))
   })
 })

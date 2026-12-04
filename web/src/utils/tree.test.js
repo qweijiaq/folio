@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildTree, flattenTree } from './tree'
+import { buildTree, findPath, flattenTree } from './tree'
 
 describe('tree utilities', () => {
   const items = [
@@ -27,5 +27,32 @@ describe('tree utilities', () => {
     ])
     expect(buildTree([])).toEqual([])
     expect(flattenTree()).toEqual([])
+  })
+})
+
+describe('findPath', () => {
+  const flat = [
+    { id: 1, parentID: null, title: '根' },
+    { id: 2, parentID: 1, title: '子' },
+    { id: 3, parentID: 2, title: '孙' }
+  ]
+
+  it('返回从根到目标的路径', () => {
+    expect(findPath(flat, 3).map((n) => n.id)).toEqual([1, 2, 3])
+    expect(findPath(flat, 1).map((n) => n.id)).toEqual([1])
+  })
+
+  it('找不到目标返回空数组', () => {
+    expect(findPath(flat, 99)).toEqual([])
+    expect(findPath(null, 1)).toEqual([])
+  })
+
+  it('循环防护：父链成环不死循环', () => {
+    const cyclic = [
+      { id: 1, parentID: 2 },
+      { id: 2, parentID: 1 }
+    ]
+    const path = findPath(cyclic, 1)
+    expect(path.length).toBeLessThanOrEqual(2)
   })
 })

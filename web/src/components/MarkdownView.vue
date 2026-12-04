@@ -1,10 +1,13 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { renderMarkdown } from '../utils/markdown'
 import { toast } from '../stores/toast'
 import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
 import { useDocLinks } from '../composables/useDocLinks'
+import { STAMPS } from '../data/stamps'
+import { anchorOf, quoteOf } from '../utils/anchor'
+import CodeExplain from './CodeExplain.vue'
 import '../styles/markdown.css'
 
 const props = defineProps({
@@ -15,10 +18,18 @@ const emit = defineEmits(['toc'])
 const { linkMap, loadDocLinks } = useDocLinks()
 const lightbox = ref(null)
 const lightboxPanel = ref(null)
+const stampCard = ref(null)
+const explainCode = ref(null)
+// 选区浮按钮：选中正文一段时浮出「评这段」。
+const quoteTip = ref(null)
+const proseEl = ref(null)
+const stampPanel = ref(null)
 
 // 灯箱可从正文、分享卡片或历史版本之上打开：useModal 的滚动锁计数与
 // modalStack 保证 Esc 只关最上层、全关后 body 恢复原值。
 useModal(lightbox, { containerRef: lightboxPanel, onClose: closeLightbox })
+// 印章小卡片：与灯箱共用 useModal 栈，Esc 只关最上层。
+useModal(stampCard, { containerRef: stampPanel, onClose: () => (stampCard.value = null) })
 
 const rendered = computed(() => renderMarkdown(props.source, linkMap.value))
 watch(
@@ -45,9 +56,67 @@ function onKeydown(event) {
   }
 }
 
-onMounted(loadDocLinks)
+function onSelectionChange() {
+  const selection = window.getSelection?.()
+  if (!selection || selection.isCollapsed || !proseEl.value) {
+    quoteTip.value = null
+    return
+  }
+  // 只认正文 prose 内的选区。
+  const anchorNode = selection.anchorNode
+  if (!anchorNode || !proseEl.value.contains(anchorNode)) {
+    quoteTip.value = null
+    return
+  }
+  const text = quoteOf(selection.toString())
+  if (!text) {
+    quoteTip.value = null
+    return
+  }
+  // 取选区第一个矩形，并把浮按钮坐标夹到视口内（选中区域在屏幕边缘时也点得到）。
+  const rects = selection.getRangeAt(0).getClientRects()
+  const rect = rects.length ? rects[0] : selection.getRangeAt(0).getBoundingClientRect()
+  const x = Math.min(window.innerWidth - 40, Math.max(40, rect.left + rect.width / 2))
+  const y = Math.min(window.innerHeight - 10, Math.max(40, rect.top))
+  quoteTip.value = { x, y, quote: text }
+}
+
+function applyQuote() {
+  const selection = window.getSelection?.()
+  if (!selection || !quoteTip.value) return
+  const anchor = anchorOf(selection, proseEl.value)
+  const quote = quoteTip.value.quote
+  window.dispatchEvent(new CustomEvent('folio:quote-comment', { detail: { anchor, quote } }))
+  quoteTip.value = null
+  selection.removeAllRanges?.()
+}
+
+onMounted(() => {
+  loadDocLinks()
+  document.addEventListener('mouseup', onSelectionChange)
+  document.addEventListener('selectionchange', onSelectionChange)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('mouseup', onSelectionChange)
+  document.removeEventListener('selectionchange', onSelectionChange)
+})
 
 function onClick(event) {
+  const explain = event.target.closest('.code-explain')
+  if (explain) {
+    const block = explain.closest('.code-block')
+    const codeEl = block?.querySelector('pre code')
+    const lang = block?.querySelector('.code-lang')?.textContent || ''
+    if (codeEl) explainCode.value = { code: codeEl.innerText, language: lang }
+    return
+  }
+  const stamp = event.target.closest('.stamp')
+  if (stamp) {
+    const id = stamp.getAttribute('data-stamp')
+    const data = STAMPS[id]
+    if (data) stampCard.value = { label: data.label, story: data.story }
+    return
+  }
   const anchor = event.target.closest('.heading-anchor')
   if (anchor) {
     event.preventDefault()
@@ -103,7 +172,15 @@ function onClick(event) {
 </script>
 
 <template>
-  <div class="prose" v-html="rendered.html" @click="onClick" @keydown="onKeydown"></div>
+  <div ref="proseEl" class="prose" v-html="rendered.html" @click="onClick" @keydown="onKeydown"></div>
+  <button
+    v-if="quoteTip"
+    type="button"
+    class="quote-tip"
+    :style="{ left: `${quoteTip.x}px`, top: `${quoteTip.y}px` }"
+    @mousedown.prevent
+    @click="applyQuote"
+  >评这段</button>
   <Teleport to="body">
     <Transition name="image-lightbox">
       <div
@@ -124,6 +201,19 @@ function onClick(event) {
           <figcaption v-if="lightbox.alt">{{ lightbox.alt }}</figcaption>
         </figure>
         <a class="image-lightbox-link" :href="lightbox.src" target="_blank" rel="noopener">查看原图</a>
+      </div>
+    </Transition>
+  </Teleport>
+  <CodeExplain v-if="explainCode" :code="explainCode.code" :language="explainCode.language" @close="explainCode = null" />
+  <Teleport to="body">
+    <Transition name="share-card" appear>
+      <div v-if="stampCard" class="revision-overlay" @mousedown.self="stampCard = null">
+        <section ref="stampPanel" class="stamp-card" role="dialog" aria-modal="true" aria-label="创作幕后" tabindex="-1">
+          <p class="stamp-card-eyebrow">手绘印章 · 幕后</p>
+          <h3>{{ stampCard.label }}</h3>
+          <p class="stamp-card-story">{{ stampCard.story }}</p>
+          <button type="button" class="btn btn-ghost btn-sm" @click="stampCard = null">收下</button>
+        </section>
       </div>
     </Transition>
   </Teleport>

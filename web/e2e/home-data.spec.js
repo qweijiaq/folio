@@ -23,8 +23,13 @@ test.describe('首屏数据请求去重', () => {
 
     await page.locator('header .brand').click()
     await expect(page.locator('.home-page .hero-feature h2')).not.toBeEmpty()
-    // 等首页模块全部渲染完，确认没有迟到的第二发。
+    // 等首页模块全部渲染完，确认真实只发一次。
+    // 用 poll 等网络请求登记（转场让组件挂载与请求登记有细微时序，同步断言会误判），
+    // 稳定下来的计数若变多仍会失败，仍能抓住重复请求回归。
     await expect(page.locator('.home-cta')).toBeVisible()
+    await expect.poll(() => hits.length - before, { timeout: 3000 }).toBe(1)
+    // 稳定后再观察一小段，确认没有迟到的第二发（去重窗口内不应重复请求）。
+    await page.waitForTimeout(800)
     expect(hits.length - before).toBe(1)
   })
 

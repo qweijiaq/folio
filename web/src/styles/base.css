@@ -127,6 +127,87 @@ html[data-theme="dark"] {
   --shadow-md: 4px 4px 0 rgba(235, 232, 222, 0.1);
 }
 
+/* ---------- 终端主题：等宽字体 + 命令行风。只覆盖颜色/线宽/圆角/字体，不改布局尺寸。
+   对比度（对 --paper #14161a 实测）：ink 13.6:1、accent 9.9:1、ink-soft 6.9:1、
+   ink-faint 5.2:1、danger 8.1:1，均 ≥ 4.5:1。---------- */
+html[data-theme="terminal"] {
+  color-scheme: dark;
+  --paper: #14161a;
+  --paper-deep: #101216;
+  --surface: #1b1e24;
+  --surface-2: #22262d;
+  --surface-3: #2b3038;
+  --ink: #d7e2d8;
+  --ink-soft: #93a39a;
+  --ink-faint: #7f8d86;
+  --line: #3a424b;
+  --line-strong: #4f5964;
+  --accent: #7fd1a0;
+  --accent-strong: #a3e6bd;
+  --accent-soft: #1d3028;
+  --success: #7fd1a0;
+  --danger: #f0968a;
+  --tint-1: #1c2229;
+  --tint-2: #1b241f;
+  --tint-3: #232423;
+  --shadow-sm: 2px 2px 0 rgba(0, 0, 0, 0.35);
+  --shadow-md: 4px 4px 0 rgba(0, 0, 0, 0.4);
+  /* 终端主题把圆角收硬、线宽保持一档，标签头用等宽字体。 */
+  --radius: 3px;
+  --radius-sm: 2px;
+  --radius-lg: 4px;
+  --hand: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
+  --serif: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
+  --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
+}
+
+/* ---------- 纸张主题：宣纸暖底 + 衬线字体，久读更舒适。
+   对比度（对 --paper #f3ece0 实测）：ink 11.2:1、accent 6.1:1、ink-soft 5.6:1、
+   ink-faint 5.3:1、danger 5.5:1，均 ≥ 4.5:1。纹理只用最简 gradient，透明度 ≤ 0.04，
+   禁用 background-attachment: fixed，避免低端设备掉帧。---------- */
+html[data-theme="paper"] {
+  color-scheme: light;
+  --paper: #f3ece0;
+  --paper-deep: #eadfce;
+  --surface: #f8f3ea;
+  --surface-2: #efe6d8;
+  --surface-3: #e6dac8;
+  --ink: #3a2e24;
+  --ink-soft: #6b5a4c;
+  --ink-faint: #73614f;
+  --line: #d8cbb6;
+  --line-strong: #b7a58c;
+  --accent: #9c3520;
+  --accent-strong: #7f2a19;
+  --accent-soft: #f0ddd3;
+  --success: #3f6b57;
+  --danger: #a63a24;
+  --tint-1: #efe4d3;
+  --tint-2: #ece5d0;
+  --tint-3: #e9ddc8;
+  --shadow-sm: 2px 2px 0 rgba(58, 46, 36, 0.1);
+  --shadow-md: 4px 4px 0 rgba(58, 46, 36, 0.12);
+  --radius: 18px 8px 16px 9px / 9px 16px 8px 18px;
+  --radius-sm: 10px 5px 9px 6px / 6px 9px 5px 10px;
+  --radius-lg: 22px 10px 20px 11px / 11px 20px 10px 22px;
+  --hand: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+}
+
+/* 纸张纹理：横纹 + 顶部径向淡斑，纯 CSS，不动文字对比度。 */
+html[data-theme="paper"] body {
+  background-image:
+    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 60%),
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--ink) 3%, transparent) 0,
+      color-mix(in srgb, var(--ink) 3%, transparent) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    radial-gradient(color-mix(in srgb, var(--ink) 4%, transparent) 0.5px, transparent 0.5px);
+}
+
 *,
 *::before,
 *::after {
@@ -1728,4 +1809,22 @@ kbd {
 .select-box.invite-days {
   width: 108px;
   flex: none;
+}
+
+/* Logo 手绘入场：仅首页首次，描边 700ms；减少动效时不动 */
+.brand-mark-svg svg.is-drawing path {
+  transition: stroke-dashoffset 700ms var(--ease-out);
+}
+.brand-mark-svg svg.is-drawing:not(.is-drawn) path {
+  stroke-dashoffset: var(--draw-len, 120);
+}
+.brand-mark-svg svg.is-drawing.is-drawn path {
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark-svg svg.is-drawing path {
+    transition: none;
+    stroke-dashoffset: 0;
+  }
 }

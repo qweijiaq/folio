@@ -4,6 +4,11 @@ import { useRouter } from 'vue-router'
 import { auth } from '../stores/auth'
 import { ui } from '../stores/ui'
 import { useModal } from '../composables/useModal'
+import { matchEgg } from '../data/easterEggs'
+import { pickRandomDoc } from '../utils/randomDoc'
+import { api } from '../api/client'
+import { toast } from '../stores/toast'
+import { getRecentVisits, recordVisit } from '../composables/useRecentVisits'
 import Icon from './Icon.vue'
 
 const router = useRouter()
@@ -28,7 +33,9 @@ const quickLinks = computed(() => {
     { key: 'articles', label: '文章', hint: '浏览全部文章', icon: 'edit', to: { name: 'articles' }, keywords: 'post blog 写作 列表' },
     { key: 'docs', label: '知识库', hint: '手册、速查与清单', icon: 'book', to: { name: 'docs' }, keywords: 'docs 文档 知识库 手册' },
     { key: 'series', label: '合集', hint: '按系列阅读文章', icon: 'layers', to: { name: 'series' }, keywords: 'series 合集 系列' },
-    { key: 'about', label: '关于', hint: '了解站点全部功能', icon: 'info', to: { name: 'about' }, keywords: 'about 关于 功能 帮助 介绍' }
+    { key: 'about', label: '关于', hint: '了解站点全部功能', icon: 'info', to: { name: 'about' }, keywords: 'about 关于 功能 帮助 介绍' },
+    { key: 'graph', label: '知识图谱', hint: '双向链接关系图', icon: 'share', to: { name: 'graph' }, keywords: 'graph 图谱 关系 双链 网络' },
+    { key: 'wander', label: '随机读一篇', hint: '让运气帮你挑', icon: 'spark', action: wander, keywords: 'random 随机 漫游 骰子' }
   ]
   if (auth.user) {
     list.push(
@@ -45,23 +52,102 @@ const quickLinks = computed(() => {
   return list
 })
 
-const results = computed(() => {
+// 内容搜索结果：有输入时防抖 250ms 拉一次 /api/search，最多 5 条。
+const recentRef = ref([])
+const remoteDocs = ref([])
+const remoteLoading = ref(false)
+const remoteError = ref(false)
+let searchTimer = null
+function scheduleRemoteSearch(q) {
+  if (searchTimer) clearTimeout(searchTimer)
+  remoteDocs.value = []
+  remoteError.value = false
+  if (!q) return
+  remoteLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const data = await api.get('/search', { q })
+      remoteDocs.value = (data.items || []).slice(0, 5)
+      remoteError.value = false
+    } catch {
+      remoteDocs.value = []
+      remoteError.value = true
+    } finally {
+      remoteLoading.value = false
+    }
+  }, 250)
+}
+
+// 分组结果：跳转 / 最近 / 内容 / 彩蛋。键盘用扁平索引跨组连续。
+const groups = computed(() => {
   const q = query.value.trim().toLowerCase()
   const links = quickLinks.value.filter((item) => {
     if (!q) return true
     return `${item.label} ${item.hint} ${item.keywords}`.toLowerCase().includes(q)
   })
-  const items = [...links]
-  if (q) {
-    items.unshift({
+  const out = []
+  out.push({ key: 'jump', label: '跳转', items: links })
+
+  if (!q) {
+    const recent = recentRef.value.map((v) => ({
+      key: `recent-${v.path}`,
+      label: v.title,
+      hint: '最近打开',
+      icon: v.kind === 'doc' ? 'book' : 'edit',
+      to: v.path
+    }))
+    if (recent.length) out.push({ key: 'recent', label: '最近', items: recent })
+  }
+
+  if (q && remoteDocs.value.length) {
+    out.push({
+      key: 'content',
+      label: '内容',
+      items: remoteDocs.value.map((doc) => ({
+        key: `doc-${doc.id}`,
+        label: doc.title,
+        hint: doc.kind === 'doc' ? '文档' : '文章',
+        icon: doc.kind === 'doc' ? 'book' : 'edit',
+        to: doc.kind === 'doc' ? `/docs/${doc.id}` : `/articles/${doc.id}`
+      }))
+    })
+  }
+
+  const egg = matchEgg(query.value, { staff: staff.value })
+  if (egg) {
+    out.push({
+      key: 'egg',
+      label: '彩蛋',
+      items: [{ key: `egg-${egg.word}`, label: `🥚 ${egg.label}`, hint: egg.hint, icon: 'spark', to: egg.to, toast: egg.toast }]
+    })
+  }
+
+  return out.filter((group) => group.items.length)
+})
+
+// 扁平化后的结果顺序，供键盘上下与回车使用。
+const results = computed(() => {
+  const flat = groups.value.flatMap((group) => group.items)
+  if (query.value.trim()) {
+    // 始终给一条「搜索「x」」兜底项（放最前），保证有真实搜索入口。
+    flat.unshift({
       key: 'search',
       label: `搜索「${query.value.trim()}」`,
-      hint: '在文章与文档中搜索',
+      hint: remoteError.value ? '内容搜索暂不可用' : '在文章与文档中搜索',
       icon: 'search',
       to: { name: 'search', query: { q: query.value.trim() } }
     })
   }
-  return items.slice(0, 7)
+  return flat.slice(0, 12)
+})
+
+// 分组渲染用：把扁平项按 groups 顺序切片，再在渲染时补一个「搜索」项在最顶。
+const renderGroups = computed(() => {
+  const g = groups.value.map((group) => ({ ...group }))
+  if (query.value.trim()) {
+    g.unshift({ key: 'search-group', label: '', items: [results.value[0]] })
+  }
+  return g
 })
 
 function close() {
@@ -71,7 +157,31 @@ function close() {
 function jump(item) {
   if (!item) return
   close()
+  if (item.toast) toast(item.toast)
+  if (item.action) {
+    item.action()
+    return
+  }
+  // 记录最近访问（仅内容详情页，recordVisit 内部已过滤）。
+  if (typeof item.to === 'string') {
+    recordVisit({ path: item.to, title: item.label, kind: item.to.startsWith('/docs') ? 'doc' : 'article' })
+  }
   router.push(item.to)
+}
+
+// 随机漫游：在面板里拉一小批已发布文章再随机跳；接口自带可见性过滤，不会抽到私密内容。
+async function wander() {
+  try {
+    const data = await api.get('/docs', { kind: 'article', pageSize: 100 })
+    const doc = pickRandomDoc(data.items || [])
+    if (!doc) {
+      toast('没有可随机的内容', 'error')
+      return
+    }
+    router.push(`/articles/${doc.id}`)
+  } catch (err) {
+    toast(err.message || '随机漫游失败', 'error')
+  }
 }
 
 function onKeydown(event) {
@@ -95,14 +205,18 @@ watch(
   (open) => {
     if (open) {
       active.value = 0
+      recentRef.value = getRecentVisits()
     } else {
       query.value = ''
+      remoteDocs.value = []
+      if (searchTimer) clearTimeout(searchTimer)
     }
   }
 )
 
-watch(query, () => {
+watch(query, (q) => {
   active.value = 0
+  scheduleRemoteSearch(q.trim())
 })
 </script>
 
@@ -127,24 +241,27 @@ watch(query, () => {
           </div>
 
           <div class="command-list" role="listbox" aria-label="结果">
-            <button
-              v-for="(item, index) in results"
-              :key="item.key"
-              type="button"
-              class="command-item"
-              :class="{ active: index === active }"
-              role="option"
-              :aria-selected="index === active"
-              @mouseenter="active = index"
-              @click="jump(item)"
-            >
-              <span class="command-icon"><Icon :name="item.icon" :size="16" /></span>
-              <span class="command-text">
-                <strong>{{ item.label }}</strong>
-                <small>{{ item.hint }}</small>
-              </span>
-              <kbd v-if="index === active">↵</kbd>
-            </button>
+            <div v-for="group in renderGroups" :key="group.key" class="command-group">
+              <p v-if="group.label" class="command-group-label">{{ group.label }}</p>
+              <button
+                v-for="item in group.items"
+                :key="item.key"
+                type="button"
+                class="command-item"
+                :class="{ active: results.indexOf(item) === active }"
+                role="option"
+                :aria-selected="results.indexOf(item) === active"
+                @mouseenter="active = results.indexOf(item)"
+                @click="jump(item)"
+              >
+                <span class="command-icon"><Icon :name="item.icon" :size="16" /></span>
+                <span class="command-text">
+                  <strong>{{ item.label }}</strong>
+                  <small>{{ item.hint }}</small>
+                </span>
+                <kbd v-if="results.indexOf(item) === active">↵</kbd>
+              </button>
+            </div>
             <p v-if="!results.length" class="command-empty">
               没有匹配的入口。按 Enter 直接搜索「{{ query.trim() }}」。
             </p>

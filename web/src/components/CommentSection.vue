@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, nextTick } from 'vue'
+import { onBeforeUnmount, onMounted, ref, nextTick } from 'vue'
 import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
@@ -25,6 +25,10 @@ const submitting = ref(false)
 const content = ref('')
 const replyTo = ref(null)
 const textarea = ref(null)
+// 待评段落：由正文选区通过 folio:quote-comment 派发进来（anchor + quote）。
+const pendingAnchor = ref('')
+const pendingQuote = ref('')
+const anchors = ref([])
 // 评论点赞按 id 维度禁点：一条在途不阻塞其他评论。ref(new Set()) 深层响应，has/add/delete 均触发更新。
 const pendingLikeIds = ref(new Set())
 
@@ -33,6 +37,7 @@ async function load() {
   try {
     const data = await api.get(`/docs/${props.docId}/comments`, { page: page.value, pageSize })
     items.value = data.items
+    anchors.value = data.anchors || []
     total.value = data.total
     emit('count', data.total)
   } catch (err) {
@@ -43,8 +48,31 @@ async function load() {
 }
 
 function focusComposer() {
-  nextTick(() => textarea.value?.focus())
+  nextTick(() => {
+    textarea.value?.focus()
+    textarea.value?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  })
 }
+
+// 正文选中一段后浮按钮触发：设置待评段落并聚焦评论框。
+function onQuoteComment(event) {
+  const detail = event.detail || {}
+  pendingAnchor.value = detail.anchor || ''
+  pendingQuote.value = detail.quote || ''
+  replyTo.value = null
+  focusComposer()
+  if (!auth.user) toast('登录后即可针对这段评论')
+}
+
+function cancelQuote() {
+  pendingAnchor.value = ''
+  pendingQuote.value = ''
+}
+
+onMounted(() => {
+  window.addEventListener('folio:quote-comment', onQuoteComment)
+})
+onBeforeUnmount(() => window.removeEventListener('folio:quote-comment', onQuoteComment))
 
 function startReply(comment) {
   if (!auth.user) {
@@ -75,10 +103,14 @@ async function submit() {
   try {
     await api.post(`/docs/${props.docId}/comments`, {
       content: text,
-      parentID: replyTo.value?.id ?? null
+      parentID: replyTo.value?.id ?? null,
+      anchor: replyTo.value ? undefined : pendingAnchor.value || undefined,
+      quote: replyTo.value ? undefined : pendingQuote.value || undefined
     })
     content.value = ''
     replyTo.value = null
+    pendingAnchor.value = ''
+    pendingQuote.value = '' 
     page.value = 1
     await load()
     toast(wasReply ? '回复已发布' : '评论已发布')
@@ -150,6 +182,11 @@ onMounted(load)
         <div v-if="replyTo" class="reply-banner">
           回复 <strong>@{{ replyTo.user.nickname }}</strong>
           <button type="button" @click="cancelReply">取消</button>
+        </div>
+        <div v-else-if="pendingQuote" class="quote-banner">
+          <span>针对这段：</span>
+          <q>{{ pendingQuote }}</q>
+          <button type="button" @click="cancelQuote">取消</button>
         </div>
         <textarea
           ref="textarea"

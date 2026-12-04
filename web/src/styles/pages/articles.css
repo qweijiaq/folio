@@ -144,3 +144,94 @@
 .author-card-actions {
   flex-shrink: 0;
 }
+
+/* ---------- 文章/文档版本时间轴 ---------- */
+.doc-timeline {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--line-width) dashed var(--line);
+}
+
+.doc-timeline-list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-timeline-item {
+  border-bottom: var(--line-width) dashed var(--line);
+}
+
+.doc-timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 4px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+  text-align: left;
+}
+
+.doc-timeline-row:hover {
+  color: var(--accent);
+}
+
+.doc-timeline-date {
+  font-family: var(--mono);
+  color: var(--ink-soft);
+  min-width: 66px;
+}
+
+.doc-timeline-tags {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.doc-timeline-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.doc-timeline-tag.is-quiet {
+  background: var(--surface-2);
+  color: var(--ink-faint);
+}
+
+.doc-timeline-editor {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.doc-timeline-detail {
+  padding: 4px 4px 12px;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.doc-timeline-detail p {
+  margin: 4px 0;
+}
+
+.doc-timeline-label {
+  display: inline-block;
+  width: 44px;
+  color: var(--ink-faint);
+}
+
+.doc-timeline-staff {
+  margin: var(--space-2) 0 0;
+}
+
+/* 共读状态文案：比阅读数更轻，放在 byline-meta 里 */
+.byline-presence {
+  color: var(--accent);
+  font-size: 12px;
+}

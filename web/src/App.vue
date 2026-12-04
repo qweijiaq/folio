@@ -5,7 +5,9 @@ import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/aut
 import { createRealtimeLoginSync } from './composables/useRealtime'
 import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
-import { applyTheme, toggleTheme, ui } from './stores/ui'
+import { applyTheme, currentThemeLabel, setTheme, toggleTheme, ui } from './stores/ui'
+import { applySketchCursor } from './composables/useSketchCursor'
+import { createKonami } from './utils/konami'
 import { toast } from './stores/toast'
 import Icon from './components/Icon.vue'
 import BrandMark from './components/BrandMark.vue'
@@ -15,6 +17,11 @@ import ToastHost from './components/ToastHost.vue'
 import './styles/pages/global.css'
 import CommandPalette from './components/CommandPalette.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
+import PerfHud from './components/PerfHud.vue'
+import ShortcutPanel from './components/ShortcutPanel.vue'
+import DeveloperCard from './components/DeveloperCard.vue'
+import RouteTransition from './components/RouteTransition.vue'
+import FestivalDecor from './components/FestivalDecor.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -22,6 +29,9 @@ const menuOpen = ref(false)
 const mobileOpen = ref(false)
 const scrolled = ref(false)
 const showBackTop = ref(false)
+const shortcutOpen = ref(false)
+const konamiOpen = ref(false)
+const konami = createKonami()
 let inboxTimer = null
 
 const unreadTotal = computed(() => (auth.unread.messages || 0) + (auth.unread.notifications || 0) + (auth.unread.notices || 0))
@@ -89,6 +99,21 @@ function onKeydown(event) {
     mobileOpen.value = false
     ui.searchOpen = true
   }
+  // ? 打开快捷键面板：只在非输入区触发；Shift+/ 在多数键盘上就是 ?，这里按 key 判断更稳。
+  if (event.key === '?' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    event.preventDefault()
+    mobileOpen.value = false
+    menuOpen.value = false
+    shortcutOpen.value = true
+  }
+  // Konami 彩蛋：输入区不触发；命中后切终端主题并开名片，再命中一次关名片（主题保留）。
+  if (!typing) {
+    const hit = konami.feed(event.key)
+    if (hit) {
+      setTheme('terminal')
+      konamiOpen.value = !konamiOpen.value
+    }
+  }
   if (event.key === 'Escape') {
     // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
     // 此处不再无条件清 searchOpen，避免灯箱等上层浮层可见时 Esc 误关下层面板。
@@ -142,6 +167,7 @@ onMounted(() => {
   // 所以 SSR 壳与禁 JS 访问始终可见（见 styles/base.css 的首页模块入场段）。
   markJsReady()
   applyTheme()
+  applySketchCursor()
   loadSite()
   refreshMe()
   onScroll()
@@ -180,7 +206,7 @@ onBeforeUnmount(() => {
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="container header-inner">
         <RouterLink to="/" class="brand" aria-label="知微首页">
-          <span class="brand-mark"><BrandMark /></span>
+          <span class="brand-mark"><BrandMark :animate="route.path === '/'" /></span>
           <span class="brand-name">{{ site.name }}</span>
         </RouterLink>
 
@@ -202,8 +228,14 @@ onBeforeUnmount(() => {
           <button class="icon-btn" type="button" aria-label="搜索" title="搜索（/ 或 ⌘K）" @click="openSearch">
             <Icon name="search" :size="19" />
           </button>
-          <button class="icon-btn" type="button" aria-label="切换主题" title="切换明暗" @click="toggleTheme">
-            <Icon :name="ui.theme === 'dark' ? 'sun' : 'moon'" :size="18" />
+          <button
+            class="icon-btn"
+            type="button"
+            :aria-label="`切换主题（当前${currentThemeLabel()}）`"
+            :title="`主题：${currentThemeLabel()}（点击切换）`"
+            @click="toggleTheme"
+          >
+            <Icon :name="ui.theme === 'dark' ? 'sun' : ui.theme === 'terminal' ? 'terminal' : ui.theme === 'paper' ? 'paper' : 'moon'" :size="18" />
           </button>
           <RouterLink v-if="auth.user" to="/messages" class="icon-btn badge-holder" aria-label="消息" title="消息">
             <Icon name="message" :size="19" />
@@ -293,7 +325,7 @@ onBeforeUnmount(() => {
     </header>
 
     <main id="main" class="site-main">
-      <RouterView />
+      <RouteTransition />
     </main>
 
     <footer class="site-footer">
@@ -346,6 +378,10 @@ onBeforeUnmount(() => {
       </button>
     </Transition>
     <ToastHost />
+    <FestivalDecor :enabled="ui.festivalDecor" />
+    <PerfHud />
+    <ShortcutPanel v-model:open="shortcutOpen" />
+    <DeveloperCard v-model:open="konamiOpen" />
     <CommandPalette />
     <ConfirmHost />
   </div>

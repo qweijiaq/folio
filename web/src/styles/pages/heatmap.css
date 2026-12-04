@@ -1,0 +1,79 @@
+/* ---------- Git 贡献热力图（About 页） ---------- */
+
+.contribution-heatmap {
+  margin-top: var(--space-6);
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.heatmap-grid {
+  display: flex;
+  gap: 3px;
+  min-width: max-content;
+}
+
+.heatmap-week {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.heatmap-cell {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  border: var(--line-width) solid transparent;
+}
+
+.heatmap-cell.level-0 {
+  background: var(--surface-2);
+}
+
+.heatmap-cell.level-1 {
+  background: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
+}
+
+.heatmap-cell.level-2 {
+  background: color-mix(in srgb, var(--accent) 62%, var(--surface-2));
+}
+
+.heatmap-cell.level-3 {
+  background: var(--accent);
+}
+
+.heatmap-cell.level--1 {
+  background: transparent;
+  border: var(--line-width) dashed var(--line);
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: var(--space-2) 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.heatmap-legend .heatmap-cell {
+  width: 10px;
+  height: 10px;
+}
+
+.heatmap-foot {
+  margin: 6px 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .heatmap-cell {
+    width: 9px;
+    height: 9px;
+  }
+}

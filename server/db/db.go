@@ -60,6 +60,7 @@ func migrate(gdb *gorm.DB) error {
 		&models.EmailCode{},
 		&models.UserSetting{},
 		&models.GlobalNotice{},
+		&models.WeeklySubscription{},
 		&models.NoticeRead{},
 		&models.SiteSetting{},
 		&models.StorageSetting{},

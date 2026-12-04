@@ -14,6 +14,20 @@ const routes = [
   { path: '/docs/:id', name: 'doc', component: () => import('../views/DocDetail.vue'), meta: { title: '文档' } },
   { path: '/search', name: 'search', component: () => import('../views/Search.vue'), meta: { title: '搜索' } },
   { path: '/about', name: 'about', component: () => import('../views/About.vue'), meta: { title: '关于' } },
+  { path: '/graph', name: 'graph', component: () => import('../views/Graph.vue'), meta: { title: '知识图谱' } },
+  { path: '/weekly', name: 'weekly', component: () => import('../views/Weekly.vue'), meta: { title: '邮件周报' } },
+  {
+    path: '/build-map',
+    name: 'build-map',
+    component: () => import('../views/BuildMap.vue'),
+    meta: { title: '构建地图', auth: true, staff: true }
+  },
+  {
+    path: '/code-history',
+    name: 'code-history',
+    component: () => import('../views/CodeHistory.vue'),
+    meta: { title: '代码考古', auth: true, staff: true }
+  },
   { path: '/u/:username', name: 'profile', component: () => import('../views/Profile.vue'), meta: { title: '主页' } },
   { path: '/login', name: 'login', component: () => import('../views/Login.vue'), meta: { title: '登录', guest: true } },
   { path: '/register', name: 'register', component: () => import('../views/Register.vue'), meta: { title: '注册', guest: true } },

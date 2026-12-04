@@ -37,6 +37,8 @@ type API struct {
 	Limiter *rateLimiter
 	// home 是匿名首页数据的短 TTL 缓存（见 site.go 的 homeCache）。
 	home homeCache
+	// startedAt 记录进程启动时刻，/api/health 的 uptimeSeconds 由它推算。
+	startedAt time.Time
 }
 
 func New(db *gorm.DB, cfg config.Config, rc *cache.Cache) *API {
@@ -44,14 +46,15 @@ func New(db *gorm.DB, cfg config.Config, rc *cache.Cache) *API {
 		rc = &cache.Cache{}
 	}
 	api := &API{
-		DB:      db,
-		Cfg:     cfg,
-		Cache:   rc,
-		Mail:    foliomail.New(cfg),
-		Captcha: base64Captcha.NewMemoryStore(20240, 5*time.Minute),
-		Hub:     newWSHub(),
-		Storage: storage.New(cfg),
-		Limiter: newRateLimiter(),
+		DB:        db,
+		Cfg:       cfg,
+		Cache:     rc,
+		Mail:      foliomail.New(cfg),
+		Captcha:   base64Captcha.NewMemoryStore(20240, 5*time.Minute),
+		Hub:       newWSHub(),
+		Storage:   storage.New(cfg),
+		Limiter:   newRateLimiter(),
+		startedAt: time.Now(),
 	}
 	api.loadStorageSetting()
 	return api

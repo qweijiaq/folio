@@ -8,11 +8,13 @@ import { toast, toastError } from '../stores/toast'
 import { buildTree, flattenTree } from '../utils/tree'
 import { formatDate, formatNumber, readingTime } from '../utils/format'
 import DocTree from '../components/DocTree.vue'
+import DocMiniMap from '../components/DocMiniMap.vue'
 import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import CommentSection from '../components/CommentSection.vue'
 import Backlinks from '../components/Backlinks.vue'
+import DocTimeline from '../components/DocTimeline.vue'
 import ReadingTools from '../components/ReadingTools.vue'
 import ArticleSkeleton from '../components/ArticleSkeleton.vue'
 import TagPill from '../components/TagPill.vue'
@@ -20,12 +22,15 @@ import AttachmentList from '../components/AttachmentList.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import ReadingBar from '../components/ReadingBar.vue'
+import { usePresence, presenceLabel } from '../composables/usePresence'
 import TocDrawer from '../components/TocDrawer.vue'
 import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
+import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
+import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
 import '../styles/pages/docs.css'
 import '../styles/pages/site-misc.css'
@@ -37,6 +42,9 @@ const doc = ref(null)
 const treeItems = ref([])
 const tree = ref([])
 const flat = ref([])
+const recentViews = ref(0)
+const presence = usePresence(() => route.params.id, recentViews)
+const presenceText = computed(() => (doc.value ? presenceLabel(presence.count.value, recentViews.value) : ''))
 const toc = ref([])
 const loading = ref(true)
 const notFound = ref(false)
@@ -48,6 +56,7 @@ const cancellingAccess = ref(false)
 const sideOpen = ref(false)
 const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
+const { level: temperatureLevel } = useReadingTemperature(progress)
 const { leftCollapsed, rightCollapsed, toggleSide } = useReadingLayout()
 
 const canEdit = computed(() => {
@@ -139,6 +148,8 @@ async function load() {
       return
     }
     doc.value = docData.doc
+    recordVisit({ path: `/docs/${docData.doc.id}`, title: docData.doc.title, kind: 'doc' })
+    recentViews.value = docData.recentViews || 0
     setInteractions(docData)
     treeItems.value = treeData.items
     tree.value = buildTree(treeData.items)
@@ -230,7 +241,7 @@ watch(
 
 <template>
   <div class="page docs-page">
-    <ReadingBar v-if="doc && !loading" :progress="progress" />
+    <ReadingBar v-if="doc && !loading" :progress="progress" :level="temperatureLevel" />
     <TocDrawer v-if="doc && visibleToc.length" :items="visibleToc" :active-id="activeId" title="本页目录" />
     <ArticleSkeleton v-if="loading" />
 
@@ -341,6 +352,7 @@ watch(
               </RouterLink>
               <div class="byline-meta">
                 <span><Icon name="eye" :size="15" /> {{ formatNumber(doc.viewCount) }}</span>
+                <span v-if="presenceText" class="byline-presence">{{ presenceText }}</span>
                 <span><Icon name="clock" :size="15" /> {{ readingTime(doc.content) }} 分钟</span>
                 <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问 AI</RouterLink>
             <RouterLink v-if="canEdit" :to="`/write/${doc.id}`" class="text-link"><Icon name="edit" :size="14" /> 编辑</RouterLink>
@@ -394,9 +406,11 @@ watch(
             </button>
           </nav>
 
+          <DocTimeline :doc-id="doc.id" :can-edit="canEdit" />
           <Backlinks :doc-id="doc.id" />
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
+          <DocMiniMap v-if="doc && !loading" :items="treeItems" :active-id="doc.id" />
         </article>
 
         <aside class="docs-toc">

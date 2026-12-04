@@ -38,6 +38,13 @@ const identityLinks = computed(() => {
 // 阅读时长由 homeData 在装载时算好（runeLen/400），列表页的 DocCard 没有正文可用。
 const featureMinutes = computed(() => data.value?.featured?.readingMinutes || 0)
 
+// Mock 模式启动耗时：仅演示模式且为正数才显示，正式站 site.demoBootSeconds 恒为 0。
+// 文案明说「从命令到可用」，不含前端构建，不夸大成完整启动时间。
+const demoBootSeconds = computed(() => {
+  const value = Number(site.demoBootSeconds) || 0
+  return value > 0 ? value : 0
+})
+
 // 后端允许 curated 与 recent 重叠（小站后端排除会把推荐层吞掉），
 // 这里在渲染前剔除已在「推荐先读」里出现的条目，保证同一篇不在两层重复。
 // featured 置顶卡也要排除：它在首屏上方已经出现过一次。
@@ -76,13 +83,13 @@ usePageMeta(() => ({
   }
 }))
 
+// SPA 回访（无 boot）在 setup 阶段就发起请求，早于首帧与 CTA 渲染，
+// 保证「数据未到 → 显示 CTA」之间不会有空窗；首访命中 boot 则完全不发。
+const homeRequest = boot?.home ? null : loadHome({ fresh: true })
 onMounted(async () => {
-  // 引导数据已在 setup 阶段吃下；这里只兜底没有 boot 的访问路径。
   if (boot?.home) return
   try {
-    // 走 store 的同一入口：App.loadSite 若已发出请求，这里共享它的 Promise，
-    // 不会在 SPA 回访时再打一发 /site。
-    data.value = await loadHome()
+    data.value = await homeRequest
   } catch {
     /* 首页在接口不可用时仍展示静态文案 */
   } finally {
@@ -144,6 +151,10 @@ onMounted(async () => {
           </div>
         </dl>
         <p v-if="data?.stats?.lastUpdated" class="hero-updated">最近更新 {{ timeAgo(data.stats.lastUpdated) }}</p>
+        <p v-if="demoBootSeconds" class="hero-boot">
+          本次从命令到可用：{{ demoBootSeconds }} 秒
+          <span class="hero-boot-note">（Mock 模式，不含前端构建）</span>
+        </p>
       </div>
 
       <!-- 手机端（≤900）用 flex order 把这张卡提到 h1 之后、stats 之前；
@@ -302,7 +313,7 @@ onMounted(async () => {
       </section>
 
       <!-- CTA 收尾：把「想进一步了解我」的三个出口放在一屏之内。 -->
-      <section class="container home-cta reveal">
+      <section v-if="!loading" class="container home-cta reveal">
         <RoughAccent variant="squiggle" class="quote-squiggle" />
         <blockquote>统一不是让所有东西长得一样，而是让所有东西看起来像来自同一个地方。</blockquote>
         <span>— 摘自《一张好的封面，为什么不需要设计》</span>

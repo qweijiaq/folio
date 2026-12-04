@@ -5,7 +5,10 @@ import { drawAccent } from '../utils/sketch'
 
 const props = defineProps({
   variant: { type: String, default: 'underline' },
-  tone: { type: String, default: 'accent' }
+  tone: { type: String, default: 'accent' },
+  // interactive：供链接 hover/focus 描边动画。这里只负责给路径量出 dash 长度，
+  // 动画本身由父元素的 :hover / :focus-visible 通过 CSS 变量驱动（无 JS、无定时器）。
+  interactive: { type: Boolean, default: false }
 })
 
 const instance = getCurrentInstance()
@@ -32,6 +35,15 @@ function render() {
   svg.setAttribute('viewBox', boxes[props.variant] || boxes.underline)
   svg.setAttribute('preserveAspectRatio', props.variant === 'circle' ? 'xMidYMid meet' : 'none')
   drawAccent(svg, props.variant, props.tone)
+  if (props.interactive) {
+    svg.querySelectorAll('path').forEach((path) => {
+      const length = typeof path.getTotalLength === 'function' ? path.getTotalLength() : 200
+      // 动画全部由 CSS 通过 --dash-length 变量驱动：内联只提供长度，
+      // 不写 stroke-dashoffset 内联值，否则会盖过 :hover 规则。
+      path.style.strokeDasharray = String(length)
+      path.style.setProperty('--dash-length', String(length))
+    })
+  }
 }
 
 onMounted(() => nextTick(render))
@@ -42,5 +54,9 @@ watch(
 </script>
 
 <template>
-  <span class="rough-accent" :class="`rough-accent--${variant}`" aria-hidden="true"></span>
+  <span
+    class="rough-accent"
+    :class="[`rough-accent--${variant}`, { 'rough-accent--interactive': interactive }]"
+    aria-hidden="true"
+  ></span>
 </template>
