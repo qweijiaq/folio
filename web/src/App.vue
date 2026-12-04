@@ -5,6 +5,7 @@ import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/aut
 import { createRealtimeLoginSync } from './composables/useRealtime'
 import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
+import { coreFooter, menuLabelOf, siteMenu } from './data/siteMenu'
 import { applyTheme, currentThemeLabel, setTheme, toggleTheme, ui } from './stores/ui'
 import { applySketchCursor } from './composables/useSketchCursor'
 import { createKonami } from './utils/konami'
@@ -28,6 +29,17 @@ const router = useRouter()
 const route = useRoute()
 const menuOpen = ref(false)
 const mobileOpen = ref(false)
+const resourceOpen = ref(false)
+let resourceTimer = null
+// 点击把面板「钉住」：鼠标用户的悬停已经先把面板打开了，再点一下就该固定住
+// 而不是立刻关掉；钉住后移开鼠标也不收，直到 Esc / 外点 / 路由变化。
+let resourcePinned = false
+// 触发按钮的 DOM 引用：Esc 关闭后把焦点还回去，键盘用户不会掉到 body 上。
+// 按钮在 v-for 里，字符串 ref 会被收集成数组，这里用函数 ref 只存当前元素。
+const resourceTrigger = ref(null)
+function setResourceTrigger(el) {
+  if (el) resourceTrigger.value = el
+}
 const scrolled = ref(false)
 const showBackTop = ref(false)
 const shortcutOpen = ref(false)
@@ -46,8 +58,57 @@ const primaryNav = [
   { label: '知识库', to: '/docs' },
   { label: '项目', to: '/projects' },
   { label: '时间线', to: '/timeline' },
-  { label: '关于', to: '/about' }
+  { label: '关于', to: '/about' },
+  // 第五项不是跳转而是「资源」下拉：原先堆在 footer 的十几个资源入口全收在这里。
+  { label: '资源', menu: true }
 ]
+
+// ---- 资源入口（头部下拉 / 移动菜单 / footer 共用 siteMenu 这一份清单） ----
+
+// 可见性口径与旧 footer 一致：staffOnly 只给 staff，needsAuth 只给已登录用户
+// （/messages、/me 这类路由本身公开，未登录时进去是空的，入口就不该出现）。
+function canSee(item) {
+  if (item.staffOnly) return staff.value
+  if (item.needsAuth) return Boolean(auth.user)
+  return true
+}
+
+// 过滤后为空的分组整组不渲染（未登录时「参与」组的 staff 项都没了）。
+const menuGroups = computed(() =>
+  siteMenu
+    .map((group) => ({ group: group.group, items: group.items.filter(canSee) }))
+    .filter((group) => group.items.length > 0)
+)
+
+// 「参与」列保留在 footer（身份相关入口离用户最近），内容同样来自 siteMenu 的
+// 「参与」组，按 staff / 登录态过滤；未登录时该组为空，整列不渲染。
+const participateItems = computed(() => (siteMenu.find((group) => group.group === '参与')?.items || []).filter(canSee))
+
+// footer 第一列只留核心五链（label 从 siteMenu 反查），RSS 单独补在末尾。
+const footerLinks = coreFooter.map((to) => ({ to, label: menuLabelOf(to) }))
+
+// 主栏五项（文章 / 知识库 / 项目 / 时间线 / 关于）已经在主导航里各占一个坑，
+// 分组里再出现同一入口就是重复链接；这里按 primaryNav 的 to 把它们从分组里
+// 剔掉，剩下的才是「主栏之外」的长尾入口。桌面下拉与移动菜单共用这份过滤，
+// 过滤后为空的分组整组不渲染。
+const primaryPaths = new Set(primaryNav.filter((item) => item.to).map((item) => item.to))
+
+function dropPrimaryPaths(groups) {
+  return groups
+    .map((group) => ({ group: group.group, items: group.items.filter((item) => !primaryPaths.has(item.to)) }))
+    .filter((group) => group.items.length > 0)
+}
+
+// 桌面下拉：只剔主栏五项，「参与」与「工具」组的内容保留。
+const panelGroups = computed(() => dropPrimaryPaths(menuGroups.value))
+
+// 移动菜单再多剔一项：「我的」固定在菜单末尾，分组里不重复（也会让
+// 「当前页只点亮一项」的守卫误判成两项）。
+const mobileGroups = computed(() =>
+  dropPrimaryPaths(menuGroups.value)
+    .map((group) => ({ group: group.group, items: group.items.filter((item) => item.to !== '/me') }))
+    .filter((group) => group.items.length > 0)
+)
 const writeTarget = computed(() => (auth.user ? '/write' : { path: '/login', query: { redirect: '/write' } }))
 const today = new Date().getFullYear()
 
@@ -61,6 +122,53 @@ async function doLogout() {
 
 function onDocumentClick(event) {
   if (!event.target.closest('.user-menu')) menuOpen.value = false
+  // 资源下拉：点面板内部（含触发按钮）不算「外部点击」。
+  if (!event.target.closest('.nav-resource-wrap')) closeResource()
+}
+
+// ---- 资源下拉：hover 自动开合（200ms 延时关，够鼠标从按钮移到面板），
+// 点击也能开（触屏与键盘）；Esc / 外点 / 路由变化一律关。不做 modal，
+// 所以不接管焦点与滚动锁，面板只是 header 层叠上下文里的一块绝对定位区域。
+function clearResourceTimer() {
+  if (resourceTimer) {
+    window.clearTimeout(resourceTimer)
+    resourceTimer = null
+  }
+}
+
+function openResource() {
+  clearResourceTimer()
+  resourceOpen.value = true
+}
+
+// 延时关只用于 hover 离开：鼠标从按钮移向面板时经过的这段位移不该闪断。
+function scheduleCloseResource() {
+  if (resourcePinned) return
+  clearResourceTimer()
+  resourceTimer = window.setTimeout(() => {
+    resourceTimer = null
+    if (!resourcePinned) resourceOpen.value = false
+  }, 200)
+}
+
+function closeResource() {
+  resourcePinned = false
+  clearResourceTimer()
+  resourceOpen.value = false
+}
+
+// 点击的三个来源都要照顾：
+// - 鼠标：悬停已打开面板，点击只把它钉住（否则「hover 开 → 点一下想进去」会关掉）；
+// - 触屏：没有 hover，第一次点就是打开；
+// - 键盘：Tab 到按钮后回车/空格同为点击，钉住后 Esc 关闭。
+function toggleResource() {
+  resourcePinned = !resourcePinned
+  if (resourcePinned) {
+    clearResourceTimer()
+    resourceOpen.value = true
+  } else {
+    closeResource()
+  }
 }
 
 function onScroll() {
@@ -124,8 +232,13 @@ function onKeydown(event) {
   if (event.key === 'Escape') {
     // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
     // 此处不再无条件清 searchOpen，避免灯箱等上层浮层可见时 Esc 误关下层面板。
+    // 资源面板开着时 Esc 关闭并把焦点还给触发按钮：面板里的链接随即卸载，
+    // 不还焦点的话键盘焦点会掉回 body，再想开合得从页首重新 Tab。
+    const resourceWasOpen = resourceOpen.value
     mobileOpen.value = false
     menuOpen.value = false
+    closeResource()
+    if (resourceWasOpen) resourceTrigger.value?.focus()
   }
 }
 
@@ -164,6 +277,7 @@ watch(
   () => {
     menuOpen.value = false
     mobileOpen.value = false
+    closeResource()
     ui.searchOpen = false
     refreshInbox()
   }
@@ -198,6 +312,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('folio:unauthorized', onUnauthorized)
   window.removeEventListener('folio:ws', onRealtimeEvent)
   document.removeEventListener('click', onDocumentClick)
+  clearResourceTimer()
   if (inboxTimer) window.clearInterval(inboxTimer)
   syncRealtime(false)
 })
@@ -218,16 +333,57 @@ onBeforeUnmount(() => {
         </RouterLink>
 
         <nav class="primary-nav" aria-label="主导航">
-          <RouterLink
-            v-for="item in primaryNav"
-            :key="item.to"
-            :to="item.to"
-            class="nav-link"
-            :class="{ 'is-active': isNavActive(item.to) }"
-            @click="onNavClick(item.to)"
-          >
-            {{ item.label }}
-          </RouterLink>
+          <template v-for="item in primaryNav" :key="item.label">
+            <div
+              v-if="item.menu"
+              class="nav-resource-wrap"
+              @mouseenter="openResource"
+              @mouseleave="scheduleCloseResource"
+            >
+              <button
+                :ref="setResourceTrigger"
+                class="nav-link nav-resource"
+                type="button"
+                aria-haspopup="dialog"
+                aria-controls="resource-panel"
+                :aria-expanded="resourceOpen ? 'true' : 'false'"
+                :class="{ 'is-active': resourceOpen }"
+                @click="toggleResource"
+              >
+                {{ item.label }}
+                <Icon name="chevronDown" :size="14" />
+              </button>
+              <Transition name="dropdown">
+                <div v-if="resourceOpen" id="resource-panel" class="resource-panel">
+                  <div v-for="group in panelGroups" :key="group.group" class="resource-group">
+                    <h3>{{ group.group }}</h3>
+                    <ul>
+                      <li v-for="entry in group.items" :key="entry.to">
+                        <a v-if="entry.external" :href="entry.to" @click="closeResource">{{ entry.label }}</a>
+                        <RouterLink
+                          v-else
+                          :to="entry.to"
+                          :class="{ 'is-active': isNavActive(entry.to) }"
+                          @click="closeResource"
+                        >
+                          {{ entry.label }}
+                        </RouterLink>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </Transition>
+            </div>
+            <RouterLink
+              v-else
+              :to="item.to"
+              class="nav-link"
+              :class="{ 'is-active': isNavActive(item.to) }"
+              @click="onNavClick(item.to)"
+            >
+              {{ item.label }}
+            </RouterLink>
+          </template>
           <RouterLink v-if="auth.user" to="/ask" class="nav-link" active-class="is-active">问 AI</RouterLink>
         </nav>
 
@@ -313,7 +469,7 @@ onBeforeUnmount(() => {
               搜索
             </button>
             <RouterLink
-              v-for="item in primaryNav"
+              v-for="item in primaryNav.filter((entry) => !entry.menu)"
               :key="item.to"
               :to="item.to"
               class="mobile-link"
@@ -321,9 +477,20 @@ onBeforeUnmount(() => {
             >
               {{ item.label }}
             </RouterLink>
-            <RouterLink v-if="staff" to="/publish" class="mobile-link">发布助手</RouterLink>
-            <RouterLink v-if="staff" to="/admin" class="mobile-link">管理后台</RouterLink>
-            <RouterLink v-if="auth.user" to="/messages" class="mobile-link">消息</RouterLink>
+            <div v-for="group in mobileGroups" :key="group.group" class="mobile-group">
+              <h3 class="mobile-group-title">{{ group.group }}</h3>
+              <template v-for="entry in group.items" :key="entry.to">
+                <a v-if="entry.external" class="mobile-link mobile-link--sub" :href="entry.to">{{ entry.label }}</a>
+                <RouterLink
+                  v-else
+                  :to="entry.to"
+                  class="mobile-link mobile-link--sub"
+                  :class="{ 'is-active': isNavActive(entry.to) }"
+                >
+                  {{ entry.label }}
+                </RouterLink>
+              </template>
+            </div>
             <RouterLink v-if="auth.user" to="/me" class="mobile-link">我的</RouterLink>
             <RouterLink v-else :to="{ path: '/login', query: { redirect: route.fullPath } }" class="mobile-link">登录</RouterLink>
           </div>
@@ -348,33 +515,15 @@ onBeforeUnmount(() => {
           <div class="footer-cols">
             <div class="footer-col">
               <h4>浏览</h4>
-              <RouterLink to="/articles">全部文章</RouterLink>
-              <RouterLink to="/docs">知识库</RouterLink>
-              <RouterLink to="/media">资源库</RouterLink>
-              <RouterLink to="/faq">问答</RouterLink>
-              <RouterLink to="/reading">书单影音</RouterLink>
-              <RouterLink to="/reports">报告</RouterLink>
-              <RouterLink to="/shouts">留言墙</RouterLink>
-              <RouterLink to="/questions">提问箱</RouterLink>
-              <RouterLink to="/collections">策展</RouterLink>
-              <RouterLink to="/timeline">时间线</RouterLink>
-              <RouterLink to="/knowledge-map">知识地图</RouterLink>
-              <RouterLink to="/projects">项目墙</RouterLink>
-              <RouterLink to="/series">合集</RouterLink>
-              <RouterLink to="/search">搜索</RouterLink>
-              <RouterLink to="/links">导航</RouterLink>
-              <RouterLink to="/changelog">变更日志</RouterLink>
-              <RouterLink to="/about">关于本站</RouterLink>
+              <RouterLink v-for="entry in footerLinks" :key="entry.to" :to="entry.to">{{ entry.label }}</RouterLink>
               <a href="/feed.xml">RSS 订阅</a>
             </div>
-            <div class="footer-col">
+            <div v-if="participateItems.length" class="footer-col">
               <h4>参与</h4>
-              <RouterLink v-if="staff" to="/write">写文章</RouterLink>
-              <RouterLink v-if="staff" to="/publish">发布助手</RouterLink>
-              <RouterLink v-if="staff" to="/admin">管理后台</RouterLink>
-              <RouterLink to="/messages">消息</RouterLink>
-              <RouterLink v-if="auth.user" to="/ask">问 AI</RouterLink>
-              <RouterLink to="/me">我的主页</RouterLink>
+              <template v-for="entry in participateItems" :key="entry.to">
+                <RouterLink v-if="!entry.external" :to="entry.to">{{ entry.label }}</RouterLink>
+                <a v-else :href="entry.to">{{ entry.label }}</a>
+              </template>
             </div>
           </div>
         </div>

@@ -96,3 +96,17 @@ export function countByInitiator(items) {
   }
   return counts
 }
+
+// 「本次路由」口径：Resource Timing 的 startTime 是相对本次页面导航的毫秒数，
+// SPA 切页不会重新计时，所以用 watch 触发时的 performance.now() 当水位线，
+// startTime >= since 的条目才算这一跳产生的。恰好等于 since 的计入——同一毫秒
+// 落地的请求属于哪一边都有争议，趋势上归「新」更贴近「切页后有没有发请求」。
+export function selectSince(entries, since) {
+  const list = Array.isArray(entries) ? entries : []
+  const floor = Number(since) || 0
+  return list.filter((entry) => (Number(entry?.startTime) || 0) >= floor)
+}
+
+export function countSince(entries, since) {
+  return selectSince(entries, since).length
+}
