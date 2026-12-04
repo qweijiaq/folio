@@ -7,12 +7,22 @@ import RequestWaterfall from './RequestWaterfall.vue'
 
 // 性能 HUD：面试官问「做过什么优化」时打开，看的是这次浏览器会话的真实数字。
 // 数据来源分两侧——LCP/CLS/请求数是浏览器实测，首屏 JS 是构建实测（build-metrics.json）。
+// 口径三层，别混着读：LCP/CLS 是「本次加载」的（load 级指标，跨路由无法重置）；
+// 请求数拆成「本次路由」与「会话累计」两行；首屏 JS 是构建期的，与路由无关。
 // 隐私模式或 observer 不可用时显示「—」，绝不写 0。
 const open = ref(false)
 const tab = ref('vitals')
 const panel = ref(null)
 const build = ref(null)
-const { lcp, cls, resources, requestCount, navigation, supported } = useWebVitals()
+const {
+  lcp,
+  cls,
+  routeResources,
+  routeRequestCount,
+  sessionRequestCount,
+  navigation,
+  supported
+} = useWebVitals()
 
 useModal(open, { containerRef: panel, onClose: () => (open.value = false) })
 
@@ -36,9 +46,13 @@ function fixed(value, digits = 3) {
   return Number(value).toFixed(digits)
 }
 
+function count(value) {
+  return value === null || value === undefined ? '—' : String(value)
+}
+
 const items = computed(() => [
-  { key: 'lcp', label: 'LCP', value: ms(lcp.value), source: '浏览器实测', note: '最大内容绘制' },
-  { key: 'cls', label: 'CLS', value: fixed(cls.value), source: '浏览器实测', note: '累计布局偏移' },
+  { key: 'lcp', label: 'LCP（本次加载）', value: ms(lcp.value), source: '浏览器实测', note: '最大内容绘制' },
+  { key: 'cls', label: 'CLS（本次加载）', value: fixed(cls.value), source: '浏览器实测', note: '累计布局偏移' },
   {
     key: 'js',
     label: '首屏 JS',
@@ -49,9 +63,13 @@ const items = computed(() => [
   {
     key: 'requests',
     label: '请求数',
-    value: requestCount.value === null ? '—' : String(requestCount.value),
+    // 两行：本次路由（切页后新增的条目）/ 会话累计（本次加载至今全部条目）。
+    lines: [
+      { key: 'route', label: '本次路由', value: count(routeRequestCount.value) },
+      { key: 'session', label: '会话累计', value: count(sessionRequestCount.value) }
+    ],
     source: '浏览器实测',
-    note: '本次加载的资源条目'
+    note: '本次路由 = 切页后新落地的资源条目'
   }
 ])
 
@@ -118,9 +136,20 @@ function toggle() {
 
             <template v-if="tab === 'vitals'">
               <dl class="perf-hud-grid">
-                <div v-for="item in items" :key="item.key" class="perf-hud-item">
+                <div v-for="item in items" :key="item.key" class="perf-hud-item" :data-metric="item.key">
                   <dt>{{ item.label }}</dt>
-                  <dd>{{ item.value }}</dd>
+                  <template v-if="item.lines">
+                    <dd
+                      v-for="line in item.lines"
+                      :key="line.key"
+                      class="perf-hud-value perf-hud-line"
+                      :data-line="line.key"
+                    >
+                      <span class="perf-hud-line-label">{{ line.label }}</span>
+                      <span class="perf-hud-line-num">{{ line.value }}</span>
+                    </dd>
+                  </template>
+                  <dd v-else class="perf-hud-value">{{ item.value }}</dd>
                   <p class="perf-hud-note">{{ item.note }}</p>
                   <p class="perf-hud-source">{{ item.source }}</p>
                 </div>
@@ -131,11 +160,12 @@ function toggle() {
                 加载完成 {{ Math.round(navigation.load) }}ms
               </p>
               <p class="perf-hud-foot">
-                数字来自你的浏览器与本次构建，不是演示数据。首屏 JS 取自构建时对入口资源的 gzip 实测。
+                数字来自你的浏览器与本次构建，不是演示数据。LCP/CLS 是本次页面加载的指标，切页不会重置；
+                请求数按切页时刻分「本次路由」与「会话累计」两行。首屏 JS 取自构建时对入口资源的 gzip 实测。
               </p>
             </template>
 
-            <RequestWaterfall v-else :items="resources" />
+            <RequestWaterfall v-else :items="routeResources" scope-label="本次路由" />
           </section>
         </div>
       </Transition>
