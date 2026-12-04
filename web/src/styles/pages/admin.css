@@ -1203,3 +1203,91 @@
     grid-column: 2;
   }
 }
+
+/* ---------- 审核队列 ---------- */
+
+.moderation-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.moderation-tab {
+  padding: 6px 16px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.moderation-tab.is-active {
+  color: var(--accent-strong);
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.moderation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.moderation-item {
+  padding: 14px 16px;
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.moderation-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
+.moderation-status {
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.moderation-status[data-status='pending'],
+.moderation-status[data-status='open'] {
+  color: var(--danger);
+}
+
+.moderation-status[data-status='approved'],
+.moderation-status[data-status='fixed'],
+.moderation-status[data-status='answered'] {
+  color: var(--success);
+}
+
+.moderation-content {
+  margin: 8px 0;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.moderation-excerpt {
+  margin: 6px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
+.moderation-answer {
+  margin: 6px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.moderation-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}

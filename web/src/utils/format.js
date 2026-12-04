@@ -68,3 +68,11 @@ export function formatBytes(bytes) {
   } while (size >= 1024 && index < units.length - 1)
   return `${size >= 10 ? size.toFixed(0) : size.toFixed(1)} ${units[index]}`
 }
+
+// formatDuration 把秒数格式化成 m:ss（65 → 1:05），音频/视频卡片与灯箱共用。
+export function formatDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0))
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${m}:${String(s).padStart(2, '0')}`
+}

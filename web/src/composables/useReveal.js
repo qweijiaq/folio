@@ -25,10 +25,23 @@ export function useReveal(selector = '.reveal', options = {}) {
   const { rootMargin = '0px 0px -10% 0px', once = true } = options
   let observer = null
   const seen = new WeakSet()
+  // 已登记并仍在等待揭示的节点。IntersectionObserver 只在相交比跨阈值时回调，
+  // 瞬间跳转（如锚点/滚到底）让元素从「视口下方」直接到「视口上方」时比例始终为 0、
+  // 不触发回调；因此额外在滚动时主动补扫这些节点，落在视口上方的直接点亮，
+  // 避免页面一长中部模块就永久停在 opacity:0。
+  const pending = new Set()
 
   function reveal(el) {
     el.classList.add('is-revealed')
+    pending.delete(el)
     if (once) observer?.unobserve(el)
+  }
+
+  function sweepPassed() {
+    for (const el of pending) {
+      const rect = el.getBoundingClientRect()
+      if (rect.bottom <= 0) reveal(el)
+    }
   }
 
   // scan 只负责「登记新增目标」，不再承担 observer 的创建。
@@ -52,6 +65,7 @@ export function useReveal(selector = '.reveal', options = {}) {
         reveal(el)
         continue
       }
+      pending.add(el)
       observer.observe(el)
     }
   }
@@ -62,18 +76,31 @@ export function useReveal(selector = '.reveal', options = {}) {
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
-            if (entry.isIntersecting) reveal(entry.target)
+            // 进入视口点亮；已被快速滚过（整块落在视口上方）也要点亮——
+            // 瞬间跳到底部时处于两者之间的中部模块不会触发 isIntersecting，
+            // 若不补这一支，页面一长（如页脚变高）这些模块就永久停在 opacity:0。
+            if (entry.isIntersecting || entry.boundingClientRect.bottom <= 0) reveal(entry.target)
           }
         },
         { rootMargin, threshold: 0 }
       )
     }
     scan()
+    // 滚动/视口变化时补扫被瞬移越过的节点（passive，避免阻塞滚动）。
+    if (typeof window !== 'undefined') {
+      window.addEventListener('scroll', sweepPassed, { passive: true })
+      window.addEventListener('resize', sweepPassed, { passive: true })
+    }
   })
 
   onBeforeUnmount(() => {
     observer?.disconnect()
     observer = null
+    pending.clear()
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('scroll', sweepPassed)
+      window.removeEventListener('resize', sweepPassed)
+    }
   })
 
   return { refresh: scan }

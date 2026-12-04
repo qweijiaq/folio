@@ -71,7 +71,7 @@ func (a *API) AdminDocs(c *gin.Context) {
 		q = q.Where("author_id = ?", u.ID)
 	}
 	kind := c.Query("kind")
-	if kind == models.KindArticle || kind == models.KindDoc {
+	if models.IsContentKind(kind) {
 		q = q.Where("kind = ?", kind)
 	}
 	status := c.Query("status")

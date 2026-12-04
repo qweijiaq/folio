@@ -6,7 +6,8 @@ import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
-import MarkdownView from '../components/MarkdownView.vue'
+import TranslateToggle from '../components/TranslateToggle.vue'
+import LiveDocAsk from '../components/LiveDocAsk.vue'
 import CommentSection from '../components/CommentSection.vue'
 import Backlinks from '../components/Backlinks.vue'
 import DocTimeline from '../components/DocTimeline.vue'
@@ -21,6 +22,7 @@ import { usePresence, presenceLabel } from '../composables/usePresence'
 import TocDrawer from '../components/TocDrawer.vue'
 import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
+import ErrataNotice from '../components/ErrataNotice.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { useReadingLayout } from '../composables/useReadingLayout'
@@ -253,7 +255,7 @@ watch(
             :right-collapsed="rightCollapsed"
             @toggle="toggleSide($event.side)"
           />
-          <MarkdownView :source="doc.content" @toc="toc = $event" />
+          <TranslateToggle :source="doc.content" @toc="toc = $event" />
 
           <div v-if="doc.tags?.length" class="article-tags">
             <Icon name="tag" :size="15" />
@@ -339,6 +341,8 @@ watch(
           <DocTimeline :doc-id="doc.id" :can-edit="canEdit" />
           <Backlinks :doc-id="doc.id" />
 
+          <ErrataNotice :doc-id="doc.id" />
+
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
         </div>
 
@@ -372,6 +376,7 @@ watch(
         </aside>
       </div>
       <ShareCard v-if="shareOpen" :doc="doc" :url="shareUrl" @close="shareOpen = false" />
+      <LiveDocAsk v-if="doc.liveDoc" :doc-id="doc.id" :doc-title="doc.title" />
     </article>
   </div>
 </template>

@@ -1,9 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { createApp } from 'vue'
 import { renderMarkdown } from '../utils/markdown'
 import { toast } from '../stores/toast'
 import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
+import CodeRunner from './CodeRunner.vue'
 import { useDocLinks } from '../composables/useDocLinks'
 import { STAMPS } from '../data/stamps'
 import { anchorOf, quoteOf } from '../utils/anchor'
@@ -32,6 +34,47 @@ useModal(lightbox, { containerRef: lightboxPanel, onClose: closeLightbox })
 useModal(stampCard, { containerRef: stampPanel, onClose: () => (stampCard.value = null) })
 
 const rendered = computed(() => renderMarkdown(props.source, linkMap.value))
+// 已挂载的沙箱子应用，卸载时要统一 unmount，避免 iframe/监听泄漏。
+const runnerApps = []
+
+// 渲染后把 ```run:js 挂载点替换为 CodeRunner（沙箱 iframe）。v-html 无法直接放组件，
+// 这里用 createApp 逐个挂载，并把 code/lang 作为 props 传入。
+function mountRunners() {
+  if (!proseEl.value) return
+  proseEl.value.querySelectorAll('.code-runner-mount').forEach((node) => {
+    if (node.dataset.mounted === '1') return
+    node.dataset.mounted = '1'
+    const lang = node.dataset.runLang || 'js'
+    let code = ''
+    try {
+      code = decodeURIComponent(node.dataset.code || '')
+    } catch {
+      code = ''
+    }
+    const app = createApp(CodeRunner, { code, lang })
+    app.mount(node)
+    runnerApps.push(app)
+  })
+}
+
+function unmountRunners() {
+  while (runnerApps.length) {
+    const app = runnerApps.pop()
+    try {
+      app.unmount()
+    } catch {
+      /* 宿主节点可能已被 v-html 替换 */
+    }
+  }
+}
+
+watch(
+  () => rendered.value.html,
+  () => {
+    unmountRunners()
+    nextTick(mountRunners)
+  }
+)
 watch(
   () => rendered.value.toc,
   (toc) => emit('toc', toc),
@@ -95,10 +138,12 @@ onMounted(() => {
   loadDocLinks()
   document.addEventListener('mouseup', onSelectionChange)
   document.addEventListener('selectionchange', onSelectionChange)
+  nextTick(mountRunners)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('mouseup', onSelectionChange)
   document.removeEventListener('selectionchange', onSelectionChange)
+  unmountRunners()
 })
 
 function onClick(event) {

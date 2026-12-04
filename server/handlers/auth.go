@@ -485,7 +485,7 @@ func (a *API) peopleList(c *gin.Context, ids []uint, total int64) {
 		Total    int64
 	}
 	a.DB.Model(&models.Document{}).Select("author_id, COUNT(*) AS total").
-		Where("author_id IN ? AND status = ? AND private = ?", ids, models.StatusPublished, false).
+		Where("author_id IN ? AND status = ? AND private = ? AND kind IN ?", ids, models.StatusPublished, false, models.CoreKinds()).
 		Group("author_id").Scan(&countRows)
 	docCounts := make(map[uint]int64, len(countRows))
 	for _, row := range countRows {

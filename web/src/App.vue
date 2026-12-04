@@ -22,6 +22,7 @@ import ShortcutPanel from './components/ShortcutPanel.vue'
 import DeveloperCard from './components/DeveloperCard.vue'
 import RouteTransition from './components/RouteTransition.vue'
 import FestivalDecor from './components/FestivalDecor.vue'
+import SiteTerminal from './components/SiteTerminal.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -32,6 +33,7 @@ const showBackTop = ref(false)
 const shortcutOpen = ref(false)
 const konamiOpen = ref(false)
 const konami = createKonami()
+const terminalOpen = ref(false)
 let inboxTimer = null
 
 const unreadTotal = computed(() => (auth.unread.messages || 0) + (auth.unread.notifications || 0) + (auth.unread.notices || 0))
@@ -113,6 +115,11 @@ function onKeydown(event) {
       setTheme('terminal')
       konamiOpen.value = !konamiOpen.value
     }
+  }
+  // 终端彩蛋：Ctrl+`（反引号）打开，不放主导航。
+  if ((event.ctrlKey || event.metaKey) && (event.key === '`' || event.code === 'Backquote')) {
+    event.preventDefault()
+    terminalOpen.value = !terminalOpen.value
   }
   if (event.key === 'Escape') {
     // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
@@ -343,10 +350,20 @@ onBeforeUnmount(() => {
               <h4>浏览</h4>
               <RouterLink to="/articles">全部文章</RouterLink>
               <RouterLink to="/docs">知识库</RouterLink>
+              <RouterLink to="/media">资源库</RouterLink>
+              <RouterLink to="/faq">问答</RouterLink>
+              <RouterLink to="/reading">书单影音</RouterLink>
+              <RouterLink to="/reports">报告</RouterLink>
+              <RouterLink to="/shouts">留言墙</RouterLink>
+              <RouterLink to="/questions">提问箱</RouterLink>
+              <RouterLink to="/collections">策展</RouterLink>
               <RouterLink to="/timeline">时间线</RouterLink>
+              <RouterLink to="/knowledge-map">知识地图</RouterLink>
               <RouterLink to="/projects">项目墙</RouterLink>
               <RouterLink to="/series">合集</RouterLink>
               <RouterLink to="/search">搜索</RouterLink>
+              <RouterLink to="/links">导航</RouterLink>
+              <RouterLink to="/changelog">变更日志</RouterLink>
               <RouterLink to="/about">关于本站</RouterLink>
               <a href="/feed.xml">RSS 订阅</a>
             </div>
@@ -384,5 +401,6 @@ onBeforeUnmount(() => {
     <DeveloperCard v-model:open="konamiOpen" />
     <CommandPalette />
     <ConfirmHost />
+    <SiteTerminal :open="terminalOpen" @close="terminalOpen = false" />
   </div>
 </template>

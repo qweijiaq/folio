@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -37,6 +38,27 @@ type docInput struct {
 	OpenComment  *bool                `json:"openComment"`
 	Sort         int                  `json:"sort"`
 	Dedupe       string               `json:"dedupe"`
+	// 文章增强字段（仅 article 生效，其它 kind 忽略）。
+	Runnable       *bool  `json:"runnable"`
+	RunnableConfig string `json:"runnableConfig"`
+	LiveDoc        *bool  `json:"liveDoc"`
+	LiveDocScope   string `json:"liveDocScope"`
+}
+
+// sanitizeJSONString 把文章增强的 JSON 配置规范化：空串合法（返回空）；
+// 非法 JSON 一律置空（不静默存坏数据）；超过列宽按字节截断到 500。
+func sanitizeJSONString(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !json.Valid([]byte(raw)) {
+		return ""
+	}
+	if len(raw) > 500 {
+		raw = raw[:500]
+	}
+	return raw
 }
 
 // sanitizeDedupeKey 校验批量发布的幂等键：仅接受 1-64 位的字母数字和连字符，
@@ -307,6 +329,10 @@ func (a *API) DocList(c *gin.Context) {
 	}
 	if kind != "" {
 		q = q.Where("kind = ?", kind)
+	} else {
+		// 无 kind 参数时的混合列表只服务文章+文档；资源型 kind（faq/reading/report）
+		// 有自己的列表页，绝不能从这里漏出去。
+		q = q.Where("kind IN ?", models.CoreKinds())
 	}
 	if includeUnpublished {
 		if status == models.StatusDraft || status == models.StatusScheduled || status == models.StatusPublished {
@@ -523,7 +549,7 @@ func (a *API) DocCreate(c *gin.Context) {
 	if in.Kind == "" {
 		in.Kind = models.KindArticle
 	}
-	if in.Kind != models.KindArticle && in.Kind != models.KindDoc {
+	if !models.IsContentKind(in.Kind) {
 		bad(c, "未知的内容类型")
 		return
 	}
@@ -599,6 +625,17 @@ func (a *API) DocCreate(c *gin.Context) {
 		OpenComment:  openComment,
 		DedupeKey:    dedupe,
 		Sort:         in.Sort,
+	}
+	// 文章增强字段仅对 article 生效；其它 kind 一律忽略，避免污染文档/资源。
+	if in.Kind == models.KindArticle {
+		if in.Runnable != nil {
+			doc.Runnable = *in.Runnable
+		}
+		doc.RunnableConfig = sanitizeJSONString(in.RunnableConfig)
+		if in.LiveDoc != nil {
+			doc.LiveDoc = *in.LiveDoc
+		}
+		doc.LiveDocScope = sanitizeJSONString(in.LiveDocScope)
 	}
 	if in.Pinned != nil && *in.Pinned {
 		doc.Pinned = true
@@ -746,6 +783,24 @@ func (a *API) DocUpdate(c *gin.Context) {
 		doc.Pinned = *in.Pinned
 		fields = append(fields, "pinned")
 	}
+	if doc.Kind == models.KindArticle {
+		if in.Runnable != nil {
+			doc.Runnable = *in.Runnable
+			fields = append(fields, "runnable")
+		}
+		if in.RunnableConfig != "" {
+			doc.RunnableConfig = sanitizeJSONString(in.RunnableConfig)
+			fields = append(fields, "runnable_config")
+		}
+		if in.LiveDoc != nil {
+			doc.LiveDoc = *in.LiveDoc
+			fields = append(fields, "live_doc")
+		}
+		if in.LiveDocScope != "" {
+			doc.LiveDocScope = sanitizeJSONString(in.LiveDocScope)
+			fields = append(fields, "live_doc_scope")
+		}
+	}
 	if in.Status == models.StatusPublished && doc.PublishedAt == nil {
 		now := time.Now()
 		doc.PublishedAt = &now
@@ -881,8 +936,12 @@ func (a *API) MyDocs(c *gin.Context) {
 	kind := c.Query("kind")
 	status := c.Query("status")
 	q := a.DB.Model(&models.Document{}).Where("author_id = ?", u.ID)
-	if kind == models.KindArticle || kind == models.KindDoc {
+	if models.IsContentKind(kind) {
 		q = q.Where("kind = ?", kind)
+	} else {
+		// 不传或非法 kind 时收敛到文章+文档：资源型 kind 走各自的专用列表，
+		// 管理者在 /admin/docs 才有全量视图。
+		q = q.Where("kind IN ?", models.CoreKinds())
 	}
 	if status == models.StatusDraft || status == models.StatusScheduled || status == models.StatusPublished {
 		q = q.Where("status = ?", status)

@@ -28,7 +28,7 @@ func (a *API) CategoryList(c *gin.Context) {
 	var rows []categoryCount
 	if err := a.DB.Model(&models.Document{}).
 		Select("category_id, COUNT(*) AS total").
-		Where("status = ? AND category_id IS NOT NULL", models.StatusPublished).
+		Where("status = ? AND category_id IS NOT NULL AND kind = ?", models.StatusPublished, models.KindArticle).
 		Group("category_id").Scan(&rows).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "读取分类失败")
 		return

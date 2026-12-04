@@ -132,7 +132,9 @@ func (a *API) Search(c *gin.Context) {
 	keyword := trim(c.Query("q"))
 	tag := trim(c.Query("tag"))
 	kind := strings.ToLower(trim(c.Query("kind")))
-	if kind != models.KindArticle && kind != models.KindDoc {
+	// 搜索是文章+文档的检索入口：只接受这两类 kind，其余一律视为“未指定”。
+	// 未指定时下面默认收敛到 CoreKinds，资源型 kind 不在搜索范围。
+	if !models.IsCoreKind(kind) {
 		kind = ""
 	}
 	page, size := pageParams(c)
@@ -177,10 +179,15 @@ func (a *API) Search(c *gin.Context) {
 				parts = append(parts, `(title LIKE ? ESCAPE '!' OR abstract LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')`)
 				args = append(args, like, like, like, like)
 			}
-			query = query.Where(strings.Join(parts, " OR "), args...)
+			// 外层必须再包一层括号（与 ai_retrieval.go / logs.go 立规一致）：
+			// 多个 AND 之间若夹着裸 OR，按 SQL 优先级后面的 OR 分支会绕过
+			// status/search_hidden/kind 过滤，把资源 kind 或私密内容泄进结果。
+			query = query.Where("("+strings.Join(parts, " OR ")+")", args...)
 		}
 		if withKind != "" {
 			query = query.Where("kind = ?", withKind)
+		} else {
+			query = query.Where("kind IN ?", models.CoreKinds())
 		}
 		return query
 	}

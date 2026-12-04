@@ -74,6 +74,11 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/search", a.OptionalAuth(), a.Search)
 	g.GET("/series", a.SeriesList)
 	g.GET("/series/:id", a.SeriesDetail)
+	// 资源型内容：faq/reading/report 走同一 documents 表与 StaffOnly 编辑，
+	// 只在自己的列表页公开，绝不进文章/知识库/搜索/RSS。
+	g.GET("/faq", a.FaqList)
+	g.GET("/reading", a.ReadingList)
+	g.GET("/reports", a.ReportList)
 	g.GET("/doc-links", a.OptionalAuth(), a.DocLinks)
 	g.GET("/graph", a.OptionalAuth(), a.Graph)
 	g.GET("/docs", a.OptionalAuth(), a.DocList)
@@ -102,6 +107,20 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/images", a.Auth(), a.StaffOnly(), a.ImageList)
 	g.DELETE("/images/:id", a.Auth(), a.StaffOnly(), a.ImageDelete)
 	g.POST("/attachments", a.Auth(), a.StaffOnly(), a.AttachmentUpload)
+
+	// 媒体资源：12 类媒体与资源下载共用 media_assets 表。公开读、写操作 StaffOnly。
+	g.GET("/media", a.MediaList)
+	g.GET("/media/:id", a.MediaDetail)
+	g.POST("/media/:id/download", a.MediaDownload)
+	g.POST("/media", a.Auth(), a.StaffOnly(), a.MediaUpload)
+	g.DELETE("/media/:id", a.Auth(), a.StaffOnly(), a.MediaDelete)
+
+	// UGC：留言墙/勘误/提问箱。新提交默认 pending，审核后才公开；写操作需登录。
+	g.GET("/shouts", a.ShoutList)
+	g.GET("/errata", a.ErratumList)
+	g.GET("/questions", a.QuestionList)
+	g.GET("/collections", a.CollectionList)
+	g.GET("/collections/:id", a.OptionalAuth(), a.CollectionDetail)
 
 	g.DELETE("/comments/:id", a.Auth(), a.CommentDelete)
 	g.POST("/comments/:id/like", a.Auth(), a.CommentLike)
@@ -163,6 +182,7 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.POST("/ai/navigate", a.AINavigate)
 	authed.POST("/ai/explain-code", a.AIExplainCode)
 	authed.POST("/ai/ask/stream", a.AIAskStream)
+	authed.POST("/ai/translate", a.AITranslate)
 	authed.POST("/ai/feedback", a.AIFeedback)
 	authed.GET("/inbox", a.Inbox)
 	authed.GET("/me/sessions", a.MySessions)
@@ -172,6 +192,16 @@ func (a *API) Routes(r *gin.Engine) {
 
 	authed.POST("/users/:username/follow", a.FollowUser)
 	authed.DELETE("/users/:username/follow", a.UnfollowUser)
+
+	// UGC 写：留言/勘误/提问，新提交一律 pending。
+	authed.POST("/shouts", a.ShoutCreate)
+	authed.POST("/errata", a.ErratumCreate)
+	authed.POST("/questions", a.QuestionCreate)
+
+	// 策展：官方（StaffOnly）+ 读者自建，共用 collections 表。
+	authed.POST("/collections", a.CollectionCreate)
+	authed.PUT("/collections/:id", a.CollectionUpdate)
+	authed.DELETE("/collections/:id", a.CollectionDelete)
 
 	authed.GET("/notifications", a.Notifications)
 	authed.POST("/notifications/read", a.NotificationsRead)
@@ -205,6 +235,14 @@ func (a *API) Routes(r *gin.Engine) {
 	admin.POST("/notices", a.StaffOnly(), a.AdminNoticeCreate)
 	admin.DELETE("/notices/:id", a.StaffOnly(), a.AdminNoticeDelete)
 	admin.GET("/docs", a.StaffOnly(), a.AdminDocs)
+	// UGC 审核队列
+	admin.GET("/moderation/shouts", a.StaffOnly(), a.ModerationShoutList)
+	admin.POST("/moderation/shouts/:id/:action", a.StaffOnly(), a.ModerationShout)
+	admin.GET("/moderation/errata", a.StaffOnly(), a.ModerationErratumList)
+	admin.POST("/moderation/errata/:id/:action", a.StaffOnly(), a.ModerationErratum)
+	admin.GET("/moderation/questions", a.StaffOnly(), a.ModerationQuestionList)
+	admin.POST("/moderation/questions/:id/answer", a.StaffOnly(), a.ModerationQuestion)
+	admin.POST("/moderation/questions/:id/reject", a.StaffOnly(), a.ModerationRejectQuestion)
 	admin.GET("/projects", a.StaffOnly(), a.AdminProjectList)
 	admin.POST("/projects", a.StaffOnly(), a.ProjectCreate)
 	admin.PUT("/projects/:id", a.StaffOnly(), a.ProjectUpdate)

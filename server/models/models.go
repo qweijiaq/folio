@@ -5,6 +5,11 @@ import "time"
 const (
 	KindArticle = "article"
 	KindDoc     = "doc"
+	// 资源型内容：与文章/文档共享 documents 表，但只在自己的列表页出现，
+	// 不得漏进文章列表、知识库、搜索、RSS、首页卡片与 sitemap。
+	KindFAQ     = "faq"
+	KindReading = "reading"
+	KindReport  = "report"
 
 	StatusDraft     = "draft"
 	StatusScheduled = "scheduled"
@@ -20,6 +25,7 @@ const (
 	NotifyMention       = "mention"
 	NotifyAccessRequest = "access_request"
 	NotifyAccessResult  = "access_result"
+	NotifyModeration    = "moderation"
 
 	AccessPending   = "pending"
 	AccessApproved  = "approved"
@@ -33,6 +39,40 @@ const (
 	ProjectStatusActive   = "active"
 	ProjectStatusArchived = "archived"
 )
+
+// CoreKinds 是「文章 + 文档」这两类通用内容 kind。所有无 kind 参数的公开读接口
+// （文章列表、知识库、搜索、标签云、首页卡片、时间线、sitemap、RSS）都必须显式
+// 限定到这份白名单，新增 kind 才不会串味进旧口径。
+func CoreKinds() []string {
+	return []string{KindArticle, KindDoc}
+}
+
+// ContentKinds 是所有允许写入 documents 表的 kind（含资源型内容）。
+// 供 DocCreate/DocUpdate 的入参校验与「显式传了合法新 kind」的分支判断使用。
+func ContentKinds() []string {
+	return []string{KindArticle, KindDoc, KindFAQ, KindReading, KindReport}
+}
+
+// IsCoreKind 判断某个 kind 是否属于通用内容（文章/文档）。
+func IsCoreKind(kind string) bool {
+	return kind == KindArticle || kind == KindDoc
+}
+
+// IsContentKind 判断某个 kind 是否为 documents 表允许的内容类型。
+func IsContentKind(kind string) bool {
+	switch kind {
+	case KindArticle, KindDoc, KindFAQ, KindReading, KindReport:
+		return true
+	}
+	return false
+}
+
+// AskKinds 是进入站内 AI 问答语料的 kind：文章、文档与 FAQ。
+// FAQ 本身是「问题→答案」的结构化知识，最适合喂给问答；书单/报告是主观清单，
+// 不进语料以免把评分、月报当成事实来源。
+func AskKinds() []string {
+	return []string{KindArticle, KindDoc, KindFAQ}
+}
 
 type Base struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
@@ -107,6 +147,14 @@ type Document struct {
 	CommentCount  int          `json:"commentCount"`
 	FavoriteCount int          `json:"favoriteCount"`
 	PublishedAt   *time.Time   `json:"publishedAt"`
+	// 文章增强（只对 article 生效，不引入新 kind）：
+	// Runnable 允许正文里的 ```run:js 代码块渲染为可运行沙箱；
+	// RunnableConfig 是 JSON 字符串（height/timeoutMs/allowConsole）。
+	Runnable       bool   `gorm:"not null;default:false" json:"runnable"`
+	RunnableConfig string `gorm:"size:500" json:"runnableConfig"`
+	// LiveDoc 允许读者选中文本后就本文追问 AI；LiveDocScope 为 JSON（docID/maxChunks）。
+	LiveDoc      bool   `gorm:"not null;default:false" json:"liveDoc"`
+	LiveDocScope string `gorm:"size:500" json:"liveDocScope"`
 }
 
 // Series 是文章的合集/系列，按 SeriesOrder 排序。
@@ -150,6 +198,86 @@ type Project struct {
 }
 
 func (Project) TableName() string { return "projects" }
+
+// UGC 审核状态（留言墙/提问箱共用三态；勘误用 open/fixed/rejected）。
+const (
+	ModerationPending  = "pending"
+	ModerationApproved = "approved"
+	ModerationRejected = "rejected"
+
+	ErratumOpen     = "open"
+	ErratumFixed    = "fixed"
+	ErratumRejected = "rejected"
+
+	QuestionPending  = "pending"
+	QuestionAnswered = "answered"
+	QuestionRejected = "rejected"
+)
+
+// Shout 是留言墙上的一条短消息。默认 pending，审核通过后才公开。
+// 内容纯文本渲染，禁止 Markdown，防 XSS。IP 只用于防刷，不出库。
+type Shout struct {
+	Base
+	UserID  uint   `gorm:"index" json:"userID"`
+	User    User   `gorm:"foreignKey:UserID" json:"user"`
+	Content string `gorm:"size:500" json:"content"`
+	Status  string `gorm:"size:16;index;default:pending" json:"status"`
+	IP      string `gorm:"size:64" json:"-"`
+}
+
+func (Shout) TableName() string { return "shouts" }
+
+// Erratum 是读者对某篇文章报告的错误。open 仅管理员可见；fixed 后对公众显示。
+// Excerpt 由前端选中文本传入，后端截断到 300 字；只显示“一位读者”，不暴露身份。
+type Erratum struct {
+	Base
+	DocumentID uint       `gorm:"index;not null" json:"documentID"`
+	UserID     uint       `gorm:"index" json:"userID"`
+	Excerpt    string     `gorm:"size:300" json:"excerpt"`
+	Content    string     `gorm:"size:1000" json:"content"`
+	Status     string     `gorm:"size:16;index;default:open" json:"status"`
+	FixedAt    *time.Time `json:"fixedAt"`
+}
+
+func (Erratum) TableName() string { return "errata" }
+
+// Question 是提问箱的一条提问。未回答（pending）公众不可见；
+// 匿名只对公众匿名，UserID 仍落库用于防刷。回答走 Markdown 渲染。
+type Question struct {
+	Base
+	UserID     uint       `gorm:"index" json:"userID"`
+	User       User       `gorm:"foreignKey:UserID" json:"user"`
+	Anonymous  bool       `gorm:"not null;default:false" json:"anonymous"`
+	Content    string     `gorm:"size:1000" json:"content"`
+	Answer     string     `gorm:"type:text" json:"answer"`
+	Status     string     `gorm:"size:16;index;default:pending" json:"status"`
+	AnsweredAt *time.Time `json:"answeredAt"`
+	Public     bool       `gorm:"not null;default:false" json:"public"`
+}
+
+func (Question) TableName() string { return "questions" }
+
+// CollectionItem 是策展里的一个条目，kind 白名单只允许 article/doc/media。
+type CollectionItem struct {
+	Kind string `json:"kind"`
+	ID   uint   `json:"id"`
+	Note string `json:"note"`
+}
+
+// Collection 是策展合集：Official=true 为站主官方策展，否则为读者自建合集。
+// Visibility 为 public/private；Items 用 serializer:json 存切片。
+type Collection struct {
+	Base
+	Title       string           `gorm:"size:200;not null" json:"title"`
+	Description string           `gorm:"size:1000" json:"description"`
+	OwnerID     uint             `gorm:"index;not null" json:"ownerID"`
+	Owner       User             `gorm:"foreignKey:OwnerID" json:"owner"`
+	Official    bool             `gorm:"index" json:"official"`
+	Visibility  string           `gorm:"size:16;default:public" json:"visibility"`
+	Items       []CollectionItem `gorm:"type:text;serializer:json" json:"items"`
+}
+
+func (Collection) TableName() string { return "collections" }
 
 type Like struct {
 	Base
@@ -246,6 +374,78 @@ type Image struct {
 	Size     int64  `json:"size"`
 	Hash     string `gorm:"size:64;index" json:"-"`
 }
+
+// 媒体资源类型枚举（13 类，不得增删）。资源下载与 12 类媒体共用 media_assets 表，
+// 用 AssetType 区分；每种类型有各自的 MIME 白名单与展示配置。
+const (
+	AssetImage       = "image"       // 图片作品集
+	AssetPhoto       = "photo"       // 摄影集
+	AssetGIF         = "gif"         // GIF 动图
+	AssetInfographic = "infographic" // 信息图
+	AssetWallpaper   = "wallpaper"   // 壁纸
+	AssetIconPack    = "iconpack"    // 图标/素材包
+	AssetSticker     = "sticker"     // 表情包/贴纸
+	AssetColoring    = "coloring"    // 涂色页
+	AssetVideo       = "video"       // 视频/演示录屏
+	AssetAudio       = "audio"       // 音频/播客
+	AssetSlides      = "slides"      // 幻灯片
+	AssetEbook       = "ebook"       // 电子书/小册子
+	AssetDownload    = "download"    // 资源下载
+
+	MediaStatusPublished = "published"
+	MediaStatusHidden    = "hidden"
+)
+
+// AssetTypes 返回全部合法媒体类型，供上传/列表校验。
+func AssetTypes() []string {
+	return []string{
+		AssetImage, AssetPhoto, AssetGIF, AssetInfographic, AssetWallpaper,
+		AssetIconPack, AssetSticker, AssetColoring, AssetVideo, AssetAudio,
+		AssetSlides, AssetEbook, AssetDownload,
+	}
+}
+
+// IsAssetType 判断某值是否为合法的媒体类型。
+func IsAssetType(t string) bool {
+	switch t {
+	case AssetImage, AssetPhoto, AssetGIF, AssetInfographic, AssetWallpaper,
+		AssetIconPack, AssetSticker, AssetColoring, AssetVideo, AssetAudio,
+		AssetSlides, AssetEbook, AssetDownload:
+		return true
+	}
+	return false
+}
+
+// MediaAsset 是路径 D 的统一媒体资源：文件 + 元数据。12 类媒体与资源下载共用此表，
+// 不各建各的表。Extra 保存类型专属的 JSON 字符串（EXIF/章节/配色等），
+// 之所以不用 map 是因为本项目的 serializer:json 对 map 支持未经测试，string 最稳。
+type MediaAsset struct {
+	Base
+	AssetType     string   `gorm:"size:24;index;not null" json:"assetType"`
+	Title         string   `gorm:"size:200;not null" json:"title"`
+	Description   string   `gorm:"size:1000" json:"description"`
+	FileURL       string   `gorm:"size:512;not null" json:"fileURL"`
+	ThumbURL      string   `gorm:"size:512" json:"thumbURL"`
+	MIMEType      string   `gorm:"size:64" json:"mimeType"`
+	Size          int64    `json:"size"`
+	Width         int      `json:"width"`
+	Height        int      `json:"height"`
+	Duration      int      `json:"duration"`  // 秒，video/audio
+	PageCount     int      `json:"pageCount"` // slides/ebook
+	Tags          []string `gorm:"type:text;serializer:json" json:"tags"`
+	Extra         string   `gorm:"type:text" json:"extra"` // JSON 字符串：EXIF/配色/涂色参数
+	Status        string   `gorm:"size:16;index;default:published" json:"status"`
+	Sort          int      `json:"sort"`
+	ViewCount     int      `json:"viewCount"`
+	DownloadCount int      `json:"downloadCount"`
+	// 落库与去重：Provider/Path/Hash 与 Image 表同口径，便于复用 storage.Manager。
+	AuthorID uint   `gorm:"index" json:"authorID"`
+	Provider string `gorm:"size:16;index" json:"provider"`
+	Path     string `gorm:"size:512" json:"-"`
+	Hash     string `gorm:"size:64;index" json:"-"`
+}
+
+func (MediaAsset) TableName() string { return "media_assets" }
 
 // AIProviderKey 保存用户自己选择记忆的 AI Key，落库前加密。
 type AIProviderKey struct {

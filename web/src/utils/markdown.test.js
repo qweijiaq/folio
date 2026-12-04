@@ -22,6 +22,14 @@ describe('markdown rendering', () => {
     expect(html).toContain('answer')
   })
 
+  it('renders run:js fences as runnable sandbox mounts', () => {
+    const { html } = renderMarkdown('```run:js\nconsole.log(1)\n```')
+    expect(html).toContain('code-runner-mount')
+    expect(html).toContain('data-run-lang="js"')
+    // 代码经 encodeURIComponent 编码，不直接内联原始尖括号内容
+    expect(html).toContain(encodeURIComponent('console.log(1)'))
+  })
+
   it('opens external links safely and lazily loads images', () => {
     const { html } = renderMarkdown('[示例](https://example.com)\n\n![图](image.png)')
     expect(html).toContain('target="_blank"')
