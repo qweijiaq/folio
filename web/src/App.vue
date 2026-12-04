@@ -5,7 +5,7 @@ import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/aut
 import { createRealtimeLoginSync } from './composables/useRealtime'
 import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
-import { applyTheme, toggleTheme, ui } from './stores/ui'
+import { applyTheme, currentThemeLabel, toggleTheme, ui } from './stores/ui'
 import { toast } from './stores/toast'
 import Icon from './components/Icon.vue'
 import BrandMark from './components/BrandMark.vue'
@@ -203,8 +203,14 @@ onBeforeUnmount(() => {
           <button class="icon-btn" type="button" aria-label="搜索" title="搜索（/ 或 ⌘K）" @click="openSearch">
             <Icon name="search" :size="19" />
           </button>
-          <button class="icon-btn" type="button" aria-label="切换主题" title="切换明暗" @click="toggleTheme">
-            <Icon :name="ui.theme === 'dark' ? 'sun' : 'moon'" :size="18" />
+          <button
+            class="icon-btn"
+            type="button"
+            :aria-label="`切换主题（当前${currentThemeLabel()}）`"
+            :title="`主题：${currentThemeLabel()}（点击切换）`"
+            @click="toggleTheme"
+          >
+            <Icon :name="ui.theme === 'dark' ? 'sun' : ui.theme === 'terminal' ? 'terminal' : ui.theme === 'paper' ? 'paper' : 'moon'" :size="18" />
           </button>
           <RouterLink v-if="auth.user" to="/messages" class="icon-btn badge-holder" aria-label="消息" title="消息">
             <Icon name="message" :size="19" />

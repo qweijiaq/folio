@@ -1,12 +1,12 @@
 import { reactive } from 'vue'
-
-const THEME_KEY = 'folio.theme'
+import { nextTheme as computeNextTheme, resolveTheme, themeColor, themeLabel, THEME_KEY } from '../utils/theme'
 
 const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
 const prefersDark = darkMedia && darkMedia.matches
 
+// 四态主题（浅 / 深 / 终端 / 纸张）。存储值非法时跟随系统；手动切换后写入显式值。
 export const ui = reactive({
-  theme: localStorage.getItem(THEME_KEY) || (prefersDark ? 'dark' : 'light'),
+  theme: resolveTheme(localStorage.getItem(THEME_KEY), prefersDark),
   navOpen: false,
   searchOpen: false
 })
@@ -14,13 +14,21 @@ export const ui = reactive({
 export function applyTheme() {
   document.documentElement.dataset.theme = ui.theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', ui.theme === 'dark' ? '#1b1917' : '#f6f2ea')
+  if (meta) meta.setAttribute('content', themeColor(ui.theme))
+}
+
+export function setTheme(theme) {
+  ui.theme = theme
+  localStorage.setItem(THEME_KEY, theme)
+  applyTheme()
 }
 
 export function toggleTheme() {
-  ui.theme = ui.theme === 'light' ? 'dark' : 'light'
-  localStorage.setItem(THEME_KEY, ui.theme)
-  applyTheme()
+  setTheme(computeNextTheme(ui.theme))
+}
+
+export function currentThemeLabel() {
+  return themeLabel(ui.theme)
 }
 
 // 跟随系统：localStorage 无显式选择时，系统切换主题实时生效；
