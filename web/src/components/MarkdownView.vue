@@ -6,6 +6,7 @@ import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
 import { useDocLinks } from '../composables/useDocLinks'
 import { STAMPS } from '../data/stamps'
+import CodeExplain from './CodeExplain.vue'
 import '../styles/markdown.css'
 
 const props = defineProps({
@@ -17,6 +18,7 @@ const { linkMap, loadDocLinks } = useDocLinks()
 const lightbox = ref(null)
 const lightboxPanel = ref(null)
 const stampCard = ref(null)
+const explainCode = ref(null)
 const stampPanel = ref(null)
 
 // 灯箱可从正文、分享卡片或历史版本之上打开：useModal 的滚动锁计数与
@@ -53,6 +55,14 @@ function onKeydown(event) {
 onMounted(loadDocLinks)
 
 function onClick(event) {
+  const explain = event.target.closest('.code-explain')
+  if (explain) {
+    const block = explain.closest('.code-block')
+    const codeEl = block?.querySelector('pre code')
+    const lang = block?.querySelector('.code-lang')?.textContent || ''
+    if (codeEl) explainCode.value = { code: codeEl.innerText, language: lang }
+    return
+  }
   const stamp = event.target.closest('.stamp')
   if (stamp) {
     const id = stamp.getAttribute('data-stamp')
@@ -139,6 +149,7 @@ function onClick(event) {
       </div>
     </Transition>
   </Teleport>
+  <CodeExplain v-if="explainCode" :code="explainCode.code" :language="explainCode.language" @close="explainCode = null" />
   <Teleport to="body">
     <Transition name="share-card" appear>
       <div v-if="stampCard" class="revision-overlay" @mousedown.self="stampCard = null">

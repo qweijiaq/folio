@@ -10,6 +10,7 @@ import DocCardSkeleton from '../components/DocCardSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import Pagination from '../components/Pagination.vue'
+import NavigatePanel from '../components/NavigatePanel.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
 import '../styles/pages/docs.css'
@@ -38,6 +39,8 @@ const popularTags = computed(() => allTags.value.slice(0, 14))
 const history = ref(readHistory())
 const loading = ref(false)
 const searched = ref(false)
+// 视图切换：普通搜索 / 问 AI 找。默认普通搜索。
+const mode = ref('search')
 
 const keyword = computed(() => String(route.query.q || '').trim())
 const activeTag = computed(() => String(route.query.tag || '').trim())
@@ -181,7 +184,11 @@ onMounted(() => loadTags())
         <input v-model="query" type="search" placeholder="输入标题、摘要、正文或标签…" aria-label="搜索" />
         <button class="btn btn-primary" type="submit">搜索</button>
       </form>
-      <p v-if="searched" class="search-summary">
+      <div class="search-mode-toggle">
+        <button type="button" :class="{ 'is-active': mode === 'search' }" @click="mode = 'search'">普通搜索</button>
+        <button type="button" :class="{ 'is-active': mode === 'ai' }" @click="mode = 'ai'">问 AI 找</button>
+      </div>
+      <p v-if="searched && mode === 'search'" class="search-summary">
         <template v-if="activeTag">标签「{{ activeTag }}」相关的内容共 <strong>{{ counts.all }}</strong> 条</template>
         <template v-else>与「{{ keyword }}」相关的内容共 <strong>{{ counts.all }}</strong> 条</template>
         <span class="search-sort-hint">{{ keyword ? '按相关度排序' : '按更新时间排序' }}</span>
@@ -189,6 +196,8 @@ onMounted(() => loadTags())
     </header>
 
     <div class="container">
+      <NavigatePanel v-if="mode === 'ai'" />
+      <template v-if="mode === 'search'">
       <div v-if="searched" class="tabs">
         <button type="button" :class="{ active: tab === 'all' }" @click="setTab('all')">全部 <span>{{ counts.all }}</span></button>
         <button type="button" :class="{ active: tab === 'article' }" @click="setTab('article')">文章 <span>{{ counts.article }}</span></button>
@@ -248,6 +257,7 @@ onMounted(() => loadTags())
           <p>试试搜索「封面」「Go」「知识管理」，或者按 <kbd>/</kbd> 或 <kbd>⌘K</kbd> 随时唤起快速搜索。</p>
         </div>
       </section>
+      </template>
     </div>
   </div>
 </template>

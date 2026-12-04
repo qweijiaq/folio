@@ -76,7 +76,7 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     body = md.utils.escapeHtml(token.content)
   }
   const label = lang ? md.utils.escapeHtml(lang) : 'text'
-  return `<div class="code-block"><div class="code-head"><span class="code-lang">${label}</span><span class="code-actions"><button class="code-toggle" type="button" aria-expanded="true">收起</button><button class="code-copy" type="button">复制</button></span></div><pre class="hljs"><code class="language-${label}">${body}</code></pre></div>`
+  return `<div class="code-block"><div class="code-head"><span class="code-lang">${label}</span><span class="code-actions"><button class="code-explain" type="button" aria-label="AI 讲解这段代码" title="AI 讲解">讲解</button><button class="code-toggle" type="button" aria-expanded="true">收起</button><button class="code-copy" type="button">复制</button></span></div><pre class="hljs"><code class="language-${label}">${body}</code></pre></div>`
 }
 
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {

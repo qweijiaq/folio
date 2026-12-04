@@ -1556,3 +1556,93 @@
   border-color: var(--success);
   color: var(--success);
 }
+
+/* 搜索页：普通搜索 / 问 AI 找 切换 */
+.search-mode-toggle {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: var(--space-2);
+  padding: 3px;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: 999px;
+}
+
+.search-mode-toggle button {
+  padding: 4px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.search-mode-toggle button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* AI 导航面板 */
+.navigate-panel {
+  margin-top: var(--space-3);
+}
+
+.navigate-note {
+  margin: 8px 0 var(--space-2);
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.navigate-error {
+  color: var(--danger);
+  font-size: var(--fs-meta);
+}
+
+.navigate-answer {
+  margin: 0 0 var(--space-2);
+  padding: 12px 14px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  line-height: 1.75;
+}
+
+.navigate-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.navigate-card-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.navigate-card-link:hover {
+  border-color: var(--accent);
+}
+
+.navigate-card-reason {
+  color: var(--ink);
+  font-size: var(--fs-meta);
+}
+
+.navigate-card-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}

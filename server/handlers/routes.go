@@ -160,6 +160,8 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.PUT("/ai/keys", a.AISaveKey)
 	authed.DELETE("/ai/keys/:provider", a.AIDeleteKey)
 	authed.POST("/ai/ask", a.AIAsk)
+	authed.POST("/ai/navigate", a.AINavigate)
+	authed.POST("/ai/explain-code", a.AIExplainCode)
 	authed.POST("/ai/ask/stream", a.AIAskStream)
 	authed.POST("/ai/feedback", a.AIFeedback)
 	authed.GET("/inbox", a.Inbox)
