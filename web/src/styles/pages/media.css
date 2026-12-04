@@ -380,6 +380,24 @@
   color: var(--ink-soft);
 }
 
+.media-iconpack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
+}
+
+.media-iconpack-grid img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: 8px;
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
 .media-lightbox-side {
   flex: 0 0 300px;
   display: flex;

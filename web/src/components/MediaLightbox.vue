@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { useModal } from '../composables/useModal'
-import { mediaTypeConfig, normalizeChapters, parseExtra, pickExif } from '../utils/media'
+import { mediaTypeConfig, iconpackPreviews, normalizeChapters, parseExtra, pickExif } from '../utils/media'
 import { formatDuration, formatBytes } from '../utils/format'
 
 // MediaLightbox 按资源类型渲染不同主体：图片/视频/音频/PDF/下载。
@@ -64,6 +64,12 @@ const exifRows = computed(() => {
 const chapters = computed(() => {
   if (current.value?.assetType !== 'video') return []
   return normalizeChapters(current.value.extra)
+})
+
+// 图标包预览：SVG 一律以 <img> 加载，禁止内联解析。
+const previews = computed(() => {
+  if (current.value?.assetType !== 'iconpack') return []
+  return iconpackPreviews(current.value.extra)
 })
 
 const videoEl = ref(null)
@@ -156,12 +162,23 @@ watch(
             :src="current.fileURL"
             :title="current.title"
           ></iframe>
-          <!-- 下载类：给出下载入口 -->
+          <!-- 下载类：给出下载入口；图标包额外展示 SVG 预览网格 -->
           <div v-else class="media-lightbox-download">
-            <Icon :name="config.icon" :size="48" />
-            <p>点击下方按钮下载文件</p>
+            <div v-if="previews.length" class="media-iconpack-grid">
+              <img
+                v-for="(src, i) in previews"
+                :key="i"
+                :src="src"
+                :alt="`${current.title} 预览 ${i + 1}`"
+                loading="lazy"
+              />
+            </div>
+            <template v-if="!previews.length">
+              <Icon :name="config.icon" :size="48" />
+              <p>点击下方按钮下载文件</p>
+            </template>
             <a class="btn btn-primary btn-sm" :href="current.fileURL" :download="current.title" target="_blank" rel="noopener noreferrer">
-              下载文件
+              下载整包
             </a>
           </div>
         </div>

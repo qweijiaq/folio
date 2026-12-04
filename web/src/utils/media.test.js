@@ -5,7 +5,9 @@ import {
   RATIO_TOLERANCE,
   WALLPAPER_RATIOS,
   downloadMeta,
+  filterByMood,
   groupPhotosByAlbum,
+  iconpackPreviews,
   isValidAssetType,
   matchRatio,
   mediaTypeConfig,
@@ -14,7 +16,8 @@ import {
   pickExif,
   prefixedTag,
   ratingFromTags,
-  ratioKeyOf
+  ratioKeyOf,
+  stickerMoods
 } from './media.js'
 
 describe('media type config', () => {
@@ -183,5 +186,25 @@ describe('downloadMeta', () => {
     expect(downloadMeta({ extra: '{"version":"v1.2"}', size: 2048, downloadCount: 128 }, fmt)).toEqual(['v1.2', '2KB', '下载 128 次'])
     expect(downloadMeta({ extra: '', size: 1024, downloadCount: 0 }, fmt)).toEqual(['1KB'])
     expect(downloadMeta({}, fmt)).toEqual([])
+  })
+})
+
+describe('iconpack & sticker helpers', () => {
+  it('iconpackPreviews 只取字符串 URL', () => {
+    expect(iconpackPreviews('{"preview":["/a.svg","  ","/b.svg",5]}')).toEqual(['/a.svg', '/b.svg'])
+    expect(iconpackPreviews('')).toEqual([])
+    expect(iconpackPreviews('{"preview":"notarray"}')).toEqual([])
+  })
+
+  it('stickerMoods 收集去重情绪标签，filterByMood 过滤', () => {
+    const items = [
+      { tags: ['开心', '摸鱼'] },
+      { tags: ['摸鱼', '崩溃'] },
+      { tags: [] }
+    ]
+    expect(stickerMoods(items)).toEqual(['开心', '摸鱼', '崩溃'])
+    expect(filterByMood(items, '摸鱼').length).toBe(2)
+    expect(filterByMood(items, '崩溃').length).toBe(1)
+    expect(filterByMood(items, '').length).toBe(3)
   })
 })

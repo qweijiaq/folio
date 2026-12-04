@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { useGuardedAsync } from '../composables/useRequest'
 import { usePageMeta } from '../composables/usePageMeta'
-import { ASSET_TYPE_ORDER, MEDIA_TYPES, WALLPAPER_RATIOS, isValidAssetType, matchRatio } from '../utils/media'
+import { ASSET_TYPE_ORDER, MEDIA_TYPES, WALLPAPER_RATIOS, filterByMood, isValidAssetType, matchRatio, stickerMoods } from '../utils/media'
 import MediaGallery from '../components/MediaGallery.vue'
 import MediaLightbox from '../components/MediaLightbox.vue'
 import Pagination from '../components/Pagination.vue'
@@ -40,11 +40,22 @@ const typeChips = computed(() =>
 // 壁纸比例筛选：后端返回全部，前端按宽高比过滤（容差比较，见 matchRatio）。
 const ratioFilter = ref(String(route.query.ratio || ''))
 const showRatioFilter = computed(() => activeType.value === 'wallpaper')
+
+// 表情包按情绪标签筛选（tags）。
+const moodFilter = ref(String(route.query.mood || ''))
+const showMoodFilter = computed(() => activeType.value === 'sticker')
+const moods = computed(() => (showMoodFilter.value ? stickerMoods(items.value) : []))
+
 const displayedItems = computed(() => {
-  if (!showRatioFilter.value || !ratioFilter.value) return items.value
-  const target = WALLPAPER_RATIOS.find((r) => r.key === ratioFilter.value)
-  if (!target) return items.value
-  return items.value.filter((item) => matchRatio(item.width, item.height, target.value))
+  let result = items.value
+  if (showMoodFilter.value && moodFilter.value) {
+    result = filterByMood(result, moodFilter.value)
+  }
+  if (showRatioFilter.value && ratioFilter.value) {
+    const target = WALLPAPER_RATIOS.find((r) => r.key === ratioFilter.value)
+    if (target) result = result.filter((item) => matchRatio(item.width, item.height, target.value))
+  }
+  return result
 })
 
 function setRatio(key) {
@@ -52,6 +63,14 @@ function setRatio(key) {
   const query = { ...route.query }
   if (key) query.ratio = key
   else delete query.ratio
+  router.replace({ query })
+}
+
+function setMood(key) {
+  moodFilter.value = key
+  const query = { ...route.query }
+  if (key) query.mood = key
+  else delete query.mood
   router.replace({ query })
 }
 
@@ -145,6 +164,20 @@ watch(() => [activeType.value, page.value], load, { immediate: true })
             @click="setRatio(ratio.key)"
           >
             {{ ratio.label }}
+          </button>
+        </div>
+
+        <div v-if="showMoodFilter && moods.length" class="media-ratio-filter" role="group" aria-label="按情绪筛选表情">
+          <button type="button" class="media-chip" :class="{ 'media-chip--active': !moodFilter }" @click="setMood('')">全部</button>
+          <button
+            v-for="mood in moods"
+            :key="mood"
+            type="button"
+            class="media-chip"
+            :class="{ 'media-chip--active': moodFilter === mood }"
+            @click="setMood(mood)"
+          >
+            {{ mood }}
           </button>
         </div>
 

@@ -181,3 +181,32 @@ export function downloadMeta(item, formatBytes) {
   if (item?.downloadCount > 0) parts.push(`下载 ${item.downloadCount} 次`)
   return parts
 }
+
+// iconpackPreviews 取图标包 extra.preview（字符串 URL 数组），过滤非字符串/空值。
+// SVG 预览必须以 <img> 加载，绝不内联解析（XSS）。
+export function iconpackPreviews(extra) {
+  const raw = parseExtra(extra).preview
+  if (!Array.isArray(raw)) return []
+  return raw.filter((u) => typeof u === 'string' && u.trim()).map((u) => u.trim())
+}
+
+// stickerMoods 收集表情包的 tags 作为情绪标签（去重，保持出现顺序）。
+export function stickerMoods(items) {
+  const seen = new Set()
+  const out = []
+  for (const item of items || []) {
+    for (const tag of item.tags || []) {
+      if (typeof tag === 'string' && tag && !seen.has(tag)) {
+        seen.add(tag)
+        out.push(tag)
+      }
+    }
+  }
+  return out
+}
+
+// filterByMood 按情绪标签过滤表情包；mood 为空返回全部。
+export function filterByMood(items, mood) {
+  if (!mood) return items || []
+  return (items || []).filter((item) => (item.tags || []).includes(mood))
+}
