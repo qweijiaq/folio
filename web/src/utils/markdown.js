@@ -68,6 +68,14 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   // 只对显式的 html-book 围栏放行原始 HTML；其他内容仍按 html:false 转义。
   // 这个围栏只应该出现在受信任的编辑内容里（图解书导出）。
   if (info === 'html-book') return token.content
+  // run:js 代码块渲染为可运行沙箱的挂载点（由 MarkdownView 在渲染后挂载 CodeRunner）。
+  // data-code 用 encodeURIComponent 编码，避免 HTML 属性注入。
+  const runMatch = /^run:([a-z0-9]+)/i.exec(info)
+  if (runMatch) {
+    const lang = runMatch[1].toLowerCase()
+    const encoded = encodeURIComponent(token.content)
+    return `<div class="code-runner-mount" data-run-lang="${md.utils.escapeHtml(lang)}" data-code="${encoded}"></div>`
+  }
   const lang = info.split(/\s+/)[0] || ''
   let body
   if (lang && hljs.getLanguage(lang)) {

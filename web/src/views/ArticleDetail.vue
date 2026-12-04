@@ -7,6 +7,7 @@ import { toast, toastError } from '../stores/toast'
 import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import TranslateToggle from '../components/TranslateToggle.vue'
+import LiveDocAsk from '../components/LiveDocAsk.vue'
 import CommentSection from '../components/CommentSection.vue'
 import Backlinks from '../components/Backlinks.vue'
 import DocTimeline from '../components/DocTimeline.vue'
@@ -375,6 +376,7 @@ watch(
         </aside>
       </div>
       <ShareCard v-if="shareOpen" :doc="doc" :url="shareUrl" @close="shareOpen = false" />
+      <LiveDocAsk v-if="doc.liveDoc" :doc-id="doc.id" :doc-title="doc.title" />
     </article>
   </div>
 </template>

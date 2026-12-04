@@ -140,6 +140,14 @@ type Document struct {
 	CommentCount  int          `json:"commentCount"`
 	FavoriteCount int          `json:"favoriteCount"`
 	PublishedAt   *time.Time   `json:"publishedAt"`
+	// 文章增强（只对 article 生效，不引入新 kind）：
+	// Runnable 允许正文里的 ```run:js 代码块渲染为可运行沙箱；
+	// RunnableConfig 是 JSON 字符串（height/timeoutMs/allowConsole）。
+	Runnable       bool   `gorm:"not null;default:false" json:"runnable"`
+	RunnableConfig string `gorm:"size:500" json:"runnableConfig"`
+	// LiveDoc 允许读者选中文本后就本文追问 AI；LiveDocScope 为 JSON（docID/maxChunks）。
+	LiveDoc      bool   `gorm:"not null;default:false" json:"liveDoc"`
+	LiveDocScope string `gorm:"size:500" json:"liveDocScope"`
 }
 
 // Series 是文章的合集/系列，按 SeriesOrder 排序。

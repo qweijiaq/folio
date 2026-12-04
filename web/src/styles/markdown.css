@@ -808,3 +808,72 @@ body.reading-focus .docs-article {
     grid-column: 2;
   }
 }
+
+/* 可运行代码块 */
+.code-runner {
+  margin: 20px 0;
+  border: var(--line-width-strong) dashed var(--line-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.code-runner-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--surface-2);
+  border-bottom: var(--line-width) dashed var(--line);
+}
+
+.code-runner-lang {
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.code-runner-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.code-runner-editor {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-bottom: var(--line-width) dashed var(--line);
+  resize: vertical;
+}
+
+.code-runner-output {
+  padding: 10px 14px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--success);
+  background: var(--surface-2);
+}
+
+.code-runner-output p {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.code-runner-unsupported {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
+.code-runner-frame {
+  display: none;
+}
