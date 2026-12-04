@@ -6896,3 +6896,66 @@ func TestAboutDraftSeedsOnce(t *testing.T) {
 		t.Fatalf("再次 Ensure 不应覆盖用户改动: %q / %v", setting.OwnerIntro, setting.AboutQA)
 	}
 }
+
+// TestAboutDraftNotReseededAfterClear 是 AboutSeeded 一次性标记的回归测试：
+// 首页草稿写进去之后，作者把介绍、状态行、问答、里程碑、此刻在做全部清空并保存，
+// 再次启动（EnsureSiteSetting）不得回填——旧实现按"全空就补"判定，
+// 会让作者主动删掉的草稿在每次重启后长回来。
+func TestAboutDraftNotReseededAfterClear(t *testing.T) {
+	s := newTestAPI(t)
+	if err := db.EnsureSiteSetting(s.api.DB, s.api.Cfg); err != nil {
+		t.Fatalf("首次补齐站点设置失败: %v", err)
+	}
+	var seeded models.SiteSetting
+	if err := s.api.DB.First(&seeded, 1).Error; err != nil {
+		t.Fatalf("读取首次种子失败: %v", err)
+	}
+	if !seeded.AboutSeeded {
+		t.Fatalf("首次种子应置 AboutSeeded 标记")
+	}
+	if len(seeded.AboutQA) == 0 || strings.TrimSpace(seeded.OwnerIntro) == "" {
+		t.Fatalf("首次种子内容缺失: %q / %d 条问答", seeded.OwnerIntro, len(seeded.AboutQA))
+	}
+
+	token, _ := s.register(t, "aboutclear")
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName":        "测试站",
+		"siteOwner":       "tester",
+		"ownerIntro":      "",
+		"ownerStatus":     "",
+		"aboutQA":         []map[string]any{},
+		"aboutMilestones": []map[string]any{},
+		"aboutNow":        []string{},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("清空关于我字段失败: %d %v", status, updated)
+	}
+
+	// 再读一次确认清空真的落库（不是被保存接口的内部回显骗过去）。
+	var cleared models.SiteSetting
+	if err := s.api.DB.First(&cleared, 1).Error; err != nil {
+		t.Fatalf("清空后读取失败: %v", err)
+	}
+	if cleared.OwnerIntro != "" || cleared.OwnerStatus != "" || len(cleared.AboutQA) != 0 ||
+		len(cleared.AboutMilestones) != 0 || len(cleared.AboutNow) != 0 {
+		t.Fatalf("清空未落库: %q / %q / %v / %v / %v", cleared.OwnerIntro, cleared.OwnerStatus,
+			cleared.AboutQA, cleared.AboutMilestones, cleared.AboutNow)
+	}
+
+	// 模拟重启：老库分支只看 AboutSeeded，内容全空也不该补。
+	if err := db.EnsureSiteSetting(s.api.DB, s.api.Cfg); err != nil {
+		t.Fatalf("重启补齐站点设置失败: %v", err)
+	}
+	var after models.SiteSetting
+	if err := s.api.DB.First(&after, 1).Error; err != nil {
+		t.Fatalf("重启后读取站点设置失败: %v", err)
+	}
+	if after.OwnerIntro != "" || after.OwnerStatus != "" || len(after.AboutQA) != 0 ||
+		len(after.AboutMilestones) != 0 || len(after.AboutNow) != 0 {
+		t.Fatalf("清空后重启不得回填草稿: %q / %q / %v / %v / %v", after.OwnerIntro,
+			after.OwnerStatus, after.AboutQA, after.AboutMilestones, after.AboutNow)
+	}
+	if !after.AboutSeeded {
+		t.Fatalf("AboutSeeded 应保持 true，不得被清空操作重置")
+	}
+}
