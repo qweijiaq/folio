@@ -50,6 +50,10 @@ type Config struct {
 	KimiBaseURL     string
 	QwenBaseURL     string
 
+	// DemoBootSeconds 是 ./scripts/dev-mock.sh 实测的「命令到 health 通过」耗时，
+	// 由脚本写入环境变量；仅演示模式透出，正式部署恒为 0。
+	DemoBootSeconds int
+
 	// 邮件（可选，用于邮箱验证码、邮箱登录与找回密码）
 	SMTPHost     string
 	SMTPPort     int
@@ -152,6 +156,19 @@ func getenv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// demoBootSeconds 只在演示模式读取 FOLIO_DEMO_BOOT_SECONDS，其它模式恒为 0，
+// 防止正式站因为误设环境变量把别人的本机耗时当成自己的「启动成绩」。
+func demoBootSeconds(demo bool) int {
+	if !demo {
+		return 0
+	}
+	value, err := strconv.Atoi(strings.TrimSpace(os.Getenv("FOLIO_DEMO_BOOT_SECONDS")))
+	if err != nil || value < 0 {
+		return 0
+	}
+	return value
 }
 
 func envBool(key string, fallback bool) bool {
@@ -269,6 +286,8 @@ func Load() Config {
 		RedisAddr:     getenv("FOLIO_REDIS_ADDR", ""),
 		RedisPassword: getenv("FOLIO_REDIS_PASSWORD", ""),
 		RedisDB:       redisDB,
+
+		DemoBootSeconds: demoBootSeconds(demo),
 
 		TrustedProxies: getenv("FOLIO_TRUSTED_PROXIES", ""),
 		AdminUsername:  getenv("FOLIO_ADMIN_USERNAME", ""),
