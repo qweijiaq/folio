@@ -398,6 +398,63 @@
   border-radius: var(--radius-sm);
 }
 
+/* ---------- 涂色页 ---------- */
+
+.coloring-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+}
+
+.coloring-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.coloring-label {
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.coloring-swatch {
+  width: 26px;
+  height: 26px;
+  border: var(--line-width-strong) solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.coloring-swatch.is-active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--ink);
+}
+
+.coloring-stage {
+  display: flex;
+  justify-content: center;
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  overflow: auto;
+}
+
+.coloring-canvas-el {
+  max-width: 100%;
+  max-height: 60vh;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.coloring-status {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--danger);
+}
+
 .media-lightbox-side {
   flex: 0 0 300px;
   display: flex;

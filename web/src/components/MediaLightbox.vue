@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
+import ColoringCanvas from './ColoringCanvas.vue'
 import { useModal } from '../composables/useModal'
 import { mediaTypeConfig, iconpackPreviews, normalizeChapters, parseExtra, pickExif } from '../utils/media'
 import { formatDuration, formatBytes } from '../utils/format'
@@ -66,6 +67,16 @@ const chapters = computed(() => {
   return normalizeChapters(current.value.extra)
 })
 
+// 涂色页：默认看线稿，点击“开始涂色”切到画布模式。
+const isColoring = computed(() => current.value?.assetType === 'coloring')
+const coloringOpen = ref(false)
+watch(
+  () => [props.index, props.open],
+  () => {
+    coloringOpen.value = false
+  }
+)
+
 // 图标包预览：SVG 一律以 <img> 加载，禁止内联解析。
 const previews = computed(() => {
   if (current.value?.assetType !== 'iconpack') return []
@@ -119,12 +130,22 @@ watch(
         <div class="media-lightbox-body">
           <!-- 图片 / 动图 / 摄影 -->
           <template v-if="config.lightbox === 'image'">
+            <ColoringCanvas v-if="isColoring && coloringOpen" :src="current.fileURL" :extra="current.extra" />
             <img
+              v-else
               :key="gifSrc"
               :src="isGif ? gifSrc : current.fileURL"
               :alt="current.title"
               class="media-lightbox-image"
             />
+            <button
+              v-if="isColoring && !coloringOpen"
+              type="button"
+              class="media-gif-toggle"
+              @click="coloringOpen = true"
+            >
+              在线涂色
+            </button>
             <button
               v-if="isGif && current.thumbURL"
               type="button"
