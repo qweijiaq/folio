@@ -8,6 +8,7 @@ import { toast, toastError } from '../stores/toast'
 import { buildTree, flattenTree } from '../utils/tree'
 import { formatDate, formatNumber, readingTime } from '../utils/format'
 import DocTree from '../components/DocTree.vue'
+import DocMiniMap from '../components/DocMiniMap.vue'
 import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import MarkdownView from '../components/MarkdownView.vue'
@@ -399,6 +400,7 @@ watch(
           <Backlinks :doc-id="doc.id" />
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
+          <DocMiniMap v-if="doc && !loading" :items="treeItems" :active-id="doc.id" />
         </article>
 
         <aside class="docs-toc">
