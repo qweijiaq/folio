@@ -3,6 +3,7 @@ package handlers
 import (
 	"regexp"
 	"strings"
+	"time"
 
 	"folio/server/models"
 )
@@ -62,9 +63,11 @@ var aboutDatePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 // cleanAboutPath 把问答里的链接收敛成站内路由：只接受 "/" 开头的站内路径，
 // "//evil.com" 这种协议相对 URL 与整条外链一样清空——该字段会直接进 RouterLink 的 to，
 // 留着外链要么失效要么把站内导航变成外部跳转。
+// "/\\evil.com" 同样清空：浏览器与 URL 规范化会把反斜杠当斜杠，等于 //evil.com。
 func cleanAboutPath(raw string) string {
 	link := trim(raw)
-	if link == "" || !strings.HasPrefix(link, "/") || strings.HasPrefix(link, "//") {
+	if link == "" || !strings.HasPrefix(link, "/") ||
+		strings.HasPrefix(link, "//") || strings.HasPrefix(link, `/\`) {
 		return ""
 	}
 	return link
@@ -143,11 +146,16 @@ func cleanAboutNow(items []string) ([]string, string) {
 	return cleaned, ""
 }
 
-// cleanAboutDate 只接受 2026-12-04 这种 ISO 日期；格式不对就清空而不是报错，
-// 这个字段是手工填的标注，写错日期不该卡住整张表单的保存。
+// cleanAboutDate 只接受 2026-12-04 这种 ISO 日期；格式或日期不成立（2026-99-99）
+// 就清空而不是报错，这个字段是手工填的标注，写错日期不该卡住整张表单的保存。
 func cleanAboutDate(raw string) string {
 	value := trim(raw)
 	if value == "" || !aboutDatePattern.MatchString(value) {
+		return ""
+	}
+	// 正则只管形状，2026-99-99 / 2026-02-30 这种还要 time.Parse 挡一遍：
+	// 日期会直接展示给访客，宁可清空也不能把不存在的日子存进库。
+	if _, err := time.Parse("2006-01-02", value); err != nil {
 		return ""
 	}
 	return value

@@ -396,6 +396,9 @@ type SiteSetting struct {
 	AboutNow        []string         `gorm:"type:text;serializer:json" json:"aboutNow"`
 	// NowUpdated 是「此刻在做」的更新日期，形如 2026-12-04；留空表示未标注。
 	NowUpdated string `gorm:"size:16" json:"nowUpdated"`
+	// AboutSeeded 是「关于我草稿已写过」的一次性标记：只在种子逻辑里置 true，
+	// 之后永不回填——否则作者清空问答与介绍后重启，草稿会自己长回来。
+	AboutSeeded bool `gorm:"not null;default:false" json:"-"`
 }
 
 // StorageSetting 是单行图片存储设置。密钥加密后保存，接口不会回显。

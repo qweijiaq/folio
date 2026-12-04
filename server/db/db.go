@@ -151,13 +151,16 @@ func EnsureSiteSetting(gdb *gorm.DB, cfg config.Config) error {
 		SiteOwner:     cfg.SiteOwner,
 		AllowRegister: true,
 		LoginCaptcha:  cfg.LoginCaptcha,
+		AboutSeeded:   true,
 	}
 	setting.OwnerIntro, setting.OwnerStatus, setting.AboutQA = aboutDraft()
 	return gdb.Create(&setting).Error
 }
 
-// ensureAboutDraft 给"老库升级上来、关于我还全空"的设置行补一次草稿。
-// 判空同时看问答与长介绍：任一有内容都说明作者动过手，不能再塞默认文案。
+// ensureAboutDraft 给"老库升级上来、还从未写过草稿"的设置行补一次草稿。
+// 判定只看 AboutSeeded 这个一次性标记，不看内容是否为空：作者可能主动清空问答、
+// 介绍和状态行，那是明确的删除意图，按"全空就补"会让删掉的内容在重启后长回来。
+// 补写时也只更新仍然为空的字段，不用整行 Save 盖掉状态行、里程碑与「此刻在做」。
 func ensureAboutDraft(gdb *gorm.DB) error {
 	var setting models.SiteSetting
 	if err := gdb.First(&setting, 1).Error; err != nil {
@@ -166,16 +169,28 @@ func ensureAboutDraft(gdb *gorm.DB) error {
 		}
 		return err
 	}
-	if len(setting.AboutQA) > 0 || strings.TrimSpace(setting.OwnerIntro) != "" {
+	if setting.AboutSeeded {
 		return nil
 	}
 	intro, status, qa := aboutDraft()
-	setting.OwnerIntro = intro
-	setting.OwnerStatus = status
-	setting.AboutQA = qa
-	// 整行 Save 而不是 map Updates：切片列要走 serializer:json，
-	// 只有走结构体才能保证 JSON 编码与列名映射一致。
-	return gdb.Save(&setting).Error
+	patch := models.SiteSetting{AboutSeeded: true}
+	columns := []string{"about_seeded"}
+	if strings.TrimSpace(setting.OwnerIntro) == "" {
+		patch.OwnerIntro = intro
+		columns = append(columns, "owner_intro")
+	}
+	if strings.TrimSpace(setting.OwnerStatus) == "" {
+		patch.OwnerStatus = status
+		columns = append(columns, "owner_status")
+	}
+	if len(setting.AboutQA) == 0 {
+		patch.AboutQA = qa
+		columns = append(columns, "about_qa")
+	}
+	// Select + 结构体 Updates（而不是 map）：切片列要走 serializer:json，
+	// map 里的 Go 切片会被原样塞进 SQL；只勾选这几列，其余字段一概不动。
+	return gdb.Model(&models.SiteSetting{}).Where("id = ?", setting.ID).
+		Select(columns).Updates(&patch).Error
 }
 
 // aboutDraft 是「关于我」的初始草稿：问答六条 + 三段介绍 + 一句状态。
