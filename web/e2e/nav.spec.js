@@ -8,7 +8,8 @@ test('desktop 资源 panel opens by click, lists 书单影音 and closes on Esc'
   await page.goto('/articles')
   const trigger = page.locator('.nav-resource')
   await expect(trigger).toBeVisible()
-  await expect(trigger).toHaveAttribute('aria-haspopup', 'true')
+  await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
+  await expect(trigger).toHaveAttribute('aria-controls', 'resource-panel')
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
   await trigger.click()
@@ -62,7 +63,8 @@ test('mobile menu groups the resources and hides staff-only entries', async ({ p
 test('footer keeps only the core entries and drops the link dump', async ({ page }) => {
   await page.goto('/')
   const firstCol = page.locator('.footer-col').first()
-  expect(await firstCol.locator('a').count()).toBeLessThanOrEqual(8)
+  // 未登录态精确 6 条：核心五链 + RSS 一条；上浮即说明 footer 又在膨胀。
+  expect(await firstCol.locator('a').count()).toBe(6)
   await expect(firstCol.getByRole('link', { name: '全部文章' })).toBeVisible()
   await expect(firstCol.getByRole('link', { name: '关于本站' })).toBeVisible()
 

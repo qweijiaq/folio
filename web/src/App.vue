@@ -34,6 +34,12 @@ let resourceTimer = null
 // 点击把面板「钉住」：鼠标用户的悬停已经先把面板打开了，再点一下就该固定住
 // 而不是立刻关掉；钉住后移开鼠标也不收，直到 Esc / 外点 / 路由变化。
 let resourcePinned = false
+// 触发按钮的 DOM 引用：Esc 关闭后把焦点还回去，键盘用户不会掉到 body 上。
+// 按钮在 v-for 里，字符串 ref 会被收集成数组，这里用函数 ref 只存当前元素。
+const resourceTrigger = ref(null)
+function setResourceTrigger(el) {
+  if (el) resourceTrigger.value = el
+}
 const scrolled = ref(false)
 const showBackTop = ref(false)
 const shortcutOpen = ref(false)
@@ -81,15 +87,26 @@ const participateItems = computed(() => (siteMenu.find((group) => group.group ==
 // footer 第一列只留核心五链（label 从 siteMenu 反查），RSS 单独补在末尾。
 const footerLinks = coreFooter.map((to) => ({ to, label: menuLabelOf(to) }))
 
-// 移动端主列表已经有了「文章 / 知识库 / 项目 / 时间线 / 关于」，分组里再出现
-// 同一入口就是重复链接（也会让「当前页只点亮一项」的守卫误判成两项）；
-// 这里把已在主列表的路径从分组里剔掉，剩下的才是「主栏之外」的长尾入口。
+// 主栏五项（文章 / 知识库 / 项目 / 时间线 / 关于）已经在主导航里各占一个坑，
+// 分组里再出现同一入口就是重复链接；这里按 primaryNav 的 to 把它们从分组里
+// 剔掉，剩下的才是「主栏之外」的长尾入口。桌面下拉与移动菜单共用这份过滤，
+// 过滤后为空的分组整组不渲染。
 const primaryPaths = new Set(primaryNav.filter((item) => item.to).map((item) => item.to))
-// 「我的」保留在菜单末尾的固定位置（登录态入口），分组里不再重复。
-primaryPaths.add('/me')
-const mobileGroups = computed(() =>
-  menuGroups.value
+
+function dropPrimaryPaths(groups) {
+  return groups
     .map((group) => ({ group: group.group, items: group.items.filter((item) => !primaryPaths.has(item.to)) }))
+    .filter((group) => group.items.length > 0)
+}
+
+// 桌面下拉：只剔主栏五项，「参与」与「工具」组的内容保留。
+const panelGroups = computed(() => dropPrimaryPaths(menuGroups.value))
+
+// 移动菜单再多剔一项：「我的」固定在菜单末尾，分组里不重复（也会让
+// 「当前页只点亮一项」的守卫误判成两项）。
+const mobileGroups = computed(() =>
+  dropPrimaryPaths(menuGroups.value)
+    .map((group) => ({ group: group.group, items: group.items.filter((item) => item.to !== '/me') }))
     .filter((group) => group.items.length > 0)
 )
 const writeTarget = computed(() => (auth.user ? '/write' : { path: '/login', query: { redirect: '/write' } }))
@@ -215,9 +232,13 @@ function onKeydown(event) {
   if (event.key === 'Escape') {
     // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
     // 此处不再无条件清 searchOpen，避免灯箱等上层浮层可见时 Esc 误关下层面板。
+    // 资源面板开着时 Esc 关闭并把焦点还给触发按钮：面板里的链接随即卸载，
+    // 不还焦点的话键盘焦点会掉回 body，再想开合得从页首重新 Tab。
+    const resourceWasOpen = resourceOpen.value
     mobileOpen.value = false
     menuOpen.value = false
     closeResource()
+    if (resourceWasOpen) resourceTrigger.value?.focus()
   }
 }
 
@@ -320,9 +341,11 @@ onBeforeUnmount(() => {
               @mouseleave="scheduleCloseResource"
             >
               <button
+                :ref="setResourceTrigger"
                 class="nav-link nav-resource"
                 type="button"
-                aria-haspopup="true"
+                aria-haspopup="dialog"
+                aria-controls="resource-panel"
                 :aria-expanded="resourceOpen ? 'true' : 'false'"
                 :class="{ 'is-active': resourceOpen }"
                 @click="toggleResource"
@@ -331,13 +354,18 @@ onBeforeUnmount(() => {
                 <Icon name="chevronDown" :size="14" />
               </button>
               <Transition name="dropdown">
-                <div v-if="resourceOpen" class="resource-panel">
-                  <div v-for="group in menuGroups" :key="group.group" class="resource-group">
+                <div v-if="resourceOpen" id="resource-panel" class="resource-panel">
+                  <div v-for="group in panelGroups" :key="group.group" class="resource-group">
                     <h3>{{ group.group }}</h3>
                     <ul>
                       <li v-for="entry in group.items" :key="entry.to">
-                        <a v-if="entry.external" :href="entry.to">{{ entry.label }}</a>
-                        <RouterLink v-else :to="entry.to" :class="{ 'is-active': isNavActive(entry.to) }">
+                        <a v-if="entry.external" :href="entry.to" @click="closeResource">{{ entry.label }}</a>
+                        <RouterLink
+                          v-else
+                          :to="entry.to"
+                          :class="{ 'is-active': isNavActive(entry.to) }"
+                          @click="closeResource"
+                        >
                           {{ entry.label }}
                         </RouterLink>
                       </li>

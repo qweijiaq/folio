@@ -1179,8 +1179,9 @@ button.tag {
   transform: translateX(-50%);
 }
 
-/* 「参与」组的项数与标题都更长（写文章 / 发布助手 / 管理后台 …），
-   固定在最后一列可以避免某一行只剩一个孤字。 */
+/* 分组标题：手写体小字 + 虚线底边，与链接拉开层次。
+   列由 .resource-panel 的 4 列 auto-flow 排布，不按组强行定位——
+   最后一列落哪一组取决于当前登录态还剩几组，所以标题样式只管排版本身。 */
 .resource-group h3 {
   margin-bottom: 6px;
   padding-bottom: 5px;
