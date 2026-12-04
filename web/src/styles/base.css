@@ -1122,6 +1122,104 @@ button.tag {
   color: var(--accent);
 }
 
+/* ---------- 头部「资源」下拉 ---------- */
+
+/* 触发按钮沿用 .nav-link 的外观（含下划线动画），只是改成 button 并带箭头。
+   浏览器给 button 的默认内边距/边框/背景在这里抹掉，否则会比其它主导航项宽出一圈。 */
+.nav-resource {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  /* button 的默认 line-height 是 normal，链接继承 body 的 1.75；不显式对齐会让
+     「资源」比其它五项矮 6px，下划线条也会跟着错位一格（同 .mobile-link--button）。 */
+  line-height: 1.75;
+  cursor: pointer;
+}
+
+/* 箭头跟着展开态翻转：不写给 SVG 的 transform 覆盖，只用 color 与旋转。 */
+.nav-resource svg {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.nav-resource[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.nav-resource-wrap {
+  position: relative;
+  /* 撑满吸顶栏高度：面板由此从 header 下沿垂下（而不是从按钮下沿），
+     同时让按钮到面板之间没有「空白带」——鼠标下移途中不会触发 mouseleave。 */
+  display: flex;
+  align-items: center;
+  height: var(--header-h);
+}
+
+/* 面板定位在按钮正下方。--z-drawer：要盖住 header 之后的页面内容，
+   但低于任何弹层（modal），因为下拉本身不是焦点陷阱。 */
+.resource-panel {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: var(--z-drawer);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(120px, auto));
+  gap: var(--space-3) var(--space-4);
+  width: max-content;
+  max-width: min(680px, calc(100vw - 48px));
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  transform: translateX(-50%);
+}
+
+/* 「参与」组的项数与标题都更长（写文章 / 发布助手 / 管理后台 …），
+   固定在最后一列可以避免某一行只剩一个孤字。 */
+.resource-group h3 {
+  margin-bottom: 6px;
+  padding-bottom: 5px;
+  border-bottom: var(--line-width) dashed var(--line);
+  color: var(--ink-faint);
+  font-family: var(--hand);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.resource-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resource-group a {
+  display: block;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.resource-group a:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.resource-group a.is-active {
+  color: var(--accent);
+  font-weight: 500;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -1321,6 +1419,33 @@ button.tag {
   color: var(--accent);
 }
 
+/* 分组子标题：手写字体 + 缩进，与主导航项区分开——它是标题不是入口。 */
+.mobile-group {
+  padding: 12px 0 4px;
+  border-bottom: var(--line-width) dashed var(--line);
+}
+
+.mobile-group:last-child {
+  border-bottom: 0;
+}
+
+.mobile-group-title {
+  margin-bottom: 2px;
+  color: var(--ink-faint);
+  font-family: var(--hand);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+/* 分组内的链接比主项小一号、左边缩进一格，靠缩进表达从属关系；
+   同时去掉分项自己的下划线（分隔由 .mobile-group 统一给）。 */
+.mobile-link--sub {
+  padding: 7px 0 7px var(--space-2);
+  border-bottom: 0;
+  font-size: 15.5px;
+}
+
 /* ---------- 页脚 ---------- */
 
 .site-footer {
@@ -1444,6 +1569,11 @@ button.tag {
 
 @media (max-width: 900px) { /* 断点收敛：原 920 */
   .primary-nav {
+    display: none;
+  }
+
+  /* 桌面资源下拉随主导航一起收起，长尾入口由移动菜单的分组承担。 */
+  .nav-resource-wrap {
     display: none;
   }
 

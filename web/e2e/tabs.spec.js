@@ -96,7 +96,9 @@ test('the mobile menu lists the five nav items, search, and highlights the curre
   await expect(nav).toBeVisible()
 
   // 五项定案（顺序即信息架构）：合集不再是主导航项。
-  const labels = await nav.locator('.mobile-link').allTextContents()
+  // 只取主项（排除资源分组的 .mobile-link--sub）：合集 / 资源库这类长尾入口
+  // 现在归在分组子标题下，主栏仍然只有五项。
+  const labels = await nav.locator('.mobile-link:not(.mobile-link--sub)').allTextContents()
   const trimmed = labels.map((label) => label.trim())
   expect(trimmed.slice(0, 6)).toEqual(['搜索', '文章', '知识库', '项目', '时间线', '关于'])
   expect(trimmed).not.toContain('合集')
