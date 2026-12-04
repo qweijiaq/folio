@@ -5,6 +5,7 @@ import { toast } from '../stores/toast'
 import { useModal } from '../composables/useModal'
 import CoverImage from './CoverImage.vue'
 import Icon from './Icon.vue'
+import { exportZip } from '../composables/useArticleExport'
 
 const props = defineProps({
   doc: { type: Object, required: true },
@@ -37,6 +38,25 @@ async function nativeShare() {
     /* 用户取消 */
   }
 }
+
+const exporting = ref(false)
+async function exportArticle() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    await exportZip(props.doc)
+    toast('已打包下载（Markdown + 封面）')
+  } catch {
+    toast('导出失败，请稍后再试', 'error')
+  } finally {
+    exporting.value = false
+  }
+}
+
+// 浏览器打印为 PDF：用 @media print 隐藏导航/评论，正文铺满纸张。
+function printArticle() {
+  window.print()
+}
 </script>
 
 <template>
@@ -66,6 +86,12 @@ async function nativeShare() {
             </button>
             <button v-if="canNativeShare" class="btn btn-ghost btn-sm" type="button" @click="nativeShare">
               <Icon name="share" :size="15" /> 系统分享
+            </button>
+            <button class="btn btn-ghost btn-sm" type="button" title="导出 Markdown + 封面 PNG" @click="exportArticle">
+              <Icon name="cloud" :size="15" /> 导出
+            </button>
+            <button class="btn btn-ghost btn-sm" type="button" title="打印或另存为 PDF" @click="printArticle">
+              <Icon name="book" :size="15" /> 打印
             </button>
           </div>
 

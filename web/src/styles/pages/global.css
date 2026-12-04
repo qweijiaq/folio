@@ -2006,7 +2006,12 @@
   .toc-drawer-overlay,
   .doc-actions,
   .share-overlay,
-  .revision-overlay {
+  .revision-overlay,
+  .doc-timeline,
+  .byline-presence,
+  .perf-hud,
+  .festival-decor,
+  .doc-minimap {
     display: none !important;
   }
 
