@@ -1,0 +1,63 @@
+package handlers_test
+
+import (
+	"net/http"
+	"testing"
+)
+
+// TestResourceDocLists 覆盖 faq/reading/report 三个列表接口：只返回各自 kind 的已发布内容，
+// 且不出现在文章列表/搜索里（与 B0 收敛测试互补，这里验证“自己列表能看到”）。
+func TestResourceDocLists(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "root")
+	adminToken := s.promoteAdmin(t, ownerToken, "writer")
+
+	create := func(payload map[string]any) {
+		t.Helper()
+		if status, out := s.do(t, "POST", "/api/docs", adminToken, payload); status != http.StatusCreated {
+			t.Fatalf("创建失败: %d %v", status, out)
+		}
+	}
+	create(map[string]any{"kind": "faq", "title": "如何部署？", "content": "用 go build 即可。", "status": "published"})
+	create(map[string]any{"kind": "faq", "title": "草稿问答", "content": "x", "status": "draft"})
+	create(map[string]any{"kind": "reading", "title": "《置身事内》", "abstract": "好书", "content": "短评", "tags": []string{"type:book", "rating:5"}, "status": "published"})
+	create(map[string]any{"kind": "reading", "title": "《某部电影》", "abstract": "好看", "content": "短评", "tags": []string{"type:movie", "rating:4"}, "status": "published"})
+	create(map[string]any{"kind": "report", "title": "2026 年 11 月报告", "content": "正文", "tags": []string{"period:2026-11"}, "status": "published"})
+	create(map[string]any{"kind": "report", "title": "2026 年 12 月报告", "content": "正文", "tags": []string{"period:2026-12"}, "status": "published"})
+
+	// FAQ：只 1 条已发布，答案随列表带回。
+	_, faq := s.do(t, "GET", "/api/faq", "", nil)
+	faqItems := list(faq, "items")
+	if len(faqItems) != 1 {
+		t.Fatalf("FAQ 应 1 条已发布，实际 %d", len(faqItems))
+	}
+	if faqItems[0].(map[string]any)["content"] != "用 go build 即可。" {
+		t.Fatalf("FAQ 列表应带回答案内容，实际 %v", faqItems[0])
+	}
+
+	// Reading：2 条；category=book 过滤后 1 条。
+	_, reading := s.do(t, "GET", "/api/reading", "", nil)
+	if len(list(reading, "items")) != 2 {
+		t.Fatalf("书单应 2 条，实际 %d", len(list(reading, "items")))
+	}
+	_, books := s.do(t, "GET", "/api/reading?category=book", "", nil)
+	if len(list(books, "items")) != 1 {
+		t.Fatalf("book 过滤应 1 条，实际 %d", len(list(books, "items")))
+	}
+
+	// Reports：按 period 倒序，12 月在前。
+	_, reports := s.do(t, "GET", "/api/reports", "", nil)
+	reportItems := list(reports, "items")
+	if len(reportItems) != 2 {
+		t.Fatalf("报告应 2 条，实际 %d", len(reportItems))
+	}
+	if reportItems[0].(map[string]any)["title"] != "2026 年 12 月报告" {
+		t.Fatalf("报告应按 period 倒序，首条应为 12 月，实际 %v", reportItems[0].(map[string]any)["title"])
+	}
+
+	// 反向：这些资源不出现在文章列表（B0 已覆盖，这里再锁一层）。
+	_, articles := s.do(t, "GET", "/api/docs?kind=article", "", nil)
+	if len(list(articles, "items")) != 0 {
+		t.Fatalf("文章列表不应包含任何资源 kind，实际 %d", len(list(articles, "items")))
+	}
+}

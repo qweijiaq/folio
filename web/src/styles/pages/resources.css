@@ -1,0 +1,211 @@
+/* ---------- 资源型内容（FAQ / 书单 / 报告） ---------- */
+
+.resources-loading {
+  padding: var(--space-8, 64px) 0;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+/* FAQ 折叠面板 */
+.faq-tags {
+  margin-bottom: var(--space-5, 24px);
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.faq-item {
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.faq-question {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-question::-webkit-details-marker {
+  display: none;
+}
+
+.faq-question:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.faq-caret {
+  flex: none;
+  color: var(--accent);
+  transition: transform 0.16s ease;
+}
+
+.faq-item[open] .faq-caret {
+  transform: rotate(90deg);
+}
+
+.faq-answer {
+  padding: 0 20px 20px 46px;
+  border-top: var(--line-width) dotted var(--line);
+}
+
+.faq-answer :deep(> :first-child) {
+  margin-top: 14px;
+}
+
+/* 书单 tabs + 卡片 */
+.reading-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: var(--space-5, 24px);
+}
+
+.reading-tab {
+  padding: 6px 16px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.reading-tab.is-active {
+  color: var(--accent-strong);
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.reading-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4, 20px);
+}
+
+.reading-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: var(--surface);
+  border: var(--line-width-strong) dashed var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.reading-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reading-title {
+  font-size: var(--fs-subtitle);
+  color: var(--ink);
+}
+
+.reading-stars {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.reading-abstract {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.reading-detail summary,
+.report-detail summary {
+  font-size: var(--fs-meta);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* 报告时间轴 */
+.report-timeline {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 8px;
+}
+
+.report-node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 20px;
+  padding-bottom: var(--space-5, 24px);
+}
+
+.report-node::before {
+  content: '';
+  position: absolute;
+  left: 132px;
+  top: 8px;
+  bottom: 0;
+  border-left: var(--line-width) dashed var(--line-strong);
+}
+
+.report-period {
+  padding-top: 4px;
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+  color: var(--accent);
+  text-align: right;
+}
+
+.report-card {
+  position: relative;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: var(--line-width-strong) dashed var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.report-title {
+  font-size: var(--fs-subtitle);
+  color: var(--ink);
+}
+
+.report-abstract {
+  margin: 6px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.report-detail {
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .report-node {
+    grid-template-columns: 1fr;
+    padding-left: 20px;
+  }
+  .report-node::before {
+    left: 0;
+  }
+  .report-period {
+    text-align: left;
+  }
+  .reading-list {
+    grid-template-columns: 1fr;
+  }
+}

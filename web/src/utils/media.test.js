@@ -4,7 +4,9 @@ import {
   MEDIA_TYPES,
   isValidAssetType,
   mediaTypeConfig,
-  parseExtra
+  parseExtra,
+  prefixedTag,
+  ratingFromTags
 } from './media.js'
 
 describe('media type config', () => {
@@ -55,5 +57,27 @@ describe('parseExtra', () => {
     expect(parseExtra('{"camera":"X100V"}')).toEqual({ camera: 'X100V' })
     const obj = { chapters: [{ time: 0, title: '开场' }] }
     expect(parseExtra(obj)).toBe(obj)
+  })
+})
+
+describe('ratingFromTags', () => {
+  it('解析 rating:1..5，忽略 0、6、非整数与缺失', () => {
+    expect(ratingFromTags(['type:book', 'rating:5'])).toBe(5)
+    expect(ratingFromTags(['rating:1'])).toBe(1)
+    expect(ratingFromTags(['rating:0'])).toBe(0)
+    expect(ratingFromTags(['rating:6'])).toBe(0)
+    expect(ratingFromTags(['rating:3.5'])).toBe(0)
+    expect(ratingFromTags(['rating:abc'])).toBe(0)
+    expect(ratingFromTags([])).toBe(0)
+    expect(ratingFromTags(undefined)).toBe(0)
+  })
+})
+
+describe('prefixedTag', () => {
+  it('取指定前缀的值，支持带不带冒号', () => {
+    expect(prefixedTag(['type:movie', 'rating:4'], 'type')).toBe('movie')
+    expect(prefixedTag(['period:2026-12'], 'period:')).toBe('2026-12')
+    expect(prefixedTag(['rating:5'], 'type')).toBe('')
+    expect(prefixedTag(undefined, 'type')).toBe('')
   })
 })

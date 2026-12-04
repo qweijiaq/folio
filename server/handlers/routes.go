@@ -74,6 +74,11 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/search", a.OptionalAuth(), a.Search)
 	g.GET("/series", a.SeriesList)
 	g.GET("/series/:id", a.SeriesDetail)
+	// 资源型内容：faq/reading/report 走同一 documents 表与 StaffOnly 编辑，
+	// 只在自己的列表页公开，绝不进文章/知识库/搜索/RSS。
+	g.GET("/faq", a.FaqList)
+	g.GET("/reading", a.ReadingList)
+	g.GET("/reports", a.ReportList)
 	g.GET("/doc-links", a.OptionalAuth(), a.DocLinks)
 	g.GET("/graph", a.OptionalAuth(), a.Graph)
 	g.GET("/docs", a.OptionalAuth(), a.DocList)

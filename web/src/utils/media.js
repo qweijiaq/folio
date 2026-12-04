@@ -60,3 +60,25 @@ export function parseExtra(raw) {
     return {}
   }
 }
+
+// ratingFromTags 解析 tags 中的 rating:1..5，无效值（0/6/非整数/缺失）返回 0 表示不渲染星级。
+export function ratingFromTags(tags) {
+  if (!Array.isArray(tags)) return 0
+  for (const t of tags) {
+    if (typeof t === 'string' && t.startsWith('rating:')) {
+      const n = Number(t.slice('rating:'.length))
+      return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 0
+    }
+  }
+  return 0
+}
+
+// prefixedTag 取 tags 中形如 prefix:value 的值，无则空串（reading 的 type、report 的 period 共用）。
+export function prefixedTag(tags, prefix) {
+  if (!Array.isArray(tags)) return ''
+  const head = prefix.endsWith(':') ? prefix : `${prefix}:`
+  for (const t of tags) {
+    if (typeof t === 'string' && t.startsWith(head)) return t.slice(head.length)
+  }
+  return ''
+}
