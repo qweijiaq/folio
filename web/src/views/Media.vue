@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { useGuardedAsync } from '../composables/useRequest'
 import { usePageMeta } from '../composables/usePageMeta'
-import { ASSET_TYPE_ORDER, MEDIA_TYPES, isValidAssetType } from '../utils/media'
+import { ASSET_TYPE_ORDER, MEDIA_TYPES, WALLPAPER_RATIOS, isValidAssetType, matchRatio } from '../utils/media'
 import MediaGallery from '../components/MediaGallery.vue'
 import MediaLightbox from '../components/MediaLightbox.vue'
 import Pagination from '../components/Pagination.vue'
@@ -36,6 +36,24 @@ const activeConfig = computed(() => (activeType.value ? MEDIA_TYPES[activeType.v
 const typeChips = computed(() =>
   ASSET_TYPE_ORDER.map((type) => ({ type, ...MEDIA_TYPES[type] }))
 )
+
+// 壁纸比例筛选：后端返回全部，前端按宽高比过滤（容差比较，见 matchRatio）。
+const ratioFilter = ref(String(route.query.ratio || ''))
+const showRatioFilter = computed(() => activeType.value === 'wallpaper')
+const displayedItems = computed(() => {
+  if (!showRatioFilter.value || !ratioFilter.value) return items.value
+  const target = WALLPAPER_RATIOS.find((r) => r.key === ratioFilter.value)
+  if (!target) return items.value
+  return items.value.filter((item) => matchRatio(item.width, item.height, target.value))
+})
+
+function setRatio(key) {
+  ratioFilter.value = key
+  const query = { ...route.query }
+  if (key) query.ratio = key
+  else delete query.ratio
+  router.replace({ query })
+}
 
 usePageMeta(() => ({
   title: activeConfig.value ? activeConfig.value.label : '资源库',
@@ -115,15 +133,31 @@ watch(() => [activeType.value, page.value], load, { immediate: true })
       </div>
 
       <div v-if="loading" class="media-loading">正在加载…</div>
-      <EmptyState
-        v-else-if="!items.length"
-        icon="image"
-        title="这里还没有资源"
-        description="上传第一批文件后，它们会出现在这里。"
-      />
       <template v-else>
-        <MediaGallery :items="items" :type="activeType" @open="openLightbox" />
-        <Pagination :page="page" :total="total" :page-size="pageSize" @change="changePage" />
+        <div v-if="showRatioFilter" class="media-ratio-filter" role="group" aria-label="按比例筛选壁纸">
+          <button type="button" class="media-chip" :class="{ 'media-chip--active': !ratioFilter }" @click="setRatio('')">全部比例</button>
+          <button
+            v-for="ratio in WALLPAPER_RATIOS"
+            :key="ratio.key"
+            type="button"
+            class="media-chip"
+            :class="{ 'media-chip--active': ratioFilter === ratio.key }"
+            @click="setRatio(ratio.key)"
+          >
+            {{ ratio.label }}
+          </button>
+        </div>
+
+        <EmptyState
+          v-if="!displayedItems.length"
+          icon="image"
+          title="这里还没有资源"
+          description="上传第一批文件后，它们会出现在这里。"
+        />
+        <template v-else>
+          <MediaGallery :items="displayedItems" :type="activeType" @open="openLightbox" />
+          <Pagination :page="page" :total="total" :page-size="pageSize" @change="changePage" />
+        </template>
       </template>
     </div>
 

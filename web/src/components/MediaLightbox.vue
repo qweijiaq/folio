@@ -67,10 +67,21 @@ const chapters = computed(() => {
 })
 
 const videoEl = ref(null)
+const gifStatic = ref(false)
 function jumpTo(time) {
   if (videoEl.value) videoEl.value.currentTime = Number(time) || 0
   videoEl.value?.play?.()
 }
+
+// GIF 静态首帧切换：有 thumbURL 时复用为静态封面，否则提示需先补缩略图。
+const isGif = computed(() => current.value?.assetType === 'gif')
+const gifSrc = computed(() => (gifStatic.value && current.value?.thumbURL ? current.value.thumbURL : current.value?.fileURL))
+watch(
+  () => props.index,
+  () => {
+    gifStatic.value = false
+  }
+)
 </script>
 
 <template>
@@ -101,12 +112,22 @@ function jumpTo(time) {
 
         <div class="media-lightbox-body">
           <!-- 图片 / 动图 / 摄影 -->
-          <img
-            v-if="config.lightbox === 'image'"
-            :src="current.fileURL"
-            :alt="current.title"
-            class="media-lightbox-image"
-          />
+          <template v-if="config.lightbox === 'image'">
+            <img
+              :key="gifSrc"
+              :src="isGif ? gifSrc : current.fileURL"
+              :alt="current.title"
+              class="media-lightbox-image"
+            />
+            <button
+              v-if="isGif && current.thumbURL"
+              type="button"
+              class="media-gif-toggle"
+              @click="gifStatic = !gifStatic"
+            >
+              {{ gifStatic ? '播放动图' : '看静态封面' }}
+            </button>
+          </template>
           <!-- 视频 -->
           <video
             v-else-if="config.lightbox === 'video'"

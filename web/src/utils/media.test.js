@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest'
 import {
   ASSET_TYPE_ORDER,
   MEDIA_TYPES,
+  RATIO_TOLERANCE,
+  WALLPAPER_RATIOS,
+  groupPhotosByAlbum,
   isValidAssetType,
+  matchRatio,
   mediaTypeConfig,
   parseExtra,
+  pickExif,
   prefixedTag,
-  ratingFromTags
+  ratingFromTags,
+  ratioKeyOf
 } from './media.js'
 
 describe('media type config', () => {
@@ -79,5 +85,67 @@ describe('prefixedTag', () => {
     expect(prefixedTag(['period:2026-12'], 'period:')).toBe('2026-12')
     expect(prefixedTag(['rating:5'], 'type')).toBe('')
     expect(prefixedTag(undefined, 'type')).toBe('')
+  })
+})
+
+describe('wallpaper ratio', () => {
+  it('matchRatio 用容差比较，边界不外溢', () => {
+    expect(matchRatio(1920, 1080, 16 / 9)).toBe(true)
+    expect(matchRatio(2560, 1600, 16 / 10)).toBe(true)
+    expect(matchRatio(1080, 2340, 9 / 19.5)).toBe(true)
+    // 16:10(1.6) 不应被判成 16:9(1.78)
+    expect(matchRatio(2560, 1600, 16 / 9)).toBe(false)
+    // 无效尺寸
+    expect(matchRatio(0, 1080, 16 / 9)).toBe(false)
+    expect(matchRatio(1920, 0, 16 / 9)).toBe(false)
+    // 容差边界：恰好在容差内的比例应通过
+    const near = WALLPAPER_RATIOS[0].value + RATIO_TOLERANCE / 2
+    expect(matchRatio(near * 100, 100, WALLPAPER_RATIOS[0].value)).toBe(true)
+  })
+
+  it('ratioKeyOf 返回最接近的内置比例 key', () => {
+    expect(ratioKeyOf(1920, 1080)).toBe('16:9')
+    expect(ratioKeyOf(2560, 1600)).toBe('16:10')
+    expect(ratioKeyOf(1000, 1000)).toBe('1:1')
+    expect(ratioKeyOf(3, 5)).toBe('') // 无匹配
+    expect(ratioKeyOf(0, 0)).toBe('')
+  })
+})
+
+describe('groupPhotosByAlbum', () => {
+  it('按 extra.album 分组，无相册归入“未分册”，保持首次出现顺序', () => {
+    const items = [
+      { id: 1, extra: '{"album":"杭州"}' },
+      { id: 2, extra: '{"album":"苏州"}' },
+      { id: 3, extra: '{"album":"杭州"}' },
+      { id: 4, extra: '' }
+    ]
+    const groups = groupPhotosByAlbum(items)
+    expect(groups.map((g) => g.album)).toEqual(['杭州', '苏州', '未分册'])
+    expect(groups[0].items.map((i) => i.id)).toEqual([1, 3])
+    expect(groups[2].items.map((i) => i.id)).toEqual([4])
+  })
+
+  it('空输入返回空数组', () => {
+    expect(groupPhotosByAlbum([])).toEqual([])
+    expect(groupPhotosByAlbum(undefined)).toEqual([])
+  })
+})
+
+describe('pickExif', () => {
+  it('只保留白名单内的非空字符串字段，剔除非法类型', () => {
+    const extra = JSON.stringify({
+      camera: 'X100V',
+      iso: 400, // 非字符串 → 剔除
+      location: ' 杭州·西湖 ',
+      gps: '30.2,120.1', // 不在白名单
+      lens: ''
+    })
+    expect(pickExif(extra)).toEqual({ camera: 'X100V', location: '杭州·西湖' })
+  })
+
+  it('非法 extra 返回空对象', () => {
+    expect(pickExif('')).toEqual({})
+    expect(pickExif('{bad')).toEqual({})
   })
 })

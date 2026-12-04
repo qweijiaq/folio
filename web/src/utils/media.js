@@ -13,20 +13,23 @@
 // - lightbox：灯箱主内容渲染方式 —— image / video / audio / pdf / download
 // - showDuration：卡片是否显示时长
 // - showResolution：卡片是否显示分辨率
+// - album：是否按 extra.album 分组（摄影集）
+// - ratioFilter：是否显示宽高比筛选条（壁纸）
+// - noAutoplay：灯箱内是否禁用自动行为（GIF 在 reduced-motion 下用首帧）
 export const MEDIA_TYPES = {
-  image: { label: '图片作品集', icon: 'image', layout: 'masonry', aspect: 0, badge: '', lightbox: 'image', showDuration: false, showResolution: false },
-  photo: { label: '摄影集', icon: 'image', layout: 'masonry', aspect: 0, badge: '摄影', lightbox: 'image', showDuration: false, showResolution: true },
-  gif: { label: '动图', icon: 'image', layout: 'grid', aspect: 1, badge: '动图', lightbox: 'image', showDuration: false, showResolution: false },
-  infographic: { label: '信息图', icon: 'chart', layout: 'wide', aspect: 16 / 9, badge: '信息图', lightbox: 'image', showDuration: false, showResolution: false },
-  wallpaper: { label: '壁纸', icon: 'image', layout: 'grid', aspect: 16 / 9, badge: '', lightbox: 'image', showDuration: false, showResolution: true },
-  iconpack: { label: '图标素材包', icon: 'layers', layout: 'grid', aspect: 1, badge: '素材包', lightbox: 'download', showDuration: false, showResolution: false },
-  sticker: { label: '表情包', icon: 'feather', layout: 'grid', aspect: 1, badge: '表情', lightbox: 'image', showDuration: false, showResolution: false },
-  coloring: { label: '涂色页', icon: 'edit', layout: 'grid', aspect: 1, badge: '涂色', lightbox: 'image', showDuration: false, showResolution: false },
-  video: { label: '视频', icon: 'terminal', layout: 'wide', aspect: 16 / 9, badge: '视频', lightbox: 'video', showDuration: true, showResolution: false },
-  audio: { label: '音频播客', icon: 'message', layout: 'list', aspect: 0, badge: '音频', lightbox: 'audio', showDuration: true, showResolution: false },
-  slides: { label: '幻灯片', icon: 'layers', layout: 'grid', aspect: 4 / 3, badge: 'Slides', lightbox: 'pdf', showDuration: false, showResolution: false },
-  ebook: { label: '电子书', icon: 'book', layout: 'grid', aspect: 3 / 4, badge: '电子书', lightbox: 'pdf', showDuration: false, showResolution: false },
-  download: { label: '资源下载', icon: 'cloud', layout: 'list', aspect: 0, badge: '下载', lightbox: 'download', showDuration: false, showResolution: false }
+  image: { label: '图片作品集', icon: 'image', layout: 'masonry', aspect: 0, badge: '', lightbox: 'image', showDuration: false, showResolution: false, album: false, ratioFilter: false },
+  photo: { label: '摄影集', icon: 'image', layout: 'masonry', aspect: 0, badge: '摄影', lightbox: 'image', showDuration: false, showResolution: true, album: true, ratioFilter: false },
+  gif: { label: '动图', icon: 'image', layout: 'grid', aspect: 1, badge: '动图', lightbox: 'image', showDuration: false, showResolution: false, album: false, ratioFilter: false },
+  infographic: { label: '信息图', icon: 'chart', layout: 'wide', aspect: 16 / 9, badge: '信息图', lightbox: 'image', showDuration: false, showResolution: false, album: false, ratioFilter: false },
+  wallpaper: { label: '壁纸', icon: 'image', layout: 'grid', aspect: 16 / 9, badge: '', lightbox: 'image', showDuration: false, showResolution: true, album: false, ratioFilter: true },
+  iconpack: { label: '图标素材包', icon: 'layers', layout: 'grid', aspect: 1, badge: '素材包', lightbox: 'download', showDuration: false, showResolution: false, album: false, ratioFilter: false },
+  sticker: { label: '表情包', icon: 'feather', layout: 'grid', aspect: 1, badge: '表情', lightbox: 'image', showDuration: false, showResolution: false, album: false, ratioFilter: false },
+  coloring: { label: '涂色页', icon: 'edit', layout: 'grid', aspect: 1, badge: '涂色', lightbox: 'image', showDuration: false, showResolution: false, album: false, ratioFilter: false },
+  video: { label: '视频', icon: 'terminal', layout: 'wide', aspect: 16 / 9, badge: '视频', lightbox: 'video', showDuration: true, showResolution: false, album: false, ratioFilter: false },
+  audio: { label: '音频播客', icon: 'message', layout: 'list', aspect: 0, badge: '音频', lightbox: 'audio', showDuration: true, showResolution: false, album: false, ratioFilter: false },
+  slides: { label: '幻灯片', icon: 'layers', layout: 'grid', aspect: 4 / 3, badge: 'Slides', lightbox: 'pdf', showDuration: false, showResolution: false, album: false, ratioFilter: false },
+  ebook: { label: '电子书', icon: 'book', layout: 'grid', aspect: 3 / 4, badge: '电子书', lightbox: 'pdf', showDuration: false, showResolution: false, album: false, ratioFilter: false },
+  download: { label: '资源下载', icon: 'cloud', layout: 'list', aspect: 0, badge: '下载', lightbox: 'download', showDuration: false, showResolution: false, album: false, ratioFilter: false }
 }
 
 // ASSET_TYPE_ORDER 是 /media 聚合页与筛选条的固定顺序。
@@ -81,4 +84,74 @@ export function prefixedTag(tags, prefix) {
     if (typeof t === 'string' && t.startsWith(head)) return t.slice(head.length)
   }
   return ''
+}
+
+// WALLPAPER_RATIOS 是壁纸筛选条内置的常见比例。value 用于比较，label 用于展示。
+export const WALLPAPER_RATIOS = [
+  { key: '16:9', value: 16 / 9, label: '16:9' },
+  { key: '16:10', value: 16 / 10, label: '16:10' },
+  { key: '4:3', value: 4 / 3, label: '4:3' },
+  { key: '1:1', value: 1, label: '1:1' },
+  { key: '9:19.5', value: 9 / 19.5, label: '手机 9:19.5' }
+]
+
+// RATIO_TOLERANCE 是宽高比浮点比较的容差：0.02 足以覆盖常见分辨率的小数误差，
+// 又不至于把 16:10(1.6) 和 16:9(1.78) 判成同一类。
+export const RATIO_TOLERANCE = 0.02
+
+// matchRatio 判断宽高是否落在某个目标比例容差内；无效尺寸返回 false。
+export function matchRatio(width, height, target, tolerance = RATIO_TOLERANCE) {
+  const w = Number(width)
+  const h = Number(height)
+  if (!w || !h || w <= 0 || h <= 0) return false
+  return Math.abs(w / h - target) <= tolerance
+}
+
+// ratioKeyOf 返回某宽高最接近的内置比例 key，无匹配返回空串（用于卡片角标/筛选）。
+export function ratioKeyOf(width, height) {
+  const w = Number(width)
+  const h = Number(height)
+  if (!w || !h || w <= 0 || h <= 0) return ''
+  const actual = w / h
+  let best = ''
+  let bestDiff = Infinity
+  for (const r of WALLPAPER_RATIOS) {
+    const diff = Math.abs(actual - r.value)
+    if (diff <= RATIO_TOLERANCE && diff < bestDiff) {
+      bestDiff = diff
+      best = r.key
+    }
+  }
+  return best
+}
+
+// groupPhotosByAlbum 把摄影集条目按 extra.album 分组，无相册的归入“未分册”。
+// 返回 [{ album, items }]，分组顺序按首次出现，保持服务端排序。
+export function groupPhotosByAlbum(items) {
+  const order = []
+  const map = new Map()
+  for (const item of items || []) {
+    const album = String(parseExtra(item.extra).album || '').trim() || '未分册'
+    if (!map.has(album)) {
+      map.set(album, [])
+      order.push(album)
+    }
+    map.get(album).push(item)
+  }
+  return order.map((album) => ({ album, items: map.get(album) }))
+}
+
+// EXIF_FIELDS 是摄影集灯箱允许展示的 EXIF 字段白名单（与后端 media.go 的 extra 校验对齐）。
+// location 只存文字地点名，绝不存经纬度、不生成地图。
+export const EXIF_FIELDS = ['camera', 'lens', 'focalLength', 'aperture', 'shutter', 'iso', 'takenAt', 'location', 'album']
+
+// pickExif 从 extra 中挑出白名单内的非空字符串字段，非法类型一律剔除。
+export function pickExif(extra) {
+  const src = parseExtra(extra)
+  const out = {}
+  for (const key of EXIF_FIELDS) {
+    const v = src[key]
+    if (typeof v === 'string' && v.trim()) out[key] = v.trim()
+  }
+  return out
 }
