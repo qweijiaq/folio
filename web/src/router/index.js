@@ -15,6 +15,7 @@ const routes = [
   { path: '/search', name: 'search', component: () => import('../views/Search.vue'), meta: { title: '搜索' } },
   { path: '/about', name: 'about', component: () => import('../views/About.vue'), meta: { title: '关于' } },
   { path: '/graph', name: 'graph', component: () => import('../views/Graph.vue'), meta: { title: '知识图谱' } },
+  { path: '/weekly', name: 'weekly', component: () => import('../views/Weekly.vue'), meta: { title: '邮件周报' } },
   {
     path: '/build-map',
     name: 'build-map',

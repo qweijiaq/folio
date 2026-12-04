@@ -44,6 +44,9 @@ func (a *API) Routes(r *gin.Engine) {
 	g := r.Group("/api")
 
 	g.GET("/health", a.Health)
+	g.POST("/weekly/subscribe", a.WeeklySubscribe)
+	g.GET("/weekly/confirm", a.WeeklyConfirm)
+	g.POST("/weekly/unsubscribe", a.WeeklyUnsubscribe)
 	g.GET("/ws", a.WebSocket)
 
 	// 生成式视觉资源

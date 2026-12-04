@@ -259,3 +259,49 @@ a.build-map-block:focus-visible {
     transition: none;
   }
 }
+
+/* ---------- 邮件周报 ---------- */
+.weekly-body {
+  max-width: 560px;
+}
+
+.weekly-result {
+  margin-bottom: var(--space-3);
+  padding: 10px 14px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.weekly-form label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.weekly-input-row {
+  display: flex;
+  gap: 10px;
+}
+
+.weekly-input-row input {
+  flex: 1;
+}
+
+.weekly-msg {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.weekly-msg.is-error {
+  color: var(--danger);
+}
+
+.weekly-note {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
