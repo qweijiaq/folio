@@ -6,7 +6,7 @@ import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
-import MarkdownView from '../components/MarkdownView.vue'
+import TranslateToggle from '../components/TranslateToggle.vue'
 import CommentSection from '../components/CommentSection.vue'
 import Backlinks from '../components/Backlinks.vue'
 import DocTimeline from '../components/DocTimeline.vue'
@@ -254,7 +254,7 @@ watch(
             :right-collapsed="rightCollapsed"
             @toggle="toggleSide($event.side)"
           />
-          <MarkdownView :source="doc.content" @toc="toc = $event" />
+          <TranslateToggle :source="doc.content" @toc="toc = $event" />
 
           <div v-if="doc.tags?.length" class="article-tags">
             <Icon name="tag" :size="15" />

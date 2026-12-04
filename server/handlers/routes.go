@@ -182,6 +182,7 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.POST("/ai/navigate", a.AINavigate)
 	authed.POST("/ai/explain-code", a.AIExplainCode)
 	authed.POST("/ai/ask/stream", a.AIAskStream)
+	authed.POST("/ai/translate", a.AITranslate)
 	authed.POST("/ai/feedback", a.AIFeedback)
 	authed.GET("/inbox", a.Inbox)
 	authed.GET("/me/sessions", a.MySessions)

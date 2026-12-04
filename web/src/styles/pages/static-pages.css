@@ -395,3 +395,60 @@
   font-size: 0.85rem;
   color: #c9e0cc;
 }
+
+/* 正文翻译 */
+.translate-wrap {
+  position: relative;
+}
+
+.translate-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.translate-label {
+  color: var(--ink-faint);
+}
+
+.translate-lang {
+  padding: 2px 10px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.translate-lang.is-active {
+  color: var(--accent-strong);
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.translate-lang:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.translate-status {
+  color: var(--ink-faint);
+}
+
+.translate-notice {
+  margin: 0 0 12px;
+  font-size: var(--fs-meta);
+  color: var(--accent);
+}
+
+.translate-error {
+  margin: 0 0 12px;
+  font-size: var(--fs-meta);
+  color: var(--danger);
+}
