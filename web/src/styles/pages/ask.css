@@ -1241,3 +1241,11 @@
   opacity: 0.62;
   cursor: not-allowed;
 }
+
+/* 折叠区底部的「看实现」入口：只给管理员，访客看到也无害（路由会拦）。 */
+.about-stack-deeper {
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-2);
+  border-top: var(--line-width) dashed var(--line);
+  font-size: var(--fs-meta);
+}

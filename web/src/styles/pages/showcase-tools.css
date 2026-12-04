@@ -1,0 +1,150 @@
+/* ---------- 构建地图：按 gzip 面积的方块图 ---------- */
+
+.build-map-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.build-map-summary div {
+  padding: var(--space-2);
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.build-map-summary dt {
+  color: var(--ink-faint);
+  font-size: var(--fs-meta);
+}
+
+.build-map-summary dd {
+  margin: 4px 0;
+  font-family: var(--mono);
+  font-size: 1.5rem;
+  color: var(--ink);
+}
+
+.build-map-summary p {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.build-map-foot {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.build-map-treemap {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 92px;
+  gap: 10px;
+}
+
+.build-map-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 10px 12px;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+a.build-map-block:hover,
+a.build-map-block:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.build-map-block-name {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.build-map-block-size {
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+
+.build-map-block-route {
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.build-map-hint {
+  margin-top: var(--space-2);
+}
+
+/* ---------- 代码考古 ---------- */
+
+.code-history-group {
+  margin-bottom: var(--space-6);
+}
+
+.code-history-head h2 {
+  margin: 0 0 4px;
+  font-size: var(--fs-heading);
+}
+
+.code-history-head code {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.code-history-timeline {
+  margin-top: var(--space-3);
+}
+
+.code-history-hash {
+  margin-left: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 900px) {
+  .build-map-treemap {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .build-map-block {
+    grid-column: span 1 !important;
+    grid-row: span 1 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .build-map-summary {
+    grid-template-columns: 1fr;
+  }
+  .build-map-treemap {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .build-map-block {
+    transition: none;
+  }
+}

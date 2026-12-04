@@ -15,6 +15,7 @@ import ToastHost from './components/ToastHost.vue'
 import './styles/pages/global.css'
 import CommandPalette from './components/CommandPalette.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
+import PerfHud from './components/PerfHud.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -346,6 +347,7 @@ onBeforeUnmount(() => {
       </button>
     </Transition>
     <ToastHost />
+    <PerfHud />
     <CommandPalette />
     <ConfirmHost />
   </div>

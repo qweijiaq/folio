@@ -7,7 +7,9 @@ import { shortDate, formatNumber } from '../utils/format'
 import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
 import { usePageMeta } from '../composables/usePageMeta'
 import { contentItems, engineeringItems, siteMetrics } from '../data/siteMetrics'
+import ContributionHeatmap from '../components/ContributionHeatmap.vue'
 import '../styles/pages/ask.css'
+import '../styles/pages/heatmap.css'
 
 // 关于页是「人」的页面，不是产品说明书：首屏回答这是谁，其次才是做过什么、
 // 怎么联系、代表作。功能目录只留作折叠区的开发者视角，默认收起。
@@ -389,6 +391,11 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
       </div>
     </section>
 
+    <!-- 提交节奏：构建期从 git log 生成，运行时只读 JSON；镜像无 .git 时整块降级。 -->
+    <section class="about-heatmap container">
+      <ContributionHeatmap />
+    </section>
+
     <section class="about-stack container">
       <details ref="stackEl" class="about-stack-details">
         <summary>
@@ -410,6 +417,13 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
             </li>
           </ul>
         </div>
+        <p class="about-stack-deeper">
+          看实现细节：
+          <RouterLink to="/code-history" class="text-link">代码考古</RouterLink>
+          ·
+          <RouterLink to="/build-map" class="text-link">构建地图</RouterLink>
+          <span class="muted">（仅管理员可见）</span>
+        </p>
       </details>
     </section>
 
