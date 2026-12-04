@@ -455,11 +455,21 @@ func (a *API) DocDetail(c *gin.Context) {
 		a.recordHistory(viewer.ID, doc.ID)
 	}
 
+	// 近 24 小时阅读人数（按每日统计的 views 近似，供共读人数为 1 时的回退文案）。
+	// 只给已发布且非私密的公开内容算，私密/草稿不暴露任何阅读量。
+	recentViews := int64(0)
+	if doc.Status == models.StatusPublished && !privateDoc {
+		since := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+		a.DB.Model(&models.DocDailyStat{}).Where("doc_id = ? AND day >= ?", doc.ID, since).
+			Select("COALESCE(SUM(views), 0)").Scan(&recentViews)
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"doc":             doc,
 		"liked":           liked,
 		"favorited":       favorited,
 		"followingAuthor": following,
+		"recentViews":     recentViews,
 	})
 }
 

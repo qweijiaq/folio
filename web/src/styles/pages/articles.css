@@ -229,3 +229,9 @@
 .doc-timeline-staff {
   margin: var(--space-2) 0 0;
 }
+
+/* 共读状态文案：比阅读数更轻，放在 byline-meta 里 */
+.byline-presence {
+  color: var(--accent);
+  font-size: 12px;
+}

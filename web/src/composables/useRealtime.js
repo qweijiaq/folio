@@ -28,6 +28,18 @@ export function dispatchRealtimeEvent(data) {
   window.dispatchEvent(new CustomEvent('folio:ws', { detail: data }))
 }
 
+// 通过主连接发送一条 JSON 消息（如 presence.view）。未连接时静默丢弃：
+// 共读状态是best-effort，不该因为 socket 没开就报错。
+export function sendRealtime(payload) {
+  if (!socket || socket.readyState !== 1) return false
+  try {
+    socket.send(JSON.stringify(payload))
+    return true
+  } catch {
+    return false
+  }
+}
+
 function realtimeURL() {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
   return `${protocol}://${window.location.host}/api/ws`

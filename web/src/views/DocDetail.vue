@@ -22,6 +22,7 @@ import AttachmentList from '../components/AttachmentList.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import ReadingBar from '../components/ReadingBar.vue'
+import { usePresence, presenceLabel } from '../composables/usePresence'
 import TocDrawer from '../components/TocDrawer.vue'
 import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
@@ -40,6 +41,9 @@ const doc = ref(null)
 const treeItems = ref([])
 const tree = ref([])
 const flat = ref([])
+const recentViews = ref(0)
+const presence = usePresence(() => route.params.id, recentViews)
+const presenceText = computed(() => (doc.value ? presenceLabel(presence.count.value, recentViews.value) : ''))
 const toc = ref([])
 const loading = ref(true)
 const notFound = ref(false)
@@ -143,6 +147,7 @@ async function load() {
       return
     }
     doc.value = docData.doc
+    recentViews.value = docData.recentViews || 0
     setInteractions(docData)
     treeItems.value = treeData.items
     tree.value = buildTree(treeData.items)
@@ -345,6 +350,7 @@ watch(
               </RouterLink>
               <div class="byline-meta">
                 <span><Icon name="eye" :size="15" /> {{ formatNumber(doc.viewCount) }}</span>
+                <span v-if="presenceText" class="byline-presence">{{ presenceText }}</span>
                 <span><Icon name="clock" :size="15" /> {{ readingTime(doc.content) }} 分钟</span>
                 <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问 AI</RouterLink>
             <RouterLink v-if="canEdit" :to="`/write/${doc.id}`" class="text-link"><Icon name="edit" :size="14" /> 编辑</RouterLink>

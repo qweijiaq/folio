@@ -120,6 +120,7 @@ func main() {
 	defer rcache.Close()
 
 	api := handlers.New(gdb, cfg, rcache)
+	api.StartPresenceBroadcast(rootCtx.Done())
 	log.Printf("图片存储: %s", api.Storage.Provider())
 	r := gin.New()
 	if err := r.SetTrustedProxies(cfg.TrustedProxyList()); err != nil {
