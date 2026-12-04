@@ -242,6 +242,28 @@ type Question struct {
 
 func (Question) TableName() string { return "questions" }
 
+// CollectionItem 是策展里的一个条目，kind 白名单只允许 article/doc/media。
+type CollectionItem struct {
+	Kind string `json:"kind"`
+	ID   uint   `json:"id"`
+	Note string `json:"note"`
+}
+
+// Collection 是策展合集：Official=true 为站主官方策展，否则为读者自建合集。
+// Visibility 为 public/private；Items 用 serializer:json 存切片。
+type Collection struct {
+	Base
+	Title       string           `gorm:"size:200;not null" json:"title"`
+	Description string           `gorm:"size:1000" json:"description"`
+	OwnerID     uint             `gorm:"index;not null" json:"ownerID"`
+	Owner       User             `gorm:"foreignKey:OwnerID" json:"owner"`
+	Official    bool             `gorm:"index" json:"official"`
+	Visibility  string           `gorm:"size:16;default:public" json:"visibility"`
+	Items       []CollectionItem `gorm:"type:text;serializer:json" json:"items"`
+}
+
+func (Collection) TableName() string { return "collections" }
+
 type Like struct {
 	Base
 	UserID uint `gorm:"uniqueIndex:idx_like_user_doc" json:"userID"`

@@ -54,6 +54,7 @@ func migrate(gdb *gorm.DB) error {
 		&models.Shout{},
 		&models.Erratum{},
 		&models.Question{},
+		&models.Collection{},
 		&models.AIProviderKey{},
 		&models.AIFeedback{},
 		&models.AISummarySetting{},

@@ -1,0 +1,127 @@
+/* ---------- 策展 ---------- */
+
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4, 20px);
+}
+
+.collection-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: var(--surface);
+  border: var(--line-width-strong) dashed var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.collection-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.collection-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--accent);
+}
+
+.collection-official {
+  display: inline-block;
+  padding: 1px 8px;
+  font-size: var(--fs-meta);
+  color: var(--surface);
+  background: var(--accent);
+  border-radius: var(--radius-sm);
+  vertical-align: middle;
+}
+
+.collection-title {
+  font-size: var(--fs-subtitle);
+  color: var(--ink);
+}
+
+.collection-desc {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.collection-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
+.collection-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: var(--space-6, 32px);
+}
+
+.collection-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.collection-head h1 {
+  font-size: var(--fs-title);
+  color: var(--ink);
+}
+
+.collection-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  counter-reset: none;
+}
+
+.collection-item {
+  display: flex;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.collection-index {
+  font-family: var(--mono);
+  font-size: var(--fs-subtitle);
+  color: var(--line-strong);
+}
+
+.collection-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.collection-item-kind {
+  font-size: var(--fs-meta);
+  color: var(--accent);
+}
+
+.collection-item-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.collection-item-note {
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}

@@ -119,6 +119,8 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/shouts", a.ShoutList)
 	g.GET("/errata", a.ErratumList)
 	g.GET("/questions", a.QuestionList)
+	g.GET("/collections", a.CollectionList)
+	g.GET("/collections/:id", a.OptionalAuth(), a.CollectionDetail)
 
 	g.DELETE("/comments/:id", a.Auth(), a.CommentDelete)
 	g.POST("/comments/:id/like", a.Auth(), a.CommentLike)
@@ -194,6 +196,11 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.POST("/shouts", a.ShoutCreate)
 	authed.POST("/errata", a.ErratumCreate)
 	authed.POST("/questions", a.QuestionCreate)
+
+	// 策展：官方（StaffOnly）+ 读者自建，共用 collections 表。
+	authed.POST("/collections", a.CollectionCreate)
+	authed.PUT("/collections/:id", a.CollectionUpdate)
+	authed.DELETE("/collections/:id", a.CollectionDelete)
 
 	authed.GET("/notifications", a.Notifications)
 	authed.POST("/notifications/read", a.NotificationsRead)

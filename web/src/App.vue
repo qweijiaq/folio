@@ -349,6 +349,7 @@ onBeforeUnmount(() => {
               <RouterLink to="/reports">报告</RouterLink>
               <RouterLink to="/shouts">留言墙</RouterLink>
               <RouterLink to="/questions">提问箱</RouterLink>
+              <RouterLink to="/collections">策展</RouterLink>
               <RouterLink to="/timeline">时间线</RouterLink>
               <RouterLink to="/projects">项目墙</RouterLink>
               <RouterLink to="/series">合集</RouterLink>
