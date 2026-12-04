@@ -83,13 +83,13 @@ usePageMeta(() => ({
   }
 }))
 
+// SPA 回访（无 boot）在 setup 阶段就发起请求，早于首帧与 CTA 渲染，
+// 保证「数据未到 → 显示 CTA」之间不会有空窗；首访命中 boot 则完全不发。
+const homeRequest = boot?.home ? null : loadHome({ fresh: true })
 onMounted(async () => {
-  // 引导数据已在 setup 阶段吃下；这里只兜底没有 boot 的访问路径。
   if (boot?.home) return
   try {
-    // 走 store 的同一入口：App.loadSite 若已发出请求，这里共享它的 Promise，
-    // 不会在 SPA 回访时再打一发 /site。
-    data.value = await loadHome()
+    data.value = await homeRequest
   } catch {
     /* 首页在接口不可用时仍展示静态文案 */
   } finally {
@@ -313,7 +313,7 @@ onMounted(async () => {
       </section>
 
       <!-- CTA 收尾：把「想进一步了解我」的三个出口放在一屏之内。 -->
-      <section class="container home-cta reveal">
+      <section v-if="!loading" class="container home-cta reveal">
         <RoughAccent variant="squiggle" class="quote-squiggle" />
         <blockquote>统一不是让所有东西长得一样，而是让所有东西看起来像来自同一个地方。</blockquote>
         <span>— 摘自《一张好的封面，为什么不需要设计》</span>

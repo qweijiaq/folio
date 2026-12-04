@@ -2,7 +2,9 @@
 export function shouldRegisterServiceWorker(env = {}) {
   const isProd = env.PROD === true || env.MODE === 'production'
   const hasSW = typeof navigator !== 'undefined' && 'serviceWorker' in navigator
-  return isProd && hasSW
+  // 自动化（Playwright）下不注册：SW 的缓存会干扰「首屏请求去重」等测试的确定性。
+  const automated = typeof navigator !== 'undefined' && navigator.webdriver === true
+  return isProd && hasSW && !automated
 }
 
 export function registerServiceWorker() {

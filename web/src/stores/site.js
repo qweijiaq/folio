@@ -66,10 +66,15 @@ function reusable() {
   return lastResult && Date.now() - lastResult.at < RECENT_REUSE_MS ? lastResult.data : null
 }
 
-export function loadHome() {
+// fresh=true：跳过「刚拿到就复用」的窗口，强制重新拉一次。
+// 用于用户主动导航回首页等确需最新数据的场景；默认复用是为同一轮导航里
+// App.loadSite 与路由组件并发请求去重。
+export function loadHome({ fresh = false } = {}) {
   if (inflight) return inflight
-  const cached = reusable()
-  if (cached) return Promise.resolve(cached)
+  if (!fresh) {
+    const cached = reusable()
+    if (cached) return Promise.resolve(cached)
+  }
   inflight = api
     .get('/site')
     .then((data) => {
