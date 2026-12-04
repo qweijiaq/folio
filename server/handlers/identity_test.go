@@ -1,6 +1,9 @@
 package handlers
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestCleanAboutPathRejectsProtocolRelative 覆盖"关于我"问答链接的清洗规则：
 // 该字段会直接进 RouterLink 的 to，所以只留站内路由。
@@ -19,6 +22,18 @@ func TestCleanAboutPathRejectsProtocolRelative(t *testing.T) {
 		if got := cleanAboutPath(c.raw); got != c.want {
 			t.Fatalf("cleanAboutPath(%q) = %q，期望 %q", c.raw, got, c.want)
 		}
+	}
+}
+
+// TestCleanAboutPathLengthLimit 覆盖问答链接的长度上限：该字段与前端
+// maxlength=200 对齐，超长站内路径视为无效输入并清空，避免撑破存储与渲染。
+func TestCleanAboutPathLengthLimit(t *testing.T) {
+	long := "/" + strings.Repeat("a", aboutLinkLimit)
+	if got := cleanAboutPath(long); got != "" {
+		t.Fatalf("超长路径应清空，实际保留长度 %d", len(got))
+	}
+	if got := cleanAboutPath("/" + strings.Repeat("a", aboutLinkLimit-1)); len(got) == 0 {
+		t.Fatal("上限内的路径不应被清空")
 	}
 }
 

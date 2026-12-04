@@ -10,6 +10,12 @@ const emit = defineEmits(['loaded'])
 const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
+// loadFailed：GET /admin/settings 失败时表单是空壳，此时保存会把空的 about 字段
+// 整体提交、把库里的问答/里程碑/此刻在做清空且不可恢复。失败就禁用保存（兜底），
+// 详见 saveSettings 里"未加载成功的字段不进载荷"。
+const loadFailed = ref(false)
+// settingsLoaded：本表单是否真的拿到过服务端回显。只有它为真时 about 六字段才进 PUT。
+const settingsLoaded = ref(false)
 const savingSettings = ref(false)
 const settingsForm = reactive({
   siteName: '',
@@ -110,7 +116,10 @@ function removeNow(index) {
 
 // 提交前只做裁剪，不丢空行：服务端会把整行空白的条目过滤掉（先滤后数条数），
 // 所以作者点"添加"后又留空的那些行不会触发"最多 8 条"。
+// 表单没加载成功时返回空对象：about 六字段在服务端是指针语义（nil=不改），
+// 不提交就等于"这次不动它们"，避免空壳表单把库里已有内容洗成空。
 function aboutPayload() {
+  if (!settingsLoaded.value) return {}
   return {
     ownerIntro: aboutForm.intro.trim(),
     ownerStatus: aboutForm.status.trim(),
@@ -133,15 +142,22 @@ async function loadSettings() {
   const { stale, value, error } = await guardedRun(({ signal }) => api.get('/admin/settings', undefined, { signal }))
   if (stale) return
   if (error) {
+    loadFailed.value = true
     toastError(error)
   } else {
     applySettings(value.settings || {})
+    settingsLoaded.value = true
   }
   loading.value = false
   emit('loaded')
 }
 
 async function saveSettings() {
+  // 兜底：加载失败时表单没拿到服务端基线，任何保存都可能覆盖掉看不见的字段。
+  if (loadFailed.value) {
+    toast('设置加载失败，请刷新后重试')
+    return
+  }
   const name = settingsForm.siteName.trim()
   if (!name) {
     toast('站点名称不能为空')
@@ -188,7 +204,9 @@ onMounted(loadSettings)
     </header>
 
     <p v-if="loading" class="muted loading-line">正在加载…</p>
-    <form v-else class="settings-form" @submit.prevent="saveSettings">
+    <template v-else>
+      <p v-if="loadFailed" class="form-error">设置加载失败，请刷新后重试。为避免把已有设置覆盖成空，保存已暂时禁用。</p>
+      <form class="settings-form" @submit.prevent="saveSettings">
       <div class="form-row">
         <div class="field">
           <label for="setting-name">站点名称</label>
@@ -274,7 +292,7 @@ onMounted(loadSettings)
 
       <div class="settings-switches">
         <div class="field">
-          <label>关于页问答 <span class="hint">最多 {{ QA_LIMIT }} 条 · 当前 {{ aboutForm.qa.length }} 条</span></label>
+          <h3 class="field-caption">关于页问答 <span class="hint">最多 {{ QA_LIMIT }} 条 · 当前 {{ aboutForm.qa.length }} 条</span></h3>
           <p class="hint">回答里可以点进去的落点只接受站内路径（以 / 开头），外链与 // 开头的地址保存时会被清空。</p>
 
           <div class="settings-switches">
@@ -285,8 +303,8 @@ onMounted(loadSettings)
                   <input :id="`about-qa-question-${index}`" v-model="item.question" maxlength="80" placeholder="例如：你平时怎么安排一天？" />
                 </div>
                 <div class="field">
-                  <label :for="`about-qa-link-${index}`">链接 <span class="hint">可选 · 站内路径</span></label>
-                  <input :id="`about-qa-link-${index}`" v-model="item.link" placeholder="/projects" />
+                  <label :for="`about-qa-link-${index}`">链接 <span class="hint">可选 · 站内路径 · 最多 200 字</span></label>
+                  <input :id="`about-qa-link-${index}`" v-model="item.link" maxlength="200" placeholder="/projects" />
                 </div>
               </div>
               <div class="field">
@@ -304,11 +322,11 @@ onMounted(loadSettings)
               添加问答
             </button>
           </div>
-          <p class="hint">删光所有问答再保存就是清空（提交空数组），前台问答区整段隐藏。清空后不会自动恢复草稿：那批初始文案只在首次初始化时写一次。</p>
+          <p class="hint">删光所有问答再保存就是清空（提交空数组），前台问答区整段隐藏。清空后不会自动恢复草稿：那批初始文案只在首次初始化时写一次。整行留空（问题、回答、链接都空）的条目保存后会被丢弃，届时可以再添加。</p>
         </div>
 
         <div class="field">
-          <label>里程碑 <span class="hint">最多 {{ MILESTONE_LIMIT }} 条 · 当前 {{ aboutForm.milestones.length }} 条</span></label>
+          <h3 class="field-caption">里程碑 <span class="hint">最多 {{ MILESTONE_LIMIT }} 条 · 当前 {{ aboutForm.milestones.length }} 条</span></h3>
           <p class="hint">人工填写的时间线节点，和「站点上线」「第一篇文章」这些自动节点并排显示。时间只当文字用，写 2021 或 2026-12 都可以。</p>
 
           <div class="settings-switches">
@@ -343,10 +361,11 @@ onMounted(loadSettings)
               添加里程碑
             </button>
           </div>
+          <p class="hint">整行留空（时间、标题、说明都空）的条目保存后会被丢弃，届时可以再添加。</p>
         </div>
 
         <div class="field">
-          <label>「此刻在做」 <span class="hint">最多 {{ NOW_LIMIT }} 条 · 当前 {{ aboutForm.now.length }} 条</span></label>
+          <h3 class="field-caption">「此刻在做」 <span class="hint">最多 {{ NOW_LIMIT }} 条 · 当前 {{ aboutForm.now.length }} 条</span></h3>
           <p class="hint">一张 /now 小卡：最近在折腾什么。每行一条，空行保存时会被丢掉。</p>
 
           <div class="settings-switches">
@@ -384,10 +403,11 @@ onMounted(loadSettings)
       </div>
 
       <div class="form-actions">
-        <button class="btn btn-primary btn-sm" type="submit" :disabled="savingSettings">
+        <button class="btn btn-primary btn-sm" type="submit" :disabled="savingSettings || loadFailed">
           {{ savingSettings ? '保存中…' : '保存设置' }}
         </button>
       </div>
     </form>
+    </template>
   </div>
 </template>

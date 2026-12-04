@@ -56,6 +56,10 @@ const (
 	aboutMilestoneNoteLimit  = 160
 	aboutNowLimit            = 5
 	aboutNowItemLimit        = 80
+	// aboutLinkLimit 与前端问答链接输入的 maxlength=200 对齐：这个字段最终是
+	// RouterLink 的 to，超长路径没有展示价值，按"清洗为空"处理而不报 400
+	// （密码管理器/粘贴整段 URL 是常见输入，不该卡住整张表单）。
+	aboutLinkLimit = 200
 )
 
 var aboutDatePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -64,10 +68,14 @@ var aboutDatePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 // "//evil.com" 这种协议相对 URL 与整条外链一样清空——该字段会直接进 RouterLink 的 to，
 // 留着外链要么失效要么把站内导航变成外部跳转。
 // "/\\evil.com" 同样清空：浏览器与 URL 规范化会把反斜杠当斜杠，等于 //evil.com。
+// 超过 aboutLinkLimit 个字符也清空，与前端 maxlength=200 同口径。
 func cleanAboutPath(raw string) string {
 	link := trim(raw)
 	if link == "" || !strings.HasPrefix(link, "/") ||
 		strings.HasPrefix(link, "//") || strings.HasPrefix(link, `/\`) {
+		return ""
+	}
+	if runeLen(link) > aboutLinkLimit {
 		return ""
 	}
 	return link
