@@ -90,6 +90,46 @@ func (a *API) documentChanged(doc *models.Document, in docInput, abstract string
 	return false
 }
 
+// DocTimeline 是公开只读的版本时间轴：只返回元数据（时间、编辑者昵称、标题/摘要是否变化），
+// 绝不返回正文或 diff。正文 diff 仍限 staff 走 /revisions。可见性复用 visibleDoc。
+func (a *API) DocTimeline(c *gin.Context) {
+	id, ok := paramID(c)
+	if !ok {
+		return
+	}
+	doc, ok := a.visibleDoc(c, id)
+	if !ok {
+		return
+	}
+	var revisions []models.DocumentRevision
+	// 取足够多条用于对比「相对上一版是否变化」，但只输出有限窗口。
+	a.DB.Select("id", "created_at", "title", "abstract", "editor_name").
+		Where("doc_id = ?", doc.ID).Order("id DESC").Limit(60).Find(&revisions)
+	items := make([]gin.H, 0, len(revisions))
+	for i, revision := range revisions {
+		// 与上一版（数组中更晚的一条 = 更早的版本）比较，判断标题/摘要是否变化。
+		var titleChanged, abstractChanged bool
+		if i+1 < len(revisions) {
+			prev := revisions[i+1]
+			titleChanged = prev.Title != revision.Title
+			abstractChanged = prev.Abstract != revision.Abstract
+		}
+		items = append(items, gin.H{
+			"id":              revision.ID,
+			"createdAt":       revision.CreatedAt,
+			"title":           revision.Title,
+			"abstract":        revision.Abstract,
+			"editorName":      revision.EditorName,
+			"titleChanged":    titleChanged,
+			"abstractChanged": abstractChanged,
+		})
+		if len(items) >= 30 {
+			break
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
 func (a *API) RevisionList(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {

@@ -77,6 +77,7 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/docs/:id", a.OptionalAuth(), a.DocDetail)
 	g.GET("/docs/:id/access", a.OptionalAuth(), a.docAccessInfo)
 	g.GET("/docs/:id/backlinks", a.OptionalAuth(), a.DocBacklinks)
+	g.GET("/docs/:id/timeline", a.OptionalAuth(), a.DocTimeline)
 	g.GET("/docs/:id/related", a.OptionalAuth(), a.RelatedDocs)
 	g.GET("/docs/:id/neighbors", a.OptionalAuth(), a.DocNeighbors)
 	authedDocs := g.Group("")
