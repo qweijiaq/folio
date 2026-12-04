@@ -16,6 +16,7 @@ import './styles/pages/global.css'
 import CommandPalette from './components/CommandPalette.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
 import PerfHud from './components/PerfHud.vue'
+import ShortcutPanel from './components/ShortcutPanel.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -23,6 +24,7 @@ const menuOpen = ref(false)
 const mobileOpen = ref(false)
 const scrolled = ref(false)
 const showBackTop = ref(false)
+const shortcutOpen = ref(false)
 let inboxTimer = null
 
 const unreadTotal = computed(() => (auth.unread.messages || 0) + (auth.unread.notifications || 0) + (auth.unread.notices || 0))
@@ -89,6 +91,13 @@ function onKeydown(event) {
     event.preventDefault()
     mobileOpen.value = false
     ui.searchOpen = true
+  }
+  // ? 打开快捷键面板：只在非输入区触发；Shift+/ 在多数键盘上就是 ?，这里按 key 判断更稳。
+  if (event.key === '?' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    event.preventDefault()
+    mobileOpen.value = false
+    menuOpen.value = false
+    shortcutOpen.value = true
   }
   if (event.key === 'Escape') {
     // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
@@ -354,6 +363,7 @@ onBeforeUnmount(() => {
     </Transition>
     <ToastHost />
     <PerfHud />
+    <ShortcutPanel v-model:open="shortcutOpen" />
     <CommandPalette />
     <ConfirmHost />
   </div>

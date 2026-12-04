@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api/client'
 import { loadHome, site } from '../stores/site'
 import Icon from '../components/Icon.vue'
+import SketchLink from '../components/SketchLink.vue'
 import { shortDate, formatNumber } from '../utils/format'
 import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
 import { usePageMeta } from '../composables/usePageMeta'
@@ -315,8 +316,7 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
     <section id="about-works" class="about-works container">
       <header class="about-section-head">
         <h2>精选代表作</h2>
-        <RouterLink to="/articles" class="text-link">全部文章 <Icon name="arrowRight" :size="13" /></RouterLink>
-      </header>
+        <SketchLink :to="{ path: '/articles' }">全部文章 <Icon name="arrowRight" :size="13" /></SketchLink>      </header>
 
       <p v-if="loading" class="muted loading-line">正在整理代表作…</p>
       <template v-else>
