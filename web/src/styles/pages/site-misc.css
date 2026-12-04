@@ -1483,3 +1483,76 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* 合集视图切换（列表 / 路径） */
+.series-view-toggle {
+  display: inline-flex;
+  gap: 4px;
+  margin: var(--space-2) 0;
+  padding: 3px;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: 999px;
+}
+
+.series-view-btn {
+  padding: 4px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.series-view-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 学习路径 */
+.learning-path-note {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.learning-path-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  border: var(--line-width-strong) dashed var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.learning-path-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.learning-path-abstract {
+  margin: 4px 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.learning-path-meta {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.learning-path-read {
+  margin-left: 8px;
+  color: var(--success);
+}
+
+.learning-path-list li.is-read .learning-path-order {
+  border-color: var(--success);
+  color: var(--success);
+}
