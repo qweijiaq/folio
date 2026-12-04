@@ -67,6 +67,13 @@ func IsContentKind(kind string) bool {
 	return false
 }
 
+// AskKinds 是进入站内 AI 问答语料的 kind：文章、文档与 FAQ。
+// FAQ 本身是「问题→答案」的结构化知识，最适合喂给问答；书单/报告是主观清单，
+// 不进语料以免把评分、月报当成事实来源。
+func AskKinds() []string {
+	return []string{KindArticle, KindDoc, KindFAQ}
+}
+
 type Base struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
 	CreatedAt time.Time `json:"createdAt"`

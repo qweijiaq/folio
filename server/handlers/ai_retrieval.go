@@ -278,7 +278,7 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 	var docs []models.Document
 	docQuery := a.DB.Preload("Category").
 		Where("status = ?", models.StatusPublished).
-		Where("kind IN ?", models.CoreKinds()).
+		Where("kind IN ?", models.AskKinds()).
 		Where("search_hidden = ?", false)
 	if hidden := a.hiddenDocIDs(viewer); len(hidden) > 0 {
 		docQuery = docQuery.Where("documents.id NOT IN ?", hidden)
@@ -316,8 +316,13 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 			category = doc.Category.Name
 		}
 		section := "articles"
+		urlPath := ""
 		if doc.Kind == models.KindDoc {
 			section = "docs"
+		}
+		if doc.Kind == models.KindFAQ {
+			// FAQ 没有独立详情页，引用统一指向问答列表页。
+			urlPath = "/faq"
 		}
 		ref := fmt.Sprintf("%s-%d", doc.Kind, doc.ID)
 		parts := qaChunkText(doc.Content, 620)
@@ -325,12 +330,16 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 			parts = []string{doc.Abstract}
 		}
 		for _, part := range parts {
+			url := urlPath
+			if url == "" {
+				url = fmt.Sprintf("/%s/%d", section, doc.ID)
+			}
 			chunks = append(chunks, qaChunk{
 				Ref:      ref,
 				ID:       doc.ID,
 				Kind:     doc.Kind,
 				Title:    doc.Title,
-				URL:      fmt.Sprintf("/%s/%d", section, doc.ID),
+				URL:      url,
 				Category: category,
 				Tags:     doc.Tags,
 				Abstract: doc.Abstract,
