@@ -278,6 +278,7 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 	var docs []models.Document
 	docQuery := a.DB.Preload("Category").
 		Where("status = ?", models.StatusPublished).
+		Where("kind IN ?", models.CoreKinds()).
 		Where("search_hidden = ?", false)
 	if hidden := a.hiddenDocIDs(viewer); len(hidden) > 0 {
 		docQuery = docQuery.Where("documents.id NOT IN ?", hidden)

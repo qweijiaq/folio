@@ -86,8 +86,11 @@ func curatedReason(doc models.Document) string {
 func (a *API) tagStats(limit int, kind string, hidden []uint) ([]tagCount, error) {
 	var raw []string
 	q := a.DB.Model(&models.Document{}).Where("status = ?", models.StatusPublished)
-	if kind == models.KindArticle || kind == models.KindDoc {
+	if models.IsCoreKind(kind) {
 		q = q.Where("kind = ?", kind)
+	} else {
+		// 无 kind 或非法 kind 时收敛到文章+文档：资源型 kind 的标签不进公共标签云。
+		q = q.Where("kind IN ?", models.CoreKinds())
 	}
 	if kind != models.KindArticle {
 		if len(hidden) > 0 {
@@ -231,7 +234,7 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 	if err := a.DB.Model(&models.User{}).Count(&users).Error; err != nil {
 		return nil, err
 	}
-	if err := a.DB.Model(&models.Document{}).Where("status = ?", models.StatusPublished).
+	if err := a.DB.Model(&models.Document{}).Where("status = ? AND kind IN ?", models.StatusPublished, models.CoreKinds()).
 		Select("COALESCE(SUM(view_count), 0)").Scan(&views).Error; err != nil {
 		return nil, err
 	}
@@ -366,8 +369,8 @@ func (a *API) homeTimeRange(hiddenDocs []uint) (int, any, error) {
 	}
 
 	q := a.DB.Select("published_at", "created_at").
-		Where("status = ? AND (kind = ? OR (kind = ? AND search_hidden = ?))",
-			models.StatusPublished, models.KindArticle, models.KindDoc, false)
+		Where("status = ? AND kind IN ? AND (kind <> ? OR search_hidden = ?)",
+			models.StatusPublished, models.CoreKinds(), models.KindDoc, false)
 	if len(hiddenDocs) > 0 {
 		q = q.Where("id NOT IN ?", hiddenDocs)
 	}

@@ -307,6 +307,10 @@ func (a *API) DocList(c *gin.Context) {
 	}
 	if kind != "" {
 		q = q.Where("kind = ?", kind)
+	} else {
+		// 无 kind 参数时的混合列表只服务文章+文档；资源型 kind（faq/reading/report）
+		// 有自己的列表页，绝不能从这里漏出去。
+		q = q.Where("kind IN ?", models.CoreKinds())
 	}
 	if includeUnpublished {
 		if status == models.StatusDraft || status == models.StatusScheduled || status == models.StatusPublished {
@@ -523,7 +527,7 @@ func (a *API) DocCreate(c *gin.Context) {
 	if in.Kind == "" {
 		in.Kind = models.KindArticle
 	}
-	if in.Kind != models.KindArticle && in.Kind != models.KindDoc {
+	if !models.IsContentKind(in.Kind) {
 		bad(c, "未知的内容类型")
 		return
 	}
@@ -881,8 +885,12 @@ func (a *API) MyDocs(c *gin.Context) {
 	kind := c.Query("kind")
 	status := c.Query("status")
 	q := a.DB.Model(&models.Document{}).Where("author_id = ?", u.ID)
-	if kind == models.KindArticle || kind == models.KindDoc {
+	if models.IsContentKind(kind) {
 		q = q.Where("kind = ?", kind)
+	} else {
+		// 不传或非法 kind 时收敛到文章+文档：资源型 kind 走各自的专用列表，
+		// 管理者在 /admin/docs 才有全量视图。
+		q = q.Where("kind IN ?", models.CoreKinds())
 	}
 	if status == models.StatusDraft || status == models.StatusScheduled || status == models.StatusPublished {
 		q = q.Where("status = ?", status)

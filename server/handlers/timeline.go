@@ -14,7 +14,7 @@ import (
 func (a *API) Timeline(c *gin.Context) {
 	page, size := pageParams(c)
 	kind := c.Query("kind")
-	if kind != "" && kind != models.KindArticle && kind != models.KindDoc {
+	if kind != "" && !models.IsCoreKind(kind) {
 		bad(c, "未知的内容类型")
 		return
 	}
@@ -26,8 +26,9 @@ func (a *API) Timeline(c *gin.Context) {
 	case models.KindDoc:
 		q = q.Where("kind = ? AND search_hidden = ?", models.KindDoc, false)
 	default:
-		q = q.Where("(kind = ? OR (kind = ? AND search_hidden = ?))",
-			models.KindArticle, models.KindDoc, false)
+		// 混合时间线只展示文章+文档，资源型 kind 不进时间线。
+		q = q.Where("kind IN ? AND (kind <> ? OR search_hidden = ?)",
+			models.CoreKinds(), models.KindDoc, false)
 	}
 	if hidden := a.hiddenDocIDs(nil); len(hidden) > 0 {
 		q = q.Where("id NOT IN ?", hidden)

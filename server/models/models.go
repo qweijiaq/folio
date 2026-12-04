@@ -5,6 +5,11 @@ import "time"
 const (
 	KindArticle = "article"
 	KindDoc     = "doc"
+	// 资源型内容：与文章/文档共享 documents 表，但只在自己的列表页出现，
+	// 不得漏进文章列表、知识库、搜索、RSS、首页卡片与 sitemap。
+	KindFAQ     = "faq"
+	KindReading = "reading"
+	KindReport  = "report"
 
 	StatusDraft     = "draft"
 	StatusScheduled = "scheduled"
@@ -33,6 +38,33 @@ const (
 	ProjectStatusActive   = "active"
 	ProjectStatusArchived = "archived"
 )
+
+// CoreKinds 是「文章 + 文档」这两类通用内容 kind。所有无 kind 参数的公开读接口
+// （文章列表、知识库、搜索、标签云、首页卡片、时间线、sitemap、RSS）都必须显式
+// 限定到这份白名单，新增 kind 才不会串味进旧口径。
+func CoreKinds() []string {
+	return []string{KindArticle, KindDoc}
+}
+
+// ContentKinds 是所有允许写入 documents 表的 kind（含资源型内容）。
+// 供 DocCreate/DocUpdate 的入参校验与「显式传了合法新 kind」的分支判断使用。
+func ContentKinds() []string {
+	return []string{KindArticle, KindDoc, KindFAQ, KindReading, KindReport}
+}
+
+// IsCoreKind 判断某个 kind 是否属于通用内容（文章/文档）。
+func IsCoreKind(kind string) bool {
+	return kind == KindArticle || kind == KindDoc
+}
+
+// IsContentKind 判断某个 kind 是否为 documents 表允许的内容类型。
+func IsContentKind(kind string) bool {
+	switch kind {
+	case KindArticle, KindDoc, KindFAQ, KindReading, KindReport:
+		return true
+	}
+	return false
+}
 
 type Base struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
