@@ -1,6 +1,8 @@
 node_modules/
 dist/
 data/
+# 根目录的 data/ 是运行时媒体目录；web/src/data 是前端静态数据模块，必须入库。
+!web/src/data/
 .run/
 *.db
 *.db-shm

@@ -6,6 +6,7 @@ import Icon from '../components/Icon.vue'
 import { shortDate, formatNumber } from '../utils/format'
 import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
 import { usePageMeta } from '../composables/usePageMeta'
+import { contentItems, engineeringItems, siteMetrics } from '../data/siteMetrics'
 import '../styles/pages/ask.css'
 
 // 关于页是「人」的页面，不是产品说明书：首屏回答这是谁，其次才是做过什么、
@@ -15,11 +16,41 @@ const ownerName = computed(() => (owner.value.name || '').trim() || site.name)
 const ownerBio = computed(() => (owner.value.bio || '').trim())
 const avatarSeed = computed(() => ownerName.value || 'owner')
 
+// about 是「关于我」强化区（/api/site 的 site.about）。每块自己判空：
+// 作者没写就整块不渲染，空标题和空列表比缺失更难看。切片可能来自旧库的 null，
+// 统一用数组兜底，模板块里不再写 ?. 与 length 判断的混搭。
+const about = computed(() => site.about || {})
+const aboutStatus = computed(() => (about.value.status || '').trim())
+// 首屏状态行：没有作者自述就回落到这句中性的站点说明（不是「在做的事」的编造）。
+const statusText = computed(
+  () => aboutStatus.value || `一个人维护 ${site.name}：一个把文章、知识库和日常工具放在一起的个人站点。`
+)
+// 长介绍按空行分段：作者在后台敲两下回车就是新段落，前导/尾随空行不算段。
+const introParagraphs = computed(() =>
+  (about.value.intro || '')
+    .split(/\n\s*\n/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+)
+const qaItems = computed(() =>
+  (about.value.qa || []).filter((item) => (item?.question || '').trim() || (item?.answer || '').trim())
+)
+const manualMilestones = computed(() =>
+  (about.value.milestones || []).filter((item) => (item?.at || '').trim() || (item?.title || '').trim())
+)
+const nowItems = computed(() => (about.value.now?.items || []).filter((item) => String(item || '').trim()))
+const nowUpdated = computed(() => (about.value.now?.updated || '').trim())
+
 const stats = ref({})
 const articles = ref([])
 const projects = ref([])
 const catalog = ref(null)
 const loading = ref(true)
+
+// 性能卡：内容侧取本次 /site 的 stats（数字为 0 时不写），工程侧取实测常量。
+// 放在 stats 声明之后，避免「先引用后声明」的阅读顺序问题。
+const metricsContent = computed(() => contentItems(stats.value))
+const metricsEngineering = computed(() => engineeringItems(siteMetrics))
 
 // 回退文案与服务端 seo.go 的 aboutDescription 保持同口径，否则禁 JS 首屏与
 // 客户端接管后会出现两种描述。压行与按 rune 截 120 都收在 utils/meta.js，
@@ -59,6 +90,11 @@ const timeline = computed(() => {
   }
   return nodes
 })
+
+// 时间线渲染口径：作者手填的里程碑一旦存在就以它为准（人工节点比自动推断的
+// 「站点上线 / 第一篇文章」更准确），自动节点整组让位；里程碑清空时回退自动。
+// 「至今」尾节点不在这两个数组里——模板里只要节点非空就追加，表示故事还在继续。
+const timelineNodes = computed(() => (manualMilestones.value.length ? manualMilestones.value : timeline.value))
 
 // 擅长领域是人工文案：每条都留一个站内可点的证据，访客不需要相信形容词。
 const popular = computed(() => articles.value.slice(0, 3))
@@ -176,7 +212,7 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
           <p v-if="ownerBio" class="about-lede">{{ ownerBio }}</p>
           <p class="about-status">
             <span class="about-status-label">在做的事</span>
-            一个人维护 {{ site.name }}：一个把文章、知识库和日常工具放在一起的个人站点。
+            {{ statusText }}
           </p>
           <p class="about-facts">
             <span v-if="stats.articles">{{ formatNumber(stats.articles) }} 篇文章</span>
@@ -196,6 +232,33 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
       </aside>
     </section>
 
+    <!-- 长介绍：后台按空行分段，这里逐段成 <p>；一段都没有就整块不渲染。 -->
+    <section v-if="introParagraphs.length" class="about-intro container">
+      <div class="about-intro-body">
+        <p v-for="(paragraph, index) in introParagraphs" :key="index">{{ paragraph }}</p>
+      </div>
+    </section>
+
+    <!-- 问答：问答区放在三栏之前，访客先听「作者怎么解释自己」，再看结构化事实。 -->
+    <section v-if="qaItems.length" class="about-qa container">
+      <header class="about-section-head">
+        <h2>几个常被问到的问题</h2>
+        <span class="about-section-note">{{ qaItems.length }} 问</span>
+      </header>
+      <dl class="about-qa-list">
+        <div v-for="(item, index) in qaItems" :key="index" class="about-qa-item">
+          <dt v-if="item.question">{{ item.question }}</dt>
+          <dd>
+            <p v-if="item.answer">{{ item.answer }}</p>
+            <!-- link 已由后端清洗成 "/" 开头的站内路径，直接当 RouterLink 的 to 用。 -->
+            <RouterLink v-if="item.link" class="text-link" :to="item.link">
+              {{ item.link }} <Icon name="arrowRight" :size="13" />
+            </RouterLink>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
     <section class="about-orgs container">
       <article class="about-org">
         <h2>擅长领域</h2>
@@ -210,18 +273,20 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
 
       <article class="about-org">
         <h2>时间线</h2>
-        <ol class="about-timeline">
-          <li v-for="node in timeline" :key="node.title + node.at">
+        <!-- timelineNodes：作者填了里程碑就用里程碑，没填回退自动推断的节点。
+             「至今」是尾节点而不是数据：只要前面有节点就表示故事还在继续。 -->
+        <ol class="about-timeline about-milestones">
+          <li v-for="node in timelineNodes" :key="node.title + node.at">
             <span class="about-timeline-at">{{ node.at }}</span>
             <strong>{{ node.title }}</strong>
-            <p>{{ node.note }}</p>
+            <p v-if="node.note">{{ node.note }}</p>
           </li>
-          <li v-if="timeline.length" class="about-timeline-now">
+          <li v-if="timelineNodes.length" class="about-timeline-now">
             <span class="about-timeline-at">至今</span>
             <strong>一直在写</strong>
           </li>
         </ol>
-        <p v-if="!timeline.length" class="muted">时间线还没有可写的节点。</p>
+        <p v-if="!timelineNodes.length" class="muted">时间线还没有可写的节点。</p>
       </article>
 
       <article class="about-org about-contact">
@@ -279,6 +344,49 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
         </ul>
         <p v-else class="muted">项目墙还没有公开条目，可以去 <RouterLink to="/projects" class="text-link">项目页</RouterLink> 看看。</p>
       </template>
+    </section>
+
+    <!-- /now 卡：作者没写就整块消失（连标题都不留），不渲染空壳 -->
+    <section v-if="nowItems.length" class="about-now container">
+      <header class="about-section-head">
+        <h2>此刻在做</h2>
+        <span v-if="nowUpdated" class="about-section-note">更新于 {{ nowUpdated }}</span>
+      </header>
+      <ul class="about-now-list">
+        <li v-for="(item, index) in nowItems" :key="index">{{ item }}</li>
+      </ul>
+    </section>
+
+    <!-- 本站性能卡：常驻。内容统计随内容变，工程指标是实测常量（见 data/siteMetrics.js） -->
+    <section class="about-metrics container">
+      <div class="about-metrics-card">
+        <header class="about-metrics-head">
+          <div>
+            <p class="eyebrow">这个站本身</p>
+            <h2>自己的作品，也要经得起量</h2>
+          </div>
+          <span class="about-metrics-stamp">实测 {{ siteMetrics.measuredAt }}</span>
+        </header>
+
+        <dl class="about-metrics-grid">
+          <div v-for="item in metricsEngineering" :key="item.key" class="about-metric">
+            <dt>{{ item.label }}</dt>
+            <dd>{{ item.value }}</dd>
+            <p class="about-metric-note">{{ item.note }}</p>
+          </div>
+        </dl>
+
+        <p v-if="metricsContent.length" class="about-metrics-content">
+          <span class="about-metrics-content-label">站内现有</span>
+          <span v-for="item in metricsContent" :key="item.key" class="about-metrics-content-item">
+            {{ item.label }} {{ item.value }}
+          </span>
+        </p>
+        <p class="about-metrics-foot">
+          数字不会自己更新：每次改完站都会重新量一遍，再改掉上面的日期。量法写在
+          <RouterLink to="/articles" class="text-link">文章里</RouterLink>。
+        </p>
+      </div>
     </section>
 
     <section class="about-stack container">

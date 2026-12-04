@@ -135,21 +135,100 @@ func EnsureBootstrapAdmin(gdb *gorm.DB, cfg config.Config) (bool, error) {
 }
 
 // EnsureSiteSetting 为老库补一条站点设置，之后以数据库里的值为准。
+// 关于页的草稿问答只在设置行第一次落库时写一次：用户改过（或刻意清空）
+// 之后再次启动不得回填，否则删掉的问答会自己长回来。
 func EnsureSiteSetting(gdb *gorm.DB, cfg config.Config) error {
 	var count int64
 	if err := gdb.Model(&models.SiteSetting{}).Count(&count).Error; err != nil {
 		return err
 	}
 	if count > 0 {
-		return nil
+		return ensureAboutDraft(gdb)
 	}
-	return gdb.Create(&models.SiteSetting{
+	setting := models.SiteSetting{
 		SiteName:      cfg.SiteName,
 		SiteDesc:      cfg.SiteDesc,
 		SiteOwner:     cfg.SiteOwner,
 		AllowRegister: true,
 		LoginCaptcha:  cfg.LoginCaptcha,
-	}).Error
+		AboutSeeded:   true,
+	}
+	setting.OwnerIntro, setting.OwnerStatus, setting.AboutQA = aboutDraft()
+	return gdb.Create(&setting).Error
+}
+
+// ensureAboutDraft 给"老库升级上来、还从未写过草稿"的设置行补一次草稿。
+// 判定只看 AboutSeeded 这个一次性标记，不看内容是否为空：作者可能主动清空问答、
+// 介绍和状态行，那是明确的删除意图，按"全空就补"会让删掉的内容在重启后长回来。
+// 补写时也只更新仍然为空的字段，不用整行 Save 盖掉状态行、里程碑与「此刻在做」。
+func ensureAboutDraft(gdb *gorm.DB) error {
+	var setting models.SiteSetting
+	if err := gdb.First(&setting, 1).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		return err
+	}
+	if setting.AboutSeeded {
+		return nil
+	}
+	intro, status, qa := aboutDraft()
+	patch := models.SiteSetting{AboutSeeded: true}
+	columns := []string{"about_seeded"}
+	if strings.TrimSpace(setting.OwnerIntro) == "" {
+		patch.OwnerIntro = intro
+		columns = append(columns, "owner_intro")
+	}
+	if strings.TrimSpace(setting.OwnerStatus) == "" {
+		patch.OwnerStatus = status
+		columns = append(columns, "owner_status")
+	}
+	if len(setting.AboutQA) == 0 {
+		patch.AboutQA = qa
+		columns = append(columns, "about_qa")
+	}
+	// Select + 结构体 Updates（而不是 map）：切片列要走 serializer:json，
+	// map 里的 Go 切片会被原样塞进 SQL；只勾选这几列，其余字段一概不动。
+	return gdb.Model(&models.SiteSetting{}).Where("id = ?", setting.ID).
+		Select(columns).Updates(&patch).Error
+}
+
+// aboutDraft 是「关于我」的初始草稿：问答六条 + 三段介绍 + 一句状态。
+// 里程碑与本刻在做故意留空——那两处必须由作者自己填真实内容，编不出来。
+func aboutDraft() (string, string, []models.AboutQAItem) {
+	intro := strings.Join([]string{
+		"我做这个站，是因为想有一个完全由自己决定的角落：写下来的东西不会因为平台调整而消失，页面长什么样、打开有多快也由我自己负责。",
+		"从数据库到首屏渲染都是一个人在做。这件事的好处是每个决定都能一以贯之，代价是必须把复杂度压到自己能长期维护的程度，所以这里没有花哨的架构，只有能跑很多年的简单实现。",
+		"如果这个站里的某篇文章、某个工具对你有用，或者你正在做类似的事想聊聊，随时可以联系我。",
+	}, "\n\n")
+	status := "一个人维护这个站：文章、知识库和工具放在一起。"
+	qa := []models.AboutQAItem{
+		{
+			Question: "为什么是 Go，而不是 Node？",
+			Answer:   "一个人维护整站时，我优先选部署简单、并发模型清楚、能单二进制交付的技术。这个站从鉴权、内容、搜索到实时消息都在同一个 Go 进程里。",
+		},
+		{
+			Question: "为什么自托管，而不是用现成博客平台？",
+			Answer:   "我想完整拥有数据、渲染链路和性能预算，也想验证「一个人能不能把产品做到上线标准」。",
+		},
+		{
+			Question: "这个站最难的三个地方？",
+			Answer:   "私密文档的逐级授权、编辑体验的自动保存与竞态处理、以及首屏性能（直出、缓存与 CLS 一起治）。每一处都能在文章或项目里找到记录。",
+		},
+		{
+			Question: "你在找什么样的机会？",
+			Answer:   "让我独立负责一块完整产品，或能把工程标准带进团队的角色。可以直接邮件联系。",
+		},
+		{
+			Question: "平时怎么工作？",
+			Answer:   "小步提交、先写测试、把决定写下来。这个站的提交历史和变更记录本身就是工作方式。",
+		},
+		{
+			Question: "除了写代码还在做什么？",
+			Answer:   "写作、整理知识库、折腾自部署。文档树和知识库就是这些年的积累。",
+		},
+	}
+	return intro, status, qa
 }
 
 // PublishScheduled 把到点的定时内容转为已发布。
