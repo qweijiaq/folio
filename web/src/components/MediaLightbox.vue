@@ -1,0 +1,206 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import Icon from './Icon.vue'
+import { useModal } from '../composables/useModal'
+import { mediaTypeConfig, parseExtra } from '../utils/media'
+import { formatDuration, formatBytes } from '../utils/format'
+
+// MediaLightbox 按资源类型渲染不同主体：图片/视频/音频/PDF/下载。
+// Esc 关闭、左右方向键切换、焦点陷阱都走 useModal（与全站浮层同一套栈语义）。
+const props = defineProps({
+  items: { type: Array, default: () => [] },
+  index: { type: Number, default: 0 },
+  open: { type: Boolean, default: false }
+})
+const emit = defineEmits(['close', 'update:index'])
+
+const container = ref(null)
+const current = computed(() => props.items[props.index] || null)
+const config = computed(() => mediaTypeConfig(current.value?.assetType))
+const extra = computed(() => parseExtra(current.value?.extra))
+
+useModal(() => props.open, {
+  containerRef: container,
+  onClose: () => emit('close')
+})
+
+function step(delta) {
+  if (props.items.length < 2) return
+  const next = (props.index + delta + props.items.length) % props.items.length
+  emit('update:index', next)
+}
+
+function onKeydown(event) {
+  if (!props.open) return
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    step(-1)
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault()
+    step(1)
+  }
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (typeof window === 'undefined') return
+    if (open) window.addEventListener('keydown', onKeydown)
+    else window.removeEventListener('keydown', onKeydown)
+  }
+)
+
+// EXIF 展示字段：只显示用户手填的文字地点，绝不生成地图（合规）。
+const exifRows = computed(() => {
+  const e = extra.value
+  if (current.value?.assetType !== 'photo') return []
+  return [
+    ['相机', e.camera], ['镜头', e.lens], ['焦距', e.focalLength],
+    ['光圈', e.aperture], ['快门', e.shutter], ['ISO', e.iso],
+    ['拍摄于', e.takenAt], ['地点', e.location]
+  ].filter(([, v]) => v)
+})
+
+const chapters = computed(() => {
+  if (current.value?.assetType !== 'video') return []
+  return Array.isArray(extra.value.chapters) ? extra.value.chapters : []
+})
+
+const videoEl = ref(null)
+function jumpTo(time) {
+  if (videoEl.value) videoEl.value.currentTime = Number(time) || 0
+  videoEl.value?.play?.()
+}
+</script>
+
+<template>
+  <Transition name="lightbox-fade">
+    <div v-if="open && current" class="media-lightbox" role="dialog" aria-modal="true" :aria-label="current.title" @click.self="emit('close')">
+      <div ref="container" class="media-lightbox-panel" tabindex="-1">
+        <button class="media-lightbox-close" type="button" aria-label="关闭" @click="emit('close')">
+          <Icon name="close" :size="20" />
+        </button>
+        <button
+          v-if="items.length > 1"
+          class="media-lightbox-nav media-lightbox-nav--prev"
+          type="button"
+          aria-label="上一个"
+          @click="step(-1)"
+        >
+          <Icon name="arrowLeft" :size="22" />
+        </button>
+        <button
+          v-if="items.length > 1"
+          class="media-lightbox-nav media-lightbox-nav--next"
+          type="button"
+          aria-label="下一个"
+          @click="step(1)"
+        >
+          <Icon name="arrowRight" :size="22" />
+        </button>
+
+        <div class="media-lightbox-body">
+          <!-- 图片 / 动图 / 摄影 -->
+          <img
+            v-if="config.lightbox === 'image'"
+            :src="current.fileURL"
+            :alt="current.title"
+            class="media-lightbox-image"
+          />
+          <!-- 视频 -->
+          <video
+            v-else-if="config.lightbox === 'video'"
+            ref="videoEl"
+            class="media-lightbox-video"
+            :src="current.fileURL"
+            :poster="current.thumbURL || undefined"
+            controls
+            preload="metadata"
+          >
+          </video>
+          <!-- 音频 -->
+          <div v-else-if="config.lightbox === 'audio'" class="media-lightbox-audio">
+            <audio :src="current.fileURL" controls preload="metadata"></audio>
+            <div v-if="extra.transcript" class="media-lightbox-transcript">
+              <details>
+                <summary>文字稿</summary>
+                <pre class="media-lightbox-transcript-body">{{ extra.transcript }}</pre>
+              </details>
+            </div>
+          </div>
+          <!-- PDF（幻灯片/电子书）用原生 iframe，不引入 pdf.js -->
+          <iframe
+            v-else-if="config.lightbox === 'pdf'"
+            class="media-lightbox-pdf"
+            :src="current.fileURL"
+            :title="current.title"
+          ></iframe>
+          <!-- 下载类：给出下载入口 -->
+          <div v-else class="media-lightbox-download">
+            <Icon :name="config.icon" :size="48" />
+            <p>点击下方按钮下载文件</p>
+            <a class="btn btn-primary btn-sm" :href="current.fileURL" :download="current.title" target="_blank" rel="noopener noreferrer">
+              下载文件
+            </a>
+          </div>
+        </div>
+
+        <aside class="media-lightbox-side">
+          <h2 class="media-lightbox-title">{{ current.title }}</h2>
+          <p v-if="current.description" class="media-lightbox-desc">{{ current.description }}</p>
+          <ul class="media-lightbox-meta">
+            <li v-if="current.assetType === 'audio' || current.assetType === 'video'">
+              <span>时长</span><span>{{ formatDuration(current.duration) }}</span>
+            </li>
+            <li v-if="current.pageCount"><span>页数</span><span>{{ current.pageCount }} 页</span></li>
+            <li v-if="current.size"><span>大小</span><span>{{ formatBytes(current.size) }}</span></li>
+            <li v-if="current.width && current.height">
+              <span>尺寸</span><span>{{ current.width }}×{{ current.height }}</span>
+            </li>
+          </ul>
+
+          <!-- EXIF（摄影集） -->
+          <div v-if="exifRows.length" class="media-lightbox-exif">
+            <h3>拍摄参数</h3>
+            <dl>
+              <template v-for="[label, value] in exifRows" :key="label">
+                <dt>{{ label }}</dt>
+                <dd>{{ value }}</dd>
+              </template>
+            </dl>
+          </div>
+
+          <!-- 章节（视频） -->
+          <div v-if="chapters.length" class="media-lightbox-chapters">
+            <h3>章节</h3>
+            <button
+              v-for="(ch, i) in chapters"
+              :key="i"
+              type="button"
+              class="media-chapter"
+              @click="jumpTo(ch.time)"
+            >
+              <span class="media-chapter-time">{{ formatDuration(ch.time) }}</span>
+              <span>{{ ch.title }}</span>
+            </button>
+          </div>
+
+          <div v-if="current.tags && current.tags.length" class="media-lightbox-tags">
+            <span v-for="tag in current.tags" :key="tag" class="tag">{{ tag }}</span>
+          </div>
+
+          <a
+            v-if="config.lightbox !== 'download'"
+            class="media-lightbox-download-link"
+            :href="current.fileURL"
+            :download="current.title"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon name="cloud" :size="14" /> 下载原文件
+          </a>
+        </aside>
+      </div>
+    </div>
+  </Transition>
+</template>

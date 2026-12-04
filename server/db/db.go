@@ -50,6 +50,7 @@ func migrate(gdb *gorm.DB) error {
 		&models.Message{},
 		&models.Notification{},
 		&models.Image{},
+		&models.MediaAsset{},
 		&models.AIProviderKey{},
 		&models.AIFeedback{},
 		&models.AISummarySetting{},

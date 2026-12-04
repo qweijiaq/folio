@@ -103,6 +103,13 @@ func (a *API) Routes(r *gin.Engine) {
 	g.DELETE("/images/:id", a.Auth(), a.StaffOnly(), a.ImageDelete)
 	g.POST("/attachments", a.Auth(), a.StaffOnly(), a.AttachmentUpload)
 
+	// 媒体资源：12 类媒体与资源下载共用 media_assets 表。公开读、写操作 StaffOnly。
+	g.GET("/media", a.MediaList)
+	g.GET("/media/:id", a.MediaDetail)
+	g.POST("/media/:id/download", a.MediaDownload)
+	g.POST("/media", a.Auth(), a.StaffOnly(), a.MediaUpload)
+	g.DELETE("/media/:id", a.Auth(), a.StaffOnly(), a.MediaDelete)
+
 	g.DELETE("/comments/:id", a.Auth(), a.CommentDelete)
 	g.POST("/comments/:id/like", a.Auth(), a.CommentLike)
 

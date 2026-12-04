@@ -31,6 +31,10 @@ type Config struct {
 	StorageProvider string
 	UploadDir       string
 	MaxUploadMB     int
+	// 媒体分类上限：视频/音频文件通常远大于图片，默认回落到 MaxUploadMB。
+	// 0 表示未单独配置。
+	MaxVideoMB int
+	MaxAudioMB int
 
 	QiniuAccessKey string
 	QiniuSecretKey string
@@ -179,6 +183,15 @@ func envBool(key string, fallback bool) bool {
 	return v == "1" || v == "true" || v == "yes" || v == "on"
 }
 
+// positiveInt 解析正整数环境变量，非法或非正时返回 0（表示未配置）。
+func positiveInt(raw string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
+}
+
 func (c Config) AIEnabled() bool {
 	return strings.TrimSpace(c.AIAPIKey) != ""
 }
@@ -248,6 +261,8 @@ func Load() Config {
 		StorageProvider: provider,
 		UploadDir:       getenv("FOLIO_UPLOAD_DIR", "./data/uploads"),
 		MaxUploadMB:     uploadMB,
+		MaxVideoMB:      positiveInt(getenv("FOLIO_UPLOAD_VIDEO_MB", "")),
+		MaxAudioMB:      positiveInt(getenv("FOLIO_UPLOAD_AUDIO_MB", "")),
 
 		QiniuAccessKey: getenv("FOLIO_QINIU_ACCESS_KEY", ""),
 		QiniuSecretKey: getenv("FOLIO_QINIU_SECRET_KEY", ""),

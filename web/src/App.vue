@@ -343,6 +343,7 @@ onBeforeUnmount(() => {
               <h4>浏览</h4>
               <RouterLink to="/articles">全部文章</RouterLink>
               <RouterLink to="/docs">知识库</RouterLink>
+              <RouterLink to="/media">资源库</RouterLink>
               <RouterLink to="/timeline">时间线</RouterLink>
               <RouterLink to="/projects">项目墙</RouterLink>
               <RouterLink to="/series">合集</RouterLink>

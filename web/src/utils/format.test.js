@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dateTimeShort, formatBytes, formatDate, formatNumber, readingTime, roleLabel, shortDate, timeAgo } from './format'
+import { dateTimeShort, formatBytes, formatDuration, formatDate, formatNumber, readingTime, roleLabel, shortDate, timeAgo } from './format'
 
 describe('format utilities', () => {
   it('formats dates and invalid values', () => {
@@ -45,5 +45,14 @@ describe('format utilities', () => {
     expect(roleLabel('super_admin')).toBe('超级管理员')
     expect(roleLabel('admin')).toBe('管理员')
     expect(roleLabel('user')).toBe('读者')
+  })
+
+  it('formats media duration as m:ss', () => {
+    expect(formatDuration(65)).toBe('1:05')
+    expect(formatDuration(0)).toBe('0:00')
+    expect(formatDuration(9)).toBe('0:09')
+    expect(formatDuration(600)).toBe('10:00')
+    expect(formatDuration(-3)).toBe('0:00')
+    expect(formatDuration('bad')).toBe('0:00')
   })
 })
