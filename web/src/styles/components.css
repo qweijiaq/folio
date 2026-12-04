@@ -1950,3 +1950,28 @@
     transform: none;
   }
 }
+
+/* 阅读温度计：进度条末端一个小圆点，颜色随档位从淡到浓（复用 accent 变量） */
+.reading-temp-dot {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  transform: translateY(-50%);
+  transition: background var(--dur-base) var(--ease-out), left 80ms linear;
+}
+
+.reading-bar.temp-0 .reading-temp-dot { background: var(--accent-soft); }
+.reading-bar.temp-1 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 40%, var(--accent-soft)); }
+.reading-bar.temp-2 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 65%, var(--accent-soft)); }
+.reading-bar.temp-3 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 85%, var(--accent-soft)); }
+.reading-bar.temp-4 .reading-temp-dot { background: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-temp-dot {
+    transition: none;
+  }
+}

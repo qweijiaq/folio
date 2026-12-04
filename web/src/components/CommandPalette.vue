@@ -5,6 +5,8 @@ import { auth } from '../stores/auth'
 import { ui } from '../stores/ui'
 import { useModal } from '../composables/useModal'
 import { matchEgg } from '../data/easterEggs'
+import { pickRandomDoc } from '../utils/randomDoc'
+import { api } from '../api/client'
 import { toast } from '../stores/toast'
 import Icon from './Icon.vue'
 
@@ -30,7 +32,8 @@ const quickLinks = computed(() => {
     { key: 'articles', label: '文章', hint: '浏览全部文章', icon: 'edit', to: { name: 'articles' }, keywords: 'post blog 写作 列表' },
     { key: 'docs', label: '知识库', hint: '手册、速查与清单', icon: 'book', to: { name: 'docs' }, keywords: 'docs 文档 知识库 手册' },
     { key: 'series', label: '合集', hint: '按系列阅读文章', icon: 'layers', to: { name: 'series' }, keywords: 'series 合集 系列' },
-    { key: 'about', label: '关于', hint: '了解站点全部功能', icon: 'info', to: { name: 'about' }, keywords: 'about 关于 功能 帮助 介绍' }
+    { key: 'about', label: '关于', hint: '了解站点全部功能', icon: 'info', to: { name: 'about' }, keywords: 'about 关于 功能 帮助 介绍' },
+    { key: 'wander', label: '随机读一篇', hint: '让运气帮你挑', icon: 'spark', action: wander, keywords: 'random 随机 漫游 骰子' }
   ]
   if (auth.user) {
     list.push(
@@ -86,7 +89,26 @@ function jump(item) {
   if (!item) return
   close()
   if (item.toast) toast(item.toast)
+  if (item.action) {
+    item.action()
+    return
+  }
   router.push(item.to)
+}
+
+// 随机漫游：在面板里拉一小批已发布文章再随机跳；接口自带可见性过滤，不会抽到私密内容。
+async function wander() {
+  try {
+    const data = await api.get('/docs', { kind: 'article', pageSize: 100 })
+    const doc = pickRandomDoc(data.items || [])
+    if (!doc) {
+      toast('没有可随机的内容', 'error')
+      return
+    }
+    router.push(`/articles/${doc.id}`)
+  } catch (err) {
+    toast(err.message || '随机漫游失败', 'error')
+  }
 }
 
 function onKeydown(event) {

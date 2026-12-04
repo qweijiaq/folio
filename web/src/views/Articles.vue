@@ -13,6 +13,8 @@ import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
+import { pickRandomDoc } from '../utils/randomDoc'
+import { toast } from '../stores/toast'
 import '../styles/pages/articles.css'
 import '../styles/pages/site-misc.css'
 
@@ -110,6 +112,16 @@ function changePage(p) {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+// 随机漫游：从当前已加载列表里抽一篇直接跳。列表空时按钮已禁用，这里再兜一层。
+function wander() {
+  const doc = pickRandomDoc(docs.value)
+  if (!doc) {
+    toast('没有可随机的内容', 'error')
+    return
+  }
+  router.push(`/articles/${doc.id}`)
+}
+
 // 筛选/页码统一由 URL 驱动：route.query 变化即重新加载（守卫会取消旧请求）。
 watch(() => route.query, load)
 
@@ -128,9 +140,20 @@ onMounted(() => {
           <h1>文章</h1>
           <p class="page-lede">较长的思考、读书笔记，以及一些还没想清楚的问题。</p>
         </div>
-        <span class="page-count">{{ total }} 篇</span>
-      </div>
-    </header>
+        <div class="page-hero-actions">
+          <span class="page-count">{{ total }} 篇</span>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm random-wander"
+            :disabled="loading || !docs.length"
+            :title="loading || !docs.length ? '还没有可随机的内容' : '随机读一篇'"
+            aria-label="随机读一篇"
+            @click="wander"
+          >
+            <Icon name="spark" :size="14" /> 随机读一篇
+          </button>
+        </div>
+      </div>    </header>
 
     <div class="container">
       <div class="filter-bar">

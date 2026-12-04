@@ -1465,3 +1465,21 @@
 .attachment-link-form input {
   font-size: 12px;
 }
+
+/* 文章页 hero 右侧：计数 + 随机漫游按钮 */
+.page-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.random-wander {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.random-wander:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -24,6 +24,7 @@ import TocDrawer from '../components/TocDrawer.vue'
 import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
+import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useDocInteractions } from '../composables/useDocInteractions'
@@ -48,6 +49,7 @@ const cancellingAccess = ref(false)
 const sideOpen = ref(false)
 const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
+const { level: temperatureLevel } = useReadingTemperature(progress)
 const { leftCollapsed, rightCollapsed, toggleSide } = useReadingLayout()
 
 const canEdit = computed(() => {
@@ -230,7 +232,7 @@ watch(
 
 <template>
   <div class="page docs-page">
-    <ReadingBar v-if="doc && !loading" :progress="progress" />
+    <ReadingBar v-if="doc && !loading" :progress="progress" :level="temperatureLevel" />
     <TocDrawer v-if="doc && visibleToc.length" :items="visibleToc" :active-id="activeId" title="本页目录" />
     <ArticleSkeleton v-if="loading" />
 
