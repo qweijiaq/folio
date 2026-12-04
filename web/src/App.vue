@@ -5,7 +5,8 @@ import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/aut
 import { createRealtimeLoginSync } from './composables/useRealtime'
 import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
-import { applyTheme, currentThemeLabel, toggleTheme, ui } from './stores/ui'
+import { applyTheme, currentThemeLabel, setTheme, toggleTheme, ui } from './stores/ui'
+import { createKonami } from './utils/konami'
 import { toast } from './stores/toast'
 import Icon from './components/Icon.vue'
 import BrandMark from './components/BrandMark.vue'
@@ -17,6 +18,7 @@ import CommandPalette from './components/CommandPalette.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
 import PerfHud from './components/PerfHud.vue'
 import ShortcutPanel from './components/ShortcutPanel.vue'
+import DeveloperCard from './components/DeveloperCard.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -25,6 +27,8 @@ const mobileOpen = ref(false)
 const scrolled = ref(false)
 const showBackTop = ref(false)
 const shortcutOpen = ref(false)
+const konamiOpen = ref(false)
+const konami = createKonami()
 let inboxTimer = null
 
 const unreadTotal = computed(() => (auth.unread.messages || 0) + (auth.unread.notifications || 0) + (auth.unread.notices || 0))
@@ -98,6 +102,14 @@ function onKeydown(event) {
     mobileOpen.value = false
     menuOpen.value = false
     shortcutOpen.value = true
+  }
+  // Konami 彩蛋：输入区不触发；命中后切终端主题并开名片，再命中一次关名片（主题保留）。
+  if (!typing) {
+    const hit = konami.feed(event.key)
+    if (hit) {
+      setTheme('terminal')
+      konamiOpen.value = !konamiOpen.value
+    }
   }
   if (event.key === 'Escape') {
     // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
@@ -364,6 +376,7 @@ onBeforeUnmount(() => {
     <ToastHost />
     <PerfHud />
     <ShortcutPanel v-model:open="shortcutOpen" />
+    <DeveloperCard v-model:open="konamiOpen" />
     <CommandPalette />
     <ConfirmHost />
   </div>
