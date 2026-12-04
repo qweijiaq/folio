@@ -25,6 +25,7 @@ const (
 	NotifyMention       = "mention"
 	NotifyAccessRequest = "access_request"
 	NotifyAccessResult  = "access_result"
+	NotifyModeration    = "moderation"
 
 	AccessPending   = "pending"
 	AccessApproved  = "approved"
@@ -182,6 +183,64 @@ type Project struct {
 }
 
 func (Project) TableName() string { return "projects" }
+
+// UGC 审核状态（留言墙/提问箱共用三态；勘误用 open/fixed/rejected）。
+const (
+	ModerationPending  = "pending"
+	ModerationApproved = "approved"
+	ModerationRejected = "rejected"
+
+	ErratumOpen     = "open"
+	ErratumFixed    = "fixed"
+	ErratumRejected = "rejected"
+
+	QuestionPending  = "pending"
+	QuestionAnswered = "answered"
+	QuestionRejected = "rejected"
+)
+
+// Shout 是留言墙上的一条短消息。默认 pending，审核通过后才公开。
+// 内容纯文本渲染，禁止 Markdown，防 XSS。IP 只用于防刷，不出库。
+type Shout struct {
+	Base
+	UserID  uint   `gorm:"index" json:"userID"`
+	User    User   `gorm:"foreignKey:UserID" json:"user"`
+	Content string `gorm:"size:500" json:"content"`
+	Status  string `gorm:"size:16;index;default:pending" json:"status"`
+	IP      string `gorm:"size:64" json:"-"`
+}
+
+func (Shout) TableName() string { return "shouts" }
+
+// Erratum 是读者对某篇文章报告的错误。open 仅管理员可见；fixed 后对公众显示。
+// Excerpt 由前端选中文本传入，后端截断到 300 字；只显示“一位读者”，不暴露身份。
+type Erratum struct {
+	Base
+	DocumentID uint       `gorm:"index;not null" json:"documentID"`
+	UserID     uint       `gorm:"index" json:"userID"`
+	Excerpt    string     `gorm:"size:300" json:"excerpt"`
+	Content    string     `gorm:"size:1000" json:"content"`
+	Status     string     `gorm:"size:16;index;default:open" json:"status"`
+	FixedAt    *time.Time `json:"fixedAt"`
+}
+
+func (Erratum) TableName() string { return "errata" }
+
+// Question 是提问箱的一条提问。未回答（pending）公众不可见；
+// 匿名只对公众匿名，UserID 仍落库用于防刷。回答走 Markdown 渲染。
+type Question struct {
+	Base
+	UserID     uint       `gorm:"index" json:"userID"`
+	User       User       `gorm:"foreignKey:UserID" json:"user"`
+	Anonymous  bool       `gorm:"not null;default:false" json:"anonymous"`
+	Content    string     `gorm:"size:1000" json:"content"`
+	Answer     string     `gorm:"type:text" json:"answer"`
+	Status     string     `gorm:"size:16;index;default:pending" json:"status"`
+	AnsweredAt *time.Time `json:"answeredAt"`
+	Public     bool       `gorm:"not null;default:false" json:"public"`
+}
+
+func (Question) TableName() string { return "questions" }
 
 type Like struct {
 	Base

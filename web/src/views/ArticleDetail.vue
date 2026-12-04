@@ -21,6 +21,7 @@ import { usePresence, presenceLabel } from '../composables/usePresence'
 import TocDrawer from '../components/TocDrawer.vue'
 import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
+import ErrataNotice from '../components/ErrataNotice.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { useReadingLayout } from '../composables/useReadingLayout'
@@ -338,6 +339,8 @@ watch(
 
           <DocTimeline :doc-id="doc.id" :can-edit="canEdit" />
           <Backlinks :doc-id="doc.id" />
+
+          <ErrataNotice :doc-id="doc.id" />
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
         </div>

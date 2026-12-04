@@ -1,0 +1,177 @@
+<script setup>
+import { onMounted, ref, computed } from 'vue'
+import { api } from '../../api/client'
+import { toast, toastError } from '../../stores/toast'
+import { guardBusy } from '../../composables/useRequest'
+
+// 审核队列：留言墙 / 勘误 / 提问箱三块。只做审核动作，不涉创作。
+// 每个动作走 POST，成功后本地更新状态并提示。
+const emit = defineEmits(['loaded'])
+
+const activeTab = ref('shouts')
+const loading = ref(true)
+const busy = ref(false)
+
+const shouts = ref([])
+const errata = ref([])
+const questions = ref([])
+
+const tabs = [
+  { key: 'shouts', label: '留言墙' },
+  { key: 'errata', label: '勘误' },
+  { key: 'questions', label: '提问箱' }
+]
+
+const pendingCount = computed(
+  () =>
+    shouts.value.filter((s) => s.status === 'pending').length +
+    errata.value.filter((e) => e.status === 'open').length +
+    questions.value.filter((q) => q.status === 'pending').length
+)
+
+async function loadAll() {
+  loading.value = true
+  try {
+    const [s, e, q] = await Promise.all([
+      api.get('/admin/moderation/shouts', { pageSize: 50 }),
+      api.get('/admin/moderation/errata', { pageSize: 50 }),
+      api.get('/admin/moderation/questions', { pageSize: 50 })
+    ])
+    shouts.value = s.items || []
+    errata.value = e.items || []
+    questions.value = q.items || []
+  } catch (err) {
+    toastError(err)
+  } finally {
+    loading.value = false
+    emit('loaded')
+  }
+}
+
+async function act(path, after) {
+  await guardBusy(busy, async () => {
+    try {
+      await api.post(path)
+      toast('操作成功')
+      after?.()
+    } catch (err) {
+      toastError(err)
+    }
+  })
+}
+
+function moderateShout(item, action) {
+  act(`/admin/moderation/shouts/${item.id}/${action}`, () => {
+    item.status = action === 'approve' ? 'approved' : 'rejected'
+  })
+}
+
+function moderateErratum(item, action) {
+  act(`/admin/moderation/errata/${item.id}/${action}`, () => {
+    item.status = action === 'fix' ? 'fixed' : 'rejected'
+  })
+}
+
+async function answerQuestion(item) {
+  const answer = window.prompt('回答内容（Markdown 可）', item.answer || '')
+  if (answer === null) return
+  const text = answer.trim()
+  if (!text) return
+  await guardBusy(busy, async () => {
+    try {
+      await api.post(`/admin/moderation/questions/${item.id}/answer`, { answer: text, public: true })
+      item.answer = text
+      item.status = 'answered'
+      toast('已回答并公开')
+    } catch (err) {
+      toastError(err)
+    }
+  })
+}
+
+function rejectQuestion(item) {
+  act(`/admin/moderation/questions/${item.id}/reject`, () => {
+    item.status = 'rejected'
+  })
+}
+
+onMounted(loadAll)
+</script>
+
+<template>
+  <section class="admin-panel">
+    <header class="panel-head">
+      <h2>审核队列</h2>
+      <span v-if="pendingCount" class="badge badge-draft">{{ pendingCount }} 项待审</span>
+    </header>
+
+    <div class="moderation-tabs" role="tablist">
+      <button
+        v-for="t in tabs"
+        :key="t.key"
+        type="button"
+        class="moderation-tab"
+        :class="{ 'is-active': activeTab === t.key }"
+        role="tab"
+        :aria-selected="activeTab === t.key"
+        @click="activeTab = t.key"
+      >
+        {{ t.label }}
+      </button>
+    </div>
+
+    <div v-if="loading" class="panel-empty">正在加载…</div>
+
+    <template v-else>
+      <!-- 留言 -->
+      <div v-if="activeTab === 'shouts'" class="moderation-list">
+        <p v-if="!shouts.length" class="panel-empty">暂无留言</p>
+        <article v-for="item in shouts" :key="item.id" class="moderation-item">
+          <div class="moderation-meta">
+            <span>{{ item.user?.nickname || item.user?.username || '访客' }}</span>
+            <span class="moderation-status" :data-status="item.status">{{ item.status }}</span>
+          </div>
+          <p class="moderation-content">{{ item.content }}</p>
+          <div v-if="item.status === 'pending'" class="moderation-actions">
+            <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="moderateShout(item, 'approve')">通过</button>
+            <button type="button" class="btn btn-sm" :disabled="busy" @click="moderateShout(item, 'reject')">拒绝</button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 勘误 -->
+      <div v-else-if="activeTab === 'errata'" class="moderation-list">
+        <p v-if="!errata.length" class="panel-empty">暂无勘误</p>
+        <article v-for="item in errata" :key="item.id" class="moderation-item">
+          <div class="moderation-meta">
+            <span>文章 #{{ item.documentID }}</span>
+            <span class="moderation-status" :data-status="item.status">{{ item.status }}</span>
+          </div>
+          <p v-if="item.excerpt" class="moderation-excerpt">「{{ item.excerpt }}」</p>
+          <p class="moderation-content">{{ item.content }}</p>
+          <div v-if="item.status === 'open'" class="moderation-actions">
+            <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="moderateErratum(item, 'fix')">标记已修复</button>
+            <button type="button" class="btn btn-sm" :disabled="busy" @click="moderateErratum(item, 'reject')">忽略</button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 提问 -->
+      <div v-else class="moderation-list">
+        <p v-if="!questions.length" class="panel-empty">暂无提问</p>
+        <article v-for="item in questions" :key="item.id" class="moderation-item">
+          <div class="moderation-meta">
+            <span>{{ item.anonymous ? '匿名' : item.user?.nickname || '用户' }}</span>
+            <span class="moderation-status" :data-status="item.status">{{ item.status }}</span>
+          </div>
+          <p class="moderation-content">{{ item.content }}</p>
+          <p v-if="item.answer" class="moderation-answer">答：{{ item.answer }}</p>
+          <div v-if="item.status === 'pending'" class="moderation-actions">
+            <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="answerQuestion(item)">回答并公开</button>
+            <button type="button" class="btn btn-sm" :disabled="busy" @click="rejectQuestion(item)">拒绝</button>
+          </div>
+        </article>
+      </div>
+    </template>
+  </section>
+</template>

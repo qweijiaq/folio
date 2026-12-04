@@ -115,6 +115,11 @@ func (a *API) Routes(r *gin.Engine) {
 	g.POST("/media", a.Auth(), a.StaffOnly(), a.MediaUpload)
 	g.DELETE("/media/:id", a.Auth(), a.StaffOnly(), a.MediaDelete)
 
+	// UGC：留言墙/勘误/提问箱。新提交默认 pending，审核后才公开；写操作需登录。
+	g.GET("/shouts", a.ShoutList)
+	g.GET("/errata", a.ErratumList)
+	g.GET("/questions", a.QuestionList)
+
 	g.DELETE("/comments/:id", a.Auth(), a.CommentDelete)
 	g.POST("/comments/:id/like", a.Auth(), a.CommentLike)
 
@@ -185,6 +190,11 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.POST("/users/:username/follow", a.FollowUser)
 	authed.DELETE("/users/:username/follow", a.UnfollowUser)
 
+	// UGC 写：留言/勘误/提问，新提交一律 pending。
+	authed.POST("/shouts", a.ShoutCreate)
+	authed.POST("/errata", a.ErratumCreate)
+	authed.POST("/questions", a.QuestionCreate)
+
 	authed.GET("/notifications", a.Notifications)
 	authed.POST("/notifications/read", a.NotificationsRead)
 	authed.POST("/notifications/:id/read", a.NotificationRead)
@@ -217,6 +227,14 @@ func (a *API) Routes(r *gin.Engine) {
 	admin.POST("/notices", a.StaffOnly(), a.AdminNoticeCreate)
 	admin.DELETE("/notices/:id", a.StaffOnly(), a.AdminNoticeDelete)
 	admin.GET("/docs", a.StaffOnly(), a.AdminDocs)
+	// UGC 审核队列
+	admin.GET("/moderation/shouts", a.StaffOnly(), a.ModerationShoutList)
+	admin.POST("/moderation/shouts/:id/:action", a.StaffOnly(), a.ModerationShout)
+	admin.GET("/moderation/errata", a.StaffOnly(), a.ModerationErratumList)
+	admin.POST("/moderation/errata/:id/:action", a.StaffOnly(), a.ModerationErratum)
+	admin.GET("/moderation/questions", a.StaffOnly(), a.ModerationQuestionList)
+	admin.POST("/moderation/questions/:id/answer", a.StaffOnly(), a.ModerationQuestion)
+	admin.POST("/moderation/questions/:id/reject", a.StaffOnly(), a.ModerationRejectQuestion)
 	admin.GET("/projects", a.StaffOnly(), a.AdminProjectList)
 	admin.POST("/projects", a.StaffOnly(), a.ProjectCreate)
 	admin.PUT("/projects/:id", a.StaffOnly(), a.ProjectUpdate)

@@ -1,0 +1,284 @@
+/* ---------- UGC：留言墙 / 提问箱 / 勘误 ---------- */
+
+.ugc-container {
+  max-width: 760px;
+}
+
+.shout-compose,
+.question-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: var(--space-6, 32px);
+  padding: 18px;
+  background: var(--surface);
+  border: var(--line-width-strong) dashed var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.shout-input {
+  width: 100%;
+  padding: 12px 14px;
+  font-family: var(--sans);
+  font-size: var(--fs-body);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+.shout-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.shout-compose-actions,
+.question-compose-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.shout-count {
+  margin-right: auto;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+  font-family: var(--mono);
+}
+
+.shout-hint {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--accent);
+}
+
+.question-anon {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.shout-stream {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.shout-item {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.shout-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.shout-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.shout-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.shout-time {
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
+.shout-content {
+  margin: 6px 0 0;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 20px);
+}
+
+.question-item {
+  padding: 18px;
+  background: var(--surface);
+  border: var(--line-width-strong) dashed var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.question-q {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.question-q p {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.question-anon-badge {
+  flex: none;
+  padding: 2px 10px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+
+.question-a {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: var(--line-width) dotted var(--line);
+}
+
+.question-a-label {
+  font-size: var(--fs-meta);
+  color: var(--accent);
+}
+
+/* ---------- 勘误 ---------- */
+
+.errata {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: var(--space-5, 24px) 0;
+}
+
+.errata-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: var(--fs-meta);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+
+.errata-link {
+  margin-left: auto;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: var(--fs-meta);
+}
+
+.errata-fixed summary {
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.errata-fixed ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.errata-excerpt {
+  color: var(--ink-faint);
+}
+
+.errata-by {
+  color: var(--ink-faint);
+}
+
+.errata-report {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+  background: none;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.errata-report:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.errata-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 20, 18, 0.5);
+}
+
+.errata-modal-panel {
+  width: min(480px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  background: var(--surface);
+  border: var(--line-width-strong) solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+}
+
+.errata-modal-panel h3 {
+  margin: 0;
+}
+
+.errata-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.errata-field input,
+.errata-field textarea {
+  padding: 8px 12px;
+  font-family: var(--sans);
+  font-size: var(--fs-body);
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.errata-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}

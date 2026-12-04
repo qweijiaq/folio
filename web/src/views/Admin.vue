@@ -20,6 +20,7 @@ import ProjectsPanel from './admin/ProjectsPanel.vue'
 import ImagesPanel from './admin/ImagesPanel.vue'
 import RequestsPanel from './admin/RequestsPanel.vue'
 import NoticesPanel from './admin/NoticesPanel.vue'
+import ModerationPanel from './admin/ModerationPanel.vue'
 import UsersPanel from './admin/UsersPanel.vue'
 import AccessPanel from './admin/AccessPanel.vue'
 import StoragePanel from './admin/StoragePanel.vue'
@@ -62,7 +63,7 @@ const clearingAISummary = ref(false)
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'notices', 'users', 'access', 'storage', 'settings', 'logs'])
+const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'notices', 'moderation', 'users', 'access', 'storage', 'settings', 'logs'])
 
 function onPanelLoaded() {
   loading.value = false
@@ -107,6 +108,7 @@ const tabs = computed(() => {
     { key: 'projects', label: '项目管理', icon: 'star' },
     { key: 'images', label: '图片管理', icon: 'image' },
     { key: 'requests', label: '阅读申请', icon: 'lock' },
+    { key: 'moderation', label: '审核队列', icon: 'check' },
     { key: 'notices', label: '全站通知', icon: 'bell' }
   ]
   if (isSuper.value) {
@@ -316,6 +318,8 @@ onMounted(async () => {
         <ImagesPanel v-else-if="tab === 'images'" @loaded="onPanelLoaded" />
 
         <RequestsPanel v-else-if="tab === 'requests'" @loaded="onPanelLoaded" @sync="accessRequests = $event" />
+
+        <ModerationPanel v-else-if="tab === 'moderation'" @loaded="onPanelLoaded" />
 
         <UsersPanel v-else-if="tab === 'users' && isSuper" @loaded="onPanelLoaded" />
 
