@@ -449,6 +449,7 @@ func (a *API) UserProfile(c *gin.Context) {
 		"user":        toBrief(u),
 		"counts":      counts,
 		"settings":    publicUserSettings(setting),
+		"identity":    identitySettings(setting),
 		"isSelf":      isSelf,
 		"isFollowing": isFollowing,
 		"topDoc":      topDoc,

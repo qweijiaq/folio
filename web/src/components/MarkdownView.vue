@@ -5,6 +5,7 @@ import { toast } from '../stores/toast'
 import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
 import { useDocLinks } from '../composables/useDocLinks'
+import '../styles/markdown.css'
 
 const props = defineProps({
   source: { type: String, default: '' }

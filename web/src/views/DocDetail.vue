@@ -27,6 +27,8 @@ import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useDocInteractions } from '../composables/useDocInteractions'
+import '../styles/pages/docs.css'
+import '../styles/pages/site-misc.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -93,7 +95,7 @@ const docPrivate = computed(() => {
 usePageMeta(() => {
   const current = doc.value
   if (!current) return { title: '文档', description: '知微知识库', image: '/api/art/cover.png?seed=docs&kind=site' }
-  const image = `/api/art/cover.png?seed=${current.id}&kind=doc`
+  const image = `/api/art/cover.png?seed=doc-${current.id}&kind=doc`
   return {
     title: current.title,
     description: current.abstract || '',

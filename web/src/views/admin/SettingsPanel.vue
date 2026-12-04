@@ -15,6 +15,11 @@ const settingsForm = reactive({
   siteName: '',
   siteDesc: '',
   siteOwner: '',
+  ownerBio: '',
+  ownerGithub: '',
+  ownerEmail: '',
+  ownerTwitter: '',
+  ownerSince: '',
   loginCaptcha: false,
   icpBeian: '',
   policeBeian: ''
@@ -30,6 +35,11 @@ async function loadSettings() {
     settingsForm.siteName = setting.siteName || ''
     settingsForm.siteDesc = setting.siteDesc || ''
     settingsForm.siteOwner = setting.siteOwner || ''
+    settingsForm.ownerBio = setting.ownerBio || ''
+    settingsForm.ownerGithub = setting.ownerGithub || ''
+    settingsForm.ownerEmail = setting.ownerEmail || ''
+    settingsForm.ownerTwitter = setting.ownerTwitter || ''
+    settingsForm.ownerSince = setting.ownerSince || ''
     settingsForm.loginCaptcha = Boolean(setting.loginCaptcha)
     settingsForm.icpBeian = setting.icpBeian || ''
     settingsForm.policeBeian = setting.policeBeian || ''
@@ -50,6 +60,11 @@ async function saveSettings() {
       siteName: name,
       siteDesc: settingsForm.siteDesc.trim(),
       siteOwner: settingsForm.siteOwner.trim(),
+      ownerBio: settingsForm.ownerBio.trim(),
+      ownerGithub: settingsForm.ownerGithub.trim(),
+      ownerEmail: settingsForm.ownerEmail.trim(),
+      ownerTwitter: settingsForm.ownerTwitter.trim(),
+      ownerSince: Number(settingsForm.ownerSince) || 0,
       loginCaptcha: settingsForm.loginCaptcha,
       icpBeian: settingsForm.icpBeian.trim(),
       policeBeian: settingsForm.policeBeian.trim()
@@ -102,6 +117,35 @@ onMounted(loadSettings)
         </div>
       </div>
       <p class="hint">填写后页脚会显示对应备案号，ICP 备案号会链接到工信部备案查询页；留空则不显示。</p>
+
+      <h3>关于我</h3>
+      <p class="hint">这些内容出现在首页身份行与「关于」页：写你正在做的事，比写头衔更有用。</p>
+      <div class="field">
+        <label for="setting-owner-bio">关于我</label>
+        <textarea id="setting-owner-bio" v-model="settingsForm.ownerBio" rows="3" maxlength="500" placeholder="例如：独立开发者，用 Go 和 Vue 做自托管的小工具。"></textarea>
+        <span class="hint">{{ settingsForm.ownerBio.length }} / 500</span>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="setting-owner-github">GitHub <span class="hint">可选</span></label>
+          <input id="setting-owner-github" v-model="settingsForm.ownerGithub" maxlength="200" placeholder="https://github.com/…" />
+        </div>
+        <div class="field">
+          <label for="setting-owner-twitter">X / Twitter <span class="hint">可选</span></label>
+          <input id="setting-owner-twitter" v-model="settingsForm.ownerTwitter" maxlength="200" placeholder="https://x.com/…" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="setting-owner-email">联系邮箱 <span class="hint">可选</span></label>
+          <input id="setting-owner-email" v-model="settingsForm.ownerEmail" maxlength="128" placeholder="hi@example.com" />
+        </div>
+        <div class="field">
+          <label for="setting-owner-since">开始写作年份 <span class="hint">可选</span></label>
+          <input id="setting-owner-since" v-model="settingsForm.ownerSince" type="number" min="1900" max="2100" placeholder="留空按最早内容推断" />
+        </div>
+      </div>
+      <p class="hint">链接只接受 http:// 或 https:// 开头，其他协议保存时会自动清空。</p>
 
       <div class="settings-switches">
         <label class="switch-row">

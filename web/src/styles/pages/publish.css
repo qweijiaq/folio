@@ -1,7 +1,7 @@
 /* ---------- 发布助手 ---------- */
 
 .publish-page {
-  padding: 34px 0 80px;
+  padding: var(--space-4) 0 var(--space-10);
 }
 
 .publish-head {
@@ -14,7 +14,7 @@
 
 .publish-head h1 {
   margin: 8px 0 6px;
-  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-size: var(--fs-title);
 }
 
 .publish-actions {
@@ -32,7 +32,7 @@
 
 .publish-panel {
   padding: 22px;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
   margin-top: 22px;
@@ -44,7 +44,7 @@
 
 .publish-panel h2 {
   margin: 0 0 16px;
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
 }
 
 .publish-panel h3 {
@@ -76,7 +76,7 @@
   gap: 12px;
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .publish-images p {
@@ -103,7 +103,7 @@
   max-height: 232px;
   overflow: auto;
   padding: 5px;
-  border: 1px solid var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm, 8px);
   background: var(--surface);
   box-shadow: 0 14px 34px rgba(20, 18, 14, 0.14);
@@ -159,11 +159,11 @@
   gap: 14px;
   width: 100%;
   padding: 18px;
-  border: 1px dashed var(--line-strong);
+  border: var(--line-width) dashed var(--line-strong);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 .publish-file-picker:hover {
@@ -177,7 +177,7 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 50%;
   background: var(--surface);
   color: var(--accent);
@@ -208,7 +208,7 @@
   flex: 0 0 auto;
   margin-left: auto;
   padding: 6px 12px;
-  border: 1px solid var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink-soft);
@@ -238,7 +238,7 @@
 
 .publish-edit {
   padding: 12px 0;
-  border-top: 1px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .publish-edit p {
@@ -258,7 +258,7 @@
 .publish-suggest {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px dashed var(--line);
+  border-top: var(--line-width) dashed var(--line);
 }
 
 .publish-suggest p {

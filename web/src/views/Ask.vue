@@ -9,6 +9,8 @@ import PasswordInput from '../components/PasswordInput.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import SelectBox from '../components/SelectBox.vue'
+import '../styles/pages/ask.css'
+import '../styles/pages/site-misc.css'
 
 usePageMeta(() => ({ title: '问 AI', description: '用自己的 API Key 向知微知识库提问', noindex: true }))
 

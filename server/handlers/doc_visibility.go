@@ -48,8 +48,12 @@ type visibilityCacheEntry struct {
 }
 
 // invalidateVisibility 在文档结构/私密状态变化后调用，让所有查看者的缓存失效。
+// 首页匿名缓存（homeCache）同样会带着旧的标题/摘要/链接，必须一起丢弃：
+// 否则文档转私密、删除或改草稿后，首页还有最多 10 秒把已失效内容当成可见。
+// home.invalidate 只清 payload，不会回调这里，不存在循环失效。
 func (a *API) invalidateVisibility() {
 	visibilityGen.Add(1)
+	a.home.invalidate()
 }
 
 func visibilityViewerKey(viewer *models.User) string {

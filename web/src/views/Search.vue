@@ -12,6 +12,8 @@ import Icon from '../components/Icon.vue'
 import Pagination from '../components/Pagination.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
+import '../styles/pages/docs.css'
+import '../styles/pages/site-misc.css'
 
 const route = useRoute()
 const router = useRouter()

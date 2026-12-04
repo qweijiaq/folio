@@ -10,6 +10,8 @@ import DocCardSkeleton from '../components/DocCardSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import '../styles/pages/docs.css'
+import '../styles/pages/site-misc.css'
 
 const tree = ref([])
 const docs = ref([])
@@ -22,7 +24,7 @@ const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 const hasMore = computed(() => docs.value.length < total.value)
 
 usePageMeta(() => ({
-  title: '文档',
+  title: '知识库',
   description: '按主题整理的长期笔记：手册、速查、清单。',
   image: '/api/art/cover.png?seed=docs&kind=site',
   url: '/docs'
@@ -66,9 +68,12 @@ async function loadMore() {
 <template>
   <div class="page docs-page">
     <header class="page-hero container">
-      <span class="eyebrow">知识库</span>
-      <h1>文档</h1>
+      <span class="eyebrow">手册 · 速查</span>
+      <h1>知识库</h1>
       <p class="page-lede">按主题整理的长期笔记：手册、速查、清单。它们会被反复修订，而不是随时间沉底。</p>
+      <div class="hero-actions">
+        <RouterLink to="/series" class="btn btn-ghost btn-sm">浏览合集 <Icon name="arrowRight" :size="14" /></RouterLink>
+      </div>
     </header>
 
     <div class="container docs-layout docs-layout--overview">

@@ -21,6 +21,7 @@ import ImportPanel from './publish/ImportPanel.vue'
 import SettingsPanel from './publish/SettingsPanel.vue'
 import ReviewPanel from './publish/ReviewPanel.vue'
 import { applyEdits, parseTags, hasRelativeImage, sameTitle } from './publish/parse'
+import '../styles/pages/publish.css'
 
 usePageMeta(() => ({ title: '发布助手', description: '导入 Markdown、上传图片、AI 审校并创建草稿', noindex: true }))
 

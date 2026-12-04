@@ -1,4 +1,18 @@
 import rough from 'roughjs'
+import { HAND_FONT_STACK } from './fonts'
+
+// 封面的画布尺寸只跟「CSS 宽 × DPR（封顶 2）」走：
+// 以前固定 1200×600 在 352px 卡上是 3.4 倍过采样，纯属喂给显存的垃圾。
+export function computeCoverSize(cssWidth, dpr = 2) {
+  const css = Number(cssWidth)
+  const ratio = Number(dpr)
+  // 量不到宽度（display:none / 尚未布局）时退回 600×300 的小画布：
+  // 等真进入视口、拿到宽度后还会重绘，不该先按满尺寸烧一块显存。
+  if (!Number.isFinite(css) || css <= 0) return { w: 600, h: 300 }
+  const scale = Number.isFinite(ratio) && ratio > 0 ? Math.min(ratio, 2) : 1
+  const w = Math.min(1200, Math.round(css * scale))
+  return { w, h: Math.round(w / 2) }
+}
 
 export function hashSeed(value) {
   const text = String(value ?? 'folio')
@@ -37,6 +51,10 @@ function displayScale(canvas) {
   return canvas.width / Math.max(width, 1)
 }
 
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
 function seededRandom(seed) {
   let state = (seed >>> 0) || 0x9e3779b9
   return () => {
@@ -63,7 +81,8 @@ function drawGrain(ctx, width, height, colors, random) {
   }
   ctx.globalAlpha = 0.09
   ctx.strokeStyle = colors.ink
-  ctx.lineWidth = 1
+  // 发丝线跟着画布宽走：352px 卡上 1px 画布线缩放后只剩 0.3px，等于没画。
+  ctx.lineWidth = Math.max(1, width / 900)
   for (let i = 0; i < 12; i += 1) {
     const x = 40 + random() * (width - 80)
     const y = 30 + random() * (height - 60)
@@ -89,24 +108,27 @@ function cleanCoverText(value) {
     .trim()
 }
 
-function ellipsizeLines(ctx, lines, maxWidth) {
+function ellipsizeLines(measure, lines, maxWidth) {
   const last = lines[lines.length - 1] || ''
   const chars = Array.from(last)
-  while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop()
+  while (chars.length && measure(chars.join('') + '…') > maxWidth) chars.pop()
   lines[lines.length - 1] = chars.join('') + '…'
   return lines
 }
 
-function wrapCanvasText(ctx, text, maxWidth, maxLines) {
-  const chars = Array.from(text)
+// 折行只依赖「量宽」这一个能力（ctx.measureText），所以能被纯函数测试覆盖：
+// 传入 { measureText } 即可，不必真开一张 canvas。
+export function wrapCoverText(ctx, text, maxWidth, maxLines = 2) {
+  const measure = (value) => ctx.measureText(value).width
+  const chars = Array.from(String(text ?? '').trim())
   const lines = []
   let line = ''
   for (let i = 0; i < chars.length; i += 1) {
     const test = line + chars[i]
-    if (line && ctx.measureText(test).width > maxWidth) {
+    if (line && measure(test) > maxWidth) {
       lines.push(line)
       line = chars[i]
-      if (lines.length === maxLines) return ellipsizeLines(ctx, lines, maxWidth)
+      if (lines.length === maxLines) return ellipsizeLines(measure, lines, maxWidth)
     } else {
       line = test
     }
@@ -114,7 +136,7 @@ function wrapCanvasText(ctx, text, maxWidth, maxLines) {
   if (line) lines.push(line)
   if (lines.length > maxLines) {
     lines.length = maxLines
-    return ellipsizeLines(ctx, lines, maxWidth)
+    return ellipsizeLines(measure, lines, maxWidth)
   }
   return lines
 }
@@ -126,7 +148,106 @@ function truncateCanvasText(ctx, text, maxWidth) {
   return chars.join('') + '…'
 }
 
-const coverHandFont = '"Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", Georgia, serif'
+const coverHandFont = HAND_FONT_STACK
+
+// 行高/间距常量：绘制与版面计算共用一份，测试里也按同一套校准。
+export const COVER_TITLE_LINE_RATIO = 1.2
+export const COVER_ABSTRACT_LINE_RATIO = 1.42
+// 摘要首行基线到标题末行基线的空隙（abstractSize 倍数）。
+const COVER_ABSTRACT_GAP_RATIO = 1.6
+// 标签文字底到标签基线的距离（tagSize 倍数）——尺就画在这条基线上。
+export const COVER_TAG_GAP_RATIO = 1.5
+// 西文降部余量（字号倍数）：判「最后一行底」时按基线再加这么多。
+export const COVER_DESCENT_RATIO = 0.22
+
+// 版面纯函数：封面所有纵向基线只在这里算一次。
+// 早先摘要起点只跟 cardH*0.54 取 max，窄画布上「标题 2 行 + 摘要 2 行」会压住标签
+// 甚至越出画布（DPR1 的 367×184、doc-card--row 的 260×130 都实测过）。
+// 字号下限按「CSS px」给，再由 scale 折回画布单位：DPR2 的 352 卡上摘要仍是 22 画布单位
+// （11 CSS px），而同一张卡 DPR1 时不会顶着 22 个画布单位把 130px 高的卡撑爆。
+// 布局互斥顺序：标题减行 → 摘要缩到标签尺上方 → 仍放不下就减摘要行 → 一行都没有就不画摘要。
+export function computeCoverLayout(width, height, {
+  titleLines = 2,
+  abstractLines = 2,
+  scale = 1
+} = {}) {
+  const w = Number(width) || 0
+  const h = Number(height) || 0
+  const ratio = Number(scale) > 0 ? Number(scale) : 1
+
+  const cardX = Math.round(w * 0.075)
+  const cardY = Math.round(h * 0.093)
+  const cardW = w - cardX * 2
+  const cardH = h - cardY * 2
+  const padX = Math.round(w * 0.042)
+
+  const titleSize = clamp(Math.round(w * 0.062), Math.round(16 * ratio), 72)
+  const abstractSize = Math.max(Math.round(11 * ratio), Math.round(w * 0.026))
+  const tagSize = Math.max(Math.round(10 * ratio), Math.round(w * 0.022))
+  const eyebrowSize = Math.max(Math.round(10 * ratio), Math.round(w * 0.02))
+
+  const titleLineHeight = Math.round(titleSize * COVER_TITLE_LINE_RATIO)
+  const abstractLineHeight = Math.round(abstractSize * COVER_ABSTRACT_LINE_RATIO)
+  const titleStart = cardY + Math.round(cardH * 0.37)
+  const tagBaseline = cardY + cardH - Math.round(cardH * 0.065)
+  const tagTop = tagBaseline - Math.round(tagSize * COVER_TAG_GAP_RATIO)
+  const descent = abstractSize * COVER_DESCENT_RATIO
+
+  // 标题先让位：窄画布上两行标题自己就可能压到标签尺。
+  let fitTitleLines = clamp(Math.round(Number(titleLines) || 0) || 1, 1, 2)
+  while (
+    fitTitleLines > 1 &&
+    titleStart + (fitTitleLines - 1) * titleLineHeight + Math.round(titleSize * COVER_DESCENT_RATIO) > tagTop
+  ) {
+    fitTitleLines -= 1
+  }
+  const lastTitleBaseline = titleStart + (fitTitleLines - 1) * titleLineHeight
+
+  // 摘要的自然起点：标题末行之下留一口气，或卡高 54% 处，取更靠下的那个。
+  const minStart = lastTitleBaseline + Math.round(abstractSize * COVER_ABSTRACT_GAP_RATIO)
+  const naturalStart = Math.max(minStart, cardY + Math.round(cardH * 0.54))
+  const wanted = clamp(Math.round(Number(abstractLines) || 0), 0, 2)
+  let fitAbstractLines = 0
+  let abstractStart = null
+  // 行数从多往少试：每档先把整块压在标签尺上方，压不到标题下沿之上就减一行。
+  for (let lines = wanted; lines > 0; lines -= 1) {
+    const room = tagTop - (lines - 1) * abstractLineHeight - descent
+    const start = Math.max(minStart, Math.min(naturalStart, room))
+    if (start + (lines - 1) * abstractLineHeight + descent <= tagTop) {
+      abstractStart = Math.round(start)
+      fitAbstractLines = lines
+      break
+    }
+  }
+
+  return {
+    width: w,
+    height: h,
+    scale: ratio,
+    cardX,
+    cardY,
+    cardW,
+    cardH,
+    padX,
+    textX: cardX + padX,
+    textW: cardW - padX * 2,
+    accentBarY: cardY + Math.round(cardH * 0.09),
+    accentBarW: Math.round(w * 0.037),
+    eyebrowSize,
+    eyebrowBaseline: cardY + Math.round(cardH * 0.185),
+    titleSize,
+    titleStart,
+    titleLineHeight,
+    titleLines: fitTitleLines,
+    abstractSize,
+    abstractStart,
+    abstractLineHeight,
+    abstractLines: fitAbstractLines,
+    tagSize,
+    tagBaseline,
+    tagTop
+  }
+}
 
 function roundRectPath(ctx, x, y, w, h, radius) {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2))
@@ -188,76 +309,113 @@ export function drawCover(canvas, {
   const typeLabel = kind === 'doc' ? '文档' : '文章'
   const eyebrow = categoryText ? `${categoryText} · ${typeLabel}` : typeLabel
 
-  const cardX = 90
-  const cardY = 56
-  const cardW = width - cardX * 2
-  const cardH = height - cardY * 2
+  // 先折行拿到实际行数，再据此算版面（窄画布上会被减行）；版面公式只在
+  // computeCoverLayout 里出现一次，绘制不再自己重复一套比例。
+  const probe = computeCoverLayout(width, height, { scale })
+  ctx.font = `600 ${probe.titleSize}px ${coverHandFont}`
+  const titleLines = wrapCoverText(ctx, displayTitle, probe.textW, 2)
+  ctx.font = `${probe.abstractSize}px ${coverHandFont}`
+  const abstractLines = abstractText ? wrapCoverText(ctx, abstractText, probe.textW, 2) : []
+
+  const layout = computeCoverLayout(width, height, {
+    scale,
+    titleLines: titleLines.length,
+    abstractLines: abstractLines.length
+  })
+  const {
+    cardX,
+    cardY,
+    cardW,
+    cardH,
+    textX,
+    textW,
+    eyebrowSize,
+    eyebrowBaseline,
+    accentBarY,
+    accentBarW,
+    titleSize,
+    titleStart,
+    titleLineHeight,
+    abstractSize,
+    abstractStart,
+    abstractLineHeight,
+    tagSize,
+    tagBaseline,
+    tagTop
+  } = layout
+
   ctx.save()
-  ctx.globalAlpha = 0.82
+  ctx.globalAlpha = 0.86
   ctx.fillStyle = colors.surface
-  roundRectPath(ctx, cardX, cardY, cardW, cardH, 18)
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, Math.round(width * 0.015))
   ctx.fill()
-  ctx.globalAlpha = 0.7
-  ctx.strokeStyle = colors.line
-  ctx.lineWidth = Math.max(1, 1.1 * scale)
-  ctx.stroke()
   ctx.restore()
 
-  const textX = cardX + 50
-  const textW = cardW - 100
+  // 卡框交给 rough：手绘抖动是这套视觉的签名，以前只有一个 roundRect 描边。
+  // seed 由文档 id 派生，同一篇每次重绘的抖动一致，不会一刷新就变一张脸。
+  const rc = rough.canvas(canvas)
+  rc.rectangle(cardX, cardY, cardW, cardH, {
+    stroke: colors.line,
+    strokeWidth: Math.max(1, 1.2 * scale),
+    roughness: 1.2,
+    bowing: 0.8,
+    seed: (h % 90000) + 11
+  })
+
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
 
   ctx.fillStyle = colors.accent
-  ctx.fillRect(textX, cardY + 42, 44, Math.max(2, 1.6 * scale))
+  ctx.fillRect(textX, accentBarY, accentBarW, Math.max(2, 1.6 * scale))
 
-  ctx.font = `500 17px ${coverHandFont}`
+  ctx.font = `500 ${eyebrowSize}px ${coverHandFont}`
   ctx.fillStyle = colors.inkSoft
-  ctx.fillText(truncateCanvasText(ctx, eyebrow, textW), textX, cardY + 90)
+  ctx.fillText(truncateCanvasText(ctx, eyebrow, textW), textX, eyebrowBaseline)
 
-  const titleChars = Array.from(displayTitle).length
-  let titleSize = 60
-  if (titleChars > 11) titleSize = 54
-  if (titleChars > 18) titleSize = 48
-  if (titleChars > 27) titleSize = 44
+  // 窄画布上标题被减行时补省略号，别让半句话悬在那里。
   ctx.font = `600 ${titleSize}px ${coverHandFont}`
   ctx.fillStyle = colors.ink
-  const titleLines = wrapCanvasText(ctx, displayTitle, textW, 2)
-  const titleStart = cardY + 180
-  const titleLineHeight = titleSize * 1.2
-  titleLines.forEach((line, index) => {
+  const shownTitleLines = titleLines.slice(0, layout.titleLines)
+  if (shownTitleLines.length && shownTitleLines.length < titleLines.length) {
+    const last = shownTitleLines.length - 1
+    shownTitleLines[last] = truncateCanvasText(ctx, shownTitleLines[last] + '…', textW)
+  }
+  shownTitleLines.forEach((line, index) => {
     ctx.fillText(line, textX, titleStart + index * titleLineHeight)
   })
-  const lastTitleBaseline = titleStart + (titleLines.length - 1) * titleLineHeight
 
-  if (abstractText) {
-    ctx.font = `19px ${coverHandFont}`
+  if (abstractText && abstractStart !== null) {
+    ctx.font = `${abstractSize}px ${coverHandFont}`
     ctx.fillStyle = colors.inkSoft
-    ctx.globalAlpha = 0.86
-    const abstractLines = wrapCanvasText(ctx, abstractText, textW, 2)
-    const abstractStart = Math.max(lastTitleBaseline + 50, cardY + 268)
-    abstractLines.forEach((line, index) => {
-      ctx.fillText(line, textX, abstractStart + index * 28)
+    ctx.globalAlpha = 0.88
+    // 摘要最多两行：卡面上三行小字就成灰雾了，宁可截；极窄画布上再减到 1 行或 0 行。
+    const shownAbstractLines = abstractLines.slice(0, layout.abstractLines)
+    if (shownAbstractLines.length && shownAbstractLines.length < abstractLines.length) {
+      const last = shownAbstractLines.length - 1
+      shownAbstractLines[last] = truncateCanvasText(ctx, shownAbstractLines[last] + '…', textW)
+    }
+    shownAbstractLines.forEach((line, index) => {
+      ctx.fillText(line, textX, abstractStart + index * abstractLineHeight)
     })
     ctx.globalAlpha = 1
   }
 
-  const tagY = cardY + cardH - 40
   if (tagList.length) {
+    // 唯一一条平直基线：手绘框里留一根尺，反而更像真的索引卡。
     ctx.save()
     ctx.globalAlpha = 0.36
     ctx.strokeStyle = colors.line
     ctx.lineWidth = Math.max(1, scale)
     ctx.beginPath()
-    ctx.moveTo(textX, tagY - 28)
-    ctx.lineTo(textX + textW, tagY - 28)
+    ctx.moveTo(textX, tagTop)
+    ctx.lineTo(textX + textW, tagTop)
     ctx.stroke()
     ctx.restore()
 
-    ctx.font = `17px ${coverHandFont}`
+    ctx.font = `${tagSize}px ${coverHandFont}`
     ctx.fillStyle = colors.inkSoft
     const tagLine = tagList.map((tag) => `#${tag}`).join('  ·  ')
-    ctx.fillText(truncateCanvasText(ctx, tagLine, textW), textX, tagY)
+    ctx.fillText(truncateCanvasText(ctx, tagLine, textW), textX, tagBaseline)
   }
 }
 
@@ -285,7 +443,7 @@ export function drawAvatar(canvas, { seed = 'folio', label = '' } = {}) {
   })
 
   ctx.fillStyle = h % 4 === 0 ? colors.accent : colors.ink
-  ctx.font = `500 ${Math.round(size * 0.44)}px "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", Georgia, serif`
+  ctx.font = `500 ${Math.round(size * 0.44)}px ${coverHandFont}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(firstGlyph(label || seed), size / 2, size * 0.53)

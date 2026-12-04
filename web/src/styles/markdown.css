@@ -2,14 +2,16 @@
    知微 · 正文排版与代码高亮
    ============================================================ */
 
+/* 正文行宽 44rem：17.5px 字号下约 40 字/行，中文长句的回扫成本可控。
+   阅读工具的三档宽度（窄/标准/宽）以 44rem 为「标准」，与这里同值。 */
 .article-body .prose,
 .docs-article .prose {
-  max-width: var(--reading-width, 760px);
+  max-width: var(--reading-width, 44rem);
   font-size: var(--reading-font-size, 17.5px);
 }
 
 .prose {
-  max-width: 740px;
+  max-width: 44rem;
   color: var(--ink);
   font-family: var(--serif);
   font-size: 17.5px;
@@ -46,7 +48,7 @@
   font-size: 0.72em;
   text-decoration: none;
   opacity: 0.55; /* hover 兜底：无 hover 设备上默认常显（与窄屏断点内的淡显值一致） */
-  transition: opacity 0.15s ease, color 0.15s ease;
+  transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 /* 默认隐藏、靠悬停浮现的形态只保留给真正有 hover 的设备 */
@@ -83,18 +85,18 @@
 .prose h2 {
   margin-top: 2.5em;
   padding-bottom: 0.5em;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   font-size: 1.6rem;
 }
 
 .prose h3 {
   margin-top: 2em;
-  font-size: 1.26rem;
+  font-size: var(--fs-subtitle);
 }
 
 .prose h4 {
   margin-top: 1.7em;
-  font-size: 1.08rem;
+  font-size: var(--fs-body);
 }
 
 .prose p {
@@ -121,7 +123,7 @@
 
 .prose .wiki-link--missing {
   color: var(--ink-faint);
-  border-bottom: 1px dashed var(--line-strong);
+  border-bottom: var(--line-width) dashed var(--line-strong);
   text-decoration: none;
 }
 
@@ -174,7 +176,7 @@
 
 .prose code {
   padding: 0.14em 0.42em;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 5px;
   background: var(--surface-2);
   color: var(--accent);
@@ -186,7 +188,7 @@
   max-width: 100%;
   height: auto;
   margin: 2em 0;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 10px;
   box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 7%, transparent);
 }
@@ -213,7 +215,7 @@
   width: 80px;
   margin: 3.2em auto;
   border: 0;
-  border-top: 1.5px solid var(--line-strong);
+  border-top: var(--line-width-heavy) solid var(--line-strong);
 }
 
 .prose table {
@@ -229,7 +231,7 @@
 .prose th,
 .prose td {
   padding: 10px 14px;
-  border: 1px solid var(--line);
+  border: var(--line-width) solid var(--line);
   text-align: left;
   vertical-align: top;
   white-space: normal;
@@ -253,7 +255,7 @@
 .code-block {
   margin: 1.7em 0;
   overflow: hidden;
-  border: 1px solid var(--code-border);
+  border: var(--line-width) solid var(--code-border);
   border-radius: 12px;
   background: var(--code-bg);
 }
@@ -263,7 +265,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 14px;
-  border-bottom: 1px solid var(--code-border);
+  border-bottom: var(--line-width) solid var(--code-border);
   background: var(--code-head-bg);
   color: var(--code-head-text);
   font-size: 11px;
@@ -278,7 +280,7 @@
 .code-copy,
 .code-toggle {
   padding: 3px 10px;
-  border: 1px solid var(--code-button-border);
+  border: var(--line-width) solid var(--code-button-border);
   border-radius: 999px;
   background: transparent;
   color: var(--code-button-text);
@@ -392,7 +394,7 @@
   }
 
   .prose h3 {
-    font-size: 1.15rem;
+    font-size: var(--fs-body);
   }
 
   .prose pre {
@@ -538,7 +540,7 @@ html[data-theme="dark"] {
 
 .image-lightbox-enter-active,
 .image-lightbox-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity var(--dur-base) var(--ease-in-out);
 }
 
 .image-lightbox-enter-from,
@@ -569,8 +571,8 @@ html[data-theme="dark"] {
   gap: 4px;
   margin: 0 0 20px;
   padding: 7px 9px;
-  border: 1px dashed var(--line);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   color: var(--ink-faint);
   font-size: 11.5px;
@@ -644,110 +646,7 @@ body.reading-focus .docs-layout {
 
 body.reading-focus .article-body,
 body.reading-focus .docs-article {
-  max-width: var(--reading-width, 760px);
+  max-width: var(--reading-width, 44rem);
   margin: 0 auto;
   padding: 0 24px;
-}
-
-@media print {
-  .skip-link,
-  .toast-stack,
-  .confirm-overlay,
-  .site-header,
-  .site-footer,
-  .article-aside,
-  .docs-side,
-  .docs-toc,
-  .comment-section,
-  .reading-bar,
-  .back-to-top,
-  .reading-tools,
-  .toc-fab,
-  .toc-drawer-overlay,
-  .doc-actions,
-  .share-overlay,
-  .revision-overlay {
-    display: none !important;
-  }
-
-  body {
-    background: #fff !important;
-  }
-
-  .article-layout,
-  .docs-layout {
-    display: block !important;
-    max-width: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .article-body,
-  .docs-article {
-    max-width: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .prose {
-    max-width: none !important;
-    color: #000 !important;
-    font-size: 11.5pt !important;
-    line-height: 1.7 !important;
-  }
-
-  .prose a {
-    color: #000 !important;
-  }
-
-  .prose pre,
-  .prose img,
-  .prose blockquote,
-  .prose table {
-    break-inside: avoid;
-  }
-
-  .prose h1,
-  .prose h2,
-  .prose h3,
-  .prose h4 {
-    break-after: avoid;
-  }
-
-  .heading-anchor {
-    display: none !important;
-  }
-}
-
-.print-watermark {
-  display: none;
-}
-
-@media print {
-  .print-watermark {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-toast); /* 原 9999：打印水印语义是"永远最上"，借用 toast 最高档 */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 10pt;
-    color: #000;
-    opacity: 0.06;
-    pointer-events: none;
-    transform: rotate(-24deg);
-    font-family: var(--hand);
-  }
-
-  .print-watermark strong {
-    font-size: 68pt;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-  }
-
-  .print-watermark span {
-    font-size: 16pt;
-    letter-spacing: 0.2em;
-  }
 }

@@ -126,10 +126,13 @@ func main() {
 		log.Fatalf("设置可信代理失败: %v", err)
 	}
 	// /api/ws 的凭据已改走子协议，但仍跳过整个路径，避免旧客户端把 token 带进日志。
+	// Gzip 排在 BodyLimit 之前：请求体压缩与响应压缩互不影响，先挂压缩能覆盖
+	// BodyLimit 自己写出的 413 文本响应。
 	r.Use(
 		gin.LoggerWithConfig(gin.LoggerConfig{SkipPaths: []string{"/api/ws"}}),
 		gin.Recovery(),
 		handlers.SecurityHeaders(cfg),
+		handlers.Gzip(),
 		handlers.BodyLimit(cfg.MaxUploadMB),
 		handlers.CORS(cfg),
 	)
@@ -155,7 +158,11 @@ func main() {
 	}
 
 	if serveWeb {
-		r.Static("/assets", filepath.Join(dist, "assets"))
+		// 构建产物名带 contenthash，交给 StaticAssets 打一年 immutable 头。
+		// HEAD 与 GET 同注册，保持 r.Static 原有的语义。
+		assets := handlers.StaticAssets(filepath.Join(dist, "assets"))
+		r.GET("/assets/*filepath", assets)
+		r.HEAD("/assets/*filepath", assets)
 		r.NoRoute(func(c *gin.Context) {
 			path := c.Request.URL.Path
 			if path == "/api" || strings.HasPrefix(path, "/api/") {

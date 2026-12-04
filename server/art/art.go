@@ -125,6 +125,11 @@ func CoverSVG(seed, title, kind string) string {
 	return b.String()
 }
 
+// handFontStack 与 web/src/utils/fonts.js 的 HAND_FONT_STACK 同序（双写约定：
+// 这里是 SVG 文本的第三处写入，CSS/JS 无法被 Go 引用；改栈时三处一起改）。
+// Noto 系排在 Songti 之前，Linux/Android/无手写体的 Windows 才不会先落到宋体。
+const handFontStack = "Hannotate SC, HanziPen SC, Kaiti SC, STKaiti, KaiTi, Kaiti, Noto Serif CJK SC, Source Han Serif SC, Songti SC, SimSun, Georgia, serif"
+
 // AvatarSVG 生成一个极简手绘头像：淡色纸面、手绘圆、昵称首字。
 func AvatarSVG(seed string) string {
 	if seed == "" {
@@ -144,8 +149,8 @@ func AvatarSVG(seed string) string {
 	fmt.Fprintf(&b, `<rect width="240" height="240" fill="%s"/>`, bg)
 	fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="%s" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
 		roughCircle(120, 120, 98, h), inkColor)
-	fmt.Fprintf(&b, `<text x="120" y="145" text-anchor="middle" font-family="Hannotate SC, HanziPen SC, Kaiti SC, STKaiti, serif" font-size="108" font-weight="500" fill="%s">%s</text>`,
-		color, esc(glyph))
+	fmt.Fprintf(&b, `<text x="120" y="145" text-anchor="middle" font-family="%s" font-size="108" font-weight="500" fill="%s">%s</text>`,
+		handFontStack, color, esc(glyph))
 	b.WriteString(`</svg>`)
 	return b.String()
 }

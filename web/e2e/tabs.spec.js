@@ -85,3 +85,30 @@ test('the publish assistant renders import and settings panels after load', asyn
   await expect(page.getByRole('heading', { name: '2. 发布设置', exact: true })).toBeVisible()
   await expect(page.locator('.page-loading')).toHaveCount(0)
 })
+
+// T6 导航收敛：移动菜单与桌面共用一份五项数组，且补上了「搜索」入口。
+// 手机上没有桌面的搜索图标旁位，菜单就是唯一的常驻入口，必须能打开搜索浮层。
+test('the mobile menu lists the five nav items, search, and highlights the current page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/docs')
+  await page.locator('.mobile-toggle').click()
+  const nav = page.locator('.mobile-nav')
+  await expect(nav).toBeVisible()
+
+  // 五项定案（顺序即信息架构）：合集不再是主导航项。
+  const labels = await nav.locator('.mobile-link').allTextContents()
+  const trimmed = labels.map((label) => label.trim())
+  expect(trimmed.slice(0, 6)).toEqual(['搜索', '文章', '知识库', '项目', '时间线', '关于'])
+  expect(trimmed).not.toContain('合集')
+  expect(trimmed).not.toContain('文档')
+
+  // 当前页高亮：/docs 只点亮「知识库」，不误亮其它项。
+  await expect(nav.locator('.mobile-link.is-active')).toHaveCount(1)
+  await expect(nav.locator('.mobile-link.is-active')).toHaveText('知识库')
+
+  // 搜索项只开浮层、不改路由，且菜单随之收起。
+  await nav.getByRole('button', { name: '搜索' }).click()
+  await expect(page.locator('.command-panel')).toBeVisible()
+  await expect(nav).toHaveCount(0)
+  expect(new URL(page.url()).pathname).toBe('/docs')
+})

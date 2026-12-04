@@ -1,121 +1,3 @@
-/* ---------- 我的空间 ---------- */
-
-.me-layout {
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 52px;
-  align-items: start;
-}
-
-.me-side {
-  position: sticky;
-  top: 92px;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-
-.me-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  padding: 28px 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  text-align: center;
-}
-
-.me-card h2 {
-  margin-top: 6px;
-  font-size: 1.25rem;
-}
-
-.me-handle {
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.me-card p {
-  margin-top: 4px;
-  color: var(--ink-soft);
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.me-card .text-link {
-  margin-top: 8px;
-}
-
-.me-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.me-nav button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--ink-soft);
-  text-align: left;
-  font-size: 13.5px;
-  cursor: pointer;
-}
-
-.me-nav button:hover {
-  background: var(--surface-2);
-  color: var(--ink);
-}
-
-.me-nav button.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.me-nav-count {
-  margin-left: auto;
-  color: var(--ink-faint);
-  font-size: 11px;
-}
-
-.me-main {
-  min-width: 0;
-}
-
-.panel {
-  padding: 32px 34px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.panel-head {
-  margin-bottom: 26px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.panel-head h2 {
-  font-size: 1.45rem;
-}
-
-.panel-head p {
-  margin-top: 6px;
-  color: var(--ink-soft);
-  font-size: 13.5px;
-}
-
 .panel-head--row {
   display: flex;
   flex-wrap: wrap;
@@ -127,16 +9,13 @@
 .profile-setting {
   display: flex;
   align-items: flex-start;
-  gap: 40px;
 }
 
 .profile-setting-avatar {
   display: flex;
   flex-shrink: 0;
-  flex-direction: column;
   align-items: center;
   gap: 10px;
-  width: 110px;
   color: var(--ink-faint);
   font-size: 11px;
   text-align: center;
@@ -164,11 +43,10 @@
 
 .content-row {
   display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 18px;
   padding: 16px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
 }
 
 .content-row:last-child {
@@ -181,8 +59,7 @@
 
 .content-row-title {
   font-family: var(--serif);
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: var(--fs-body);
 }
 
 .content-row-title:hover {
@@ -209,7 +86,6 @@
 .admin-search {
   display: flex;
   gap: 8px;
-  min-width: 260px;
 }
 
 .admin-search input {
@@ -229,17 +105,13 @@
   align-items: center;
   min-width: 680px;
   padding: 12px 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
   color: var(--ink-soft);
-  font-size: 12.5px;
 }
 
 .admin-table-head {
   border-bottom-color: var(--line-strong);
   color: var(--ink-faint);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .admin-user {
@@ -257,7 +129,6 @@
 
 .admin-user strong {
   color: var(--ink);
-  font-size: 13px;
 }
 
 .admin-user span span {
@@ -270,4 +141,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-

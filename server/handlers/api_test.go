@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,6 +29,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	"gorm.io/gorm"
 )
 
 type testAPI struct {
@@ -1911,6 +1914,203 @@ func TestSEOEndpoints(t *testing.T) {
 	}
 }
 
+// seoTestEngine 用临时 dist 驱动 ServeIndex，并放开任意路径，便于断言各页面的 head。
+func seoTestEngine(t *testing.T, s *testAPI) *gin.Engine {
+	t.Helper()
+	dist := t.TempDir()
+	index := `<!doctype html><html><head><!--folio:meta--><title>旧标题</title></head><body></body></html>`
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte(index), 0o644); err != nil {
+		t.Fatalf("写入测试 index.html 失败: %v", err)
+	}
+	engine := gin.New()
+	engine.NoRoute(func(c *gin.Context) { s.api.ServeIndex(c, dist) })
+	return engine
+}
+
+// TestSEOMetaForNewRoutes 验证项目/时间线/合集页的分享元信息已补齐：
+// og:title 带中文标题、og:image 指向站内封面、og:image:alt 与 twitter 卡片齐全。
+func TestSEOMetaForNewRoutes(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "seoroutesowner")
+
+	for _, project := range []string{"纸面手账", "线稿生成器", "笔记同步"} {
+		status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+			"title": project, "summary": project + "的简介。", "url": "https://example.org/" + project, "visible": true,
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("创建项目失败: %d %v", status, data)
+		}
+	}
+	status, created := s.do(t, "POST", "/api/series", token, map[string]string{
+		"title": "手绘风格校准", "description": "从纸面到线稿，一路把视觉语言校准到位。",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建合集失败: %d %v", status, created)
+	}
+	seriesID := uint(number(obj(created, "series")["id"]))
+
+	engine := seoTestEngine(t, s)
+	fetch := func(path string) string {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s 应返回 200，实际 %d", path, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	cases := []struct {
+		path        string
+		title       string
+		imageSeed   string
+		description string
+	}{
+		// 摘要采样走 projectOrder（featured DESC, sort ASC, created_at DESC, id DESC），
+		// 三条项目均为 sort=0，所以顺序是 id 倒序——与项目墙首屏同一条口径。
+		{path: "/projects", title: "项目", imageSeed: "projects", description: "项目墙：笔记同步、线稿生成器、纸面手账"},
+		{path: "/timeline", title: "时间线", imageSeed: "timeline", description: "按时间浏览全部文章与文档"},
+		{path: "/series", title: "合集", imageSeed: "series", description: "按系列读的文章合集：手绘风格校准"},
+		{path: fmt.Sprintf("/series/%d", seriesID), title: "手绘风格校准", imageSeed: fmt.Sprintf("series-%d", seriesID), description: "从纸面到线稿，一路把视觉语言校准到位。"},
+	}
+	for _, tc := range cases {
+		page := fetch(tc.path)
+		if want := fmt.Sprintf(`property="og:title" content="%s · 测试站"`, tc.title); !strings.Contains(page, want) {
+			t.Fatalf("%s 的 og:title 应含 %q: %s", tc.path, tc.title, page)
+		}
+		if !strings.Contains(page, `property="og:image:alt" content="`+tc.title) {
+			t.Fatalf("%s 应带非空 og:image:alt: %s", tc.path, page)
+		}
+		if want := fmt.Sprintf("cover.png?seed=%s&amp;kind=site", tc.imageSeed); !strings.Contains(page, want) {
+			t.Fatalf("%s 的 og:image 应使用 %s: %s", tc.path, want, page)
+		}
+		if want := `property="og:description" content="` + tc.description; !strings.Contains(page, want) {
+			t.Fatalf("%s 的 og:description 应含 %q: %s", tc.path, tc.description, page)
+		}
+		if !strings.Contains(page, `name="twitter:card" content="summary_large_image"`) ||
+			!strings.Contains(page, `name="twitter:title" content="`+tc.title) ||
+			!strings.Contains(page, `name="twitter:description" content="`+tc.description) {
+			t.Fatalf("%s 的 twitter 卡片不完整: %s", tc.path, page)
+		}
+	}
+
+	// 文章详情的分享图仍按文档 ID 生成，换成标题 seed 会让老卡片全部换图。
+	status, docCreated := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "分享图种子文章", "abstract": "摘要", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, docCreated)
+	}
+	articleID := uint(number(obj(docCreated, "doc")["id"]))
+	articlePage := fetch(fmt.Sprintf("/articles/%d", articleID))
+	if want := fmt.Sprintf("cover.png?seed=doc-%d&amp;kind=article", articleID); !strings.Contains(articlePage, want) {
+		t.Fatalf("文章分享图应用 doc-<id> 种子 %s: %s", want, articlePage)
+	}
+
+	// 查库失败时合集详情回落默认文案，不能输出空标题。
+	missingPage := fetch(fmt.Sprintf("/series/%d", seriesID+9999))
+	if !strings.Contains(missingPage, `property="og:title" content="合集 · 测试站"`) {
+		t.Fatalf("缺失合集应回落默认标题: %s", missingPage)
+	}
+}
+
+// TestAboutMetaDescriptionIsPersonal 验证关于页的服务端描述讲「人」而不是产品功能：
+// 爬虫与禁 JS 首屏看到的正是这句，客户端 DOM 断言覆盖不到。
+func TestAboutMetaDescriptionIsPersonal(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "aboutmetaowner")
+	engine := seoTestEngine(t, s)
+	fetchAbout := func() string {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/about", nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("/about 应返回 200，实际 %d", rec.Code)
+		}
+		return rec.Body.String()
+	}
+	assertNeutral := func(page, wantOwner string) {
+		t.Helper()
+		for _, banned := range []string{"系统了解", "管理与存储"} {
+			if strings.Contains(page, banned) {
+				t.Fatalf("关于页描述不应含产品说明书口径 %q: %s", banned, page)
+			}
+		}
+		want := fmt.Sprintf(`name="description" content="了解 %s：在做的事、擅长领域、精选作品与联系方式。"`, wantOwner)
+		if !strings.Contains(page, want) {
+			t.Fatalf("关于页描述应为中性个人口径 %q: %s", want, page)
+		}
+		if !strings.Contains(page, `property="og:description" content="了解 `+wantOwner) ||
+			!strings.Contains(page, `name="twitter:description" content="了解 `+wantOwner) {
+			t.Fatalf("og/twitter 描述应与 meta description 同口径: %s", page)
+		}
+	}
+
+	// 未写自述时回落中性文案，主语取站主名（Cfg.SiteOwner 默认 tester）。
+	assertNeutral(fetchAbout(), "tester")
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉",
+		"ownerBio": "独立开发者，用 Go 和 Vue 做自托管的小工具。",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存站主自述失败: %d %v", status, updated)
+	}
+	withBio := fetchAbout()
+	if !strings.Contains(withBio, "独立开发者，用 Go 和 Vue 做自托管的小工具。") {
+		t.Fatalf("写过自述后关于页描述应直接用 bio: %s", withBio)
+	}
+	if strings.Contains(withBio, "了解 维嘉：") {
+		t.Fatalf("有自述时不应再拼中性文案: %s", withBio)
+	}
+
+	// 自述可能带换行与超长文本：meta content 里必须是单行，且不无限膨胀。
+	longBio := "第一行\n第二行\t" + strings.Repeat("写", 200)
+	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉", "ownerBio": longBio,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存长自述失败: %d %v", status, updated)
+	}
+	page := fetchAbout()
+	if !strings.Contains(page, `content="第一行 第二行 `) {
+		t.Fatalf("自述里的换行应压成空格: %s", page)
+	}
+	if strings.Contains(page, strings.Repeat("写", 121)) {
+		t.Fatalf("自述超过 120 字应截断: %s", page)
+	}
+}
+
+// TestSitemapIncludesSeriesAndProjects 验证 sitemap 收录合集列表与每个合集页。
+func TestSitemapIncludesSeriesAndProjects(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "sitemapowner")
+	status, created := s.do(t, "POST", "/api/series", token, map[string]string{
+		"title": "sitemap 合集", "description": "用于 sitemap 的合集。",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建合集失败: %d %v", status, created)
+	}
+	seriesID := uint(number(obj(created, "series")["id"]))
+
+	status, _, sitemap := s.raw(t, "GET", "/sitemap.xml", "")
+	if status != http.StatusOK {
+		t.Fatalf("sitemap 状态异常: %d", status)
+	}
+	for _, want := range []string{
+		"http://example.com/projects",
+		"http://example.com/timeline",
+		"http://example.com/series<",
+		fmt.Sprintf("http://example.com/series/%d<", seriesID),
+	} {
+		if !strings.Contains(sitemap, want) {
+			t.Fatalf("sitemap 缺少 %s: %s", want, sitemap)
+		}
+	}
+}
+
 func TestAdminDashboard(t *testing.T) {
 	s := newTestAPI(t)
 	ownerToken, _ := s.register(t, "dashboardowner")
@@ -2899,7 +3099,9 @@ func TestSiteFeaturesCatalog(t *testing.T) {
 		t.Fatalf("读取站点功能目录失败: %d %v", status, data)
 	}
 	catalog := obj(data, "catalog")
-	if catalog["version"] == "" || len(list(catalog, "categories")) < 8 {
+	// 公开目录整体隐藏「管理与运营」「部署与数据」两个后台分组，
+	// 因此数量上限低于原始数据的 9 组；这里只守住内容侧的分组仍在。
+	if catalog["version"] == "" || len(list(catalog, "categories")) < 7 {
 		t.Fatalf("站点功能目录不完整: %v", catalog)
 	}
 	found := false
@@ -2914,6 +3116,49 @@ func TestSiteFeaturesCatalog(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("站点功能目录缺少邀请注册")
+	}
+}
+
+func TestSiteFeaturesPublicOnly(t *testing.T) {
+	s := newTestAPI(t)
+	status, data := s.do(t, "GET", "/api/site/features", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取站点功能目录失败: %d %v", status, data)
+	}
+	catalog := obj(data, "catalog")
+
+	staffIDs := map[string]bool{"admin-overview": true, "storage-settings": true, "docker-deploy": true}
+	var ids, titles, details []string
+	for _, item := range list(catalog, "categories") {
+		category := item.(map[string]any)
+		if category["id"] == "admin" || category["id"] == "operations" {
+			t.Fatalf("公开目录不应包含后台分组: %v", category["id"])
+		}
+		for _, f := range list(category, "features") {
+			feature := f.(map[string]any)
+			id, _ := feature["id"].(string)
+			title, _ := feature["title"].(string)
+			if feature["audience"] == "staff" || staffIDs[id] {
+				t.Fatalf("公开目录泄露了后台条目: %s %s", id, title)
+			}
+			ids = append(ids, id)
+			titles = append(titles, title)
+			for _, d := range list(feature, "details") {
+				text, _ := d.(string)
+				details = append(details, text)
+			}
+		}
+	}
+	// 标题与正文里都不能出现「管理后台 / 存储设置」这类后台措辞。
+	blob := strings.Join(append(append([]string{}, titles...), details...), "\n")
+	for _, banned := range []string{"管理后台", "存储设置"} {
+		if strings.Contains(blob, banned) {
+			t.Fatalf("公开目录含有后台措辞「%s」", banned)
+		}
+	}
+	// 公开能力不能因为过滤而整体消失。
+	if len(ids) < 40 {
+		t.Fatalf("公开条目过少: %d", len(ids))
 	}
 }
 
@@ -3821,20 +4066,272 @@ func TestProjectWallCRUD(t *testing.T) {
 		t.Fatalf("更新项目失败: %d %v", status, data)
 	}
 
-	status, _ = s.do(t, "POST", "/api/admin/projects", token, map[string]any{
-		"title": "坏链接", "url": "javascript:alert(1)",
+	// 脏协议不再让整次保存失败，而是清空成空串（与身份页 cleanLink 同口径），
+	// 否则卡片会把 javascript: 渲染进 <a href>。
+	status, data = s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "坏链接", "url": "javascript:alert(1)", "repoURL": "data:text/html,<b>x</b>",
 	})
-	if status != http.StatusBadRequest {
-		t.Fatalf("非法项目链接应被拒绝，实际 %d", status)
+	if status != http.StatusCreated {
+		t.Fatalf("脏协议项目应被接受但链接清空，实际 %d %v", status, data)
+	}
+	bad := obj(data, "project")
+	if bad["url"] != "" || bad["repoURL"] != "" {
+		t.Fatalf("非 http(s) 链接应被清空: %v", bad)
 	}
 
 	status, _ = s.do(t, "DELETE", fmt.Sprintf("/api/admin/projects/%d", projectID), token, nil)
 	if status != http.StatusOK {
 		t.Fatalf("删除项目失败: %d", status)
 	}
+	// 删除「知微」后仍剩「隐藏项目」与上面那条脏协议项目（链接被清空但仍然入库）。
 	status, data = s.do(t, "GET", "/api/admin/projects", token, nil)
-	if status != http.StatusOK || len(list(data, "items")) != 1 {
+	if status != http.StatusOK || len(list(data, "items")) != 2 {
 		t.Fatalf("删除后后台项目列表不正确: %d %v", status, data)
+	}
+}
+
+// TestProjectDenseFields 覆盖项目「增密」字段：新增 Role/Period/Outcome/Featured/Status
+// 的存取、Status 白名单回落、长度上限 400，以及列表排序（代表作优先）。
+func TestProjectDenseFields(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "denseprojectowner")
+
+	status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "知微", "summary": "个人知识站。", "role": "设计与全栈", "period": "2025 – 至今",
+		"outcome": "把写作、文档与项目收进同一张纸。", "status": "active", "featured": true,
+		"url": "https://folio.weijia.asia", "sort": 9, "visible": true,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建项目失败: %d %v", status, data)
+	}
+	created := obj(data, "project")
+	projectID := uint(number(created["id"]))
+	if created["role"] != "设计与全栈" || created["period"] != "2025 – 至今" ||
+		created["outcome"] != "把写作、文档与项目收进同一张纸。" || created["featured"] != true ||
+		created["status"] != "active" {
+		t.Fatalf("增密字段未落库: %v", created)
+	}
+
+	// 非法 Status 回落 active；空串同样回落。
+	status, data = s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "归档项目", "status": "archived", "visible": true, "sort": 1,
+	})
+	if status != http.StatusCreated || obj(data, "project")["status"] != "archived" {
+		t.Fatalf("archived 状态保存失败: %d %v", status, data)
+	}
+	status, data = s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "错状态", "status": "deleted", "visible": true, "sort": 2,
+	})
+	if status != http.StatusCreated || obj(data, "project")["status"] != "active" {
+		t.Fatalf("非法状态应回落 active: %d %v", status, data)
+	}
+
+	// 长度越界一律 400，不能等到 MySQL 严格模式抛 1406。
+	tooLong := map[string]any{"role": strings.Repeat("角", 65)}
+	for field, payload := range map[string]map[string]any{
+		"role":    tooLong,
+		"period":  {"period": strings.Repeat("期", 33)},
+		"outcome": {"outcome": strings.Repeat("果", 201)},
+	} {
+		body := map[string]any{"title": "超长" + field, "visible": true}
+		for k, v := range payload {
+			body[k] = v
+		}
+		if status, data := s.do(t, "POST", "/api/admin/projects", token, body); status != http.StatusBadRequest {
+			t.Fatalf("%s 超长应返回 400，实际 %d %v", field, status, data)
+		}
+	}
+
+	// 列表排序：featured DESC 优先，其次 sort ASC。
+	status, data = s.do(t, "GET", "/api/projects", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取项目墙失败: %d %v", status, data)
+	}
+	items := list(data, "items")
+	if len(items) != 3 {
+		t.Fatalf("公开项目应为 3 条: %v", items)
+	}
+	firstItem := items[0].(map[string]any)
+	if firstItem["title"] != "知微" || firstItem["featured"] != true {
+		t.Fatalf("代表作应排首位: %v", items)
+	}
+	if second := items[1].(map[string]any); second["title"] != "归档项目" {
+		t.Fatalf("其余按 sort 升序: %v", items)
+	}
+
+	// 更新同样接受新字段，并保持读回一致。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "知微", "role": "全栈", "period": "2024 – 至今", "outcome": "上线并维护。",
+		"status": "archived", "featured": false, "visible": true,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("更新项目失败: %d %v", status, data)
+	}
+	updated := obj(data, "project")
+	if updated["role"] != "全栈" || updated["status"] != "archived" || updated["featured"] != false {
+		t.Fatalf("更新后字段不正确: %v", updated)
+	}
+}
+
+// TestHomeProjectsTop4 验证首页项目墙：只取公开条目、按 featured 优先取前 4。
+func TestHomeProjectsTop4(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "homeprojectowner")
+
+	for i, item := range []struct {
+		title    string
+		featured bool
+		visible  bool
+		sort     int
+	}{
+		{title: "代表作", featured: true, visible: true, sort: 5},
+		{title: "在做一", visible: true, sort: 1},
+		{title: "在做二", visible: true, sort: 2},
+		{title: "在做三", visible: true, sort: 3},
+		{title: "在做四", visible: true, sort: 4},
+		{title: "隐藏", visible: false, sort: 0},
+	} {
+		if status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+			"title": item.title, "featured": item.featured, "visible": item.visible, "sort": item.sort,
+			"outcome": item.title + "的成果",
+		}); status != http.StatusCreated {
+			t.Fatalf("创建项目 %d 失败: %d %v", i, status, data)
+		}
+	}
+
+	status, data := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页数据失败: %d %v", status, data)
+	}
+	projects := list(data, "projects")
+	if len(projects) != 4 {
+		t.Fatalf("首页项目墙应为 4 条: %d %v", len(projects), projects)
+	}
+	first := projects[0].(map[string]any)
+	if first["title"] != "代表作" {
+		t.Fatalf("代表作应排首位: %v", first)
+	}
+	for _, raw := range projects {
+		if project := raw.(map[string]any); project["title"] == "隐藏" {
+			t.Fatalf("隐藏项目不应进首页: %v", projects)
+		}
+	}
+}
+
+// TestProjectUpdatePointerIncrement 验证 PUT 的「指针增量」语义：请求里没带的
+// featured / status / visible / sort 保持库里原值，不被零值静默重置。
+func TestProjectUpdatePointerIncrement(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "projectpointerowner")
+
+	status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+		"title": "归档代表作", "outcome": "做完并归档。", "visible": true,
+		"featured": true, "status": "archived", "sort": 3,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建项目失败: %d %v", status, data)
+	}
+	projectID := uint(number(obj(data, "project")["id"]))
+	if created := obj(data, "project"); created["featured"] != true || created["status"] != "archived" {
+		t.Fatalf("初始状态不正确: %v", created)
+	}
+
+	// 只带 title：featured / status / visible / sort 全部缺失，必须原样保留。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("部分更新失败: %d %v", status, data)
+	}
+	updated := obj(data, "project")
+	if updated["title"] != "归档代表作（改名）" {
+		t.Fatalf("标题未更新: %v", updated)
+	}
+	if updated["featured"] != true || updated["status"] != "archived" || updated["visible"] != true {
+		t.Fatalf("缺省字段被静默重置: %v", updated)
+	}
+	if updated["sort"] != float64(3) {
+		t.Fatalf("人工排序被重置为 0: %v", updated)
+	}
+	// 文本字段仍是全量替换（后台表单每次都整份提交），指针增量只覆盖
+	// featured / status / visible 这三个会「静默重置成零值」的开关位。
+	if updated["outcome"] != "" {
+		t.Fatalf("未提交的文本字段应按全量替换清空: %v", updated)
+	}
+
+	// 显式改回 active 必须生效（否则归档项目永远无法复活）。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）", "status": "active",
+	})
+	if status != http.StatusOK || obj(data, "project")["status"] != "active" {
+		t.Fatalf("显式 status=active 未生效: %d %v", status, data)
+	}
+	// 显式取消代表作同理。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）", "featured": false,
+	})
+	if status != http.StatusOK || obj(data, "project")["featured"] != false {
+		t.Fatalf("显式 featured=false 未生效: %d %v", status, data)
+	}
+
+	// 非法枚举值不能把已归档项目回落成 active——按「这次没提」处理。
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）", "status": "archived",
+	})
+	if status != http.StatusOK || obj(data, "project")["status"] != "archived" {
+		t.Fatalf("重新归档失败: %d %v", status, data)
+	}
+	status, data = s.do(t, "PUT", fmt.Sprintf("/api/admin/projects/%d", projectID), token, map[string]any{
+		"title": "归档代表作（改名）", "status": "deleted",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("非法 status 不应让整次保存失败: %d %v", status, data)
+	}
+	if got := obj(data, "project")["status"]; got != "archived" {
+		t.Fatalf("非法 status 不应改写库里原值，实际 %v", got)
+	}
+}
+
+// TestHomeProjectsExcludesArchived 验证首页「在做的事」不混入归档项目：
+// archived + featured 既是代表作又是历史条目，仍不进首页。
+func TestHomeProjectsExcludesArchived(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "homearchivedowner")
+
+	for i, item := range []struct {
+		title    string
+		featured bool
+		status   string
+		sort     int
+	}{
+		{title: "归档代表作", featured: true, status: "archived", sort: 0},
+		{title: "归档普通", status: "archived", sort: 1},
+		{title: "在做", status: "active", sort: 2},
+	} {
+		if status, data := s.do(t, "POST", "/api/admin/projects", token, map[string]any{
+			"title": item.title, "featured": item.featured, "status": item.status,
+			"visible": true, "sort": item.sort, "outcome": item.title + "的成果",
+		}); status != http.StatusCreated {
+			t.Fatalf("创建项目 %d 失败: %d %v", i, status, data)
+		}
+	}
+
+	status, data := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页数据失败: %d %v", status, data)
+	}
+	projects := list(data, "projects")
+	if len(projects) != 1 {
+		t.Fatalf("首页只应剩下在做条目: %d %v", len(projects), projects)
+	}
+	if only := projects[0].(map[string]any); only["title"] != "在做" || only["status"] != "active" {
+		t.Fatalf("首页项目不正确: %v", only)
+	}
+
+	// 项目墙本身仍要能读到归档项目（它在「归档」分组里展示），只是不进首页。
+	status, data = s.do(t, "GET", "/api/projects", "", nil)
+	if status != http.StatusOK || len(list(data, "items")) != 3 {
+		t.Fatalf("项目墙应保留全部公开条目: %d %v", status, data)
 	}
 }
 
@@ -5286,5 +5783,878 @@ func TestSiteAndRelatedUseTimeOrder(t *testing.T) {
 	items := list(related, "items")
 	if len(items) != 1 || uint(number(items[0].(map[string]any)["id"])) != target.ID {
 		t.Fatalf("0 浏览的同标签新文档应进入按时间取的相关候选池: %v", items)
+	}
+}
+
+// TestGzipCompressesJSON 验证文本响应在客户端声明 gzip 时被压缩，且解压后仍是合法 JSON。
+func TestGzipCompressesJSON(t *testing.T) {
+	s := newTestAPI(t)
+	// 首页 JSON 必须有足够体积（>1KB）才会触发压缩阈值，先用几篇长摘要文档把响应撑大。
+	token, _ := s.register(t, "gzipowner")
+	longAbstract := strings.Repeat("用于触发压缩阈值的摘要文本。", 40)
+	for i := 0; i < 4; i++ {
+		status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+			"kind": "doc", "title": fmt.Sprintf("压缩测试文档 %d", i), "abstract": longAbstract,
+			"content": "正文", "status": "published",
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("创建压缩测试文档失败: %d %v", status, created)
+		}
+	}
+	req := httptest.NewRequest("GET", "/api/site", nil)
+	req.Host = "example.com"
+	req.Header.Set("Accept-Encoding", "gzip")
+	// 走真实路由 + gzip 中间件，确保 Content-Type 由 handler 侧写出。
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	s.api.Routes(engine)
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+
+	if got := rec.Header().Get("Content-Encoding"); got != "gzip" {
+		t.Fatalf("文本响应应被 gzip 压缩，实际 Content-Encoding=%q", got)
+	}
+	if got := rec.Header().Get("Vary"); !strings.Contains(got, "Accept-Encoding") {
+		t.Fatalf("压缩响应必须带 Vary: Accept-Encoding，实际 %q", got)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(rec.Body.Bytes()))
+	if err != nil {
+		t.Fatalf("响应体不是合法 gzip: %v", err)
+	}
+	defer zr.Close()
+	raw, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatalf("解压失败: %v", err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatalf("解压后不是合法 JSON: %v (%s)", err, raw)
+	}
+}
+
+// TestGzipSkipsSmall 验证小于 1KB 的文本响应不压缩：压缩后的头开销反而更大。
+func TestGzipSkipsSmall(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	engine.GET("/tiny", func(c *gin.Context) {
+		c.String(http.StatusOK, "ok")
+	})
+	req := httptest.NewRequest("GET", "/tiny", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if got := rec.Header().Get("Content-Encoding"); got != "" {
+		t.Fatalf("小响应不应压缩，实际 Content-Encoding=%q", got)
+	}
+	if rec.Body.String() != "ok" {
+		t.Fatalf("小响应正文被破坏: %q", rec.Body.String())
+	}
+}
+
+// TestGzipSkipsStreams 验证 WS 与 SSE 路径不压缩也不缓冲。
+func TestGzipSkipsStreams(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	written := func(c *gin.Context) { c.String(http.StatusOK, "stream") }
+	engine.GET("/api/ws", written)
+	engine.POST("/api/ai/ask/stream", written)
+	for _, path := range []string{"/api/ws", "/api/ai/ask/stream"} {
+		method := "GET"
+		if path != "/api/ws" {
+			method = "POST"
+		}
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Content-Encoding"); got != "" {
+			t.Fatalf("%s 不应压缩，实际 Content-Encoding=%q", path, got)
+		}
+		if rec.Body.String() != "stream" {
+			t.Fatalf("%s 正文被破坏: %q", path, rec.Body.String())
+		}
+	}
+}
+
+// TestGzipSkipsUnsupported 验证未声明 gzip 的客户端拿到原样响应。
+func TestGzipSkipsUnsupported(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	engine.GET("/big", func(c *gin.Context) {
+		c.String(http.StatusOK, strings.Repeat("文本", 2000))
+	})
+	req := httptest.NewRequest("GET", "/big", nil)
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if got := rec.Header().Get("Content-Encoding"); got != "" {
+		t.Fatalf("未声明 Accept-Encoding 不应压缩，实际 %q", got)
+	}
+}
+
+// TestAssetsImmutableCache 验证 /assets 下的构建产物带一年不可变缓存头，且缺失文件仍是 404。
+func TestAssetsImmutableCache(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "app-abc123.js"), []byte("console.log(1)"), 0o644); err != nil {
+		t.Fatalf("写入测试静态文件失败: %v", err)
+	}
+	engine := gin.New()
+	engine.GET("/assets/*filepath", handlers.StaticAssets(dir))
+
+	req := httptest.NewRequest("GET", "/assets/app-abc123.js", nil)
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("静态资源应返回 200，实际 %d", rec.Code)
+	}
+	if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "immutable") || !strings.Contains(got, "max-age=31536000") {
+		t.Fatalf("静态资源应带长缓存头，实际 %q", got)
+	}
+	if body := rec.Body.String(); body != "console.log(1)" {
+		t.Fatalf("静态资源正文异常: %q", body)
+	}
+
+	missing := httptest.NewRequest("GET", "/assets/nope.js", nil)
+	rec = httptest.NewRecorder()
+	engine.ServeHTTP(rec, missing)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("缺失静态资源应返回 404，实际 %d", rec.Code)
+	}
+}
+
+// TestIndexETag304 验证首页 ETag 稳定，且命中 If-None-Match 时返回 304 无正文。
+func TestIndexETag304(t *testing.T) {
+	s := newTestAPI(t)
+	dist := t.TempDir()
+	index := `<!doctype html><html><head><!--folio:meta--><title>旧标题</title></head><body></body></html>`
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte(index), 0o644); err != nil {
+		t.Fatalf("写入测试 index.html 失败: %v", err)
+	}
+	// 用真实引擎驱动：gin 在 handler 返回后才补写状态行，304 无正文依赖这一行为。
+	engine := gin.New()
+	engine.GET("/", func(c *gin.Context) { s.api.ServeIndex(c, dist) })
+	fetch := func(etag string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Host = "example.com"
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		engine.ServeHTTP(rec, req)
+		return rec
+	}
+
+	first := fetch("")
+	etag := first.Header().Get("ETag")
+	if first.Code != http.StatusOK || etag == "" {
+		t.Fatalf("首页应返回 200 且带 ETag，实际 %d ETag=%q", first.Code, etag)
+	}
+	if !strings.HasPrefix(etag, `"`) || !strings.HasSuffix(etag, `"`) {
+		t.Fatalf("ETag 必须用双引号包裹，实际 %q", etag)
+	}
+	if got := first.Header().Get("Cache-Control"); !strings.Contains(got, "no-cache") {
+		t.Fatalf("首页仍需 no-cache，实际 %q", got)
+	}
+
+	second := fetch(etag)
+	if second.Code != http.StatusNotModified {
+		t.Fatalf("If-None-Match 命中应返回 304，实际 %d", second.Code)
+	}
+	if second.Body.Len() != 0 {
+		t.Fatalf("304 响应不应带正文，实际 %q", second.Body.String())
+	}
+	if got := second.Header().Get("ETag"); got != etag {
+		t.Fatalf("304 的 ETag 应与首次一致，实际 %q != %q", got, etag)
+	}
+}
+
+// homeTestEngine 用临时 dist + 真实 gin 引擎驱动 ServeIndex，供首屏直出断言复用。
+func homeTestEngine(t *testing.T, s *testAPI) *gin.Engine {
+	t.Helper()
+	dist := t.TempDir()
+	index := `<!doctype html><html><head><!--folio:meta--><title>旧标题</title></head><body><div id="app"></div><script type="module" src="/assets/app.js"></script></body></html>`
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte(index), 0o644); err != nil {
+		t.Fatalf("写入测试 index.html 失败: %v", err)
+	}
+	engine := gin.New()
+	engine.GET("/", func(c *gin.Context) { s.api.ServeIndex(c, dist) })
+	engine.GET("/docs", func(c *gin.Context) { s.api.ServeIndex(c, dist) })
+	return engine
+}
+
+// TestHomeSSRShell 验证 / 的首屏由 Go 直出：hero 骨架、站名、boot JSON 都在，
+// 且恶意标题无法闭合 script 标签（序列化后 < > & 被转义成 \\u003c 等）。
+func TestHomeSSRShell(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "shellowner")
+	evil := `恶意</script><script>alert(1)</script>`
+	for _, title := range []string{"首屏直出文章", evil} {
+		status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+			"kind": "article", "title": title, "abstract": "摘要文本", "content": "正文", "status": "published",
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("创建文章失败: %d %v", status, created)
+		}
+	}
+
+	engine := homeTestEngine(t, s)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/", nil)
+	req.Host = "example.com"
+	engine.ServeHTTP(rec, req)
+	page := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("首页应返回 200，实际 %d", rec.Code)
+	}
+	if !strings.Contains(page, `class="hero-copy"`) {
+		t.Fatalf("首屏应包含 hero-copy 骨架: %s", page)
+	}
+	if !strings.Contains(page, "测试站") {
+		t.Fatalf("首屏应包含站名: %s", page)
+	}
+	if !strings.Contains(page, `id="folio-boot"`) {
+		t.Fatalf("首页应注入 boot 数据: %s", page)
+	}
+	if strings.Contains(page, evil) {
+		t.Fatalf("恶意标题必须被转义，不能原样出现: %s", page)
+	}
+	if strings.Contains(page, "</script><script>alert(1)") {
+		t.Fatalf("页面中不应出现裸 </script><script> 序列: %s", page)
+	}
+
+	start := strings.Index(page, `id="folio-boot"`)
+	if start < 0 {
+		t.Fatalf("找不到 boot 脚本")
+	}
+	open := strings.Index(page[start:], ">")
+	if open < 0 {
+		t.Fatalf("boot 脚本缺少结束尖括号")
+	}
+	rest := page[start+open+1:]
+	end := strings.Index(rest, "</script>")
+	if end < 0 {
+		t.Fatalf("boot 脚本缺少闭合标签")
+	}
+	var boot struct {
+		Site map[string]any `json:"site"`
+		Home struct {
+			Stats struct {
+				Articles float64 `json:"articles"`
+			} `json:"stats"`
+			Featured map[string]any `json:"featured"`
+		} `json:"home"`
+	}
+	if err := json.Unmarshal([]byte(rest[:end]), &boot); err != nil {
+		t.Fatalf("boot JSON 不合法: %v (%s)", err, rest[:end])
+	}
+	if boot.Home.Stats.Articles != 2 {
+		t.Fatalf("boot 中文章数应为 2，实际 %v", boot.Home.Stats.Articles)
+	}
+	if boot.Site["name"] != "测试站" {
+		t.Fatalf("boot 中站名异常: %v", boot.Site["name"])
+	}
+	if strings.Contains(rest[:end], "</script>") {
+		t.Fatalf("boot JSON 内部不应含裸 </script>")
+	}
+}
+
+// TestHomeShellInjectable 验证只有 / 注入首屏骨架，其它 SPA 路由保持原始 index。
+func TestHomeShellInjectable(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "shellowner2")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "可注入测试文章", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+
+	engine := homeTestEngine(t, s)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/docs", nil)
+	req.Host = "example.com"
+	engine.ServeHTTP(rec, req)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/docs 应返回 200，实际 %d", rec.Code)
+	}
+	if strings.Contains(body, "hero-copy") || strings.Contains(body, `id="folio-boot"`) {
+		t.Fatalf("非首页不应注入首屏骨架: %s", body)
+	}
+}
+
+// TestHomeConditionalRequestSkipsQueries 验证回访的 304 路径不再查库：
+// 首页数据 10 秒缓存命中后，条件请求只剩「渲染 → 比对 ETag」。
+func TestHomeConditionalRequestSkipsQueries(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "condowner")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "条件请求文章", "abstract": "摘要", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+
+	engine := homeTestEngine(t, s)
+	fetch := func(etag string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Host = "example.com"
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		engine.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 只统计 documents 表的查询：那是首页数据的主体（统计、置顶、最近、标签、时间跨度）。
+	// site_setting 的两次读取属于 SEO 元信息，不在本次缓存范围内。
+	var queries atomic.Int64
+	countDoc := func(db *gorm.DB) {
+		if _, ok := db.Statement.Model.(*models.Document); ok {
+			queries.Add(1)
+		}
+	}
+	s.api.DB.Callback().Query().Before("gorm:query").Register("test:count_home_query", countDoc)
+	s.api.DB.Callback().Row().Before("gorm:row").Register("test:count_home_row", countDoc)
+
+	first := fetch("")
+	etag := first.Header().Get("ETag")
+	if first.Code != http.StatusOK || etag == "" {
+		t.Fatalf("首次首页应 200 且带 ETag，实际 %d ETag=%q", first.Code, etag)
+	}
+	warm := queries.Load()
+	if warm == 0 {
+		t.Fatal("首次首页应产生查询（确认计数器有效）")
+	}
+
+	second := fetch(etag)
+	if second.Code != http.StatusNotModified {
+		t.Fatalf("条件请求应 304，实际 %d", second.Code)
+	}
+	if got := queries.Load(); got != warm {
+		t.Fatalf("缓存命中时条件请求不应新增查询: %d -> %d", warm, got)
+	}
+	// 数据仍然完整：304 只是省传输，页面内容由缓存渲染后比对 ETag。
+	third := fetch("")
+	if third.Code != http.StatusOK || !strings.Contains(third.Body.String(), "hero-copy") {
+		t.Fatalf("缓存命中的首页仍应直出 hero 骨架: %d", third.Code)
+	}
+}
+
+// TestHomeCurated 验证首页「推荐先读」的取数规则：置顶优先、热度其次、
+// 排除 hero 已占用的置顶文章，且不足 3 篇时如实返回（不补位、不重复）。
+// 同时覆盖 Step 6 的阅读时长：正文越长分钟数越大，空正文也至少 1 分钟。
+func TestHomeCurated(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "curatedowner")
+
+	create := func(body map[string]any) uint {
+		t.Helper()
+		status, data := s.do(t, "POST", "/api/docs", ownerToken, body)
+		if status != http.StatusCreated {
+			t.Fatalf("创建内容失败: %d %v", status, data)
+		}
+		return uint(number(obj(data, "doc")["id"]))
+	}
+
+	// 置顶文章占据 hero，必须从 curated 里排除。
+	pinnedID := create(map[string]any{
+		"kind": "article", "title": "置顶第一篇", "abstract": "这是置顶文章的摘要。",
+		"content": strings.Repeat("正", 800), "status": "published", "pinned": true,
+	})
+	hotID := create(map[string]any{
+		"kind": "article", "title": "高热度文章", "abstract": "热度第二高的文章摘要。",
+		"content": strings.Repeat("文", 1600), "status": "published",
+	})
+	plainID := create(map[string]any{
+		"kind": "article", "title": "普通文章", "tags": []string{"Go", "工程实践"},
+		"content": "短正文。", "status": "published",
+	})
+
+	status, home := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页失败: %d %v", status, home)
+	}
+
+	curated := list(home, "curated")
+	if len(curated) != 2 {
+		t.Fatalf("curated 应如实返回 2 篇（不足 3 篇不补位），实际 %d: %v", len(curated), curated)
+	}
+	ids := []uint{}
+	for _, item := range curated {
+		card := item.(map[string]any)
+		if uint(number(card["id"])) == pinnedID {
+			t.Fatalf("curated 不应包含 hero 的置顶文章: %v", curated)
+		}
+		if _, ok := card["content"]; ok {
+			t.Fatalf("首页卡片不应带正文: %v", card)
+		}
+		if reason, _ := card["reason"].(string); reason == "" {
+			t.Fatalf("curated 每项都应有推荐理由: %v", card)
+		}
+		if minutes := number(card["readingMinutes"]); minutes < 1 {
+			t.Fatalf("阅读时长至少 1 分钟，实际 %v: %v", minutes, card)
+		}
+		ids = append(ids, uint(number(card["id"])))
+	}
+	// 热度排序：无置顶可竞争时，view_count 决定次序；同热度回落时间。这里刚创建，
+	// view_count 都是 0，只断言集合与 pinned 排除，其余由下面的热度用例覆盖。
+	set := map[uint]bool{}
+	for _, id := range ids {
+		set[id] = true
+	}
+	if !set[hotID] || !set[plainID] {
+		t.Fatalf("curated 应包含其余两篇已发布文章，实际 %v", ids)
+	}
+
+	// 阅读时长：800 字 → 2 分钟，1600 字 → 4 分钟，短正文 → 1 分钟。
+	featured := obj(home, "featured")
+	if featured == nil || number(featured["readingMinutes"]) != 2 {
+		t.Fatalf("置顶卡阅读时长应为 2 分钟: %v", featured)
+	}
+	for _, item := range curated {
+		card := item.(map[string]any)
+		switch uint(number(card["id"])) {
+		case hotID:
+			if got := number(card["readingMinutes"]); got != 4 {
+				t.Fatalf("1600 字正文应为 4 分钟，实际 %v", got)
+			}
+		case plainID:
+			if got := number(card["readingMinutes"]); got != 1 {
+				t.Fatalf("短正文应回落为 1 分钟，实际 %v", got)
+			}
+		}
+	}
+}
+
+// TestHomeCuratedRanksByPinnedThenViews 验证排序口径：置顶之外按 view_count DESC，
+// 且热度过高也不能把 hero 的置顶文章再塞回 curated。
+func TestHomeCuratedRanksByPinnedThenViews(t *testing.T) {
+	s := newTestAPI(t)
+	_, authorID := s.register(t, "curatedrank")
+	seed := func(title string, views int, pinned bool) models.Document {
+		doc := models.Document{
+			Kind: models.KindArticle, Title: title, Abstract: title + " 的摘要。",
+			Content: "正文", Tags: []string{}, Status: models.StatusPublished,
+			AuthorID: authorID, ViewCount: views, Pinned: pinned,
+		}
+		if err := s.api.DB.Create(&doc).Error; err != nil {
+			t.Fatalf("创建文章失败: %v", err)
+		}
+		return doc
+	}
+	pinned := seed("置顶且最热", 999, true)
+	second := seed("次热", 50, false)
+	third := seed("第三热", 40, false)
+	seed("冷门", 1, false)
+
+	status, home := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页失败: %d", status)
+	}
+	curated := list(home, "curated")
+	if len(curated) != 3 {
+		t.Fatalf("curated 应取满 3 篇，实际 %d", len(curated))
+	}
+	for i, want := range []uint{second.ID, third.ID} {
+		if got := uint(number(curated[i].(map[string]any)["id"])); got != want {
+			t.Fatalf("curated 第 %d 位应为 %d（按热度倒序），实际 %d", i, want, got)
+		}
+	}
+	for _, item := range curated {
+		if uint(number(item.(map[string]any)["id"])) == pinned.ID {
+			t.Fatalf("置顶文章已在 hero，不应重复出现在 curated")
+		}
+	}
+}
+
+// TestHomeCuratedOverlapsRecent 固化「后端不去重」的裁定：curated 与 recent 允许
+// 同一篇同时出现，去重交给前端 dedupeRecent（见 web/src/utils/home.js）。
+// 小站（文章 ≤ 6 篇）若在后端排除 recent，推荐层会被整层吞掉。
+func TestHomeCuratedOverlapsRecent(t *testing.T) {
+	s := newTestAPI(t)
+	_, authorID := s.register(t, "curateddedupe")
+	base := time.Now().Add(-24 * time.Hour)
+	seed := func(title string, views int, pinned bool, age time.Duration) models.Document {
+		published := base.Add(-age)
+		doc := models.Document{
+			Kind: models.KindArticle, Title: title, Abstract: title + " 的摘要。",
+			Content: "正文", Tags: []string{}, Status: models.StatusPublished,
+			AuthorID: authorID, ViewCount: views, Pinned: pinned, PublishedAt: &published,
+		}
+		if err := s.api.DB.Create(&doc).Error; err != nil {
+			t.Fatalf("创建文章失败: %v", err)
+		}
+		return doc
+	}
+	// hero 占位：置顶且最新，必须从 curated 排除。
+	featured := seed("置顶", 0, true, 0)
+	// 重叠候选：热度最高且是最新的非置顶文章，recent 与 curated 都会先命中它。
+	overlap := seed("既该读又刚写", 900, false, time.Hour)
+	// 其余两篇填满 curated 的 3 个名额（同时也是 recent 的成员）。
+	second := seed("次热", 80, false, 2*time.Hour)
+	third := seed("第三热", 70, false, 3*time.Hour)
+
+	status, home := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取首页失败: %d", status)
+	}
+	recentIDs := map[uint]bool{}
+	for _, item := range list(home, "recent") {
+		recentIDs[uint(number(item.(map[string]any)["id"]))] = true
+	}
+	if !recentIDs[overlap.ID] || !recentIDs[second.ID] || !recentIDs[third.ID] {
+		t.Fatalf("三篇热度更高的文章都应出现在 recent，实际 %v", recentIDs)
+	}
+
+	curated := list(home, "curated")
+	// 后端不再排除 recent：curated 按热度取满 3 篇，与 recent 重叠是允许的。
+	want := []uint{overlap.ID, second.ID, third.ID}
+	if len(curated) != len(want) {
+		t.Fatalf("curated 应取满 3 篇，实际 %d: %v", len(curated), curated)
+	}
+	for i, id := range want {
+		got := uint(number(curated[i].(map[string]any)["id"]))
+		if got != id {
+			t.Fatalf("curated 第 %d 位应为 %d（按热度倒序），实际 %d", i, id, got)
+		}
+		if !recentIDs[id] {
+			t.Fatalf("第 %d 位 %d 应在 recent 里，用于证明后端允许重叠", i, id)
+		}
+	}
+	for _, item := range curated {
+		if uint(number(item.(map[string]any)["id"])) == featured.ID {
+			t.Fatalf("置顶文章已在 hero，不应重复出现在 curated")
+		}
+	}
+}
+
+// TestHomeStartYearPrefersOwnerSince 验证「开始于」的口径：站主显式填了开始写作
+// 年份就以它为准，留空（0）才回落到最早文章的发布年。
+// 迁站场景里最早内容的时间常常晚于作者真正开始写作的年份，自动推断会低报。
+func TestHomeStartYearPrefersOwnerSince(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "sinceowner")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "最早的文章", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+	earliestYear := time.Now().Year()
+
+	startYearOf := func() int {
+		t.Helper()
+		status, home := s.do(t, "GET", "/api/site", "", nil)
+		if status != http.StatusOK {
+			t.Fatalf("读取首页失败: %d", status)
+		}
+		return int(number(obj(home, "stats")["startYear"]))
+	}
+
+	// 未配置 ownerSince：按最早文章推断。
+	if got := startYearOf(); got != earliestYear {
+		t.Fatalf("未配置时「开始于」应回落到最早文章年 %d，实际 %d", earliestYear, got)
+	}
+
+	// 显式配置 2015 后，以站主填写的年份为准而不是最早文章年。
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerSince": 2015,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存开始年份失败: %d %v", status, updated)
+	}
+	if got := startYearOf(); got != 2015 {
+		t.Fatalf("配置 ownerSince 后「开始于」应为 2015，实际 %d", got)
+	}
+
+	// 清回 0：重新回落到最早文章年，而不是停留在上一次的显式值。
+	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerSince": 0,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("清空开始年份失败: %d %v", status, updated)
+	}
+	if got := startYearOf(); got != earliestYear {
+		t.Fatalf("清空 ownerSince 后应回落到 %d，实际 %d", earliestYear, got)
+	}
+}
+
+// TestHomeSSRShellIdentity 验证壳里的身份行与「最近更新」也直出：
+// 禁 JS 的首屏必须能回答「这是谁、最近还写不写」，而不是只有三组数字。
+// 身份行的成立条件是 bio：只配站主名不渲染整行（页脚已有署名）。
+func TestHomeSSRShellIdentity(t *testing.T) {
+	s := newTestAPI(t)
+	token, _ := s.register(t, "shellidentity")
+	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
+		"kind": "article", "title": "身份行测试文章", "abstract": "摘要", "content": "正文", "status": "published",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("创建文章失败: %d %v", status, created)
+	}
+	engine := homeTestEngine(t, s)
+	render := func() string {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/", nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("首页应返回 200，实际 %d", rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	// 只有站主名（默认值）时不应渲染身份行。
+	if page := render(); strings.Contains(page, "hero-identity") {
+		t.Fatalf("未配置 bio 时不应渲染身份行: %s", page)
+	}
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉",
+		"ownerBio":    "独立开发者 · 做自托管的小工具。",
+		"ownerGithub": "https://github.com/qweijiaq", "ownerEmail": "hi@example.com",
+		"ownerSince": 2015,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存站主身份失败: %d %v", status, updated)
+	}
+
+	page := render()
+	if !strings.Contains(page, "维嘉 · 独立开发者 · 做自托管的小工具。") {
+		t.Fatalf("身份行应直出站主名与一句话身份: %s", page)
+	}
+	if !strings.Contains(page, `href="https://github.com/qweijiaq"`) {
+		t.Fatalf("身份行应直出 GitHub 链接: %s", page)
+	}
+	if !strings.Contains(page, `href="mailto:hi@example.com"`) {
+		t.Fatalf("身份行应直出邮箱链接: %s", page)
+	}
+	if !strings.Contains(page, "<dt>开始于</dt><dd>2015</dd>") {
+		t.Fatalf("「开始于」应采用 ownerSince: %s", page)
+	}
+	if !strings.Contains(page, `class="hero-updated"`) || !strings.Contains(page, "最近更新") {
+		t.Fatalf("首屏应直出「最近更新」: %s", page)
+	}
+	// 只填空白的 bio 等同于没填：壳必须与前端 Home.vue 的 trim 判空同口径，
+	// 否则会渲染出一行「维嘉 · 」的空身份噪音。走 DB 直写是因为保存接口已经
+	// 先 trim 了，这里要覆盖的是「库里的历史值带空白」——迁移来的老数据正是如此。
+	if err := s.api.DB.Model(&models.SiteSetting{}).Where("id = ?", 1).
+		Update("owner_bio", "   \n\t ").Error; err != nil {
+		t.Fatalf("写入空白 bio 失败: %v", err)
+	}
+	// 直写库绕过了保存接口的首页缓存失效，这里用一次"只改站点名"的保存把缓存刷掉
+	// （OwnerBio 不传即视为不关心，空白值原样保留）。
+	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("刷新首页缓存失败: %d %v", status, updated)
+	}
+	if page := render(); strings.Contains(page, "hero-identity") {
+		t.Fatalf("bio 只有空白时不应渲染身份行: %s", page)
+	}
+
+	// 身份行的文本必须转义，不能把可执行标记带进首屏。
+	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
+		"siteName": "测试站", "siteOwner": "维嘉", "ownerBio": `恶意<img src=x onerror=alert(1)>`,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存身份文本失败: %d %v", status, updated)
+	}
+	if page := render(); strings.Contains(page, "<img src=x") {
+		t.Fatalf("身份行文本必须被转义: %s", page)
+	}
+}
+
+// TestOwnerIdentityRoundtrip 站主身份：后台保存"关于我"后，公开站点信息要原样回读，且 owner 仍是对象
+// （name 与身份字段同处一个 map，前端各处沿用 site.owner.name）。
+func TestOwnerIdentityRoundtrip(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "identityowner")
+
+	status, siteData := s.do(t, "GET", "/api/site", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取站点失败: %d", status)
+	}
+	owner := obj(obj(siteData, "site"), "owner")
+	if owner == nil {
+		t.Fatalf("站点信息缺少 owner 对象: %v", siteData)
+	}
+	if owner["name"] != "tester" || owner["bio"] != "" || number(owner["since"]) != 0 {
+		t.Fatalf("站主身份默认值不正确: %v", owner)
+	}
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName":     "测试站",
+		"siteDesc":     "描述",
+		"siteOwner":    "维嘉",
+		"ownerBio":     "独立开发者 · Go / Vue，做自托管的小工具。",
+		"ownerGithub":  "https://github.com/qweijiaq",
+		"ownerEmail":   "hi@example.com",
+		"ownerTwitter": "https://x.com/qweijiaq",
+		"ownerSince":   2021,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存站主身份失败: %d %v", status, updated)
+	}
+
+	status, siteData = s.do(t, "GET", "/api/site", "", nil)
+	owner = obj(obj(siteData, "site"), "owner")
+	if status != http.StatusOK || owner["name"] != "维嘉" ||
+		owner["bio"] != "独立开发者 · Go / Vue，做自托管的小工具。" ||
+		owner["github"] != "https://github.com/qweijiaq" ||
+		owner["email"] != "hi@example.com" ||
+		owner["twitter"] != "https://x.com/qweijiaq" ||
+		number(owner["since"]) != 2021 {
+		t.Fatalf("站主身份未生效: %d %v", status, owner)
+	}
+
+	// 后台回显同一份数据，前端表单据此回填。
+	status, adminData := s.do(t, "GET", "/api/admin/settings", ownerToken, nil)
+	setting := obj(adminData, "settings")
+	if status != http.StatusOK || setting["ownerBio"] != owner["bio"] || number(setting["ownerSince"]) != 2021 {
+		t.Fatalf("后台设置未回显站主身份: %d %v", status, setting)
+	}
+}
+
+// 站主身份的输入校验：非 http(s) 链接清空、超长与非法邮箱直接拒绝。
+func TestOwnerIdentityValidation(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "identityguard")
+
+	status, updated := s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName":     "测试站",
+		"siteOwner":    "tester",
+		"ownerGithub":  "javascript:alert(1)",
+		"ownerTwitter": " ftp://example.com/x ",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("危险协议应被清空而不是拒绝: %d %v", status, updated)
+	}
+	status, siteData := s.do(t, "GET", "/api/site", "", nil)
+	owner := obj(obj(siteData, "site"), "owner")
+	if status != http.StatusOK || owner["github"] != "" || owner["twitter"] != "" {
+		t.Fatalf("非 http(s) 链接应存空串: %v", owner)
+	}
+
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerBio": strings.Repeat("身", 501),
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长关于我应返回 400，实际 %d", status)
+	}
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerEmail": "not-an-email",
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("非法邮箱应返回 400，实际 %d", status)
+	}
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerSince": 1800,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("不合理的开始年份应返回 400，实际 %d", status)
+	}
+
+	// 列宽上限：三个链接/邮箱字段超过 models 里的 size（200/200/128）必须 400 而不是
+	// 静默截断——SQLite 不校验 VARCHAR(n)，MySQL 8 严格模式会直接 1406 变 500。
+	longLink := "https://github.com/" + strings.Repeat("a", 300)
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerGithub": longLink,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长 GitHub 链接应返回 400，实际 %d", status)
+	}
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerTwitter": longLink,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长 Twitter 链接应返回 400，实际 %d", status)
+	}
+	// 合法但超宽的邮箱（129 字符）：格式校验会放行，只有 runeLen 上限能拦住。
+	longEmail := strings.Repeat("a", 117) + "@example.com"
+	status, _ = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerEmail": longEmail,
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长邮箱（%d 字符）应返回 400，实际 %d", len(longEmail), status)
+	}
+
+	// 上限内的长链接仍然要能保存，别把校验写成"长一点就拒"。
+	limitLink := "https://github.com/" + strings.Repeat("a", 200-len("https://github.com/"))
+	if len(limitLink) != 200 {
+		t.Fatalf("构造的边界链接长度应为 200，实际 %d", len(limitLink))
+	}
+	status, updated = s.do(t, "PUT", "/api/admin/settings", ownerToken, map[string]any{
+		"siteName": "测试站", "siteOwner": "tester", "ownerGithub": limitLink,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("200 字符的 GitHub 链接应可保存: %d %v", status, updated)
+	}
+}
+
+// 用户身份：一句话身份等四项进公开主页 payload，且不夹带站主邮箱等私密信息。
+func TestUserIdentityExposed(t *testing.T) {
+	s := newTestAPI(t)
+	aliceToken, _ := s.register(t, "identityalice")
+	bobToken, _ := s.register(t, "identitybob")
+
+	status, saved := s.do(t, "PUT", "/api/me/settings", aliceToken, map[string]any{
+		"title":     "独立开发者 · Go / Vue",
+		"company":   "一个人的公司",
+		"location":  "杭州",
+		"githubURL": "https://github.com/identityalice",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存用户身份失败: %d %v", status, saved)
+	}
+	// 只带身份字段的请求不能把隐私开关一起清零：隐私开关是整体提交的旧语义，
+	// 而身份字段是增量保存，二者混在一个接口里必须各自独立。
+	if obj(saved, "settings")["openFollow"] != true {
+		t.Fatalf("保存身份不应关闭隐私开关: %v", saved)
+	}
+
+	status, profile := s.do(t, "GET", "/api/users/identityalice", bobToken, nil)
+	identity := obj(profile, "identity")
+	if status != http.StatusOK || identity["title"] != "独立开发者 · Go / Vue" ||
+		identity["company"] != "一个人的公司" || identity["location"] != "杭州" ||
+		identity["githubURL"] != "https://github.com/identityalice" {
+		t.Fatalf("公开主页缺少身份信息: %d %v", status, profile)
+	}
+	if _, exists := profile["owner"]; exists {
+		t.Fatalf("公开主页不应包含站主字段: %v", profile)
+	}
+	settings := obj(profile, "settings")
+	if _, exists := settings["email"]; exists {
+		t.Fatalf("公开主页不应暴露邮箱: %v", settings)
+	}
+
+	// 危险协议在用户侧同样清空，不写入 payload。
+	status, _ = s.do(t, "PUT", "/api/me/settings", aliceToken, map[string]any{
+		"githubURL": "javascript:alert(1)",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("保存危险链接失败: %d", status)
+	}
+	status, profile = s.do(t, "GET", "/api/users/identityalice", bobToken, nil)
+	if identity = obj(profile, "identity"); status != http.StatusOK || identity["githubURL"] != "" || identity["title"] != "独立开发者 · Go / Vue" {
+		t.Fatalf("用户身份增量保存不正确: %d %v", status, identity)
+	}
+	status, _ = s.do(t, "PUT", "/api/me/settings", aliceToken, map[string]any{
+		"title": strings.Repeat("身", 65),
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长一句话身份应返回 400，实际 %d", status)
+	}
+	// GithubURL 列宽是 200：超宽的合法 https 链接必须在入库前拦成 400。
+	status, _ = s.do(t, "PUT", "/api/me/settings", aliceToken, map[string]any{
+		"githubURL": "https://github.com/" + strings.Repeat("a", 300),
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("超长 GitHub 链接应返回 400，实际 %d", status)
 	}
 }

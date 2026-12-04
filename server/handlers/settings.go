@@ -84,9 +84,18 @@ func (a *API) allowRegistration() bool {
 func (a *API) siteInfo() gin.H {
 	setting := a.siteSetting()
 	return gin.H{
-		"name":          settingText(setting.SiteName, a.Cfg.SiteName),
-		"description":   settingText(setting.SiteDesc, a.Cfg.SiteDesc),
-		"owner":         settingText(setting.SiteOwner, a.Cfg.SiteOwner),
+		"name":        settingText(setting.SiteName, a.Cfg.SiteName),
+		"description": settingText(setting.SiteDesc, a.Cfg.SiteDesc),
+		// owner 是站主身份对象（不再是一个名字字符串）：首页身份行与关于页
+		// 都需要 bio/社交链接，name 仍保留供页脚等旧位置使用。
+		"owner": gin.H{
+			"name":    settingText(setting.SiteOwner, a.Cfg.SiteOwner),
+			"bio":     setting.OwnerBio,
+			"github":  setting.OwnerGithub,
+			"email":   setting.OwnerEmail,
+			"twitter": setting.OwnerTwitter,
+			"since":   setting.OwnerSince,
+		},
 		"year":          time.Now().Year(),
 		"allowRegister": setting.AllowRegister,
 		"icpBeian":      setting.ICPBeian,
@@ -137,6 +146,8 @@ func (a *API) AdminAccessUpdate(c *gin.Context) {
 		return
 	}
 	a.logAction(c, "更新注册设置", "site", setting.ID, "更新公开注册与 QQ 登录开关")
+	// allowRegister 也随站点信息进首页 payload，开关变更要让首页立刻跟上。
+	a.home.invalidate()
 	c.JSON(http.StatusOK, gin.H{
 		"access": gin.H{
 			"allowRegister": setting.AllowRegister,
@@ -156,6 +167,11 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		LoginCaptcha  *bool   `json:"loginCaptcha"`
 		ICPBeian      *string `json:"icpBeian"`
 		PoliceBeian   *string `json:"policeBeian"`
+		OwnerBio      *string `json:"ownerBio"`
+		OwnerGithub   *string `json:"ownerGithub"`
+		OwnerEmail    *string `json:"ownerEmail"`
+		OwnerTwitter  *string `json:"ownerTwitter"`
+		OwnerSince    *int    `json:"ownerSince"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "请求格式错误")
@@ -190,6 +206,48 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 			return
 		}
 	}
+	// 指针字段：nil 表示本接口不关心（旧客户端只提交原有字段），
+	// 与 siteName 那种"整表单必填"的语义区分开，避免保存站点名时清空身份。
+	if in.OwnerBio != nil {
+		*in.OwnerBio = trim(*in.OwnerBio)
+		if !validIdentityText(*in.OwnerBio, 500) {
+			bad(c, "关于我最多 500 个字符")
+			return
+		}
+	}
+	// 长度上限先于 cleanLink 判定：319 字符的合法 https 链接同样要拦成 400，
+	// 而不是先被协议清洗成空串再"成功"保存。
+	if in.OwnerGithub != nil {
+		*in.OwnerGithub = trim(*in.OwnerGithub)
+		if !validIdentityText(*in.OwnerGithub, identityLinkLimit) {
+			bad(c, "GitHub 链接最多 200 个字符")
+			return
+		}
+		*in.OwnerGithub = cleanLink(*in.OwnerGithub)
+	}
+	if in.OwnerTwitter != nil {
+		*in.OwnerTwitter = trim(*in.OwnerTwitter)
+		if !validIdentityText(*in.OwnerTwitter, identityLinkLimit) {
+			bad(c, "X / Twitter 链接最多 200 个字符")
+			return
+		}
+		*in.OwnerTwitter = cleanLink(*in.OwnerTwitter)
+	}
+	if in.OwnerEmail != nil {
+		*in.OwnerEmail = trim(*in.OwnerEmail)
+		if !validIdentityText(*in.OwnerEmail, identityEmailLimit) {
+			bad(c, "邮箱最多 128 个字符")
+			return
+		}
+		if !validEmail(*in.OwnerEmail) {
+			bad(c, "联系邮箱格式不正确")
+			return
+		}
+	}
+	if in.OwnerSince != nil && !validOwnerSince(*in.OwnerSince) {
+		bad(c, "开始写作年份不正确")
+		return
+	}
 
 	// 用库里的基线行回写，避免 First 失败时拿零值结构体把 qq_login 等本接口不管辖的列清空。
 	setting, err := a.siteSettingRow()
@@ -212,10 +270,28 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	if in.PoliceBeian != nil {
 		setting.PoliceBeian = *in.PoliceBeian
 	}
+	if in.OwnerBio != nil {
+		setting.OwnerBio = *in.OwnerBio
+	}
+	if in.OwnerGithub != nil {
+		setting.OwnerGithub = *in.OwnerGithub
+	}
+	if in.OwnerEmail != nil {
+		setting.OwnerEmail = *in.OwnerEmail
+	}
+	if in.OwnerTwitter != nil {
+		setting.OwnerTwitter = *in.OwnerTwitter
+	}
+	if in.OwnerSince != nil {
+		setting.OwnerSince = *in.OwnerSince
+	}
 	if err := a.DB.Save(&setting).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "保存站点设置失败")
 		return
 	}
-	a.logAction(c, "更新设置", "site", setting.ID, "更新站点名称、注册开关或图形验证码")
+	a.logAction(c, "更新设置", "site", setting.ID, "更新站点名称、站主身份、注册开关或图形验证码")
+	// 站点设置会出现在首页 payload 的 site 里：管理员改名/关注册后期望立刻看到，
+	// 不能等 10 秒 TTL 自然过期。内容写入不失效（个人站可接受 10 秒内的陈旧）。
+	a.home.invalidate()
 	c.JSON(http.StatusOK, gin.H{"settings": setting, "site": a.siteInfo()})
 }

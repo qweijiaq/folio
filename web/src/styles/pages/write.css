@@ -7,11 +7,9 @@
 .editor-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
   gap: 20px;
   padding-bottom: 20px;
-  border-bottom: 1px solid var(--line);
 }
 
 .editor-head-left {
@@ -42,33 +40,25 @@
 
 .editor-status {
   padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
   color: var(--ink-faint);
   font-size: 11px;
 }
 
 .editor-status.published {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--success) 15%, transparent);
   color: var(--success);
 }
 
 .editor-status.scheduled {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--accent);
 }
 
 .editor-shell {
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  gap: 44px;
   align-items: start;
   margin-top: 32px;
 }
 
 .editor-fields {
-  position: sticky;
   top: 92px;
   display: flex;
   flex-direction: column;
@@ -81,8 +71,8 @@
   justify-content: center;
   gap: 6px;
   padding: 7px 10px;
-  border: 1px dashed var(--line);
-  border-radius: var(--sketch-sm);
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-faint);
   font-size: 11.5px;
@@ -93,24 +83,8 @@
   color: var(--accent);
 }
 
-.editor-shell.fields-collapsed {
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 22px;
-}
-
-.editor-fields.collapsed {
-  align-items: center;
-}
-
 .editor-fields.collapsed .editor-fields-toggle {
-  flex-direction: column;
   gap: 4px;
-  padding: 12px 6px;
-}
-
-.editor-fields.collapsed .editor-fields-toggle span {
-  writing-mode: vertical-rl;
-  letter-spacing: 0.14em;
 }
 
 .field-label-row {
@@ -150,15 +124,13 @@
 .title-input {
   padding: 12px 14px;
   font-family: var(--serif);
-  font-size: 1.15rem;
 }
 
 .editor-note {
   display: flex;
   gap: 9px;
   padding: 12px 14px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 10px;
+  border: var(--line-width) dashed var(--line-strong);
   color: var(--ink-faint);
   font-size: 12px;
   line-height: 1.65;
@@ -170,8 +142,6 @@
   align-items: center;
   gap: 6px;
   padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
   background: var(--surface);
 }
 
@@ -219,7 +189,6 @@
 
 .editor-cover {
   overflow: hidden;
-  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -227,12 +196,9 @@
 .editor-cover-head {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--line-width) dashed var(--line);
   color: var(--ink-faint);
-  font-size: 11px;
-  letter-spacing: 0.08em;
 }
 
 .editor-cover-head span {
@@ -250,7 +216,6 @@
   gap: 2px;
   margin-top: 26px;
   padding: 7px 9px;
-  border: 1px solid var(--line);
   border-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;
   background: var(--surface-2);
@@ -259,7 +224,6 @@
 .editor-toolbar button {
   padding: 6px 9px;
   border: 0;
-  border-radius: 6px;
   background: transparent;
   color: var(--ink-soft);
   font-family: var(--mono);
@@ -269,7 +233,6 @@
 
 .editor-toolbar button:hover {
   background: var(--surface);
-  color: var(--ink);
 }
 
 .preview-toggle {
@@ -282,10 +245,7 @@
 
 .editor-split {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  min-height: 560px;
   overflow: hidden;
-  border: 1px solid var(--line);
   border-radius: 0 0 var(--radius) var(--radius);
   background: var(--surface);
 }
@@ -295,7 +255,6 @@
 }
 
 .editor-input {
-  min-height: 560px;
   padding: 22px;
   border: 0;
   border-radius: 0;
@@ -308,10 +267,8 @@
 }
 
 .editor-preview {
-  max-height: 760px;
   overflow-y: auto;
   padding: 22px 26px;
-  border-left: 1px solid var(--line);
   background: var(--paper);
 }
 
@@ -327,4 +284,3 @@
   color: var(--ink-faint);
   font-size: 11.5px;
 }
-

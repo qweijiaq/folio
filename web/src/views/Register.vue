@@ -11,6 +11,8 @@ import CaptchaField from '../components/CaptchaField.vue'
 import PasswordInput from '../components/PasswordInput.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import '../styles/pages/misc.css'
+import '../styles/pages/admin.css'
 
 const route = useRoute()
 const router = useRouter()

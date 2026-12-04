@@ -6,8 +6,14 @@ import { shortDate } from '../utils/format'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import '../styles/pages/site-misc.css'
 
-usePageMeta(() => ({ title: '合集', description: '按系列阅读知微的文章合集。', url: '/series' }))
+usePageMeta(() => ({
+  title: '合集',
+  description: '按系列阅读知微的文章合集。',
+  image: '/api/art/cover.png?seed=series&kind=site',
+  url: '/series'
+}))
 
 const series = ref([])
 const loading = ref(true)
@@ -27,8 +33,8 @@ onMounted(async () => {
 <template>
   <div class="page series-page">
     <header class="page-hero container">
-      <span class="eyebrow">系列 · 合集</span>
-      <h1>顺着一条线读下去</h1>
+      <span class="eyebrow">按主题串读</span>
+      <h1>合集</h1>
       <p class="page-lede">把同一主题的文章整理成合集，按顺序阅读，也可以随时从其中一篇开始。</p>
     </header>
 

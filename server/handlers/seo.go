@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -118,6 +119,22 @@ func (a *API) siteMeta() (name, description string) {
 	return settingText(setting.SiteName, a.Cfg.SiteName), settingText(setting.SiteDesc, a.Cfg.SiteDesc)
 }
 
+// aboutDescription 返回关于页的 meta 描述。关于页讲的是「人」不是产品功能，
+// 所以站主自述优先（与 web/src/views/About.vue 的 usePageMeta 同口径），
+// 没写自述才回落一句中性文案；站主名取不到时用站名，避免出现空主语。
+func (a *API) aboutDescription(siteName string) string {
+	setting := a.siteSetting()
+	// 自述可能来自多行文本框，压成一行再截断，免得 meta content 里带换行。
+	if bio := strings.Join(strings.Fields(setting.OwnerBio), " "); bio != "" {
+		return clipText(bio, 120)
+	}
+	ownerName := strings.TrimSpace(settingText(setting.SiteOwner, a.Cfg.SiteOwner))
+	if ownerName == "" {
+		ownerName = siteName
+	}
+	return fmt.Sprintf("了解 %s：在做的事、擅长领域、精选作品与联系方式。", ownerName)
+}
+
 func (a *API) RSSFeed(c *gin.Context) {
 	base := a.publicBaseURL(c)
 	name, description := a.siteMeta()
@@ -182,6 +199,7 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/docs", ChangeFreq: "weekly", Priority: "0.8"},
 		{Loc: base + "/timeline", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/projects", ChangeFreq: "weekly", Priority: "0.7"},
+		{Loc: base + "/series", ChangeFreq: "weekly", Priority: "0.6"},
 		{Loc: base + "/about", ChangeFreq: "monthly", Priority: "0.6"},
 	}
 
@@ -208,6 +226,22 @@ func (a *API) Sitemap(c *gin.Context) {
 			LastMod:    doc.UpdatedAt.Format("2006-01-02"),
 			ChangeFreq: "monthly",
 			Priority:   priority,
+		})
+	}
+
+	// 合集页是公开可索引的，但数量由站点内容决定：查漏了会让整页静默缺席，
+	// 所以同样检查错误再继续。
+	var seriesList []models.Series
+	if err := a.DB.Select("id", "updated_at").Order("created_at DESC, id DESC").Limit(5000).Find(&seriesList).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "生成 sitemap 失败")
+		return
+	}
+	for _, item := range seriesList {
+		urls = append(urls, sitemapURL{
+			Loc:        fmt.Sprintf("%s/series/%d", base, item.ID),
+			LastMod:    item.UpdatedAt.Format("2006-01-02"),
+			ChangeFreq: "weekly",
+			Priority:   "0.6",
 		})
 	}
 
@@ -363,12 +397,57 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Description = "较长的思考、读书笔记，以及一些还没想清楚的问题。"
 		meta.Image = base + "/api/art/cover.png?seed=articles&kind=site"
 	case path == "/docs" || path == "/docs/":
-		meta.Title = "文档"
+		meta.Title = "知识库"
 		meta.Description = "按主题整理的长期笔记：手册、速查、清单。"
 		meta.Image = base + "/api/art/cover.png?seed=docs&kind=site"
+	case path == "/projects":
+		meta.Title = "项目"
+		meta.Image = base + "/api/art/cover.png?seed=projects&kind=site"
+		meta.Description = "项目墙：做过的东西、正在做的事，以及还能继续访问的入口。"
+		// 摘要采样前三项标题：比一句通用文案更能说明这一页有什么。
+		// 排序跟项目墙列表共用 projectOrder，摘要里点名的就是访客第一眼看到的那三条。
+		var titles []string
+		if err := a.DB.Model(&models.Project{}).Where("visible = ?", true).
+			Order(projectOrder).Limit(3).Pluck("title", &titles).Error; err == nil {
+			if joined := joinTitles(titles, 3); joined != "" {
+				meta.Description = clipText("项目墙："+joined, 100)
+			}
+		}
+	case path == "/timeline":
+		meta.Title = "时间线"
+		meta.Description = "按时间浏览全部文章与文档"
+		meta.Image = base + "/api/art/cover.png?seed=timeline&kind=site"
+	case path == "/series":
+		meta.Title = "合集"
+		meta.Image = base + "/api/art/cover.png?seed=series&kind=site"
+		meta.Description = "按系列读的文章合集。"
+		var titles []string
+		if err := a.DB.Model(&models.Series{}).Order("created_at DESC, id DESC").
+			Limit(3).Pluck("title", &titles).Error; err == nil {
+			if joined := joinTitles(titles, 3); joined != "" {
+				meta.Description = clipText("按系列读的文章合集："+joined, 100)
+			}
+		}
+	case strings.HasPrefix(path, "/series/"):
+		// 查库失败也要有可读标题，不能把空标题交给分享卡片。
+		meta.Title = "合集"
+		meta.Description = "按系列读的文章合集。"
+		meta.Image = base + "/api/art/cover.png?seed=series&kind=site"
+		if id, err := strconv.ParseUint(strings.TrimPrefix(path, "/series/"), 10, 64); err == nil {
+			var series models.Series
+			if err := a.DB.First(&series, id).Error; err == nil {
+				meta.Title = series.Title
+				if desc := strings.TrimSpace(series.Description); desc != "" {
+					meta.Description = clipText(desc, 100)
+				}
+				meta.Image = fmt.Sprintf("%s/api/art/cover.png?seed=series-%d&kind=site", base, series.ID)
+			}
+		}
 	case path == "/about":
 		meta.Title = "关于"
-		meta.Description = "系统了解知微的功能：文章、知识库、写作、评论、私信、AI 问答、管理与存储。"
+		// 关于页是「人」的页面：爬虫与禁 JS 首屏只看到这句描述，
+		// 所以优先用站主自述（与客户端 usePageMeta 同口径），没有自述才回落中性文案。
+		meta.Description = a.aboutDescription(name)
 		meta.Image = base + "/api/art/cover.png?seed=about&kind=site"
 		meta.JSONLD = map[string]any{
 			"@context":    "https://schema.org",
@@ -438,6 +517,20 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 	return meta
 }
 
+// joinTitles 把标题列表用「、」连成一个可读的摘要片段，最多取 limit 个。
+func joinTitles(titles []string, limit int) string {
+	kept := make([]string, 0, limit)
+	for _, title := range titles {
+		if trimmed := strings.TrimSpace(title); trimmed != "" {
+			kept = append(kept, trimmed)
+		}
+		if len(kept) == limit {
+			break
+		}
+	}
+	return strings.Join(kept, "、")
+}
+
 func (a *API) fillDocumentMeta(meta *pageMeta, base string, doc *models.Document) {
 	meta.Title = doc.Title
 	meta.Description = doc.Abstract
@@ -453,7 +546,7 @@ func (a *API) fillDocumentMeta(meta *pageMeta, base string, doc *models.Document
 	}
 	meta.Type = "article"
 	meta.URL = fmt.Sprintf("%s/%s/%d", base, section, doc.ID)
-	meta.Image = fmt.Sprintf("%s/api/art/cover.png?seed=%d&kind=%s", base, doc.ID, doc.Kind)
+	meta.Image = fmt.Sprintf("%s/api/art/cover.png?seed=doc-%d&kind=%s", base, doc.ID, doc.Kind)
 	published := doc.CreatedAt
 	if doc.PublishedAt != nil {
 		published = *doc.PublishedAt
@@ -510,6 +603,12 @@ func (m pageMeta) tagsHTML(name string) string {
 	writeMeta("property", "og:type", m.Type)
 	writeMeta("property", "og:url", m.URL)
 	writeMeta("property", "og:image", m.Image)
+	// 分享图本身是生成的纸面底图，把标题写进 alt，读屏与降级场景才知道图在讲什么。
+	imageAlt := m.Title
+	if imageAlt == "" {
+		imageAlt = name
+	}
+	writeMeta("property", "og:image:alt", imageAlt)
 	writeMeta("property", "og:image:width", "1200")
 	writeMeta("property", "og:image:height", "630")
 	writeMeta("property", "og:locale", "zh_CN")
@@ -572,6 +671,48 @@ func (a *API) ServeIndex(c *gin.Context, dist string) {
 		title = title + " · " + name
 	}
 	page := injectPageMeta(string(raw), meta.tagsHTML(name), title)
+	// 首页首屏直出：Go 渲染 hero 骨架 + 引导数据，JS 未执行时也能看到完整首屏。
+	// 注入必须发生在 ETag 计算之前，内容变化才会换 ETag；任一环节失败只回落原始
+	// index（页面仍可用），绝不让首屏优化把首页变成 5xx。
+	if path == "/" {
+		page = a.injectHomeFirstPaint(c, page)
+	}
+	body := []byte(page)
+	etag := etagFor(body)
+	c.Header("ETag", etag)
+	// 页面每次都随站点数据变化，只能协商缓存：ETag 命中省掉整个 HTML 的传输。
+	// 304 也要带缓存策略，否则浏览器会把"不缓存"理解为下次必须重新下载整套元信息。
 	c.Header("Cache-Control", "no-cache")
-	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(page))
+	if matchesETag(c.GetHeader("If-None-Match"), etag) {
+		c.Status(http.StatusNotModified)
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", body)
+}
+
+// etagFor 用 body 的 SHA1 生成强 ETag。注入 SEO 元信息之后的内容参与计算，
+// 标题、摘要变了 ETag 就变，浏览器不会拿到旧页面。
+func etagFor(body []byte) string {
+	sum := sha1.Sum(body)
+	return `"` + hex.EncodeToString(sum[:]) + `"`
+}
+
+// matchesETag 处理 If-None-Match：支持逗号分隔列表、W/ 弱校验前缀与 *。
+func matchesETag(header, etag string) bool {
+	for _, raw := range strings.Split(header, ",") {
+		candidate := strings.TrimSpace(raw)
+		if candidate == "" {
+			continue
+		}
+		if candidate == "*" {
+			return true
+		}
+		if strings.HasPrefix(candidate, "W/") {
+			candidate = strings.TrimSpace(candidate[2:])
+		}
+		if candidate == etag {
+			return true
+		}
+	}
+	return false
 }

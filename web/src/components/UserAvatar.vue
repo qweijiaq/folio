@@ -1,7 +1,7 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ui } from '../stores/ui'
-import { drawAvatar } from '../utils/sketch'
+import { computeCoverSize, drawAvatar } from '../utils/sketch'
 
 const props = defineProps({
   username: { type: String, default: '' },
@@ -11,29 +11,29 @@ const props = defineProps({
 
 const canvas = ref(null)
 const label = computed(() => props.nickname || props.username || '读者')
-let observer = null
+
+// 头像的 CSS 尺寸来自 props.size（正方形），所以画布尺寸可以一次算准，
+// 不需要 ResizeObserver 再回调一遍——那正是以前每个头像画两遍的来源。
+const backingSize = computed(() => computeCoverSize(props.size, globalThis.devicePixelRatio || 1).w)
 
 function render() {
-  drawAvatar(canvas.value, {
+  const el = canvas.value
+  if (!el) return
+  const side = backingSize.value
+  if (el.width !== side) el.width = side
+  if (el.height !== side) el.height = side
+  drawAvatar(el, {
     seed: props.username || label.value,
     label: label.value
   })
 }
 
 onMounted(() => {
-  render()
-  if (typeof ResizeObserver !== 'undefined' && canvas.value) {
-    observer = new ResizeObserver(() => render())
-    observer.observe(canvas.value)
-  }
-})
-
-onBeforeUnmount(() => {
-  if (observer) observer.disconnect()
+  requestAnimationFrame(render)
 })
 
 watch(
-  () => [props.username, props.nickname, ui.theme],
+  () => [props.username, props.nickname, props.size, ui.theme],
   () => nextTick(render)
 )
 </script>
@@ -42,8 +42,8 @@ watch(
   <canvas
     ref="canvas"
     class="avatar"
-    width="240"
-    height="240"
+    width="2"
+    height="2"
     role="img"
     :aria-label="`${label}的手绘头像`"
     :style="{ width: size + 'px', height: size + 'px' }"

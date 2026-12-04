@@ -15,11 +15,16 @@ const projectList = ref([])
 const projectForm = reactive({
   title: '',
   summary: '',
+  role: '',
+  period: '',
+  outcome: '',
   url: '',
   repoURL: '',
   coverURL: '',
   tagsText: '',
   visible: true,
+  featured: false,
+  status: 'active',
   sort: 0
 })
 const editingProject = ref(0)
@@ -38,11 +43,16 @@ function resetProjectForm() {
   editingProject.value = 0
   projectForm.title = ''
   projectForm.summary = ''
+  projectForm.role = ''
+  projectForm.period = ''
+  projectForm.outcome = ''
   projectForm.url = ''
   projectForm.repoURL = ''
   projectForm.coverURL = ''
   projectForm.tagsText = ''
   projectForm.visible = true
+  projectForm.featured = false
+  projectForm.status = 'active'
   projectForm.sort = 0
 }
 
@@ -50,11 +60,16 @@ function editProject(item) {
   editingProject.value = item.id
   projectForm.title = item.title || ''
   projectForm.summary = item.summary || ''
+  projectForm.role = item.role || ''
+  projectForm.period = item.period || ''
+  projectForm.outcome = item.outcome || ''
   projectForm.url = item.url || ''
   projectForm.repoURL = item.repoURL || ''
   projectForm.coverURL = item.coverURL || ''
   projectForm.tagsText = (item.tags || []).join('、')
   projectForm.visible = item.visible !== false
+  projectForm.featured = item.featured === true
+  projectForm.status = item.status === 'archived' ? 'archived' : 'active'
   projectForm.sort = item.sort || 0
 }
 
@@ -93,11 +108,16 @@ async function saveProject() {
     const payload = {
       title,
       summary: projectForm.summary.trim(),
+      role: projectForm.role.trim(),
+      period: projectForm.period.trim(),
+      outcome: projectForm.outcome.trim(),
       url: projectForm.url.trim(),
       repoURL: projectForm.repoURL.trim(),
       coverURL: projectForm.coverURL.trim(),
       tags: parseProjectTags(projectForm.tagsText),
       visible: projectForm.visible,
+      featured: projectForm.featured,
+      status: projectForm.status === 'archived' ? 'archived' : 'active',
       sort: Number(projectForm.sort) || 0
     }
     if (editingProject.value) {
@@ -155,6 +175,20 @@ onMounted(loadProjectsAdmin)
       </div>
       <div class="form-row">
         <div class="field">
+          <label for="project-role">我的角色 <span class="hint">最多 64 字</span></label>
+          <input id="project-role" v-model="projectForm.role" maxlength="64" placeholder="例如：设计与全栈" />
+        </div>
+        <div class="field">
+          <label for="project-period">项目周期 <span class="hint">最多 32 字</span></label>
+          <input id="project-period" v-model="projectForm.period" maxlength="32" placeholder="例如：2025 – 至今" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="project-outcome">一句话成果 <span class="hint">最多 200 字，卡片上第一眼看到的那行</span></label>
+        <textarea id="project-outcome" v-model="projectForm.outcome" rows="2" maxlength="200" placeholder="例如：把写作、文档与项目收进同一张纸。"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="field">
           <label for="project-url">项目主页 <span class="hint">可选</span></label>
           <input id="project-url" v-model="projectForm.url" type="url" placeholder="https://..." />
         </div>
@@ -171,6 +205,22 @@ onMounted(loadProjectsAdmin)
         <div class="field">
           <label for="project-tags">标签 <span class="hint">用、或逗号分隔</span></label>
           <input id="project-tags" v-model="projectForm.tagsText" placeholder="Go、Vue、开源" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="project-status">状态</label>
+          <select id="project-status" v-model="projectForm.status">
+            <option value="active">在做（active）</option>
+            <option value="archived">已归档（archived）</option>
+          </select>
+        </div>
+        <div class="field">
+          <p class="field-caption">展示位置</p>
+          <label class="checkbox">
+            <input id="project-featured" v-model="projectForm.featured" type="checkbox" />
+            列为代表作（置顶显示）
+          </label>
         </div>
       </div>
       <label class="checkbox">
@@ -198,7 +248,10 @@ onMounted(loadProjectsAdmin)
           <strong>{{ item.title }}</strong>
           <p>{{ item.summary || '暂无简介' }}</p>
           <span>
-            {{ item.visible ? '公开' : '隐藏' }} · 排序 {{ item.sort }}
+            {{ item.visible ? '公开' : '隐藏' }}
+            <template v-if="item.featured"> · 代表作</template>
+            · {{ item.status === 'archived' ? '已归档' : '在做' }}
+            · 排序 {{ item.sort }}
             <template v-if="item.tags?.length"> · {{ item.tags.join('、') }}</template>
           </span>
           <div v-if="item.url || item.repoURL" class="project-admin-links">

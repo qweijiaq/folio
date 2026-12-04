@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ui } from '../stores/ui'
-import { drawCover } from '../utils/sketch'
+import { computeCoverSize, drawCover } from '../utils/sketch'
 
 const props = defineProps({
   doc: { type: Object, default: null },
@@ -15,7 +15,13 @@ const props = defineProps({
 })
 
 const canvas = ref(null)
-let observer = null
+let resizeObserver = null
+let intersectionObserver = null
+let resizeTimer = 0
+let visible = false
+// 上次画布尺寸签名（`宽x高`）：ResizeObserver 观察开始时会立刻回调一次，
+// 签名相同就直接跳过，避免首屏每张封面白画两遍。
+let lastSignature = ''
 
 const seed = computed(() => {
   if (props.doc?.id) return String(props.doc.id)
@@ -42,8 +48,21 @@ const alt = computed(() => {
   return title ? `《${title}》的手绘封面` : '手绘封面'
 })
 
+function signatureFor(el) {
+  const cssWidth = el.clientWidth || el.getBoundingClientRect().width || 0
+  const { w, h } = computeCoverSize(cssWidth, globalThis.devicePixelRatio || 1)
+  return `${w}x${h}`
+}
+
 function render() {
-  drawCover(canvas.value, {
+  const el = canvas.value
+  if (!el || !visible) return
+  const cssWidth = el.clientWidth || el.getBoundingClientRect().width || 0
+  const { w, h } = computeCoverSize(cssWidth, globalThis.devicePixelRatio || 1)
+  lastSignature = `${w}x${h}`
+  if (el.width !== w) el.width = w
+  if (el.height !== h) el.height = h
+  drawCover(el, {
     seed: seed.value,
     kind: kind.value,
     label: label.value,
@@ -53,16 +72,59 @@ function render() {
   })
 }
 
+function scheduleRender() {
+  if (resizeTimer) clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    resizeTimer = 0
+    render()
+  }, 150)
+}
+
+function reveal() {
+  if (visible) return
+  visible = true
+  if (intersectionObserver) {
+    intersectionObserver.disconnect()
+    intersectionObserver = null
+  }
+  requestAnimationFrame(render)
+}
+
 onMounted(() => {
-  render()
-  if (typeof ResizeObserver !== 'undefined' && canvas.value) {
-    observer = new ResizeObserver(() => render())
-    observer.observe(canvas.value)
+  const el = canvas.value
+  if (!el) return
+
+  if (typeof IntersectionObserver === 'undefined') {
+    // 没有 IntersectionObserver 的环境（老 WebView、测试替身）退回立即绘制，
+    // 只是失去首屏外的懒绘制，不能变成空白封面。
+    visible = true
+    requestAnimationFrame(render)
+  } else {
+    // 首屏外封面不画：进入 200px 预读区才真正开画布，保持 CSS 占位底。
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) reveal()
+      },
+      { rootMargin: '200px' }
+    )
+    intersectionObserver.observe(el)
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      if (!visible) return
+      const next = signatureFor(el)
+      if (next === lastSignature) return
+      scheduleRender()
+    })
+    resizeObserver.observe(el)
   }
 })
 
 onBeforeUnmount(() => {
-  if (observer) observer.disconnect()
+  if (resizeObserver) resizeObserver.disconnect()
+  if (intersectionObserver) intersectionObserver.disconnect()
+  if (resizeTimer) clearTimeout(resizeTimer)
 })
 
 watch(
@@ -72,5 +134,5 @@ watch(
 </script>
 
 <template>
-  <canvas ref="canvas" class="cover-img" width="1200" height="600" role="img" :aria-label="alt" />
+  <canvas ref="canvas" class="cover-img" width="2" height="1" role="img" :aria-label="alt" />
 </template>

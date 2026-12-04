@@ -7,23 +7,18 @@
 .home-page {
   background-image:
     radial-gradient(ellipse 60% 42% at 8% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
-    radial-gradient(ellipse 48% 38% at 96% 6%, color-mix(in srgb, var(--success) 5%, transparent), transparent 70%);
+    radial-gradient(ellipse 48% 38% at 96% 6%, color-mix(in srgb, var(--accent-soft) 55%, transparent), transparent 70%);
 }
 
 .hero {
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  gap: 70px;
   align-items: center;
-  padding-top: 74px;
-  padding-bottom: 30px;
+  padding-bottom: var(--space-10);
 }
 
 .hero-copy h1 {
   margin-top: 18px;
-  font-size: clamp(2.7rem, 5.2vw, 4.4rem);
-  line-height: 1.14;
-  letter-spacing: -0.01em;
+  font-size: var(--fs-display);
 }
 
 .hero-copy h1 em {
@@ -34,25 +29,12 @@
 
 .hero-lede {
   max-width: 520px;
-  margin-top: 24px;
   color: var(--ink-soft);
-  font-size: 16.5px;
-  line-height: 1.85;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 30px;
 }
 
 .hero-stats {
   display: flex;
-  gap: 40px;
   margin: 36px 0 0;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
 }
 
 .hero-stats div {
@@ -64,15 +46,12 @@
 .hero-stats dt {
   color: var(--ink-faint);
   font-size: 11px;
-  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .hero-stats dd {
   margin: 0;
   font-family: var(--serif);
-  font-size: 1.65rem;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -80,16 +59,22 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  transition: transform 0.24s ease, box-shadow 0.24s ease;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
 }
 
 .hero-feature:hover {
-  transform: translateY(-4px);
+  transform: translate(-1px, -1px) rotate(var(--card-tilt));
   box-shadow: var(--shadow-md);
   color: inherit;
+}
+
+.hero-feature:hover .cover-img {
+  transform: scale(1.02);
 }
 
 .hero-feature-cover {
@@ -102,7 +87,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 26px 28px 28px;
 }
 
 .hero-feature-kicker {
@@ -110,19 +94,16 @@
   align-items: center;
   gap: 6px;
   color: var(--accent);
-  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.14em;
 }
 
 .hero-feature-body h2 {
-  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-size: var(--fs-heading);
   line-height: 1.35;
 }
 
 .hero-feature-body p {
   color: var(--ink-soft);
-  font-size: 13.8px;
   line-height: 1.75;
 }
 
@@ -161,8 +142,6 @@
 
 .home-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 64px;
   align-items: start;
 }
 
@@ -170,25 +149,268 @@
   padding-top: 4px;
 }
 
-.home-quote {
-  margin-top: 100px;
+/* ---------- 身份层 ---------- */
+
+/* 身份行紧贴 eyebrow 之下：首屏第一眼回答「这是谁」，再给出宣言。 */
+.hero-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.hero-identity-text {
+  max-width: 100%;
+}
+
+.hero-identity-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.hero-identity-link:hover {
+  color: var(--accent);
+}
+
+.hero-updated {
+  margin-top: 14px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+/* ---------- 精选层（推荐先读） ---------- */
+
+.curated-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.curated-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 18px 4px;
+  border-bottom: var(--line-width) dashed var(--line);
+  color: inherit;
+}
+
+.curated-item:last-child {
+  border-bottom: none;
+}
+
+.curated-main {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.curated-main h3 {
+  font-size: var(--fs-subtitle);
+  line-height: 1.45;
+}
+
+.curated-item:hover .curated-main h3 {
+  color: var(--accent);
+}
+
+.curated-reason {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 13.6px;
+  line-height: 1.72;
+}
+
+.curated-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.curated-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+}
+
+/* ---------- 项目层（首页方块）----------
+   类名带 home- 前缀：项目墙页（site-misc.css）也用 project-card，
+   两套卡片结构不同，共用类名会互相串样式。 */
+
+.home-project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.home-project-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px 22px 20px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.home-project-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-md);
+}
+
+.home-project-card h3 {
+  font-size: var(--fs-body);
+}
+
+.home-project-card p {
+  color: var(--ink-soft);
+  font-size: 13.4px;
+  line-height: 1.7;
+}
+
+.home-project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.home-project-tags span {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.home-project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.home-project-badge {
+  padding: 1px 7px;
+  border: var(--line-width) dashed var(--line);
+  border-radius: 999px;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+}
+
+/* ---------- CTA 收尾 ---------- */
+
+.home-cta {
+  margin-top: var(--space-12);
   padding: 60px 24px 20px;
-  border-top: 1px solid var(--line);
   text-align: center;
 }
 
-.home-quote blockquote {
+.home-cta blockquote {
   max-width: 780px;
   margin: 0 auto;
   font-family: var(--serif);
-  font-size: clamp(1.3rem, 2.4vw, 1.75rem);
+  font-size: var(--fs-heading);
   line-height: 1.6;
 }
 
-.home-quote span {
+.home-cta > span {
   display: block;
   margin-top: 16px;
   color: var(--ink-faint);
   font-size: 12.5px;
 }
 
+.home-cta-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.home-cta-links .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 手机首屏：置顶卡提到 h1/导语之后、stats 之前。只改视觉顺序，DOM 与 SSR 壳保持一致。
+   导语必须留在卡片之前——先让人读到「这是什么地方」，再看代表作。 */
+@media (max-width: 900px) {
+  /* display:contents 把 hero-copy 摊平成 .hero 的 flex 子项后，.hero 自带的
+     align-items:center 与 gap:44px 会被套到每个子元素上：eyebrow/actions/stats
+     各自水平居中，段距变成「margin + 44」翻倍。这里复位成 stretch + 零 gap，
+     间距交回各子元素的 margin（18/22/26/32 与改前 block 基线一致），
+     顺序仍由下面的 order 控制。选择器加 .home-page 前缀是为了盖过
+     global.css 后加载的同名 @media .hero { gap: 44px }。 */
+  .home-page .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .hero-copy {
+    display: contents;
+  }
+
+  .hero-copy > .eyebrow,
+  .hero-copy > .hero-identity,
+  .hero-copy > h1,
+  .hero-copy > .hero-lede {
+    order: 1;
+  }
+
+  .hero-feature {
+    order: 2;
+    width: 100%;
+  }
+
+  .hero-copy > .hero-actions,
+  .hero-copy > .hero-stats,
+  .hero-copy > .hero-updated {
+    order: 3;
+  }
+
+  /* 间距全部由子元素 margin 给出（gap 已归零），数值对齐改前 block 基线的
+     18 / 24 / 24 / 28 段距；hero-feature 原本靠 grid gap 分离，这里必须补
+     margin，否则会与导语贴死。 */
+  .hero-copy > .hero-lede {
+    margin-top: 24px;
+  }
+
+  .hero-feature {
+    margin-top: 24px;
+  }
+
+  .hero-copy > .hero-actions {
+    margin-top: 28px;
+  }
+
+  .hero-copy > .hero-stats {
+    margin-top: 28px;
+  }
+}

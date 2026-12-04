@@ -13,10 +13,12 @@ const SIZE_KEY = 'folio.reading.fontSize'
 const WIDTH_KEY = 'folio.reading.width'
 const FOCUS_KEY = 'folio.reading.focus'
 const sizes = [15, 17, 19, 21]
+/* 三档与 markdown.css 的正文行宽同一把尺：标准 = 44rem（CSS 默认值），
+   窄/宽各退进一档，改口径时两边一起改。 */
 const widths = [
-  { value: '640px', label: '窄' },
-  { value: '760px', label: '标准' },
-  { value: '900px', label: '宽' }
+  { value: '38rem', label: '窄' },
+  { value: '44rem', label: '标准' },
+  { value: '52rem', label: '宽' }
 ]
 
 function readNumber(key, fallback) {
@@ -37,8 +39,8 @@ function readString(key, fallback) {
 }
 
 const fontSize = ref(readNumber(SIZE_KEY, 17))
-const savedWidth = readString(WIDTH_KEY, '760px')
-const width = ref(widths.some((item) => item.value === savedWidth) ? savedWidth : '760px')
+const savedWidth = readString(WIDTH_KEY, '44rem')
+const width = ref(widths.some((item) => item.value === savedWidth) ? savedWidth : '44rem')
 const focus = ref(readString(FOCUS_KEY, '0') === '1')
 
 function apply() {

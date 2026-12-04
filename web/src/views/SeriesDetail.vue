@@ -8,6 +8,7 @@ import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import TagPill from '../components/TagPill.vue'
 import { usePageMeta } from '../composables/usePageMeta'
+import '../styles/pages/site-misc.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,6 +20,7 @@ const notFound = ref(false)
 usePageMeta(() => ({
   title: series.value?.title || '合集',
   description: series.value?.description || '知微文章合集',
+  image: series.value ? `/api/art/cover.png?seed=series-${series.value.id}&kind=site` : '/api/art/cover.png?seed=series&kind=site',
   url: series.value ? `/series/${series.value.id}` : '/series',
   type: 'website'
 }))
