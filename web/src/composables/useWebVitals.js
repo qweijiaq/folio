@@ -17,6 +17,18 @@ import {
   selectSince
 } from '../utils/webVitals'
 
+// 浏览器地址栏那条路径 = 首屏真正要落地的路由。vue-router 的初次解析会把它推给
+// useRoute（'/' → '/articles'），但那不是用户切页，靠它跟初始解析区分开。
+function locationPath() {
+  if (typeof window === 'undefined' || !window.location) return null
+  return normalizePath(window.location.pathname || '/')
+}
+
+function normalizePath(path) {
+  const value = String(path || '/').split('#')[0].split('?')[0]
+  return value.replace(/\/+$/, '') || '/'
+}
+
 function now() {
   if (typeof performance !== 'undefined' && typeof performance.now === 'function') return performance.now()
   return Date.now()
@@ -45,11 +57,16 @@ export function useWebVitals() {
   let shiftState = { value: 0, lastAt: 0, windowStart: 0, sessionMax: 0 }
   let lcpEntry = null
   let refreshTimers = []
-  // 首屏基线：vue-router 的初次解析（'/' → 真实路径）也会翻一次 route.fullPath，
-  // 那不是用户点出来的切页。setup 时路由还没解析（matched 为空）说明下一次变化
-  // 正是这次基线跳转——跳过它，水位线留在 0，首屏「本次路由」= 「会话累计」。
-  // 若 setup 时路由已解析（命中后挂载），则首次变化就是真实切页，照常开表。
-  let booted = route.matched.length > 0
+  // 水位线只在「path 变了」时才推动。首屏不靠 watch 开表（落地 '/' 时初次解析
+  // 不翻 fullPath，watch 一个都不触发；拿「首次变化」当闸门正好把用户第一次点开
+  // 的页面吞掉），所以 onMounted 里就把水位线钉在 0：首屏「本次路由」= 全会话条目，
+  // 文案显示「本次加载」。query 变化（Search 逐键 push query）只重新采样、不动水位线，
+  // 否则每敲一个字符「本次路由」就清零一次。
+  let lastPath = route.path
+  // 挂载时路由还没解析（matched 为空且地址栏已指向别的路径）说明下一次变化正是
+  // vue-router 的初次解析，不是用户切页：认下它，水位线仍留在 0。
+  // 直接落地 '/' 时地址栏与 route.path 一致，不做豁免，首跳照常开表。
+  let awaitingInitial = route.matched.length === 0 && locationPath() !== route.path
 
   function clearRefreshTimers() {
     for (const id of refreshTimers) window.clearTimeout(id)
@@ -89,6 +106,12 @@ export function useWebVitals() {
   }
 
   onMounted(() => {
+    // 首屏基线显式钉在 0：不等 watch。落地 '/' 时 vue-router 的初次解析 path 不变、
+    // watch 一次都不触发，若把开表交给「第一次变化」，用户点开的第一个页面会被
+    // 当成基线吞掉（本次路由 0）。这里直接定基线 = 全会话条目。
+    routeChangedAt.value = 0
+    lastPath = route.path
+
     if (typeof PerformanceObserver !== 'function') return
     supported.value = true
 
@@ -126,15 +149,25 @@ export function useWebVitals() {
 
   // 路由变化只挪水位线并重算快照；observer 不重挂（会重复计数、也会漏掉旧条目）。
   // 用 fullPath 去掉 hash：锚点跳转（文章目录点一下）只是一次页内滚动，
-  // 不该被当成「新路由」把请求数清零；query 保留，因为它通常伴随真实的数据请求。
+  // 不该被当成「新路由」把请求数清零。
+  // 只有 path 变了才推水位线；query 变了（Search 逐键 push query）只重新采样。
   watch(
     () => route.fullPath.split('#')[0],
     () => {
-      // 第一次变化是 vue-router 的初次解析，不是用户切页：跳过它，水位线留在 0。
-      if (!booted) {
-        booted = true
+      const path = route.path
+      // 挂载时路由未解析 → 这一次变化正是 vue-router 的初次解析，不是用户切页。
+      if (awaitingInitial) {
+        awaitingInitial = false
+        lastPath = path
         return
       }
+      if (path === lastPath) {
+        // 同 path 只换了 query：数据会重新请求，但水位线不动，免得计数清零。
+        refreshResources()
+        scheduleRefresh()
+        return
+      }
+      lastPath = path
       routeChangedAt.value = now()
       refreshResources()
       scheduleRefresh()

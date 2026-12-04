@@ -20,9 +20,20 @@ const {
   routeResources,
   routeRequestCount,
   sessionRequestCount,
+  routeChangedAt,
   navigation,
   supported
 } = useWebVitals()
+
+// 水位线还是 0 = 还没切过页，这时「本次路由」其实就是「本次加载」：文案按实际口径写，
+// 别让人以为首屏做过一次路由切换。
+const baseline = computed(() => !routeChangedAt.value)
+const routeLabel = computed(() => (baseline.value ? '本次加载' : '本次路由'))
+// 水位线校验用：本次路由里最早那条的 startTime（没有条目时 -1）。
+// 挂到面板的 data 属性上，e2e 直接读数字断言「每条都在水位线之后」，不用猜文案。
+const minRouteStart = computed(() =>
+  routeResources.value.length ? Math.min(...routeResources.value.map((item) => item.startTime)) : -1
+)
 
 useModal(open, { containerRef: panel, onClose: () => (open.value = false) })
 
@@ -64,12 +75,13 @@ const items = computed(() => [
     key: 'requests',
     label: '请求数',
     // 两行：本次路由（切页后新增的条目）/ 会话累计（本次加载至今全部条目）。
+    // 还没切过页时第一行按「本次加载」写，与它的实际口径一致。
     lines: [
-      { key: 'route', label: '本次路由', value: count(routeRequestCount.value) },
+      { key: 'route', label: routeLabel.value, value: count(routeRequestCount.value) },
       { key: 'session', label: '会话累计', value: count(sessionRequestCount.value) }
     ],
     source: '浏览器实测',
-    note: '本次路由 = 切页后新落地的资源条目'
+    note: baseline.value ? '还没切页，本次加载 = 本次浏览至今' : '本次路由 = 切页后新落地的资源条目'
   }
 ])
 
@@ -108,6 +120,10 @@ function toggle() {
             aria-modal="false"
             aria-label="性能面板"
             tabindex="-1"
+            :data-route-baseline="baseline ? '1' : '0'"
+            :data-route-min-start="minRouteStart"
+            :data-route-watermark="Math.round(routeChangedAt)"
+            :data-route-count="routeRequestCount ?? -1"
           >
             <header class="perf-hud-head">
               <div>
@@ -161,11 +177,12 @@ function toggle() {
               </p>
               <p class="perf-hud-foot">
                 数字来自你的浏览器与本次构建，不是演示数据。LCP/CLS 是本次页面加载的指标，切页不会重置；
-                请求数按切页时刻分「本次路由」与「会话累计」两行。首屏 JS 取自构建时对入口资源的 gzip 实测。
+                请求数按切页时刻分「本次路由」与「会话累计」两行，还没切页时第一行就是「本次加载」。
+                首屏 JS 取自构建时对入口资源的 gzip 实测。
               </p>
             </template>
 
-            <RequestWaterfall v-else :items="routeResources" scope-label="本次路由" />
+            <RequestWaterfall v-else :items="routeResources" :scope-label="routeLabel" />
           </section>
         </div>
       </Transition>
