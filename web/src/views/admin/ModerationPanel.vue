@@ -4,7 +4,7 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { guardBusy } from '../../composables/useRequest'
 
-// 审核队列：留言墙 / 勘误 / 提问箱三块。只做审核动作，不涉创作。
+// 审核队列：留言墙 / 勘误 / 提问箱 / 合集四块。只做审核动作，不涉创作。
 // 每个动作走 POST，成功后本地更新状态并提示。
 const emit = defineEmits(['loaded'])
 
@@ -15,31 +15,37 @@ const busy = ref(false)
 const shouts = ref([])
 const errata = ref([])
 const questions = ref([])
+const collections = ref([])
 
 const tabs = [
   { key: 'shouts', label: '留言墙' },
   { key: 'errata', label: '勘误' },
-  { key: 'questions', label: '提问箱' }
+  { key: 'questions', label: '提问箱' },
+  { key: 'collections', label: '合集' }
 ]
 
 const pendingCount = computed(
   () =>
     shouts.value.filter((s) => s.status === 'pending').length +
     errata.value.filter((e) => e.status === 'open').length +
-    questions.value.filter((q) => q.status === 'pending').length
+    questions.value.filter((q) => q.status === 'pending').length +
+    collections.value.filter((c) => c.status === 'pending').length
 )
 
 async function loadAll() {
   loading.value = true
   try {
-    const [s, e, q] = await Promise.all([
+    const [s, e, q, cols] = await Promise.all([
       api.get('/admin/moderation/shouts', { pageSize: 50 }),
       api.get('/admin/moderation/errata', { pageSize: 50 }),
-      api.get('/admin/moderation/questions', { pageSize: 50 })
+      api.get('/admin/moderation/questions', { pageSize: 50 }),
+      // 合集队列只列 pending：已过审/已拒绝的堆积在这里没有可做的动作。
+      api.get('/admin/moderation/collections', { status: 'pending', pageSize: 50 })
     ])
     shouts.value = s.items || []
     errata.value = e.items || []
     questions.value = q.items || []
+    collections.value = cols.items || []
   } catch (err) {
     toastError(err)
   } finally {
@@ -92,6 +98,13 @@ async function answerQuestion(item) {
 function rejectQuestion(item) {
   act(`/admin/moderation/questions/${item.id}/reject`, () => {
     item.status = 'rejected'
+  })
+}
+
+// 合集审核与留言墙同构：approve 通过后进公开列表，reject 保持只在作者侧可见。
+function moderateCollection(item, action) {
+  act(`/admin/moderation/collections/${item.id}/${action}`, () => {
+    item.status = action === 'approve' ? 'approved' : 'rejected'
   })
 }
 
@@ -157,7 +170,7 @@ onMounted(loadAll)
       </div>
 
       <!-- 提问 -->
-      <div v-else class="moderation-list">
+      <div v-else-if="activeTab === 'questions'" class="moderation-list">
         <p v-if="!questions.length" class="panel-empty">暂无提问</p>
         <article v-for="item in questions" :key="item.id" class="moderation-item">
           <div class="moderation-meta">
@@ -169,6 +182,24 @@ onMounted(loadAll)
           <div v-if="item.status === 'pending'" class="moderation-actions">
             <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="answerQuestion(item)">回答并公开</button>
             <button type="button" class="btn btn-sm" :disabled="busy" @click="rejectQuestion(item)">拒绝</button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 合集：读者建的公开策展默认 pending，过审后才进 /collections 列表 -->
+      <div v-else class="moderation-list">
+        <p v-if="!collections.length" class="panel-empty">暂无待审合集</p>
+        <article v-for="item in collections" :key="item.id" class="moderation-item">
+          <div class="moderation-meta">
+            <span>{{ item.owner?.nickname || item.owner?.username || '用户' }} · {{ item.itemCount }} 项</span>
+            <span class="moderation-status" :data-status="item.status">{{ item.status }}</span>
+          </div>
+          <p class="moderation-content">{{ item.title }}</p>
+          <p v-if="item.description" class="moderation-answer">{{ item.description }}</p>
+          <div class="moderation-actions">
+            <a class="btn btn-ghost btn-sm" :href="`/collections/${item.id}`" target="_blank" rel="noopener">预览</a>
+            <button v-if="item.status === 'pending'" type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="moderateCollection(item, 'approve')">通过</button>
+            <button v-if="item.status === 'pending'" type="button" class="btn btn-sm" :disabled="busy" @click="moderateCollection(item, 'reject')">拒绝</button>
           </div>
         </article>
       </div>

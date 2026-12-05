@@ -1,5 +1,70 @@
 /* ---------- 策展 ---------- */
 
+/* hero 右侧：计数 + 新建按钮。site-misc.css 里有同名类，但本页不引那份样式表，
+   这里自带一份，避免只有本页时按钮掉到标题下面。 */
+.collections-page .page-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* 新建策展：轻量表单，借用留言墙的虚线卡片语气 */
+.collection-create {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: var(--space-5, 24px);
+  padding: 18px;
+  background: var(--surface);
+  border: var(--line-width-strong) dashed var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.collection-create-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.collection-create-field {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+}
+
+.collection-create-field--narrow {
+  flex: 0 0 180px;
+}
+
+.collection-create-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.collection-create-hint {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
+.collection-create-actions .collection-create-hint {
+  margin-right: auto;
+  color: var(--accent);
+}
+
+.collection-pending-hint {
+  margin: 0 0 var(--space-4, 20px);
+  font-size: var(--fs-meta);
+  color: var(--accent);
+}
+
 .collection-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));

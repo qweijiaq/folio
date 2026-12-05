@@ -2509,6 +2509,103 @@ func TestFeaturedAndPublicCollections(t *testing.T) {
 	}
 }
 
+// TestCollectionPendingFlow 锁定读者策展的审核闭环：读者建公开合集 → 返回 pending
+// 且公开列表不可见 → staff 在审核队列里能看到 → approve 后才出现在公开列表；
+// 另一条被 reject 的即使过审也不会出现（拒绝后仍是不可见）。
+func TestCollectionPendingFlow(t *testing.T) {
+	s := newTestAPI(t)
+	rootToken, _ := s.register(t, "pendingroot")
+	adminToken := s.promoteAdmin(t, rootToken, "pendingstaff")
+	readerToken, _ := s.register(t, "pendingreader")
+
+	status, created := s.do(t, "POST", "/api/collections", readerToken, map[string]any{
+		"title": "读者公开策展", "visibility": "public", "items": []map[string]any{},
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("读者建公开合集失败: %d %v", status, created)
+	}
+	if created["pending"] != true {
+		t.Fatalf("读者公开合集应为待审: %v", created)
+	}
+	approvedID := uint(number(obj(created, "collection")["id"]))
+
+	// 待审期间公开列表为空（只有过审的才进）。
+	if _, pub := s.do(t, "GET", "/api/collections", "", nil); len(list(pub, "items")) != 0 {
+		t.Fatalf("待审合集不应出现在公开列表: %v", pub)
+	}
+	// 作者自己能打开自己的待审合集，好确认内容没错。
+	if status, _ := s.do(t, "GET", "/api/collections/"+itoa(approvedID), readerToken, nil); status != http.StatusOK {
+		t.Fatalf("作者应能看到自己的待审合集，实际 %d", status)
+	}
+	// 别的读者打不开，避免待审内容被分享链接泄漏。
+	otherToken, _ := s.register(t, "pendingother")
+	if status, _ := s.do(t, "GET", "/api/collections/"+itoa(approvedID), otherToken, nil); status != http.StatusNotFound {
+		t.Fatalf("他人查看待审合集应 404，实际 %d", status)
+	}
+
+	// staff 的审核队列要能看到这一条。
+	status, queue := s.do(t, "GET", "/api/admin/moderation/collections?status=pending", adminToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取合集审核队列失败: %d", status)
+	}
+	found := false
+	for _, raw := range list(queue, "items") {
+		if uint(number(raw.(map[string]any)["id"])) == approvedID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("待审合集应出现在审核队列: %v", queue)
+	}
+
+	// 过审后进公开列表。
+	if status, _ := s.do(t, "POST", "/api/admin/moderation/collections/"+itoa(approvedID)+"/approve", adminToken, nil); status != http.StatusOK {
+		t.Fatalf("通过审核失败: %d", status)
+	}
+	_, pub := s.do(t, "GET", "/api/collections", "", nil)
+	visible := false
+	for _, raw := range list(pub, "items") {
+		if uint(number(raw.(map[string]any)["id"])) == approvedID {
+			visible = true
+		}
+	}
+	if !visible {
+		t.Fatalf("过审合集应出现在公开列表: %v", pub)
+	}
+
+	// 另一条被拒绝：拒绝后仍不可见。
+	status, rejected := s.do(t, "POST", "/api/collections", readerToken, map[string]any{
+		"title": "被拒的公开策展", "visibility": "public", "items": []map[string]any{},
+	})
+	if status != http.StatusCreated || rejected["pending"] != true {
+		t.Fatalf("建第二条待审合集失败: %d %v", status, rejected)
+	}
+	rejectedID := uint(number(obj(rejected, "collection")["id"]))
+	if status, _ := s.do(t, "POST", "/api/admin/moderation/collections/"+itoa(rejectedID)+"/reject", adminToken, nil); status != http.StatusOK {
+		t.Fatalf("拒绝审核失败: %d", status)
+	}
+	_, after := s.do(t, "GET", "/api/collections", "", nil)
+	for _, raw := range list(after, "items") {
+		if uint(number(raw.(map[string]any)["id"])) == rejectedID {
+			t.Fatalf("被拒合集不应出现在公开列表: %v", after)
+		}
+	}
+	if len(list(after, "items")) != 1 {
+		t.Fatalf("公开列表应只剩 1 个过审合集，实际 %d", len(list(after, "items")))
+	}
+
+	// 读者建的私有合集不进审核队列（无公开面），直接可用。
+	status, private := s.do(t, "POST", "/api/collections", readerToken, map[string]any{
+		"title": "读者私密策展", "visibility": "private", "items": []map[string]any{},
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("建私有合集失败: %d %v", status, private)
+	}
+	if private["pending"] == true {
+		t.Fatalf("私有合集不该进审核: %v", private)
+	}
+}
+
 func TestRevisionsAndExport(t *testing.T) {
 	s := newTestAPI(t)
 	ownerToken, _ := s.register(t, "revowner")

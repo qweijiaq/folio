@@ -134,3 +134,33 @@ test('collections list pages to page 2', async ({ page, request }) => {
     }
   }
 })
+
+// Task 7 修复轮：读者在 /collections 建公开策展 → 后端回落 pending → 前端提示「审核通过后公开」。
+// 审核页签闭环由 api_test 的 TestCollectionPendingFlow 锁后端，这里只验前端有入口且说得清楚。
+test('reader creates a collection and is told it awaits review', async ({ page, request }) => {
+  const title = `E2E 读者策展 ${Date.now()}`
+  try {
+    await login(page, 'chen')
+    await page.goto('/collections')
+    await page.getByRole('button', { name: '新建策展' }).click()
+    await expect(page.locator('.collection-create')).toBeVisible()
+    await page.fill('#collection-title', title)
+    await page.fill('#collection-description', '端到端测试提交的策展说明。')
+    await page.getByRole('button', { name: '提交', exact: true }).click()
+
+    // 待审：toast 与页内提示都明确说「审核通过后公开」，不能让人误以为已上线。
+    await expect(page.locator('.toast').filter({ hasText: '已提交，审核通过后公开' })).toBeVisible()
+    await expect(page.locator('.collection-pending-hint')).toContainText(title)
+    await expect(page.locator('.collection-create')).toHaveCount(0)
+    // 待审合集不占公开列表：标题不该出现在卡片里。
+    await expect(page.locator('.collection-title', { hasText: title })).toHaveCount(0)
+  } finally {
+    // 读者没有读审核队列的权限，用 staff 令牌按标题找回来清理。
+    const staffToken = await apiLogin(request, 'weijia', ip)
+    const pending = await request.get('/api/admin/moderation/collections?status=pending&pageSize=50', {
+      headers: authHeader(staffToken)
+    })
+    const hit = ((await pending.json()).items || []).find((item) => item.title === title)
+    if (hit) await request.delete(`/api/collections/${hit.id}`, { headers: authHeader(staffToken) })
+  }
+})
