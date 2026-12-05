@@ -1,8 +1,18 @@
 import { expect, test } from '@playwright/test'
+import { apiLogin, authHeader, loginHeadersWithIP } from './helpers'
 
 // 入口收编守卫：全站 20 来个资源入口不再堆在 footer，统一走头部「资源」下拉
 // （桌面 hover/点击）与移动菜单分组。这里断言的是「入口在哪、能不能开合」，
 // 具体清单归属由 web/src/data/siteMenu.test.js 保证。
+
+// 本 spec 需要登录态（staff 才有页尾「我的」与 about 的后台入口）。
+// 浏览器登录会走 /auth/login 的 IP 限流桶（20 次 / 5 分钟，全量套件共用，
+// 且成功登录只重置「按用户」那个桶），这里改用接口登录 + 注入会话 Cookie：
+// 既省配额，也不依赖登录页的表单时序。
+async function loginAs(page, request, username, ip) {
+  const token = await apiLogin(request, username, loginHeadersWithIP(ip))
+  await page.context().addCookies([{ name: 'folio_token', value: token, url: 'http://127.0.0.1:8091' }])
+}
 
 test('desktop 资源 panel opens by click, lists 书单影音 and closes on Esc', async ({ page }) => {
   await page.goto('/articles')
@@ -58,6 +68,101 @@ test('mobile menu groups the resources and hides staff-only entries', async ({ p
   // 未登录时「参与」组整组为空：staff 项与需登录项都不渲染。
   await expect(nav.getByRole('link', { name: '写文章' })).toHaveCount(0)
   await expect(nav.getByRole('heading', { name: '参与', exact: true })).toHaveCount(0)
+})
+
+// 390×800 实测量到匿名态菜单高 1062px、staff 态 1304px，都远超一屏：
+// 修复前「工具」组（544px 起）与「参与」组（1096px 起）整组在视口外，
+// 且 body 跟着滚会把 header 顶走，关闭按钮 top 变成 -315px。
+// 现在菜单限高到视口减吸顶栏并在自己内部滚动，页尾的「我的」必须滚得到、点得着。
+test('移动菜单限高自滚，390×800 下能滚到底部点到「我的」', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await loginAs(page, request, 'weijia', '10.9.7.11')
+  await page.goto('/articles')
+  await page.locator('.mobile-toggle').click()
+
+  const nav = page.locator('.mobile-nav')
+  await expect(nav).toBeVisible()
+
+  // ① 菜单不再溢出视口：自身高度 ≤ 视口 − header（68px），且可滚。
+  const box = await nav.boundingBox()
+  expect(box.height).toBeLessThanOrEqual(800 - 68 + 1)
+  const scrollable = await nav.evaluate((el) => el.scrollHeight > el.clientHeight)
+  expect(scrollable).toBe(true)
+
+  // ② body 被锁住：菜单开着时页面不跟着滚（否则 header 会被顶出屏幕）。
+  expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden')
+
+  // ③ 滚到菜单底部后页尾入口就在视口内并可以点。
+  await nav.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+  const mine = nav.getByRole('link', { name: '我的', exact: true })
+  await expect(mine).toBeInViewport()
+
+  // ④ 关闭按钮始终可达（header 吸在顶部，没有被滚走）。
+  const toggle = page.locator('.mobile-toggle')
+  await expect(toggle).toBeInViewport()
+  await toggle.click()
+  await expect(nav).toHaveCount(0)
+  // 关掉菜单要把 body 锁还回去，否则整站不能再滚动。
+  expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
+})
+
+// hover 横扫两个导航项时面板不该闪开闪关：开盘 120ms 延时把「路过」过滤掉。
+// 注意这里用同步 count() 而不是 expect(...).toHaveCount(0)：后者会一直轮询到
+// 8s 超时，关闭延时（200ms）总会让它变绿，等于什么都没断言。
+test('快速扫过导航项不会闪开资源面板，停留后正常打开', async ({ page }) => {
+  await page.goto('/articles')
+  const panel = page.locator('.resource-panel')
+  const navResource = page.locator('.nav-resource')
+
+  // 扫过去：hover 触发面后立刻移开，停留时间远小于 120ms 开盘阈值。
+  await page.locator('.primary-nav .nav-link').first().hover()
+  await navResource.hover()
+  await page.mouse.move(5, 400)
+  // 80ms 处取一次快照：此时关盘延时（200ms）还没到，
+  // 若没有开盘去抖，面板已经可见了。
+  await page.waitForTimeout(80)
+  expect(await panel.count()).toBe(0)
+  // 再等过两个定时器，确认全程没出现过。
+  await page.waitForTimeout(300)
+  expect(await panel.count()).toBe(0)
+
+  // 真停留：120ms 之后面板出现（等 250ms 留出余量）。
+  await navResource.hover()
+  await page.waitForTimeout(250)
+  await expect(panel).toBeVisible()
+})
+
+// 面板靠 left:50% + translateX(-50%) 居中；过渡帧里丢掉 X 分量会让面板
+// 右移半个自身宽度，页面横向冲出（901px 视口实测多出 1137px）。
+test('901×800 打开资源面板不产生横向溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 901, height: 800 })
+  await page.goto('/articles')
+  await page.locator('.nav-resource').click()
+  await expect(page.locator('.resource-panel')).toBeVisible()
+
+  // 动画结束态与过渡中都不该溢出：连看三帧，任何一帧冲出都算回归。
+  for (let i = 0; i < 3; i += 1) {
+    const [scrollWidth, clientWidth] = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.clientWidth
+    ])
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+    await page.waitForTimeout(60)
+  }
+})
+
+// 访客进 /about 折叠区不该看到 staff 专属的「代码考古 / 构建地图」——
+// 点了会被路由守卫弹回，等于一路死链。staff 登录后仍然要能看到。
+test('关于页折叠区的后台入口只对 staff 渲染', async ({ page, request }) => {
+  await page.goto('/about')
+  await page.locator('.about-stack-details summary').click()
+  await expect(page.locator('.about-stack-deeper')).toHaveCount(0)
+
+  await loginAs(page, request, 'weijia', '10.9.7.12')
+  await page.goto('/about')
+  await page.locator('.about-stack-details summary').click()
+  await expect(page.locator('.about-stack-deeper')).toBeVisible()
+  await expect(page.locator('.about-stack-deeper').getByRole('link', { name: '代码考古' })).toBeVisible()
 })
 
 test('footer keeps only the core entries and drops the link dump', async ({ page }) => {

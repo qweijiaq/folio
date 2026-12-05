@@ -8,6 +8,7 @@ import { loadSite, site } from './stores/site'
 import { coreFooter, menuLabelOf, siteMenu } from './data/siteMenu'
 import { applyTheme, currentThemeLabel, setTheme, toggleTheme, ui } from './stores/ui'
 import { applySketchCursor } from './composables/useSketchCursor'
+import { lockBodyScroll, unlockBodyScroll } from './composables/useModal'
 import { createKonami } from './utils/konami'
 import { toast } from './stores/toast'
 import Icon from './components/Icon.vue'
@@ -31,6 +32,9 @@ const menuOpen = ref(false)
 const mobileOpen = ref(false)
 const resourceOpen = ref(false)
 let resourceTimer = null
+// 开盘延时 120ms：鼠标横扫导航时逐个触发的 mouseenter 不该逐个闪开面板，
+// 停留超过这个阈值才算「真的想看」。关盘仍是 200ms（够从按钮移到面板）。
+let resourceOpenTimer = null
 // 点击把面板「钉住」：鼠标用户的悬停已经先把面板打开了，再点一下就该固定住
 // 而不是立刻关掉；钉住后移开鼠标也不收，直到 Esc / 外点 / 路由变化。
 let resourcePinned = false
@@ -126,7 +130,7 @@ function onDocumentClick(event) {
   if (!event.target.closest('.nav-resource-wrap')) closeResource()
 }
 
-// ---- 资源下拉：hover 自动开合（200ms 延时关，够鼠标从按钮移到面板），
+// ---- 资源下拉：hover 自动开合（120ms 开盘 / 200ms 关盘），
 // 点击也能开（触屏与键盘）；Esc / 外点 / 路由变化一律关。不做 modal，
 // 所以不接管焦点与滚动锁，面板只是 header 层叠上下文里的一块绝对定位区域。
 function clearResourceTimer() {
@@ -136,14 +140,30 @@ function clearResourceTimer() {
   }
 }
 
-function openResource() {
+function clearResourceOpenTimer() {
+  if (resourceOpenTimer) {
+    window.clearTimeout(resourceOpenTimer)
+    resourceOpenTimer = null
+  }
+}
+
+// hover 进入：先撤掉可能已经排上的关盘定时器（鼠标在 200ms 内折返回来），
+// 再排 120ms 的开盘。鼠标一路横扫过去的话，mouseenter 的下一个 mouseleave
+// 会把还没到期的开盘取消掉，面板自始至终不出现。
+function scheduleOpenResource() {
   clearResourceTimer()
-  resourceOpen.value = true
+  if (resourceOpen.value) return
+  clearResourceOpenTimer()
+  resourceOpenTimer = window.setTimeout(() => {
+    resourceOpenTimer = null
+    resourceOpen.value = true
+  }, 120)
 }
 
 // 延时关只用于 hover 离开：鼠标从按钮移向面板时经过的这段位移不该闪断。
 function scheduleCloseResource() {
   if (resourcePinned) return
+  clearResourceOpenTimer()
   clearResourceTimer()
   resourceTimer = window.setTimeout(() => {
     resourceTimer = null
@@ -154,6 +174,7 @@ function scheduleCloseResource() {
 function closeResource() {
   resourcePinned = false
   clearResourceTimer()
+  clearResourceOpenTimer()
   resourceOpen.value = false
 }
 
@@ -162,6 +183,7 @@ function closeResource() {
 // - 触屏：没有 hover，第一次点就是打开；
 // - 键盘：Tab 到按钮后回车/空格同为点击，钉住后 Esc 关闭。
 function toggleResource() {
+  clearResourceOpenTimer()
   resourcePinned = !resourcePinned
   if (resourcePinned) {
     clearResourceTimer()
@@ -283,6 +305,11 @@ watch(
   }
 )
 
+// 移动菜单打开时锁住 body：菜单自身在 .mobile-nav 内滚动（限高到视口减吸顶栏），
+// 页面若跟着滚，header 会被顶出屏幕、关闭按钮也就跟着没了。
+// 卸载兜底必须还原，否则路由切换走掉的实例会把页面永久锁死。
+watch(mobileOpen, (open) => (open ? lockBodyScroll() : unlockBodyScroll()))
+
 onMounted(() => {
   // 给 <html> 打上 js-ready：首页 .reveal 的隐藏态只在这个类下生效，
   // 所以 SSR 壳与禁 JS 访问始终可见（见 styles/base.css 的首页模块入场段）。
@@ -313,6 +340,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('folio:ws', onRealtimeEvent)
   document.removeEventListener('click', onDocumentClick)
   clearResourceTimer()
+  clearResourceOpenTimer()
+  // 菜单还开着就卸载（整站热切换/路由重建）：把 body 的锁还回去。
+  if (mobileOpen.value) unlockBodyScroll()
   if (inboxTimer) window.clearInterval(inboxTimer)
   syncRealtime(false)
 })
@@ -337,7 +367,7 @@ onBeforeUnmount(() => {
             <div
               v-if="item.menu"
               class="nav-resource-wrap"
-              @mouseenter="openResource"
+              @mouseenter="scheduleOpenResource"
               @mouseleave="scheduleCloseResource"
             >
               <button
