@@ -274,6 +274,11 @@ a.build-map-block:focus-visible {
   font-size: var(--fs-meta);
 }
 
+.weekly-result.is-error {
+  border-left-color: var(--danger);
+  color: var(--danger);
+}
+
 .weekly-form label {
   display: block;
   margin-bottom: 6px;

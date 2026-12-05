@@ -36,6 +36,7 @@ export const siteMenu = [
       { label: '链接导航', to: '/links' },
       { label: '变更日志', to: '/changelog' },
       { label: '搜索', to: '/search' },
+      { label: '邮件周报', to: '/weekly' },
       { label: '关于本站', to: '/about' },
       { label: 'RSS 订阅', to: '/feed.xml', external: true }
     ]
