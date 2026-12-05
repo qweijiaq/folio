@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"net/http"
+	"strconv"
 	"testing"
 )
 
@@ -45,19 +46,137 @@ func TestResourceDocLists(t *testing.T) {
 		t.Fatalf("book 过滤应 1 条，实际 %d", len(list(books, "items")))
 	}
 
-	// Reports：按 period 倒序，12 月在前。
+	// Reports：按更新序倒序（最近整理的在最前），12 月报告后建后更新，应排在前。
 	_, reports := s.do(t, "GET", "/api/reports", "", nil)
 	reportItems := list(reports, "items")
 	if len(reportItems) != 2 {
 		t.Fatalf("报告应 2 条，实际 %d", len(reportItems))
 	}
 	if reportItems[0].(map[string]any)["title"] != "2026 年 12 月报告" {
-		t.Fatalf("报告应按 period 倒序，首条应为 12 月，实际 %v", reportItems[0].(map[string]any)["title"])
+		t.Fatalf("报告应按更新序倒序，首条应为 12 月，实际 %v", reportItems[0].(map[string]any)["title"])
 	}
 
 	// 反向：这些资源不出现在文章列表（B0 已覆盖，这里再锁一层）。
 	_, articles := s.do(t, "GET", "/api/docs?kind=article", "", nil)
 	if len(list(articles, "items")) != 0 {
 		t.Fatalf("文章列表不应包含任何资源 kind，实际 %d", len(list(articles, "items")))
+	}
+}
+
+// TestResourceListPagination 锁定 Task 6 的分页下推：报告与书单都按 SQL 分页返回，
+// total 与筛选条件同口径，翻页不重叠、不丢数据（此前 ReportList 无 Limit，ReadingList 先截 500 再内存过滤）。
+func TestResourceListPagination(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "root")
+	adminToken := s.promoteAdmin(t, ownerToken, "writer")
+
+	create := func(payload map[string]any) {
+		t.Helper()
+		if status, out := s.do(t, "POST", "/api/docs", adminToken, payload); status != http.StatusCreated {
+			t.Fatalf("创建失败: %d %v", status, out)
+		}
+	}
+	// 25 份报告：pageSize 20 时第 1 页 20 条、第 2 页 5 条，两页 id 不重叠。
+	for i := 0; i < 25; i++ {
+		create(map[string]any{
+			"kind": "report", "title": "报告 " + strconv.Itoa(i), "content": "正文",
+			"tags": []string{"period:2026-01"}, "status": "published",
+		})
+	}
+	// 25 条书单：15 本 + 10 部电影，用来验证 category 过滤后 total 与 items 一致。
+	for i := 0; i < 15; i++ {
+		create(map[string]any{
+			"kind": "reading", "title": "书 " + strconv.Itoa(i), "abstract": "摘要", "content": "短评",
+			"tags": []string{"type:book", "rating:4"}, "status": "published",
+		})
+	}
+	for i := 0; i < 10; i++ {
+		create(map[string]any{
+			"kind": "reading", "title": "电影 " + strconv.Itoa(i), "abstract": "摘要", "content": "短评",
+			"tags": []string{"type:movie", "rating:4"}, "status": "published",
+		})
+	}
+
+	idsOf := func(data map[string]any) map[uint]bool {
+		ids := map[uint]bool{}
+		for _, item := range list(data, "items") {
+			ids[uint(number(item.(map[string]any)["id"]))] = true
+		}
+		return ids
+	}
+
+	// 报告：total 反映全量，两页各自条数正确且不重叠。
+	status, page1 := s.do(t, "GET", "/api/reports?page=1&pageSize=20", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("报告第 1 页失败: %d %v", status, page1)
+	}
+	if got := int(number(page1["total"])); got != 25 {
+		t.Fatalf("报告 total 应为 25，实际 %d", got)
+	}
+	if got := len(list(page1, "items")); got != 20 {
+		t.Fatalf("报告第 1 页应为 20 条，实际 %d", got)
+	}
+	_, page2 := s.do(t, "GET", "/api/reports?page=2&pageSize=20", "", nil)
+	if got := len(list(page2, "items")); got != 5 {
+		t.Fatalf("报告第 2 页应为 5 条，实际 %d", got)
+	}
+	if got := int(number(page2["total"])); got != 25 {
+		t.Fatalf("报告第 2 页 total 应同为 25，实际 %d", got)
+	}
+	if got := int(number(page2["page"])); got != 2 {
+		t.Fatalf("报告第 2 页 page 应为 2，实际 %d", got)
+	}
+	for id := range idsOf(page1) {
+		if idsOf(page2)[id] {
+			t.Fatalf("报告两页出现重复条目 %d", id)
+		}
+	}
+
+	// 书单：不带筛选 25 条；category=movie 时 total 与当页条数一致（10 条全在 1 页内）。
+	_, all := s.do(t, "GET", "/api/reading?page=1&pageSize=20", "", nil)
+	if got := int(number(all["total"])); got != 25 {
+		t.Fatalf("书单 total 应为 25，实际 %d", got)
+	}
+	if got := len(list(all, "items")); got != 20 {
+		t.Fatalf("书单第 1 页应为 20 条，实际 %d", got)
+	}
+	_, movies := s.do(t, "GET", "/api/reading?category=movie&page=1&pageSize=20", "", nil)
+	if got := int(number(movies["total"])); got != 10 {
+		t.Fatalf("电影 total 应为 10，实际 %d", got)
+	}
+	if got := len(list(movies, "items")); got != 10 {
+		t.Fatalf("电影第 1 页应为 10 条，实际 %d", got)
+	}
+	// 过滤后的 total 必须和逐条分类统计一致，避免「total 只算 500 内」那类偏差。
+	bookCount := 0
+	for _, item := range list(all, "items") {
+		for _, tag := range item.(map[string]any)["tags"].([]any) {
+			if tag == "type:book" {
+				bookCount++
+			}
+		}
+	}
+	_, books := s.do(t, "GET", "/api/reading?category=book&page=2&pageSize=10", "", nil)
+	if got := int(number(books["total"])); got != 15 {
+		t.Fatalf("书 total 应为 15，实际 %d", got)
+	}
+	// pageSize=10 的第 2 页应剩 5 条，且都属于 book。
+	bookItems := list(books, "items")
+	if len(bookItems) != 5 {
+		t.Fatalf("书第 2 页应为 5 条，实际 %d", len(bookItems))
+	}
+	for _, item := range bookItems {
+		found := false
+		for _, tag := range item.(map[string]any)["tags"].([]any) {
+			if tag == "type:book" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("category=book 过滤后出现非书条目: %v", item)
+		}
+	}
+	if bookCount == 0 {
+		t.Fatalf("第 1 页应至少含一本 type:book 的条目")
 	}
 }

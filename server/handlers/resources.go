@@ -2,12 +2,12 @@ package handlers
 
 import (
 	"net/http"
-	"sort"
 	"strings"
 
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // resourceItem 是资源型内容（faq/reading/report）的统一列表项：
@@ -22,15 +22,26 @@ type resourceItem struct {
 	Sort        int      `json:"sort"`
 }
 
-// listResourceDocs 是 faq/reading/report 共用的列表查询：只取已发布的指定 kind，
-// 支持按标签前缀（如 reading 的 type:book）筛选，按 sort DESC, id DESC 排序。
-func (a *API) listResourceDocs(c *gin.Context, kind string, withContent bool) {
-	page, size := pageParams(c)
+// resourceQuery 是 faq/reading/report 列表共用的过滤条件：
+// 已发布的指定 kind + 可选标签 / 分类（type:xxx）过滤。
+// 过滤与分页全部下推 SQL，total 与 items 走同一条件，翻页不会截断或重复。
+func (a *API) resourceQuery(c *gin.Context, kind string) *gorm.DB {
 	q := a.DB.Model(&models.Document{}).
 		Where("kind = ? AND status = ?", kind, models.StatusPublished)
 	if tag := trim(c.Query("tag")); tag != "" {
 		q = q.Where(`tags LIKE ? ESCAPE '!'`, tagPattern(tag))
 	}
+	if category := readingCategory(c); category != "" && kind == models.KindReading {
+		q = q.Where(`tags LIKE ? ESCAPE '!'`, tagPattern("type:"+category))
+	}
+	return q
+}
+
+// listResourceDocs 是 faq/reading/report 共用的列表查询：只取已发布的指定 kind，
+// 支持按标签前缀（如 reading 的 type:book）筛选，按 sort DESC, 发布时间 DESC, id DESC 排序。
+func (a *API) listResourceDocs(c *gin.Context, kind string, withContent bool) {
+	page, size := pageParams(c)
+	q := a.resourceQuery(c, kind)
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "读取失败")
@@ -49,18 +60,12 @@ func (a *API) listResourceDocs(c *gin.Context, kind string, withContent bool) {
 	}
 	items := make([]resourceItem, 0, len(docs))
 	for _, d := range docs {
-		published := any(nil)
-		if d.PublishedAt != nil {
-			published = d.PublishedAt
-		} else if !d.CreatedAt.IsZero() {
-			published = d.CreatedAt
-		}
 		item := resourceItem{
 			ID:          d.ID,
 			Title:       d.Title,
 			Abstract:    d.Abstract,
 			Tags:        d.Tags,
-			PublishedAt: published,
+			PublishedAt: publishedOf(d),
 			Sort:        d.Sort,
 		}
 		if withContent {
@@ -71,118 +76,66 @@ func (a *API) listResourceDocs(c *gin.Context, kind string, withContent bool) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
 }
 
+// publishedOf 取发布时间，缺失时退回创建时间，都没有则为 null。
+func publishedOf(d models.Document) any {
+	if d.PublishedAt != nil {
+		return d.PublishedAt
+	}
+	if !d.CreatedAt.IsZero() {
+		return d.CreatedAt
+	}
+	return nil
+}
+
+// readingCategory 从 query 读取清单分类，只认白名单四档，避免任意标签被当成筛选条件。
+func readingCategory(c *gin.Context) string {
+	category := strings.ToLower(trim(c.Query("category")))
+	switch category {
+	case "book", "movie", "music", "podcast":
+		return category
+	}
+	return ""
+}
+
 // FaqList 返回全部已发布 FAQ（kind=faq），答案默认随列表带回供折叠面板展开。
 func (a *API) FaqList(c *gin.Context) {
 	a.listResourceDocs(c, models.KindFAQ, true)
 }
 
-// readingTypeOf 从 tags 解析 reading 的分类（type:book|movie|music|podcast），无则空。
-func readingTypeOf(tags []string) string {
-	for _, t := range tags {
-		if strings.HasPrefix(t, "type:") {
-			return strings.TrimPrefix(t, "type:")
-		}
-	}
-	return ""
-}
-
-// ReadingList 返回已发布书单/影音清单（kind=reading），支持 category 过滤。
-// category 从 tags 的 type:xxx 解析，在内存里过滤（清单条目量级很小）。
+// ReadingList 返回已发布书单/影音清单（kind=reading），支持 category（type:xxx）过滤。
+// 分类过滤与分页都下推 SQL：此前先取 500 条再内存过滤，超量会静默丢数据。
 func (a *API) ReadingList(c *gin.Context) {
-	category := strings.ToLower(trim(c.Query("category")))
-	if category == "" {
-		a.listResourceDocs(c, models.KindReading, false)
-		return
-	}
-	// 有分类过滤时先取全部（上限保护），再按 type 过滤并手动分页。
-	page, size := pageParams(c)
-	var docs []models.Document
-	if err := a.DB.Model(&models.Document{}).
-		Where("kind = ? AND status = ?", models.KindReading, models.StatusPublished).
-		Order("sort DESC, COALESCE(published_at, created_at) DESC, id DESC").
-		Limit(500).Find(&docs).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "读取失败")
-		return
-	}
-	matched := make([]models.Document, 0, len(docs))
-	for _, d := range docs {
-		if readingTypeOf(d.Tags) == category {
-			matched = append(matched, d)
-		}
-	}
-	sort.SliceStable(matched, func(i, j int) bool { return matched[i].Sort > matched[j].Sort })
-	total := len(matched)
-	start := (page - 1) * size
-	if start > total {
-		start = total
-	}
-	end := start + size
-	if end > total {
-		end = total
-	}
-	items := make([]resourceItem, 0, end-start)
-	for _, d := range matched[start:end] {
-		published := any(nil)
-		if d.PublishedAt != nil {
-			published = d.PublishedAt
-		} else if !d.CreatedAt.IsZero() {
-			published = d.CreatedAt
-		}
-		items = append(items, resourceItem{
-			ID: d.ID, Title: d.Title, Abstract: d.Abstract, Tags: d.Tags, PublishedAt: published, Sort: d.Sort,
-		})
-	}
-	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
+	a.listResourceDocs(c, models.KindReading, false)
 }
 
-// ReportList 返回已发布报告（kind=report），按 period 标签倒序（period:YYYY-MM）。
+// ReportList 返回已发布报告（kind=report）。排序、计数与分页全部在 SQL 里完成：
+// 此前是全表读进内存再 sort.SliceStable，报告一多就是 O(N) 内存 + 全表扫。
+// 更新序（updated_at DESC）表示「最近整理的排前面」，period 标签调整后列表会跟着动。
 func (a *API) ReportList(c *gin.Context) {
 	page, size := pageParams(c)
-	var docs []models.Document
-	if err := a.DB.Model(&models.Document{}).
-		Select("id, title, abstract, tags, sort, published_at, created_at").
-		Where("kind = ? AND status = ?", models.KindReport, models.StatusPublished).
-		Find(&docs).Error; err != nil {
+	q := a.resourceQuery(c, models.KindReport)
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "读取失败")
 		return
 	}
-	sort.SliceStable(docs, func(i, j int) bool {
-		pi, pj := periodOf(docs[i].Tags), periodOf(docs[j].Tags)
-		if pi != pj {
-			return pi > pj
-		}
-		return docs[i].ID > docs[j].ID
-	})
-	total := len(docs)
-	start := (page - 1) * size
-	if start > total {
-		start = total
+	var docs []models.Document
+	if err := q.Select("id, title, abstract, tags, sort, published_at, created_at").
+		Order("updated_at DESC, id DESC").
+		Offset((page - 1) * size).Limit(size).Find(&docs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
 	}
-	end := start + size
-	if end > total {
-		end = total
-	}
-	items := make([]resourceItem, 0, end-start)
-	for _, d := range docs[start:end] {
-		published := any(nil)
-		if d.PublishedAt != nil {
-			published = d.PublishedAt
-		} else if !d.CreatedAt.IsZero() {
-			published = d.CreatedAt
-		}
+	items := make([]resourceItem, 0, len(docs))
+	for _, d := range docs {
 		items = append(items, resourceItem{
-			ID: d.ID, Title: d.Title, Abstract: d.Abstract, Tags: d.Tags, PublishedAt: published, Sort: d.Sort,
+			ID:          d.ID,
+			Title:       d.Title,
+			Abstract:    d.Abstract,
+			Tags:        d.Tags,
+			PublishedAt: publishedOf(d),
+			Sort:        d.Sort,
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
-}
-
-// periodOf 从 tags 解析 period:YYYY-MM，无则空串（排序时排最后）。
-func periodOf(tags []string) string {
-	for _, t := range tags {
-		if strings.HasPrefix(t, "period:") {
-			return strings.TrimPrefix(t, "period:")
-		}
-	}
-	return ""
 }
