@@ -15,7 +15,8 @@ const activeTag = ref('')
 
 usePageMeta(() => ({
   title: '问答',
-  description: '这个站的高频问题与回答，也喂给站内 AI 问答。',
+  description: '这个站的常见问题与回答，也会作为站内 AI 问答的语料。',
+  image: '/api/art/cover.png?seed=site-faq&kind=site',
   url: '/faq'
 }))
 

@@ -2111,6 +2111,105 @@ func TestSitemapIncludesSeriesAndProjects(t *testing.T) {
 	}
 }
 
+// TestSEOMetaForResourcePages 覆盖十个"只有页面、没有详情"的资源页：
+// 这些页此前落到 switch 默认分支，浏览器标签与分享卡片都只剩站名。
+func TestSEOMetaForResourcePages(t *testing.T) {
+	s := newTestAPI(t)
+	engine := seoTestEngine(t, s)
+	fetch := func(path string) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s 应返回 200，实际 %d", path, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	cases := []struct {
+		path     string
+		title    string
+		wantDesc string
+	}{
+		{path: "/media", title: "资源库", wantDesc: "图片、摄影、视频、音频、幻灯片与可下载资料，都收在这里。"},
+		{path: "/reading", title: "书单影音", wantDesc: "读过的书、看过的片、听过的播客，带评分与短评。"},
+		{path: "/faq", title: "问答", wantDesc: "这个站的常见问题与回答，也会作为站内 AI 问答的语料。"},
+		{path: "/shouts", title: "留言墙", wantDesc: "路过可以留一句话，审核后公开。"},
+		{path: "/questions", title: "提问箱", wantDesc: "有问题尽管问，站主会公开回答。"},
+		{path: "/collections", title: "策展", wantDesc: "按主题把文章、文档与媒体串起来，能一条路逛下去。"},
+		{path: "/knowledge-map", title: "知识地图", wantDesc: "文章与文档是地图上的地点，共享标签的连成小路。拖拽平移、滚轮缩放。"},
+		{path: "/links", title: "链接导航", wantDesc: "友链、常用工具与学习资源，可直接跳转。"},
+		{path: "/changelog", title: "变更日志", wantDesc: "站点功能更新记录，按版本与日期归档。"},
+		{path: "/reports", title: "报告", wantDesc: "以月或年为单位，把站点的成长摊开来讲，数字都来自真实统计。"},
+	}
+	for _, tc := range cases {
+		page := fetch(tc.path)
+		if strings.Contains(page, `<title>测试站</title>`) {
+			t.Fatalf("%s 的 title 不应只剩站名: %s", tc.path, page)
+		}
+		if want := fmt.Sprintf(`<title>%s · 测试站</title>`, tc.title); !strings.Contains(page, want) {
+			t.Fatalf("%s 的 title 应含中文页名 %q: %s", tc.path, tc.title, page)
+		}
+		wantOG := fmt.Sprintf(`property="og:title" content="%s · 测试站"`, tc.title)
+		if !strings.Contains(page, wantOG) {
+			t.Fatalf("%s 的 og:title 应含中文页名 %q: %s", tc.path, tc.title, page)
+		}
+		if !strings.Contains(page, `property="og:image:alt" content="`+tc.title) {
+			t.Fatalf("%s 应带非空 og:image:alt: %s", tc.path, page)
+		}
+		if want := `property="og:description" content="` + tc.wantDesc + `"`; !strings.Contains(page, want) {
+			t.Fatalf("%s 的 og:description 应为 %q: %s", tc.path, tc.wantDesc, page)
+		}
+		if !strings.Contains(page, `name="twitter:title" content="`+tc.title) {
+			t.Fatalf("%s 的 twitter 卡片应带页名: %s", tc.path, page)
+		}
+		// /media 曾因 /me 前缀规则被误标 noindex，这些公开页必须可索引。
+		if !strings.Contains(page, `name="robots" content="index, follow"`) {
+			t.Fatalf("%s 应可索引: %s", tc.path, page)
+		}
+	}
+
+	// /media/:type 十三个分类共用前缀匹配：标题取类型中文名（与视图 hero 同词），
+	// 分享图仍按 /media 的种子，避免每个分类都多画一张分享图。
+	for mediaType, label := range map[string]string{
+		"image": "图片作品集", "photo": "摄影集", "gif": "动图", "infographic": "信息图",
+		"wallpaper": "壁纸", "iconpack": "图标素材包", "sticker": "表情包", "coloring": "涂色页",
+		"video": "视频", "audio": "音频播客", "slides": "幻灯片", "ebook": "电子书", "download": "资源下载",
+	} {
+		page := fetch("/media/" + mediaType)
+		if !strings.Contains(page, `property="og:title" content="`+label+` · 测试站"`) {
+			t.Fatalf("/media/%s 的 og:title 应为类型名 %q: %s", mediaType, label, page)
+		}
+		if !strings.Contains(page, `property="og:image:alt" content="`+label) {
+			t.Fatalf("/media/%s 的 og:image:alt 应为类型名 %q: %s", mediaType, label, page)
+		}
+		if !strings.Contains(page, `property="og:image" content="http://example.com/api/art/cover.png?seed=site-media&amp;kind=site"`) {
+			t.Fatalf("/media/%s 的分享图应走 site-media 种子: %s", mediaType, page)
+		}
+	}
+}
+
+// TestSitemapIncludesResourcePages 保证十个资源页在 sitemap 里有入口，
+// 否则整页只能靠站内链接被发现。
+func TestSitemapIncludesResourcePages(t *testing.T) {
+	s := newTestAPI(t)
+	status, _, sitemap := s.raw(t, "GET", "/sitemap.xml", "")
+	if status != http.StatusOK {
+		t.Fatalf("sitemap 状态异常: %d", status)
+	}
+	for _, path := range []string{
+		"/media", "/reading", "/faq", "/shouts", "/questions",
+		"/collections", "/knowledge-map", "/links", "/changelog", "/reports",
+	} {
+		want := "http://example.com" + path + "<"
+		if !strings.Contains(sitemap, want) {
+			t.Fatalf("sitemap 缺少 %s: %s", want, sitemap)
+		}
+	}
+}
+
 func TestAdminDashboard(t *testing.T) {
 	s := newTestAPI(t)
 	ownerToken, _ := s.register(t, "dashboardowner")

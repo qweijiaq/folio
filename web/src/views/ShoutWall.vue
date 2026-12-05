@@ -25,6 +25,7 @@ const canPost = computed(() => Boolean(auth.user))
 usePageMeta(() => ({
   title: '留言墙',
   description: '路过可以留一句话，审核后公开。',
+  image: '/api/art/cover.png?seed=site-shouts&kind=site',
   url: '/shouts'
 }))
 

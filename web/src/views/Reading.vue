@@ -34,6 +34,7 @@ const activeCategory = computed(() => {
 usePageMeta(() => ({
   title: '书单影音',
   description: '读过的书、看过的片、听过的播客，带评分与短评。',
+  image: '/api/art/cover.png?seed=site-reading&kind=site',
   url: '/reading'
 }))
 

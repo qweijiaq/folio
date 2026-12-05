@@ -16,7 +16,8 @@ const loading = ref(true)
 
 usePageMeta(() => ({
   title: '报告',
-  description: '以月/年为单位，把站点的成长摊开来讲。',
+  description: '以月或年为单位，把站点的成长摊开来讲，数字都来自真实统计。',
+  image: '/api/art/cover.png?seed=site-reports&kind=site',
   url: '/reports'
 }))
 

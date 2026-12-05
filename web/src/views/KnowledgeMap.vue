@@ -19,7 +19,8 @@ let dragStart = null
 
 usePageMeta(() => ({
   title: '知识地图',
-  description: '把知识库画成一张手绘地图，按兴趣逛下去。',
+  description: '文章与文档是地图上的地点，共享标签的连成小路。拖拽平移、滚轮缩放。',
+  image: '/api/art/cover.png?seed=site-knowledge-map&kind=site',
   url: '/knowledge-map'
 }))
 

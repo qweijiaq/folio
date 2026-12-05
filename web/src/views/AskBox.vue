@@ -24,6 +24,7 @@ const canAsk = computed(() => Boolean(auth.user))
 usePageMeta(() => ({
   title: '提问箱',
   description: '有问题尽管问，站主会公开回答。',
+  image: '/api/art/cover.png?seed=site-questions&kind=site',
   url: '/questions'
 }))
 

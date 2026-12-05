@@ -9,8 +9,9 @@ import '../styles/pages/static-pages.css'
 const query = ref('')
 
 usePageMeta(() => ({
-  title: '导航',
-  description: '友链、常用工具与学习资源。',
+  title: '链接导航',
+  description: '友链、常用工具与学习资源，可直接跳转。',
+  image: '/api/art/cover.png?seed=site-links&kind=site',
   url: '/links'
 }))
 

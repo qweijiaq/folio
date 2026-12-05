@@ -77,6 +77,7 @@ function setMood(key) {
 usePageMeta(() => ({
   title: activeConfig.value ? activeConfig.value.label : '资源库',
   description: '图片、摄影、视频、音频、幻灯片与可下载资料，都收在这里。',
+  image: '/api/art/cover.png?seed=site-media&kind=site',
   url: activeType.value ? `/media/${activeType.value}` : '/media'
 }))
 

@@ -17,6 +17,7 @@ const tags = [
 usePageMeta(() => ({
   title: '变更日志',
   description: '站点功能更新记录，按版本与日期归档。',
+  image: '/api/art/cover.png?seed=site-changelog&kind=site',
   url: '/changelog'
 }))
 

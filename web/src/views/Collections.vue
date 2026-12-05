@@ -16,6 +16,7 @@ const total = ref(0)
 usePageMeta(() => ({
   title: '策展',
   description: '按主题把文章、文档与媒体串起来，能一条路逛下去。',
+  image: '/api/art/cover.png?seed=site-collections&kind=site',
   url: '/collections'
 }))
 
