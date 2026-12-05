@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { usePageMeta } from '../composables/usePageMeta'
 import { layoutGraph } from '../utils/graphLayout'
+import EmptyState from '../components/EmptyState.vue'
 import '../styles/pages/showcase-tools.css'
 
 usePageMeta(() => ({ title: '知识图谱', description: '文章与文档的双向链接关系图。', noindex: true }))
@@ -68,7 +69,12 @@ function go(node) {
 
     <div class="container">
       <p v-if="loading" class="muted loading-line">正在整理关系图…</p>
-      <p v-else-if="!nodes.length" class="muted">还没有带双向链接的公开内容，先在正文里写 [[标题]] 试试。</p>
+      <EmptyState
+        v-else-if="!nodes.length"
+        icon="share"
+        title="还没有关系图"
+        description="还没有带双向链接的公开内容，先在正文里写 [[标题]] 试试。"
+      />
       <template v-else>
         <p v-if="data.truncated" class="graph-truncated">仅显示前 200 篇，完整请用搜索。</p>
         <div class="graph-legend">

@@ -1,11 +1,5 @@
 /* ---------- 静态页：导航 / 变更日志 / 配色 ---------- */
 
-.static-empty {
-  padding: var(--space-8) 0;
-  color: var(--ink-faint);
-  text-align: center;
-}
-
 /* 导航 */
 .links-search {
   display: flex;

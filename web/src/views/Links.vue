@@ -4,6 +4,7 @@ import { usePageMeta } from '../composables/usePageMeta'
 import { CHECKED_AT, linkGroups } from '../data/linkGroups'
 import { resourceCrumbs } from '../data/siteMenu'
 import Icon from '../components/Icon.vue'
+import EmptyState from '../components/EmptyState.vue'
 import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/static-pages.css'
 
@@ -52,7 +53,12 @@ const filtered = computed(() => {
         <input v-model="query" type="search" placeholder="搜索标题或描述…" aria-label="搜索导航" />
       </label>
 
-      <p v-if="!filtered.length" class="static-empty">没有匹配的链接。</p>
+      <EmptyState
+        v-if="!filtered.length"
+        icon="search"
+        title="没有匹配的链接"
+        description="换个关键词试试，或清空搜索框看全部导航。"
+      />
       <section v-for="group in filtered" :key="group.name" class="link-group">
         <h2 class="link-group-title"><Icon :name="group.icon" :size="18" /> {{ group.name }}</h2>
         <div class="link-grid">

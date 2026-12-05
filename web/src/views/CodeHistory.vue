@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { site } from '../stores/site'
+import EmptyState from '../components/EmptyState.vue'
 import '../styles/pages/showcase-tools.css'
 
 // 代码考古：选三个有代表性的文件，把它们从初版到现在的提交画成时间线。
@@ -53,8 +54,18 @@ function commitURL(hash) {
     </header>
 
     <div class="container">
-    <p v-if="error" class="muted">{{ error }}</p>
-    <p v-else-if="data && !hasAny" class="muted">构建环境未提供 Git 历史，这一页暂时没有可展示的提交。</p>
+    <EmptyState
+      v-if="error"
+      icon="terminal"
+      title="没有读到代码历史"
+      :description="error"
+    />
+    <EmptyState
+      v-else-if="data && !hasAny"
+      icon="terminal"
+      title="这一页暂时没有提交"
+      description="构建环境未提供 Git 历史，这一页暂时没有可展示的提交。"
+    />
 
     <template v-else-if="data">
       <section v-for="group in groups.filter((item) => item.commits.length)" :key="group.file" class="code-history-group">
