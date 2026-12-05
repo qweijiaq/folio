@@ -14,7 +14,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-bottom: var(--space-5, 24px);
+  margin-bottom: var(--space-5);
   padding: 18px;
   background: var(--surface);
   border: var(--line-width-strong) dashed var(--line-strong);
@@ -60,7 +60,7 @@
 }
 
 .collection-pending-hint {
-  margin: 0 0 var(--space-4, 20px);
+  margin: 0 0 var(--space-4);
   font-size: var(--fs-meta);
   color: var(--accent);
 }
@@ -68,7 +68,7 @@
 .collection-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-4, 20px);
+  gap: var(--space-4);
 }
 
 .collection-card {
@@ -128,7 +128,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-bottom: var(--space-6, 32px);
+  margin-bottom: var(--space-6);
 }
 
 .collection-back {

@@ -3,15 +3,15 @@
 .media-filter {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 12px);
-  margin-bottom: var(--space-6, 32px);
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
 }
 
 /* .media-chip / .media-chip--active 已上提到 components.css：变更日志也在用这套筛选块，
    而它只懒加载 static-pages.css，拿不到本文件的规则。 */
 
 .media-loading {
-  padding: var(--space-8, 64px) 0;
+  padding: var(--space-8) 0;
   color: var(--ink-faint);
   text-align: center;
 }
@@ -20,8 +20,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: var(--space-5, 24px);
-  padding-top: var(--space-3, 16px);
+  margin-bottom: var(--space-5);
+  padding-top: var(--space-3);
   border-top: var(--line-width) dashed var(--line);
 }
 
@@ -30,7 +30,7 @@
 .media-gallery-wrap {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8, 64px);
+  gap: var(--space-8);
 }
 
 .media-album + .media-album {
@@ -41,7 +41,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: var(--space-4, 20px);
+  margin-bottom: var(--space-4);
   font-size: var(--fs-subtitle);
   color: var(--ink);
 }
@@ -54,7 +54,7 @@
 
 .media-gallery {
   display: grid;
-  gap: var(--space-4, 20px);
+  gap: var(--space-4);
 }
 
 .media-gallery--grid {
@@ -73,12 +73,12 @@
 .media-gallery--masonry {
   display: block;
   columns: 3 220px;
-  column-gap: var(--space-4, 20px);
+  column-gap: var(--space-4);
 }
 
 .media-gallery--masonry .media-card {
   break-inside: avoid;
-  margin-bottom: var(--space-4, 20px);
+  margin-bottom: var(--space-4);
 }
 
 .media-card {
@@ -231,7 +231,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4, 20px);
+  padding: var(--space-4);
   background: rgba(20, 20, 18, 0.66);
 }
 

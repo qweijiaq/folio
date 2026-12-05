@@ -2438,7 +2438,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: var(--space-5, 24px) 0;
+  margin: var(--space-5) 0;
 }
 
 .errata-banner {
@@ -2560,7 +2560,7 @@
    这三组在多个路线里复用（资源型页面、留言墙、提问箱、合集、知识地图、变更日志、
    文章列表与问答），原先各自住在某一个页面的样式表里，未懒加载那页就没样式。 */
 .resources-loading {
-  padding: var(--space-8, 64px) 0;
+  padding: var(--space-8) 0;
   color: var(--ink-faint);
   text-align: center;
 }
@@ -2641,5 +2641,5 @@
 
 /* ---------- 文章详情底部返回（正文末尾、评论之前） ---------- */
 .article-back {
-  margin: var(--space-5, 40px) 0 var(--space-2, 16px);
+  margin: var(--space-5) 0 var(--space-2);
 }

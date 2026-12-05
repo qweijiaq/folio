@@ -4,7 +4,7 @@
 
 /* FAQ 折叠面板 */
 .faq-tags {
-  margin-bottom: var(--space-5, 24px);
+  margin-bottom: var(--space-5);
 }
 
 .faq-list {
@@ -89,7 +89,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: var(--space-5, 24px);
+  margin-bottom: var(--space-5);
 }
 
 .reading-tab {
@@ -112,7 +112,7 @@
 .reading-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-4, 20px);
+  gap: var(--space-4);
 }
 
 .reading-card {
@@ -170,7 +170,7 @@
   display: grid;
   grid-template-columns: 120px 1fr;
   gap: 20px;
-  padding-bottom: var(--space-5, 24px);
+  padding-bottom: var(--space-5);
 }
 
 .report-node::before {
