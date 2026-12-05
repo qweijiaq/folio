@@ -1548,11 +1548,13 @@ button.tag {
   transition: opacity var(--dur-fast) var(--ease-in-out), transform var(--dur-fast) var(--ease-in-out);
 }
 
-/* .resource-panel 靠 left: 50% + translateX(-50%) 居中。过渡里若只写
+/* 供选择器：resource-panel / user-dropdown / select-box-menu。
+   .resource-panel 靠 left: 50% + translateX(-50%) 居中。过渡里若只写
    translateY，动画期间 transform 会被整条替换成 translateY(-4px)，
    居中立即丢失——面板平移到右侧一半宽度（901px 视口冲出 322px，
    document.scrollWidth 比 clientWidth 多 1137）。所以 X 分量必须跟着写；
-   .user-dropdown 用 right: 0 定位，X 分量为 0，两者共用这一组类。 */
+   .user-dropdown 用 right: 0 定位、.select-box-menu 的 left/top 由 JS 写成
+   position: fixed 的行内样式，两者的 X 分量恒为 0，各自覆盖回纯 Y 位移。 */
 .dropdown-enter-from,
 .dropdown-leave-to {
   opacity: 0;
@@ -1562,6 +1564,16 @@ button.tag {
 .user-dropdown.dropdown-enter-from,
 .user-dropdown.dropdown-leave-to {
   transform: translateY(-4px);
+}
+
+.select-box-menu.dropdown-enter-from,
+.select-box-menu.dropdown-leave-to {
+  transform: translateY(-4px);
+}
+
+.select-box-menu.dropdown-enter-to,
+.select-box-menu.dropdown-leave-from {
+  transform: none;
 }
 
 .search-slide-enter-active,

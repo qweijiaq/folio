@@ -151,6 +151,58 @@ test('901×800 打开资源面板不产生横向溢出', async ({ page }) => {
   }
 })
 
+// 选择器（SelectBox）复用 .dropdown 过渡，但它的菜单是 Teleport 到 body 的
+// position: fixed 元素，X 分量恒为 0。过渡里若照抄资源面板的 translateX(-50%)，
+// 每次开合都会横向滑半个菜单宽度（≈80px）。这里把过渡拉长到 1s，开合两段逐帧
+// 取 getBoundingClientRect().left，与 JS 写进 style 的 left 对齐——任何一帧横向偏移都算回归。
+test('admin 角色下拉开合时没有横向跳变', async ({ page, request }) => {
+  await loginAs(page, request, 'weijia', '10.9.7.31')
+  await page.goto('/admin?tab=users')
+  const trigger = page.locator('#new-user-role')
+  await expect(trigger).toBeVisible()
+  // 先手动滚进视口并等停：SelectBox 把「页面滚动」当成菜单该关的信号
+  // （onWindowScroll），若等到 click() 自己触发滚动对齐，菜单会开完立刻被关。
+  await trigger.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(400)
+
+  // 拉长过渡，否则 160ms 内在 CI 上取样可能只拿到终态帧。
+  await page.addStyleTag({ content: '.dropdown-enter-active,.dropdown-leave-active{transition-duration:1s !important}' })
+
+  await trigger.click()
+  const menu = page.locator('.select-box-menu')
+  await expect(menu).toHaveCount(1)
+  // 菜单的 left/top 由 positionMenu 在 nextTick 里写成行内样式，等它落地再取样。
+  await expect
+    .poll(() => menu.evaluate((el) => el.style.left), { timeout: 4_000 })
+    .not.toBe('')
+
+  const result = await menu.evaluate(async (el) => {
+    const expected = parseFloat(el.style.left)
+    const xs = []
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    const sample = async (ms) => {
+      const start = performance.now()
+      while (performance.now() - start < ms && el.isConnected) {
+        xs.push(el.getBoundingClientRect().left)
+        await frame()
+      }
+    }
+    await sample(250)
+    // 采样过半时在文档上派发 mousedown（点菜单外面）收起，把 leave 帧也覆盖进来。
+    // 不用 locator.click()/press()：那会先滚动对齐，onWindowScroll 抢先把菜单关掉，
+    // 事件时序就不再是单纯的「开 → 关」。
+    el.ownerDocument.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await sample(350)
+    return { expected, xs }
+  })
+
+  expect(result.xs.length).toBeGreaterThan(6)
+  const maxDrift = Math.max(...result.xs.map((x) => Math.abs(x - result.expected)))
+  expect(maxDrift, `过渡帧横向偏离 ${maxDrift}px（样本 ${result.xs.join(', ')}）`).toBeLessThanOrEqual(1)
+
+  await expect(menu).toHaveCount(0)
+})
+
 // 访客进 /about 折叠区不该看到 staff 专属的「代码考古 / 构建地图」——
 // 点了会被路由守卫弹回，等于一路死链。staff 登录后仍然要能看到。
 test('关于页折叠区的后台入口只对 staff 渲染', async ({ page, request }) => {
