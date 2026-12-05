@@ -31,6 +31,7 @@ import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
 import { guardBusy } from '../composables/useRequest'
 import { formatDate, formatNumber, readingTime, shortDate } from '../utils/format'
+import { kindDetailPath } from '../utils/kinds'
 import '../styles/pages/articles.css'
 import '../styles/pages/site-misc.css'
 import '../styles/pages/docs.css'
@@ -105,8 +106,10 @@ async function load() {
   nextArticle.value = null
   try {
     const data = await api.get(`/docs/${route.params.id}`)
-    if (data.doc.kind === 'doc') {
-      router.replace(`/docs/${data.doc.id}`)
+    // 访问边界：/articles/:id 只服务 article。文档去 /docs/:id，问答/书单/报告
+    // 没有单篇页，回到各自列表——此前非 article 会被文章样式渲染并写进浏览记录。
+    if (data.doc.kind !== 'article') {
+      router.replace(kindDetailPath(data.doc.kind, data.doc.id))
       return
     }
     doc.value = data.doc

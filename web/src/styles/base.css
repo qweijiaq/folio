@@ -746,6 +746,17 @@ select {
   pointer-events: none;
 }
 
+/* 五个类型按钮在 240px 宽的设置栏里放不下一行：允许换行，宽度铺满侧栏。 */
+.segmented--wrap {
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.segmented--wrap button {
+  flex: 1 1 auto;
+  padding: 6px 10px;
+}
+
 /* ---------- 标签 ---------- */
 
 .tag {

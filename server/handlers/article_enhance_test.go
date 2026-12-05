@@ -48,3 +48,46 @@ func TestArticleEnhancementFields(t *testing.T) {
 		t.Fatalf("文档 kind 不应接受 runnable，实际 %v", obj(docCreated, "doc")["runnable"])
 	}
 }
+
+// TestDocLiveDocToggle 验证活文档开关：文档也能开（读者在正文里选中即可追问），
+// 资源型 kind（问答/书单/报告）即使传了也一律忽略——它们没有正文阅读面。
+func TestDocLiveDocToggle(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "root")
+	adminToken := s.promoteAdmin(t, ownerToken, "writer")
+
+	status, created := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
+		"kind": "doc", "title": "活文档", "content": "正文", "status": "published", "liveDoc": true,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("建文档失败: %d %v", status, created)
+	}
+	docID := uint(number(obj(created, "doc")["id"]))
+	if obj(created, "doc")["liveDoc"] != true {
+		t.Fatalf("文档应能开启活文档，实际 %v", obj(created, "doc")["liveDoc"])
+	}
+
+	// 关闭走同一条更新路径。
+	if status, _ := s.do(t, "PUT", "/api/docs/"+itoa(docID), adminToken, map[string]any{
+		"kind": "doc", "title": "活文档", "content": "正文", "status": "published", "liveDoc": false,
+	}); status != http.StatusOK {
+		t.Fatalf("更新文档失败: %d", status)
+	}
+	_, detail := s.do(t, "GET", "/api/docs/"+itoa(docID), adminToken, nil)
+	if obj(detail, "doc")["liveDoc"] != false {
+		t.Fatalf("关闭后 liveDoc 应为 false，实际 %v", obj(detail, "doc")["liveDoc"])
+	}
+
+	// 资源型 kind 不接受该开关。
+	for _, kind := range []string{"faq", "reading", "report"} {
+		status, out := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
+			"kind": kind, "title": "资源 " + kind, "content": "正文", "status": "published", "liveDoc": true,
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("建 %s 失败: %d %v", kind, status, out)
+		}
+		if obj(out, "doc")["liveDoc"] != false {
+			t.Fatalf("%s 不应接受 liveDoc，实际 %v", kind, obj(out, "doc")["liveDoc"])
+		}
+	}
+}

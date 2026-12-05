@@ -245,6 +245,8 @@ func (a *API) Routes(r *gin.Engine) {
 	admin.GET("/moderation/questions", a.StaffOnly(), a.ModerationQuestionList)
 	admin.POST("/moderation/questions/:id/answer", a.StaffOnly(), a.ModerationQuestion)
 	admin.POST("/moderation/questions/:id/reject", a.StaffOnly(), a.ModerationRejectQuestion)
+	admin.GET("/moderation/collections", a.StaffOnly(), a.ModerationCollectionList)
+	admin.POST("/moderation/collections/:id/:action", a.StaffOnly(), a.ModerationCollection)
 	admin.GET("/projects", a.StaffOnly(), a.AdminProjectList)
 	admin.POST("/projects", a.StaffOnly(), a.ProjectCreate)
 	admin.PUT("/projects/:id", a.StaffOnly(), a.ProjectUpdate)

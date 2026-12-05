@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"testing"
 )
@@ -178,5 +179,59 @@ func TestResourceListPagination(t *testing.T) {
 	}
 	if bookCount == 0 {
 		t.Fatalf("第 1 页应至少含一本 type:book 的条目")
+	}
+}
+
+// TestResourceKindPathRedirect 锁定访问边界：/articles/<id> 只服务文章，/docs/<id> 只服务文档。
+// 问答/书单/报告没有单篇页，手改 URL 或旧外链落到 /articles/:id 时必须 302 回各自列表页，
+// 而不是把同一篇内容当文章再发一份 HTML（重复收录 + 错误样式渲染）。
+func TestResourceKindPathRedirect(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "root")
+	adminToken := s.promoteAdmin(t, ownerToken, "writer")
+	engine := seoTestEngine(t, s)
+
+	create := func(kind string) uint {
+		t.Helper()
+		status, out := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
+			"kind": kind, "title": kind + " 内容", "content": "正文", "status": "published",
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("建 %s 失败: %d %v", kind, status, out)
+		}
+		return uint(number(obj(out, "doc")["id"]))
+	}
+	faqID := create("faq")
+	readingID := create("reading")
+	reportID := create("report")
+	docID := create("doc")
+	articleID := create("article")
+
+	cases := []struct {
+		path     string
+		wantCode int
+		wantLoc  string
+	}{
+		{"/articles/" + itoa(faqID), http.StatusFound, "/faq"},
+		{"/articles/" + itoa(readingID), http.StatusFound, "/reading"},
+		{"/articles/" + itoa(reportID), http.StatusFound, "/reports"},
+		{"/articles/" + itoa(docID), http.StatusFound, "/docs/" + itoa(docID)},
+		{"/articles/" + itoa(articleID), http.StatusOK, ""},
+		{"/docs/" + itoa(articleID), http.StatusFound, "/articles/" + itoa(articleID)},
+		{"/docs/" + itoa(faqID), http.StatusFound, "/faq"},
+		{"/docs/" + itoa(docID), http.StatusOK, ""},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", tc.path, nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != tc.wantCode {
+			t.Errorf("%s 应返回 %d，实际 %d", tc.path, tc.wantCode, rec.Code)
+			continue
+		}
+		if tc.wantLoc != "" && rec.Header().Get("Location") != tc.wantLoc {
+			t.Errorf("%s 应跳到 %s，实际 %q", tc.path, tc.wantLoc, rec.Header().Get("Location"))
+		}
 	}
 }

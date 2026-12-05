@@ -735,15 +735,68 @@ func injectPageMeta(document, tags, title string) string {
 	return document
 }
 
+// contentPath 返回一条内容的规范地址：文章/文档有单篇页，问答/书单/报告只有列表页。
+// 与前端 web/src/utils/kinds.js 的 kindDetailPath 同口径，两边改动要一起改。
+func contentPath(kind string, id uint) string {
+	switch kind {
+	case models.KindDoc:
+		return "/docs/" + strconv.FormatUint(uint64(id), 10)
+	case models.KindFAQ:
+		return "/faq"
+	case models.KindReading:
+		return "/reading"
+	case models.KindReport:
+		return "/reports"
+	}
+	return "/articles/" + strconv.FormatUint(uint64(id), 10)
+}
+
+// redirectKindMismatch 处理「kind 与地址段不符」的内容页。
+// /articles/<faq-id> 这样的地址是能被构造出来的（外链、旧分享、手改 URL），
+// 爬虫顺着抓时会把它当成一篇独立文章收录，与 /faq 里的同一条内容形成重复。
+// 在 HTML 层给 302，规范地址只保留一个；页面内的守卫（ArticleDetail/DocDetail）
+// 负责浏览器端二次进入时的兜底。
+func (a *API) redirectKindMismatch(c *gin.Context, path string) bool {
+	var wantKind string
+	switch {
+	case strings.HasPrefix(path, "/articles/"):
+		wantKind = models.KindArticle
+	case strings.HasPrefix(path, "/docs/"):
+		wantKind = models.KindDoc
+	default:
+		return false
+	}
+	raw := path[strings.LastIndex(path, "/")+1:]
+	id, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil || id == 0 {
+		return false
+	}
+	var doc models.Document
+	if err := a.DB.Select("id", "kind").
+		Where("id = ? AND status = ?", uint(id), models.StatusPublished).
+		First(&doc).Error; err != nil {
+		return false
+	}
+	if doc.Kind == wantKind {
+		return false
+	}
+	c.Redirect(http.StatusFound, contentPath(doc.Kind, doc.ID))
+	return true
+}
+
 // ServeIndex 返回带服务端 SEO 元信息的 index.html，爬虫不执行 JS 也能读到标题、
 // 摘要、分享图和 canonical。
 func (a *API) ServeIndex(c *gin.Context, dist string) {
+	path := c.Request.URL.Path
+	// 地址段与内容 kind 不符时先 302 到规范地址，别把同一篇内容发两份 HTML。
+	if a.redirectKindMismatch(c, path) {
+		return
+	}
 	raw, err := os.ReadFile(filepath.Join(dist, "index.html"))
 	if err != nil {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	path := c.Request.URL.Path
 	meta := a.pageMetaFor(c, path)
 	name, _ := a.siteMeta()
 	title := meta.Title

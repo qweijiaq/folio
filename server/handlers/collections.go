@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"folio/server/models"
@@ -63,22 +64,27 @@ func collectionPayload(c models.Collection) gin.H {
 		"owner":       toBrief(c.Owner),
 		"official":    c.Official,
 		"visibility":  c.Visibility,
+		"status":      c.Status,
 		"itemCount":   len(c.Items),
 		"createdAt":   c.CreatedAt,
 		"updatedAt":   c.UpdatedAt,
 	}
 }
 
-// CollectionList 公开列表：只返回 visibility=public；owner 可用用户名过滤。
+// CollectionList 公开列表：只返回 visibility=public 且已过审的合集；owner 可用用户名过滤。
+// 读者自建合集默认 pending，审核通过前不进公开列表（作者自己的详情页仍可打开）。
 func (a *API) CollectionList(c *gin.Context) {
 	page, size := pageParams(c)
-	q := a.DB.Model(&models.Collection{}).Where("visibility = ?", "public")
+	q := a.DB.Model(&models.Collection{}).
+		Where("visibility = ? AND status = ?", "public", models.ModerationApproved)
 	if owner := trim(c.Query("owner")); owner != "" {
 		au, err := a.userByName(owner)
 		if err != nil {
 			c.JSON(http.StatusOK, gin.H{"items": []gin.H{}, "total": 0, "page": page, "pageSize": size})
 			return
 		}
+		// 主页上的合集卡片同样只算已过审的：待审合集在审核队列里处理，
+		// 作者要从「我的」看到自己的待审状态（避免公开面出现作者自己都没审的内容）。
 		q = q.Where("owner_id = ?", au.ID)
 	}
 	var total int64
@@ -176,6 +182,11 @@ func (a *API) CollectionDetail(c *gin.Context) {
 		fail(c, http.StatusNotFound, "合集不存在")
 		return
 	}
+	// 待审的公开合集只有作者与管理员能打开：分享链接在过审前不带内容。
+	if col.Status != models.ModerationApproved && (viewer == nil || (viewer.ID != col.OwnerID && !isStaff(viewer))) {
+		fail(c, http.StatusNotFound, "合集不存在")
+		return
+	}
 	payload := collectionPayload(col)
 	payload["items"] = a.resolveCollectionItems(col.Items)
 	c.JSON(http.StatusOK, gin.H{"collection": payload})
@@ -190,6 +201,8 @@ type collectionInput struct {
 }
 
 // CollectionCreate 创建合集：普通用户只能建私有/公开的个人合集，official 仅 StaffOnly 可设。
+// 读者建的公开合集默认 pending，与留言墙/提问箱共用统一审核队列，过审后才出现在公开列表；
+// 官方策展与私有合集没有公开面，直接 approved（私有只对作者可见，无需审）。
 func (a *API) CollectionCreate(c *gin.Context) {
 	u := currentUser(c)
 	var in collectionInput
@@ -210,9 +223,20 @@ func (a *API) CollectionCreate(c *gin.Context) {
 		}
 		official = true
 	}
+	// 读者策展限流防灌水；官方策展由站主自己维护，不受读者配额约束。
+	if !official {
+		if ok, retry := a.Limiter.Allow(userRateKey("collection", u.ID), 10, 24*time.Hour); !ok {
+			tooMany(c, retry)
+			return
+		}
+	}
 	visibility := "public"
 	if in.Visibility == "private" {
 		visibility = "private"
+	}
+	status := models.ModerationApproved
+	if visibility == "public" && !official {
+		status = models.ModerationPending
 	}
 	col := models.Collection{
 		Title:       title,
@@ -220,6 +244,7 @@ func (a *API) CollectionCreate(c *gin.Context) {
 		OwnerID:     u.ID,
 		Official:    official,
 		Visibility:  visibility,
+		Status:      status,
 		Items:       cleanCollectionItems(in.Items),
 	}
 	if err := a.DB.Create(&col).Error; err != nil {
@@ -227,7 +252,7 @@ func (a *API) CollectionCreate(c *gin.Context) {
 		return
 	}
 	a.DB.Preload("Owner").First(&col, col.ID)
-	c.JSON(http.StatusCreated, gin.H{"collection": collectionPayload(col)})
+	c.JSON(http.StatusCreated, gin.H{"collection": collectionPayload(col), "pending": status == models.ModerationPending})
 }
 
 // CollectionUpdate 更新合集：普通用户只能改自己的；official 变更仅 StaffOnly。
@@ -274,6 +299,13 @@ func (a *API) CollectionUpdate(c *gin.Context) {
 		"official":    official,
 		"visibility":  visibility,
 	}
+	// 状态跟可见面一致：改成官方或私有就没有「读者投稿」这一层了，直接视为过审；
+	// 读者把私有合集改成公开则重新回到待审，避免用「先存私有再改公开」绕过审核。
+	if official || visibility == "private" {
+		updates["status"] = models.ModerationApproved
+	} else if !isStaff(u) && col.Visibility == "private" && visibility == "public" {
+		updates["status"] = models.ModerationPending
+	}
 	if in.Items != nil {
 		updates["items"] = cleanCollectionItems(in.Items)
 	}
@@ -305,4 +337,59 @@ func (a *API) CollectionDelete(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// ---------------- 策展审核（StaffOnly） ----------------
+
+// ModerationCollectionList 管理端查看全部合集（含 pending），供审核队列。
+func (a *API) ModerationCollectionList(c *gin.Context) {
+	page, size := pageParams(c)
+	q := a.DB.Model(&models.Collection{})
+	switch trim(c.Query("status")) {
+	case models.ModerationPending, models.ModerationApproved, models.ModerationRejected:
+		q = q.Where("status = ?", trim(c.Query("status")))
+	}
+	var total int64
+	q.Count(&total)
+	var cols []models.Collection
+	if err := q.Preload("Owner", func(db *gorm.DB) *gorm.DB {
+		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
+	}).Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&cols).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取合集失败")
+		return
+	}
+	items := make([]gin.H, 0, len(cols))
+	for _, col := range cols {
+		items = append(items, collectionPayload(col))
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
+}
+
+// ModerationCollection 审核合集：approve|reject。与留言墙/勘误/提问箱同一入口语义。
+func (a *API) ModerationCollection(c *gin.Context) {
+	action := c.Param("action")
+	id, ok := paramID(c)
+	if !ok {
+		return
+	}
+	var col models.Collection
+	if err := a.DB.First(&col, id).Error; err != nil {
+		fail(c, http.StatusNotFound, "合集不存在")
+		return
+	}
+	switch action {
+	case "approve":
+		col.Status = models.ModerationApproved
+	case "reject":
+		col.Status = models.ModerationRejected
+	default:
+		bad(c, "未知操作")
+		return
+	}
+	if err := a.DB.Model(&col).UpdateColumn("status", col.Status).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "操作失败")
+		return
+	}
+	a.notifyModeration(c, col.OwnerID, moderationText(action, "策展"))
+	c.JSON(http.StatusOK, gin.H{"ok": true, "status": col.Status})
 }

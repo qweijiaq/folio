@@ -632,6 +632,10 @@ func (a *API) DocCreate(c *gin.Context) {
 			doc.Runnable = *in.Runnable
 		}
 		doc.RunnableConfig = sanitizeJSONString(in.RunnableConfig)
+	}
+	// 活文档（读者选中正文问 AI）对文章与文档都成立：两者都有正文渲染面。
+	// 书单/报告/问答是清单型内容，不接受该开关。
+	if in.Kind == models.KindArticle || in.Kind == models.KindDoc {
 		if in.LiveDoc != nil {
 			doc.LiveDoc = *in.LiveDoc
 		}
@@ -792,6 +796,9 @@ func (a *API) DocUpdate(c *gin.Context) {
 			doc.RunnableConfig = sanitizeJSONString(in.RunnableConfig)
 			fields = append(fields, "runnable_config")
 		}
+	}
+	// 活文档开关对文章与文档都生效（与 DocCreate 同口径）。
+	if doc.Kind == models.KindArticle || doc.Kind == models.KindDoc {
 		if in.LiveDoc != nil {
 			doc.LiveDoc = *in.LiveDoc
 			fields = append(fields, "live_doc")

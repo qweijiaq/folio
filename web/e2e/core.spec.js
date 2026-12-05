@@ -45,6 +45,39 @@ test('write, publish and clean up an article', async ({ page, request }) => {
   }
 })
 
+// Task 7：资源类创作入口。编辑器里选「问答」发布后应落到 /faq 列表，
+// 而不是被当成文章打开 /articles/:id（那会以文章样式渲染并写进浏览记录）。
+test('writes a FAQ from the editor and lands on /faq', async ({ page, request }) => {
+  const ownerToken = await apiLogin(request)
+  const title = `E2E 问答 ${Date.now()}`
+  let docID = 0
+  try {
+    await login(page)
+    await page.goto('/write')
+    await expect(page.locator('#editor-title')).toBeVisible()
+    await page.locator('.segmented--wrap').getByRole('button', { name: '问答', exact: true }).click()
+    await page.fill('#editor-title', title)
+    await page.fill('.editor-input', '这是端到端写入的问答答案。')
+    await page.getByRole('button', { name: '发布', exact: true }).click()
+    await page.waitForURL(/\/faq$/)
+    await expect(page.getByText(title, { exact: true })).toBeVisible()
+
+    // 详情守卫：拿 FAQ 的 id 走文章地址应被送回问答页。
+    const res = await request.get(`/api/faq?pageSize=50`)
+    const items = (await res.json()).items || []
+    const written = items.find((item) => item.title === title)
+    expect(written, 'FAQ 应出现在公开问答列表').toBeTruthy()
+    docID = written.id
+    await page.goto(`/articles/${docID}`)
+    await page.waitForURL(/\/faq$/)
+  } finally {
+    if (docID) {
+      const res = await request.delete(`/api/docs/${docID}`, { headers: authHeader(ownerToken) })
+      expect(res.ok()).toBeTruthy()
+    }
+  }
+})
+
 test('request access to a private document', async ({ page, request }) => {
   const ownerToken = await apiLogin(request)
   const title = `E2E 私密文档 ${Date.now()}`

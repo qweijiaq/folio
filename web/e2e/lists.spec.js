@@ -107,7 +107,8 @@ test('collections list pages to page 2', async ({ page, request }) => {
     for (let i = 0; i < 21; i++) {
       const res = await request.post('/api/collections', {
         headers: authHeader(token),
-        data: { title: `分页合集 ${stamp}-${String(i).padStart(2, '0')}`, visibility: 'public', items: [] }
+        // 官方策展由 staff 维护、不受读者日配额限制；读者策展走 pending 审核，不参与分页基线。
+        data: { title: `分页合集 ${stamp}-${String(i).padStart(2, '0')}`, visibility: 'public', official: true, items: [] }
       })
       expect(res.status(), '创建合集失败').toBe(201)
       ids.push((await res.json()).collection.id)

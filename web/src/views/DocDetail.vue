@@ -32,6 +32,8 @@ import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
 import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
+import LiveDocAsk from '../components/LiveDocAsk.vue'
+import { kindDetailPath } from '../utils/kinds'
 import '../styles/pages/docs.css'
 import '../styles/pages/site-misc.css'
 
@@ -144,7 +146,8 @@ async function load() {
       api.get('/doc-tree')
     ])
     if (docData.doc.kind !== 'doc') {
-      router.replace(`/articles/${docData.doc.id}`)
+      // /docs/:id 只服务 doc：文章回 /articles/:id，资源型回各自列表页。
+      router.replace(kindDetailPath(docData.doc.kind, docData.doc.id))
       return
     }
     doc.value = docData.doc
@@ -443,6 +446,7 @@ watch(
         </aside>
       </div>
       <ShareCard v-if="shareOpen" :doc="doc" :url="shareUrl" @close="shareOpen = false" />
+      <LiveDocAsk v-if="doc.liveDoc" :doc-id="doc.id" :doc-title="doc.title" />
     </template>
   </div>
 </template>
