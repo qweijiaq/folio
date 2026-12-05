@@ -9,11 +9,8 @@
   margin-bottom: 34px;
 }
 
-.filter-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+/* .filter-tags 已上提到 components.css：问答页（Faq.vue）复用同一组筛选按钮，
+   但它只加载 resources.css。 */
 
 .sort-group {
   display: inline-flex;

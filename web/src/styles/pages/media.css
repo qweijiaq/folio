@@ -7,31 +7,8 @@
   margin-bottom: var(--space-6, 32px);
 }
 
-.media-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  font-size: var(--fs-meta);
-  color: var(--ink-soft);
-  background: var(--surface);
-  border: var(--line-width) dashed var(--line-strong);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.media-chip:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.media-chip--active {
-  color: var(--accent-strong);
-  border-style: solid;
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
+/* .media-chip / .media-chip--active 已上提到 components.css：变更日志也在用这套筛选块，
+   而它只懒加载 static-pages.css，拿不到本文件的规则。 */
 
 .media-loading {
   padding: var(--space-8, 64px) 0;
@@ -180,13 +157,17 @@
   color: var(--ink-faint);
 }
 
+/* 缩略图上的徽标压在图上看，底色不能用表面的浅色（dark 下 --surface 比缩略图还深，
+   浅字压上去等于压在白底上，实测 1.01:1）。改成不透明的「深字底 + 纸字」：
+   text --paper on --ink-faint = light 5.96 / dark 5.62 / terminal 5.22 / paper 5.04，
+   四主题同向 ≥4.5:1。 */
 .media-card-badge,
 .media-card-duration {
   position: absolute;
   padding: 2px 8px;
   font-size: 0.7rem;
-  color: var(--surface);
-  background: rgba(30, 30, 26, 0.72);
+  color: var(--paper);
+  background: var(--ink-faint);
   border-radius: var(--radius-sm);
 }
 

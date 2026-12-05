@@ -2555,3 +2555,44 @@
   justify-content: flex-end;
   gap: 10px;
 }
+
+/* ---------- 通用载入 / 筛选小件 ----------
+   这三组在多个路线里复用（资源型页面、留言墙、提问箱、合集、知识地图、变更日志、
+   文章列表与问答），原先各自住在某一个页面的样式表里，未懒加载那页就没样式。 */
+.resources-loading {
+  padding: var(--space-8, 64px) 0;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.media-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: var(--fs-meta);
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.media-chip:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.media-chip--active {
+  color: var(--accent-strong);
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

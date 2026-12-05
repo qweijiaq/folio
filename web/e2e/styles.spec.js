@@ -116,3 +116,67 @@ test.describe('冷启动直接进文章详情，四件套样式完整', () => {
     expect(drawer.borderLeftWidth).toBe('2px')
   })
 })
+
+test.describe('主题安全', () => {
+  test('dark 下媒体徽标与底色的对比度达标，不再深字压深底', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('folio.theme', 'dark'))
+    await page.goto('/media/image')
+
+    const badge = await page.evaluate(() => {
+      const el = document.createElement('span')
+      el.className = 'media-card-badge'
+      el.textContent = '动图'
+      el.style.position = 'fixed'
+      el.style.left = '-9999px'
+      document.body.appendChild(el)
+      const cs = getComputedStyle(el)
+      const root = getComputedStyle(document.documentElement)
+      const out = {
+        color: cs.color,
+        background: cs.backgroundColor,
+        surface: root.getPropertyValue('--surface').trim()
+      }
+      el.remove()
+      return out
+    })
+
+    // 旧实现是 color: var(--surface) 压固定深底，dark 下两者都是深色（1.01:1）。
+    expect(badge.color, '徽标字色仍是 var(--surface)，dark 下与底色同向').not.toBe(badge.surface)
+
+    const ratio = await page.evaluate(({ fg, bg }) => {
+      const parse = (v) => v.match(/[\d.]+/g).slice(0, 3).map(Number)
+      const luminance = (rgb) => {
+        const c = rgb.map((x) => {
+          const s = x / 255
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+        })
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+      }
+      const a = luminance(parse(fg))
+      const b = luminance(parse(bg))
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    }, { fg: badge.color, bg: badge.background })
+
+    expect(ratio, `dark 下徽标对比度 ${ratio.toFixed(2)}:1 低于 4.5:1`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  test('terminal 与 paper 主题的代码块不回落白底', async ({ page, request }) => {
+    const path = await firstArticlePath(request)
+    for (const theme of ['terminal', 'paper']) {
+      await page.addInitScript((t) => window.localStorage.setItem('folio.theme', t), theme)
+      await page.goto(path)
+      await expect(page.locator('h1').first()).toBeVisible()
+      const codeBg = await page.evaluate(() => {
+        const el = document.createElement('div')
+        el.className = 'code-block'
+        el.style.position = 'fixed'
+        el.style.left = '-9999px'
+        document.body.appendChild(el)
+        const bg = getComputedStyle(el).backgroundColor
+        el.remove()
+        return bg
+      })
+      expect(codeBg, `${theme} 主题的 --code-bg 落回白底`).not.toBe('rgb(255, 255, 255)')
+    }
+  })
+})
