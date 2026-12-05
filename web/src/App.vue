@@ -314,6 +314,15 @@ watch(
 // 卸载兜底必须还原，否则路由切换走掉的实例会把页面永久锁死。
 watch(mobileOpen, (open) => (open ? lockBodyScroll() : unlockBodyScroll()))
 
+// 菜单开着时转横屏 / 拉宽窗口：>900px 收起 .mobile-nav（base.css 的断点），
+// 菜单从 DOM 上消失但 mobileOpen 仍是 true，body 锁就再也没人释放——页面卡死不能滚。
+// 命中宽屏断点时把 mobileOpen 置回 false，解锁由上面的 watch 自然完成。
+// 初始 matches 不处理（桌面端本就无法打开移动菜单），只响应跨断点变化。
+let wideViewport = null
+function onWideViewport(event) {
+  if (event.matches) mobileOpen.value = false
+}
+
 onMounted(() => {
   // 给 <html> 打上 js-ready：首页 .reveal 的隐藏态只在这个类下生效，
   // 所以 SSR 壳与禁 JS 访问始终可见（见 styles/base.css 的首页模块入场段）。
@@ -328,6 +337,13 @@ onMounted(() => {
   window.addEventListener('folio:unauthorized', onUnauthorized)
   window.addEventListener('folio:ws', onRealtimeEvent)
   document.addEventListener('click', onDocumentClick)
+  // 断点监听：900px 是 .mobile-nav / .mobile-toggle 的唯一切换点（见 base.css）。
+  // 用 901px 的 min-width 表达「>900」，与 CSS 的 max-width: 900px 严格互补，不留窄带空档。
+  if (window.matchMedia) {
+    wideViewport = window.matchMedia('(min-width: 901px)')
+    if (wideViewport.addEventListener) wideViewport.addEventListener('change', onWideViewport)
+    else if (wideViewport.addListener) wideViewport.addListener(onWideViewport) // 老 Safari
+  }
   syncRealtime(Boolean(auth.user))
   // WS 是主通道，这里的固定轮询只做兜底（断线窗口内角标最多滞后 60s）；
   // 页面不可见时跳过，回到前台先由路由切换触发刷新。
@@ -343,6 +359,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('folio:unauthorized', onUnauthorized)
   window.removeEventListener('folio:ws', onRealtimeEvent)
   document.removeEventListener('click', onDocumentClick)
+  if (wideViewport) {
+    if (wideViewport.removeEventListener) wideViewport.removeEventListener('change', onWideViewport)
+    else if (wideViewport.removeListener) wideViewport.removeListener(onWideViewport)
+    wideViewport = null
+  }
   clearResourceTimer()
   clearResourceOpenTimer()
   // 菜单还开着就卸载（整站热切换/路由重建）：把 body 的锁还回去。

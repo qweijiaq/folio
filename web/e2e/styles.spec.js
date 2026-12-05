@@ -1,4 +1,17 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
 import { expect, test } from '@playwright/test'
+
+// 默认主题（无 localStorage、系统浅色）下 :root 的 --term-bg。期望值直接从 base.css 读
+// 第一处声明（即 :root 块），令牌改色时断言跟着变，不会退化成「只要非空就算过」。
+const baseCss = readFileSync(fileURLToPath(new URL('../src/styles/base.css', import.meta.url)), 'utf8')
+const lightTermBg = /--term-bg:\s*(#[0-9a-fA-F]{6})\b/.exec(baseCss)[1]
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
+}
 
 // 跨页样式归位的冷启动守卫：终端 / 正文翻译 / 活文档 / 勘误这四组组件挂在 App.vue 与
 // 文章详情上，但它们的样式一度住在只由资源页懒加载的 static-pages.css、ugc.css 里。
@@ -82,6 +95,8 @@ test.describe('冷启动直接进文章详情，四件套样式完整', () => {
   })
 
   test('终端面板与活文档面板拿到令牌化配色', async ({ page, request }) => {
+    // 钉住默认主题：期望色取自 base.css 的 :root 块，只有确定是浅色主题才能逐值比对。
+    await page.addInitScript(() => window.localStorage.setItem('folio.theme', 'light'))
     await page.goto(await firstArticlePath(request))
 
     // 终端：Ctrl+` 打开，面板底色取自 --term-bg，字体是等宽栈。
@@ -98,7 +113,9 @@ test.describe('冷启动直接进文章详情，四件套样式完整', () => {
         borderStyle: cs.borderTopStyle
       }
     })
-    expect(terminal.termBg, '--term-bg 令牌缺失').not.toBe('')
+    expect(terminal.termBg, '--term-bg 令牌缺失或与 base.css 不一致').toBe(lightTermBg)
+    // 面板底色必须真的用上这个令牌，而不只是「令牌存在」。
+    expect(terminal.background, '终端面板底色没有取自 --term-bg').toBe(hexToRgb(lightTermBg))
     expect(terminal.borderStyle).toBe('solid')
     expect(terminal.fontFamily.toLowerCase()).toContain('mono')
 

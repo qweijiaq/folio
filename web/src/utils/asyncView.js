@@ -12,7 +12,8 @@ import { defineAsyncComponent, h, reactive } from 'vue'
 
 // 15s 还没拿到 chunk：基本是弱网卡死或 chunk 404，交给错误态，别让「正在加载…」一直挂着。
 export const ASYNC_TIMEOUT_MS = 15000
-// attempts 从 1 开始计数（Vue 传的是「第几次失败」）；2 = 首次失败 + 一次自动重试。
+// attempts 从 1 开始计数（Vue 传的是「第几次失败」）；attempts≤2 时都重试，
+// 即最多重试两次（首次加载 + 2 次重试，共 3 次加载）。
 export const ASYNC_MAX_ATTEMPTS = 2
 
 export function shouldRetryAsync(attempts, max = ASYNC_MAX_ATTEMPTS) {
