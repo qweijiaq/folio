@@ -155,8 +155,10 @@ describe('siteMenu 结构', () => {
     expect(media.needsAuth).toBeFalsy()
   })
 
-  it('原有 footer 的 18 条公开链一条都不少', () => {
+  it('原有 footer 的 17 条公开链一条都不少', () => {
     // 迁移自 footer 第一列（17 条 RouterLink + RSS），写死以便整组被删时报警。
+    // /search 已从清单移除：它由搜索图标、浮层与 /search 页自身承载，
+    // 资源下拉里不再重复一条；因此这里只剩 17 条（18 − /search）。
     const footerPublicLinks = [
       '/articles',
       '/docs',
@@ -171,16 +173,20 @@ describe('siteMenu 结构', () => {
       '/knowledge-map',
       '/projects',
       '/series',
-      '/search',
       '/links',
       '/changelog',
       '/about',
       '/feed.xml'
     ]
-    expect(footerPublicLinks.length).toBe(18)
+    expect(footerPublicLinks.length).toBe(17)
     const allTo = new Set(siteMenu.flatMap((group) => group.items.map((item) => item.to)))
     const missing = footerPublicLinks.filter((to) => !allTo.has(to))
     expect(missing, `siteMenu 丢失了 footer 公开链：\n${missing.join('\n')}`).toEqual([])
+  })
+
+  it('/search 不在清单里：搜索图标与浮层是唯一常驻入口', () => {
+    const allTo = siteMenu.flatMap((group) => group.items.map((item) => item.to))
+    expect(allTo).not.toContain('/search')
   })
 })
 

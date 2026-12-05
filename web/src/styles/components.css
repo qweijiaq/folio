@@ -865,6 +865,25 @@
   font-size: 11px;
 }
 
+/* 浮层底部的「完整搜索」出口：浮层只做快速跳转（5 条），完整结果在 /search。
+   做成整行链接，肉眼扫到即知道还有下一页可去。 */
+.command-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 16px;
+  border-top: var(--line-width) dashed var(--line);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.command-tip:hover {
+  color: var(--accent-strong);
+}
+
 .command-foot span {
   display: inline-flex;
   align-items: center;

@@ -1292,6 +1292,17 @@
   margin-top: 10px;
 }
 
+/* 内联回复框：复用 .field 的纵向排布，这里只补与上方按钮组的间距和窄屏观感 */
+.moderation-reply {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: var(--line-width) dashed var(--line);
+}
+
+.moderation-reply textarea {
+  min-height: 96px;
+}
+
 /* ---------- 媒体管理（MediaPanel） ---------- */
 
 .media-upload-row {

@@ -195,10 +195,16 @@ function onKeydown(event) {
     active.value = (active.value - 1 + results.value.length) % results.value.length
   } else if (event.key === 'Enter') {
     event.preventDefault()
+    // 有输入且停在默认项（那条「搜索「x」」）时，回车直落完整搜索页；
+    // 已经用方向键选到具体条目，回车就打开那一条，键盘不必绕回鼠标。
     jump(results.value[active.value] || results.value[0])
   }
   // Escape 不在这里处理：useModal 栈顶统一关，Tab 陷阱同层复用全局按键监听
 }
+
+// 完整搜索页：浮层只列 5 条做快速跳转，语义与 /search 页不同，底部那行提示
+// 与这里共用同一个落点，输入为空时不显示（此时回车只会打开高亮的快捷入口）。
+const fullSearchTo = computed(() => ({ name: 'search', query: { q: query.value.trim() } }))
 
 watch(
   () => ui.searchOpen,
@@ -267,6 +273,11 @@ watch(query, (q) => {
             </p>
           </div>
 
+          <!-- 浮层是「快速跳转」（最多 5 条），完整结果在 /search 页：这里给一行显式出口，
+               免得读者以为搜不到就是没有。默认停在首项（即完整搜索）时按回车直达此页。 -->
+          <RouterLink v-if="query.trim()" class="command-tip" :to="fullSearchTo" @click="close">
+            回车进入完整搜索「{{ query.trim() }}」<span aria-hidden="true">→</span>
+          </RouterLink>
           <footer class="command-foot">
             <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
             <span><kbd>↵</kbd> 打开</span>

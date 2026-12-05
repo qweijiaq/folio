@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, computed } from 'vue'
+import { nextTick, onMounted, ref, computed } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { guardBusy } from '../../composables/useRequest'
@@ -78,16 +78,38 @@ function moderateErratum(item, action) {
   })
 }
 
-async function answerQuestion(item) {
-  const answer = window.prompt('回答内容（Markdown 可）', item.answer || '')
-  if (answer === null) return
-  const text = answer.trim()
+// 回答用内联回复框而不是 window.prompt：系统弹窗不可取消样式、不能带 Markdown 换行，
+// 在移动端还会被浏览器拦截。展开/收起只切 answeringId，草稿留在 answerDraft 里。
+const answeringId = ref(0)
+const answerDraft = ref('')
+let answerInput = null
+
+function setAnswerInput(el) {
+  // 回复框在 v-for 里，字符串 ref 会被收集成数组；用函数 ref 只留当前那个元素。
+  answerInput = el || null
+}
+
+async function openAnswer(item) {
+  answeringId.value = item.id
+  answerDraft.value = item.answer || ''
+  await nextTick()
+  answerInput?.focus()
+}
+
+function cancelAnswer() {
+  answeringId.value = 0
+  answerDraft.value = ''
+}
+
+async function submitAnswer(item) {
+  const text = answerDraft.value.trim()
   if (!text) return
   await guardBusy(busy, async () => {
     try {
       await api.post(`/admin/moderation/questions/${item.id}/answer`, { answer: text, public: true })
       item.answer = text
       item.status = 'answered'
+      cancelAnswer()
       toast('已回答并公开')
     } catch (err) {
       toastError(err)
@@ -180,9 +202,32 @@ onMounted(loadAll)
           <p class="moderation-content">{{ item.content }}</p>
           <p v-if="item.answer" class="moderation-answer">答：{{ item.answer }}</p>
           <div v-if="item.status === 'pending'" class="moderation-actions">
-            <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="answerQuestion(item)">回答并公开</button>
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              :disabled="busy"
+              :aria-expanded="answeringId === item.id"
+              @click="answeringId === item.id ? cancelAnswer() : openAnswer(item)"
+            >
+              {{ answeringId === item.id ? '收起回复框' : '回复' }}
+            </button>
             <button type="button" class="btn btn-sm" :disabled="busy" @click="rejectQuestion(item)">拒绝</button>
           </div>
+          <form v-if="answeringId === item.id" class="field moderation-reply" @submit.prevent="submitAnswer(item)">
+            <label :for="`answer-${item.id}`">回答内容（支持 Markdown，公开后读者可见）</label>
+            <textarea
+              :id="`answer-${item.id}`"
+              :ref="setAnswerInput"
+              v-model="answerDraft"
+              rows="4"
+              maxlength="5000"
+              placeholder="写下你的回答…"
+            ></textarea>
+            <div class="form-actions">
+              <button type="button" class="btn btn-sm" :disabled="busy" @click="cancelAnswer">取消</button>
+              <button type="submit" class="btn btn-sm btn-primary" :disabled="busy || !answerDraft.trim()">回答并公开</button>
+            </div>
+          </form>
         </article>
       </div>
 

@@ -52,7 +52,7 @@ function copyTokens(scheme) {
       <section v-for="scheme in colorSchemes" :key="scheme.name" class="scheme">
         <div class="scheme-head">
           <h2 class="scheme-name">{{ scheme.name }}</h2>
-          <button type="button" class="btn btn-sm" @click="copyTokens(scheme)">
+          <button type="button" class="btn btn-sm btn-primary" @click="copyTokens(scheme)">
             <Icon name="copy" :size="13" /> 复制全部 Token
           </button>
         </div>
