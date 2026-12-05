@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, h, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
@@ -7,6 +7,7 @@ import { usePageMeta } from '../composables/usePageMeta'
 import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
+import { createAnswerRenderer } from '../utils/asyncView'
 import { ratingFromTags } from '../utils/media'
 import { resourceCrumbs } from '../data/siteMenu'
 import PageBreadcrumb from '../components/PageBreadcrumb.vue'
@@ -15,14 +16,8 @@ import '../styles/pages/resources.css'
 // 短评才需要 Markdown 渲染器（188K raw / 75K gz，含 markdown-it + highlight.js）。
 // 卡片首屏只展示标题/评分/摘要，短评收在 <details> 里，这里按需加载：
 // 展开时才拉 chunk 并挂载（进模块缓存后，后续展开不再请求）。
-const AnswerLoading = {
-  render: () => h('p', { class: 'answer-loading' }, '正在加载…')
-}
-const MarkdownView = defineAsyncComponent({
-  loader: () => import('../components/MarkdownView.vue'),
-  loadingComponent: AnswerLoading,
-  delay: 120
-})
+// chunk 拉取失败时按条目降级到错误态，重试 / 折叠再展开会重新 import。
+const reviews = createAnswerRenderer({ loader: () => import('../components/MarkdownView.vue') })
 
 // 书单/影音清单：四类 tab（书/影/音/播客）+ 手绘星级。
 // 评分约定：tags 中的 rating:1..5；无效值（0、6、非整数）不渲染星星。
@@ -56,7 +51,11 @@ const crumbs = resourceCrumbs('/reading')
 // 换分类/翻页时整批清空（新列表的 <details> 都是收起的）。
 const opened = reactive(new Set())
 function onToggle(id, event) {
-  if (event.target.open) opened.add(id)
+  if (event.target.open) {
+    // 上次加载失败过就换新定义：再展开一次就是一次重试。
+    reviews.recoverOnExpand(id)
+    opened.add(id)
+  }
 }
 
 usePageMeta(() => ({
@@ -153,7 +152,7 @@ onMounted(load)
           <p v-if="item.abstract" class="reading-abstract">{{ item.abstract }}</p>
           <details v-if="item.content" class="reading-detail" @toggle="onToggle(item.id, $event)">
             <summary>展开短评</summary>
-            <MarkdownView v-if="opened.has(item.id)" :source="item.content" />
+            <component :is="reviews.get(item.id)" v-if="opened.has(item.id)" :source="item.content" />
           </details>
         </article>
       </div>

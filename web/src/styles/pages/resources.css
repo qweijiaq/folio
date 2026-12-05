@@ -68,6 +68,22 @@
   color: var(--ink-faint);
 }
 
+/* chunk 拉取失败（离线 / 旧 chunk 404）时的错误态：一行 muted 文案 + 重试按钮。
+   与占位同一条基线，折叠展开不会因为多了这两个节点而跳。 */
+.answer-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.answer-error-text {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
 /* 书单 tabs + 卡片 */
 .reading-tabs {
   display: flex;

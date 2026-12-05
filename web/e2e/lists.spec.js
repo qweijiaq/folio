@@ -147,6 +147,52 @@ test('faq 答案按需加载 markdown 渲染器，展开后正常解析', async 
   }
 })
 
+test('faq 答案 chunk 拉取失败时给错误态，重试后能拿到内容', async ({ page, request }) => {
+  const token = await apiLogin(request, 'weijia', ip)
+  const stamp = Date.now()
+  const title = `加载失败问答 ${stamp}`
+  const ids = await createDocs(request, token, [
+    {
+      kind: 'faq',
+      title,
+      content: `这是 **失败后重试** 的答案 ${stamp}。`,
+      tags: ['按需测试'],
+      status: 'published'
+    }
+  ])
+
+  // 一次性把 MarkdownView 的 chunk 全拦下来：等价离线 / 发布新版本后旧 chunk 404。
+  // 自动重试（attempts ≤ 2）也会失败，于是落到 errorComponent。
+  let block = true
+  await page.route(/MarkdownView.*\.js$/, (route) => (block ? route.abort() : route.continue()))
+
+  try {
+    await page.goto('/faq')
+    await expect(page.locator('.resources-loading')).toHaveCount(0)
+    const item = page.locator('.faq-item', { hasText: title })
+    await item.locator('.faq-question').click()
+
+    const errorBox = item.locator('.faq-answer .answer-error')
+    await expect(errorBox).toBeVisible()
+    await expect(errorBox).toContainText('答案加载失败，展开重试')
+    // 失败时不能白屏：错误态之外没有 .prose，也没有把加载占位留在那儿。
+    await expect(item.locator('.faq-answer .prose')).toHaveCount(0)
+
+    // 折叠再展开本身就是一次重试；放开拦截后内容应当出现。
+    block = false
+    await item.locator('.faq-question').click()
+    await expect(item).not.toHaveAttribute('open', '')
+    await item.locator('.faq-question').click()
+    await expect(item.locator('.faq-answer .prose strong')).toHaveText('失败后重试')
+    await expect(item.locator('.faq-answer .answer-error')).toHaveCount(0)
+  } finally {
+    await page.unroute(/MarkdownView.*\.js$/)
+    for (const id of ids) {
+      await request.delete(`/api/docs/${id}`, { headers: authHeader(token) })
+    }
+  }
+})
+
 test('collections list pages to page 2', async ({ page, request }) => {
   const token = await apiLogin(request, 'weijia', ip)
   const stamp = Date.now()

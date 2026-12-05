@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, h, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
@@ -7,6 +7,7 @@ import { usePageMeta } from '../composables/usePageMeta'
 import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
+import { createAnswerRenderer } from '../utils/asyncView'
 import { resourceCrumbs } from '../data/siteMenu'
 import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/resources.css'
@@ -14,14 +15,9 @@ import '../styles/pages/resources.css'
 // Markdown 渲染器含 markdown-it + highlight.js，整包 188K raw / 75K gz：
 // 本页首屏只需要标题，答案一律收在 <details> 里，因此改成按需加载——
 // 展开某条时才拉 chunk 并挂载（chunk 进模块缓存，之后展开都是同步的）。
-const AnswerLoading = {
-  render: () => h('p', { class: 'answer-loading' }, '正在加载…')
-}
-const MarkdownView = defineAsyncComponent({
-  loader: () => import('../components/MarkdownView.vue'),
-  loadingComponent: AnswerLoading,
-  delay: 120
-})
+// 每条答案一个定义：chunk 拉取失败时不至于一条坏答案连累整页，且重试/折叠再展开
+// 能换新定义重新 import（见 utils/asyncView.js 的注释）。
+const answers = createAnswerRenderer({ loader: () => import('../components/MarkdownView.vue') })
 
 // 问答 FAQ：分类标签（tags）筛选 + 折叠面板，答案默认收起，支持键盘 Enter/Space。
 // 筛选与分页都交服务端：标签计数来自全量 facet，不会只统计当前页。
@@ -44,7 +40,11 @@ const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 // 收起的，留着旧记录只会让下一轮展开前的状态不可信。
 const opened = reactive(new Set())
 function onToggle(id, event) {
-  if (event.target.open) opened.add(id)
+  if (event.target.open) {
+    // 上次加载失败过就换新定义：折叠再展开等于一次重试，不用非得点按钮。
+    answers.recoverOnExpand(id)
+    opened.add(id)
+  }
 }
 // 只展示出现次数最多的前 16 个标签，避免筛选条撑成两屏。
 const tags = computed(() => tagFacet.value.slice(0, 16))
@@ -139,7 +139,7 @@ onMounted(load)
             <span>{{ item.title }}</span>
           </summary>
           <div class="faq-answer">
-            <MarkdownView v-if="opened.has(item.id)" :source="item.content" />
+            <component :is="answers.get(item.id)" v-if="opened.has(item.id)" :source="item.content" />
           </div>
         </details>
       </div>
