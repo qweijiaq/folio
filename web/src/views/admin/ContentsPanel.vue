@@ -7,6 +7,7 @@ import { confirmDialog } from '../../stores/confirm'
 import { invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
 import { invalidateDocLinks } from '../../composables/useDocLinks'
 import { shortDate } from '../../utils/format'
+import { KIND_META, WRITABLE_KINDS, kindDetailPath, kindLabel } from '../../utils/kinds'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
@@ -107,7 +108,7 @@ async function removeDoc(doc) {
 }
 
 function docHref(doc) {
-  return `/${doc.kind === 'doc' ? 'docs' : 'articles'}/${doc.id}`
+  return kindDetailPath(doc.kind, doc.id)
 }
 
 onMounted(() => loadDocs(1))
@@ -138,8 +139,16 @@ onMounted(() => loadDocs(1))
       </div>
       <div class="tag-row">
         <button class="tag" :class="{ 'tag--active': kindFilter === '' }" type="button" @click="kindFilter = ''; applyDocFilter()">全部类型</button>
-        <button class="tag" :class="{ 'tag--active': kindFilter === 'article' }" type="button" @click="kindFilter = 'article'; applyDocFilter()">文章</button>
-        <button class="tag" :class="{ 'tag--active': kindFilter === 'doc' }" type="button" @click="kindFilter = 'doc'; applyDocFilter()">文档</button>
+        <button
+          v-for="kind in WRITABLE_KINDS"
+          :key="kind"
+          class="tag"
+          :class="{ 'tag--active': kindFilter === kind }"
+          type="button"
+          @click="kindFilter = kind; applyDocFilter()"
+        >
+          {{ KIND_META[kind].label }}
+        </button>
       </div>
     </div>
 
@@ -155,7 +164,7 @@ onMounted(() => loadDocs(1))
             <span class="badge" :class="doc.status === 'draft' ? 'badge-draft' : doc.status === 'scheduled' ? 'badge-scheduled' : 'badge-live'">
               {{ doc.status === 'draft' ? '草稿' : doc.status === 'scheduled' ? '定时发布' : '已发布' }}
             </span>
-            <span>{{ doc.kind === 'doc' ? '文档' : '文章' }}</span>
+            <span>{{ kindLabel(doc.kind) }}</span>
             <span v-if="doc.category">{{ doc.category.name }}</span>
             <span v-if="isSuper" class="admin-author">
               @{{ doc.author?.username }} · {{ doc.author?.nickname }}

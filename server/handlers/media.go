@@ -293,6 +293,7 @@ func (a *API) MediaUpload(c *gin.Context) {
 }
 
 // MediaList 公开列表：只返回已发布；type 为空表示全部，非法 type 返回 400。
+// 管理端传 status=all 时（必须登录且是管理员）连隐藏项一起返回，否则隐藏了就没法在后台找回来。
 func (a *API) MediaList(c *gin.Context) {
 	page, size := pageParams(c)
 	assetType := strings.ToLower(trim(c.Query("type")))
@@ -300,7 +301,15 @@ func (a *API) MediaList(c *gin.Context) {
 		bad(c, "未知的资源类型")
 		return
 	}
-	q := a.DB.Model(&models.MediaAsset{}).Where("status = ?", models.MediaStatusPublished)
+	q := a.DB.Model(&models.MediaAsset{})
+	if strings.EqualFold(trim(c.Query("status")), "all") {
+		if !isStaff(currentUser(c)) {
+			fail(c, http.StatusForbidden, "只有管理员可以查看全部资源")
+			return
+		}
+	} else {
+		q = q.Where("status = ?", models.MediaStatusPublished)
+	}
 	if assetType != "" {
 		q = q.Where("asset_type = ?", assetType)
 	}
@@ -367,6 +376,90 @@ func (a *API) MediaDownload(c *gin.Context) {
 		"fileURL":       a.mediaURL(asset.Provider, asset.Path, asset.FileURL),
 		"downloadCount": asset.DownloadCount + 1,
 	})
+}
+
+// mediaUpdateInput 是后台编辑媒体元数据的请求体。全部字段可缺省：
+// 只有带上的字段才写库，避免脚本/部分更新把排序、状态清零。
+type mediaUpdateInput struct {
+	Title       *string   `json:"title"`
+	Description *string   `json:"description"`
+	Tags        *[]string `json:"tags"`
+	Extra       *string   `json:"extra"`
+	ThumbURL    *string   `json:"thumbURL"`
+	Sort        *int      `json:"sort"`
+	Status      *string   `json:"status"`
+}
+
+// MediaUpdate 编辑媒体元数据（标题/描述/标签/extra/缩略图/排序/状态）。
+// 权限与删除同口径：作者本人或超管。类型与文件本身不可改——换文件请删了重传。
+func (a *API) MediaUpdate(c *gin.Context) {
+	id, ok := paramID(c)
+	if !ok {
+		return
+	}
+	var asset models.MediaAsset
+	if err := a.DB.First(&asset, id).Error; err != nil {
+		fail(c, http.StatusNotFound, "资源不存在")
+		return
+	}
+	u := currentUser(c)
+	if asset.AuthorID != u.ID && !isSuperAdmin(u) {
+		fail(c, http.StatusForbidden, "没有编辑权限")
+		return
+	}
+	var in mediaUpdateInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "请求格式错误")
+		return
+	}
+	if in.Title != nil {
+		title := trim(*in.Title)
+		if title == "" {
+			bad(c, "标题不能为空")
+			return
+		}
+		asset.Title = clipRunes(title, 200)
+	}
+	if in.Description != nil {
+		asset.Description = clipRunes(trim(*in.Description), 1000)
+	}
+	if in.Tags != nil {
+		asset.Tags = normalizeTags(*in.Tags)
+	}
+	if in.Extra != nil {
+		extra, err := sanitizeExtra(*in.Extra)
+		if err != nil {
+			bad(c, err.Error())
+			return
+		}
+		asset.Extra = extra
+	}
+	if in.ThumbURL != nil {
+		thumb := trim(*in.ThumbURL)
+		if thumb != "" && !isHTTPURL(thumb) && !strings.HasPrefix(thumb, "/") {
+			bad(c, "缩略图地址需以 / 或 http(s):// 开头")
+			return
+		}
+		asset.ThumbURL = clipRunes(thumb, 512)
+	}
+	if in.Sort != nil {
+		asset.Sort = *in.Sort
+	}
+	if in.Status != nil {
+		status := strings.ToLower(trim(*in.Status))
+		if status != models.MediaStatusPublished && status != models.MediaStatusHidden {
+			bad(c, "未知的资源状态")
+			return
+		}
+		asset.Status = status
+	}
+	if err := a.DB.Save(&asset).Error; err != nil {
+		log.Printf("保存媒体失败 id=%d: %v", asset.ID, err)
+		fail(c, http.StatusInternalServerError, "保存媒体失败")
+		return
+	}
+	a.logAction(c, "更新资源", "media", asset.ID, asset.Title)
+	c.JSON(http.StatusOK, gin.H{"asset": a.mediaPayload(asset)})
 }
 
 // MediaDelete 删库 + 删对象（哈希仍被其它记录引用则保留对象）。

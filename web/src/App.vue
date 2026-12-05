@@ -5,9 +5,10 @@ import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/aut
 import { createRealtimeLoginSync } from './composables/useRealtime'
 import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
-import { coreFooter, menuLabelOf, siteMenu } from './data/siteMenu'
+import { coreFooter, isResourceRoute, menuLabelOf, siteMenu } from './data/siteMenu'
 import { applyTheme, currentThemeLabel, setTheme, toggleTheme, ui } from './stores/ui'
 import { applySketchCursor } from './composables/useSketchCursor'
+import { lockBodyScroll, unlockBodyScroll } from './composables/useModal'
 import { createKonami } from './utils/konami'
 import { toast } from './stores/toast'
 import Icon from './components/Icon.vue'
@@ -31,6 +32,9 @@ const menuOpen = ref(false)
 const mobileOpen = ref(false)
 const resourceOpen = ref(false)
 let resourceTimer = null
+// 开盘延时 120ms：鼠标横扫导航时逐个触发的 mouseenter 不该逐个闪开面板，
+// 停留超过这个阈值才算「真的想看」。关盘仍是 200ms（够从按钮移到面板）。
+let resourceOpenTimer = null
 // 点击把面板「钉住」：鼠标用户的悬停已经先把面板打开了，再点一下就该固定住
 // 而不是立刻关掉；钉住后移开鼠标也不收，直到 Esc / 外点 / 路由变化。
 let resourcePinned = false
@@ -80,11 +84,9 @@ const menuGroups = computed(() =>
     .filter((group) => group.items.length > 0)
 )
 
-// 「参与」列保留在 footer（身份相关入口离用户最近），内容同样来自 siteMenu 的
-// 「参与」组，按 staff / 登录态过滤；未登录时该组为空，整列不渲染。
-const participateItems = computed(() => (siteMenu.find((group) => group.group === '参与')?.items || []).filter(canSee))
-
 // footer 第一列只留核心五链（label 从 siteMenu 反查），RSS 单独补在末尾。
+// 「参与」组不再单独占一列：头部资源下拉与移动菜单已经承载同一份清单，
+// 页尾再列一遍是重复链接（staff / 登录项在 dropdown 里同样可达）。
 const footerLinks = coreFooter.map((to) => ({ to, label: menuLabelOf(to) }))
 
 // 主栏五项（文章 / 知识库 / 项目 / 时间线 / 关于）已经在主导航里各占一个坑，
@@ -126,7 +128,7 @@ function onDocumentClick(event) {
   if (!event.target.closest('.nav-resource-wrap')) closeResource()
 }
 
-// ---- 资源下拉：hover 自动开合（200ms 延时关，够鼠标从按钮移到面板），
+// ---- 资源下拉：hover 自动开合（120ms 开盘 / 200ms 关盘），
 // 点击也能开（触屏与键盘）；Esc / 外点 / 路由变化一律关。不做 modal，
 // 所以不接管焦点与滚动锁，面板只是 header 层叠上下文里的一块绝对定位区域。
 function clearResourceTimer() {
@@ -136,14 +138,30 @@ function clearResourceTimer() {
   }
 }
 
-function openResource() {
+function clearResourceOpenTimer() {
+  if (resourceOpenTimer) {
+    window.clearTimeout(resourceOpenTimer)
+    resourceOpenTimer = null
+  }
+}
+
+// hover 进入：先撤掉可能已经排上的关盘定时器（鼠标在 200ms 内折返回来），
+// 再排 120ms 的开盘。鼠标一路横扫过去的话，mouseenter 的下一个 mouseleave
+// 会把还没到期的开盘取消掉，面板自始至终不出现。
+function scheduleOpenResource() {
   clearResourceTimer()
-  resourceOpen.value = true
+  if (resourceOpen.value) return
+  clearResourceOpenTimer()
+  resourceOpenTimer = window.setTimeout(() => {
+    resourceOpenTimer = null
+    resourceOpen.value = true
+  }, 120)
 }
 
 // 延时关只用于 hover 离开：鼠标从按钮移向面板时经过的这段位移不该闪断。
 function scheduleCloseResource() {
   if (resourcePinned) return
+  clearResourceOpenTimer()
   clearResourceTimer()
   resourceTimer = window.setTimeout(() => {
     resourceTimer = null
@@ -154,6 +172,7 @@ function scheduleCloseResource() {
 function closeResource() {
   resourcePinned = false
   clearResourceTimer()
+  clearResourceOpenTimer()
   resourceOpen.value = false
 }
 
@@ -162,6 +181,7 @@ function closeResource() {
 // - 触屏：没有 hover，第一次点就是打开；
 // - 键盘：Tab 到按钮后回车/空格同为点击，钉住后 Esc 关闭。
 function toggleResource() {
+  clearResourceOpenTimer()
   resourcePinned = !resourcePinned
   if (resourcePinned) {
     clearResourceTimer()
@@ -200,6 +220,12 @@ function isNavActive(to) {
   if (to === '/docs' && (route.path === '/series' || route.path.startsWith('/series/'))) return true
   return false
 }
+
+// 「资源」是下拉按钮而不是跳转链接，挂不上 RouterLink 的 active-class；
+// 当前路由属于 siteMenu 里任一资源入口（/media、/faq、/links…）时按钮自身点亮，
+// 与主五链同款 .nav-link.is-active，读者才知道自己在哪一区里。判定口径收在
+// siteMenu.isResourceRoute（纯函数，vitest 覆盖），这里只做接线。
+const resourceRouteActive = computed(() => isResourceRoute(route.path))
 
 function onKeydown(event) {
   const tag = (event.target.tagName || '').toLowerCase()
@@ -283,6 +309,20 @@ watch(
   }
 )
 
+// 移动菜单打开时锁住 body：菜单自身在 .mobile-nav 内滚动（限高到视口减吸顶栏），
+// 页面若跟着滚，header 会被顶出屏幕、关闭按钮也就跟着没了。
+// 卸载兜底必须还原，否则路由切换走掉的实例会把页面永久锁死。
+watch(mobileOpen, (open) => (open ? lockBodyScroll() : unlockBodyScroll()))
+
+// 菜单开着时转横屏 / 拉宽窗口：>900px 收起 .mobile-nav（base.css 的断点），
+// 菜单从 DOM 上消失但 mobileOpen 仍是 true，body 锁就再也没人释放——页面卡死不能滚。
+// 命中宽屏断点时把 mobileOpen 置回 false，解锁由上面的 watch 自然完成。
+// 初始 matches 不处理（桌面端本就无法打开移动菜单），只响应跨断点变化。
+let wideViewport = null
+function onWideViewport(event) {
+  if (event.matches) mobileOpen.value = false
+}
+
 onMounted(() => {
   // 给 <html> 打上 js-ready：首页 .reveal 的隐藏态只在这个类下生效，
   // 所以 SSR 壳与禁 JS 访问始终可见（见 styles/base.css 的首页模块入场段）。
@@ -297,6 +337,13 @@ onMounted(() => {
   window.addEventListener('folio:unauthorized', onUnauthorized)
   window.addEventListener('folio:ws', onRealtimeEvent)
   document.addEventListener('click', onDocumentClick)
+  // 断点监听：900px 是 .mobile-nav / .mobile-toggle 的唯一切换点（见 base.css）。
+  // 用 901px 的 min-width 表达「>900」，与 CSS 的 max-width: 900px 严格互补，不留窄带空档。
+  if (window.matchMedia) {
+    wideViewport = window.matchMedia('(min-width: 901px)')
+    if (wideViewport.addEventListener) wideViewport.addEventListener('change', onWideViewport)
+    else if (wideViewport.addListener) wideViewport.addListener(onWideViewport) // 老 Safari
+  }
   syncRealtime(Boolean(auth.user))
   // WS 是主通道，这里的固定轮询只做兜底（断线窗口内角标最多滞后 60s）；
   // 页面不可见时跳过，回到前台先由路由切换触发刷新。
@@ -312,7 +359,15 @@ onBeforeUnmount(() => {
   window.removeEventListener('folio:unauthorized', onUnauthorized)
   window.removeEventListener('folio:ws', onRealtimeEvent)
   document.removeEventListener('click', onDocumentClick)
+  if (wideViewport) {
+    if (wideViewport.removeEventListener) wideViewport.removeEventListener('change', onWideViewport)
+    else if (wideViewport.removeListener) wideViewport.removeListener(onWideViewport)
+    wideViewport = null
+  }
   clearResourceTimer()
+  clearResourceOpenTimer()
+  // 菜单还开着就卸载（整站热切换/路由重建）：把 body 的锁还回去。
+  if (mobileOpen.value) unlockBodyScroll()
   if (inboxTimer) window.clearInterval(inboxTimer)
   syncRealtime(false)
 })
@@ -337,7 +392,7 @@ onBeforeUnmount(() => {
             <div
               v-if="item.menu"
               class="nav-resource-wrap"
-              @mouseenter="openResource"
+              @mouseenter="scheduleOpenResource"
               @mouseleave="scheduleCloseResource"
             >
               <button
@@ -347,7 +402,7 @@ onBeforeUnmount(() => {
                 aria-haspopup="dialog"
                 aria-controls="resource-panel"
                 :aria-expanded="resourceOpen ? 'true' : 'false'"
-                :class="{ 'is-active': resourceOpen }"
+                :class="{ 'is-active': resourceOpen || resourceRouteActive }"
                 @click="toggleResource"
               >
                 {{ item.label }}
@@ -517,13 +572,6 @@ onBeforeUnmount(() => {
               <h4>浏览</h4>
               <RouterLink v-for="entry in footerLinks" :key="entry.to" :to="entry.to">{{ entry.label }}</RouterLink>
               <a href="/feed.xml">RSS 订阅</a>
-            </div>
-            <div v-if="participateItems.length" class="footer-col">
-              <h4>参与</h4>
-              <template v-for="entry in participateItems" :key="entry.to">
-                <RouterLink v-if="!entry.external" :to="entry.to">{{ entry.label }}</RouterLink>
-                <a v-else :href="entry.to">{{ entry.label }}</a>
-              </template>
             </div>
           </div>
         </div>

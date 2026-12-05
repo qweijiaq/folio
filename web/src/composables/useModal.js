@@ -68,6 +68,19 @@ export function createScrollLock() {
 
 const bodyLock = createScrollLock()
 
+// 非浮层的「页面级」占用者也走同一把锁：移动菜单开着时 body 不该跟着滚，
+// 但它不是模态（没有 Tab 陷阱、没有 Esc 栈），所以只借锁，不入 modalStack。
+// 用同一计数器意味着「菜单开着又弹出命令面板」两层各自加减，互不干扰。
+export function lockBodyScroll() {
+  if (typeof document === 'undefined') return
+  bodyLock.lock(document.body.style)
+}
+
+export function unlockBodyScroll() {
+  if (typeof document === 'undefined') return
+  bodyLock.unlock(document.body.style)
+}
+
 // 活动浮层栈（打开顺序入栈）。entry: { onClose, containerRef }
 export const modalStack = []
 

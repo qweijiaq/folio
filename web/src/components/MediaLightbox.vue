@@ -3,8 +3,10 @@ import { computed, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import ColoringCanvas from './ColoringCanvas.vue'
 import { useModal } from '../composables/useModal'
+import { api } from '../api/client'
+import { toastError } from '../stores/toast'
 import { mediaTypeConfig, iconpackPreviews, normalizeChapters, parseExtra, pickExif } from '../utils/media'
-import { formatDuration, formatBytes } from '../utils/format'
+import { formatNumber, formatDuration, formatBytes } from '../utils/format'
 
 // MediaLightbox 按资源类型渲染不同主体：图片/视频/音频/PDF/下载。
 // Esc 关闭、左右方向键切换、焦点陷阱都走 useModal（与全站浮层同一套栈语义）。
@@ -88,6 +90,27 @@ const gifStatic = ref(false)
 function jumpTo(time) {
   if (videoEl.value) videoEl.value.currentTime = Number(time) || 0
   videoEl.value?.play?.()
+}
+
+// 下载：先 POST /api/media/:id/download 让服务端计数 +1 并拿回真实地址，
+// 再保持「新窗口打开」的既有行为。计数失败不阻断下载——访客要的是文件。
+const downloading = ref(false)
+async function download(item) {
+  if (!item || downloading.value) return
+  downloading.value = true
+  let href = item.fileURL
+  try {
+    const data = await api.mediaDownload(item.id)
+    if (data?.fileURL) href = data.fileURL
+    // 就地更新计数，无需重新拉列表。
+    if (typeof data?.downloadCount === 'number') item.downloadCount = data.downloadCount
+  } catch (err) {
+    // 未登录/限流时静默回落到原地址：下载本身不该因为计数失败而不可用。
+    if (err?.status && err.status !== 401 && err.status !== 429) toastError(err)
+  } finally {
+    downloading.value = false
+  }
+  if (href) window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 // GIF 静态首帧切换：有 thumbURL 时复用为静态封面，否则提示需先补缩略图。
@@ -198,9 +221,9 @@ watch(
               <Icon :name="config.icon" :size="48" />
               <p>点击下方按钮下载文件</p>
             </template>
-            <a class="btn btn-primary btn-sm" :href="current.fileURL" :download="current.title" target="_blank" rel="noopener noreferrer">
-              下载整包
-            </a>
+            <button class="btn btn-primary btn-sm" type="button" :disabled="downloading" @click="download(current)">
+              {{ downloading ? '准备下载…' : '下载整包' }}
+            </button>
           </div>
         </div>
 
@@ -216,6 +239,7 @@ watch(
             <li v-if="current.width && current.height">
               <span>尺寸</span><span>{{ current.width }}×{{ current.height }}</span>
             </li>
+            <li v-if="current.downloadCount"><span>下载</span><span>{{ formatNumber(current.downloadCount) }} 次</span></li>
           </ul>
 
           <!-- EXIF（摄影集） -->
@@ -248,16 +272,15 @@ watch(
             <span v-for="tag in current.tags" :key="tag" class="tag">{{ tag }}</span>
           </div>
 
-          <a
+          <button
             v-if="config.lightbox !== 'download'"
             class="media-lightbox-download-link"
-            :href="current.fileURL"
-            :download="current.title"
-            target="_blank"
-            rel="noopener noreferrer"
+            type="button"
+            :disabled="downloading"
+            @click="download(current)"
           >
-            <Icon name="cloud" :size="14" /> 下载原文件
-          </a>
+            <Icon name="cloud" :size="14" /> {{ downloading ? '准备下载…' : '下载原文件' }}
+          </button>
         </aside>
       </div>
     </div>

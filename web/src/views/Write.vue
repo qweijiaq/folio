@@ -8,6 +8,7 @@ import { toast, toastError } from '../stores/toast'
 import { invalidate as invalidateTaxonomy, loadCategories } from '../stores/taxonomy'
 import { invalidateDocLinks } from '../composables/useDocLinks'
 import { buildTree, flattenTree } from '../utils/tree'
+import { WRITABLE_KINDS, kindDetailPath, kindLabel, kindListPath } from '../utils/kinds'
 import Icon from '../components/Icon.vue'
 import RevisionHistory from '../components/RevisionHistory.vue'
 import { dateTimeShort, timeAgo } from '../utils/format'
@@ -27,7 +28,7 @@ const router = useRouter()
 usePageMeta(() => ({ title: '写作', description: '知微编辑器', noindex: true }))
 
 const form = reactive({
-  kind: route.query.kind === 'doc' ? 'doc' : 'article',
+  kind: WRITABLE_KINDS.includes(route.query.kind) ? route.query.kind : 'article',
   title: '',
   abstract: '',
   content: '',
@@ -43,6 +44,7 @@ const form = reactive({
   searchHidden: false,
   pinned: false,
   openComment: true,
+  liveDoc: false,
   sort: 0
 })
 
@@ -111,6 +113,7 @@ function snapshot() {
     searchHidden: form.searchHidden,
     pinned: form.pinned,
     openComment: form.openComment,
+    liveDoc: form.liveDoc,
     sort: form.sort
   })
 }
@@ -142,6 +145,7 @@ function draftFields(source) {
     searchHidden: Boolean(source.searchHidden),
     pinned: Boolean(source.pinned),
     openComment: source.openComment !== false,
+    liveDoc: Boolean(source.liveDoc),
     sort: Number(source.sort) || 0
   }
 }
@@ -246,6 +250,7 @@ async function load({ signal } = {}) {
       form.searchHidden = Boolean(data.doc.searchHidden)
       form.pinned = data.doc.pinned
       form.openComment = data.doc.openComment !== false
+      form.liveDoc = Boolean(data.doc.liveDoc)
       form.sort = data.doc.sort || 0
     }
   } catch (err) {
@@ -314,6 +319,8 @@ async function save(status = 'draft') {
     searchHidden: form.kind === 'doc' ? form.searchHidden : false,
     pinned: form.pinned,
     openComment: form.openComment,
+    // 活文档只对文章与文档有意义；其它 kind 一律传 false，避免写进无渲染面的内容。
+    liveDoc: form.kind === 'article' || form.kind === 'doc' ? form.liveDoc : false,
     sort: Number(form.sort) || 0
   }
   try {
@@ -343,9 +350,13 @@ async function save(status = 'draft') {
       draftSavedAt.value = 0
       toast(form.status === 'scheduled' ? `已安排在 ${dateTimeShort(form.publishAt)} 发布` : form.status === 'published' ? '已发布' : '草稿已保存')
       if (form.status === 'published') {
-        router.push(`/${form.kind === 'doc' ? 'docs' : 'articles'}/${data.doc.id}`)
-      } else {
+        // 发布后跳该 kind 的落地面：文章/文档去详情，问答/书单/报告去各自列表页。
+        router.push(kindDetailPath(form.kind, data.doc.id))
+      } else if (form.kind === 'article' || form.kind === 'doc') {
         router.push({ path: '/me', query: { tab: form.kind === 'doc' ? 'docs' : 'articles' } })
+      } else {
+        // 资源型的草稿在公开列表里看不到，回后台内容管理（按 kind 可筛）继续编辑。
+        router.push({ path: '/admin', query: { tab: 'content' } })
       }
     }
     // 标题/标签/分类都可能随保存变化：交叉链接与分类标签缓存一并失效，下次访问重取。
@@ -379,6 +390,7 @@ function onRevisionRestored(restored) {
   form.searchHidden = Boolean(restored.searchHidden)
   form.pinned = restored.pinned
   form.openComment = restored.openComment !== false
+  form.liveDoc = Boolean(restored.liveDoc)
   form.sort = restored.sort || 0
   savedSnapshot.value = snapshot()
   draftAvailable.value = null
@@ -392,7 +404,8 @@ function onRevisionRestored(restored) {
 }
 
 function goBack() {
-  if (isEdit.value) router.push(`/${form.kind === 'doc' ? 'docs' : 'articles'}/${editingId.value}`)
+  // 资源型 kind 没有单篇地址：编辑完退出回它的列表页，别落到 /articles/:id 上被守卫弹走。
+  if (isEdit.value) router.push(kindDetailPath(form.kind, editingId.value))
   else router.back()
 }
 

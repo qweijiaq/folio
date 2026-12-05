@@ -1,14 +1,10 @@
-/* ---------- 资源型内容（FAQ / 书单 / 报告） ---------- */
-
-.resources-loading {
-  padding: var(--space-8, 64px) 0;
-  color: var(--ink-faint);
-  text-align: center;
-}
+/* ---------- 资源型内容（FAQ / 书单 / 报告） ----------
+   .resources-loading 已上提到 components.css：留言墙 / 提问箱 / 合集 / 知识地图都用它，
+   而它们并不加载本文件。 */
 
 /* FAQ 折叠面板 */
 .faq-tags {
-  margin-bottom: var(--space-5, 24px);
+  margin-bottom: var(--space-5);
 }
 
 .faq-list {
@@ -64,12 +60,36 @@
   margin-top: 14px;
 }
 
+/* 按需加载 MarkdownView 时的占位：语义是「答案那一行在加载」，
+   不能复用 .resources-loading（那是整页首屏的 64px 空块，会把答案区撑开）。 */
+.answer-loading {
+  margin: 14px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
+/* chunk 拉取失败（离线 / 旧 chunk 404）时的错误态：一行 muted 文案 + 重试按钮。
+   与占位同一条基线，折叠展开不会因为多了这两个节点而跳。 */
+.answer-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.answer-error-text {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
 /* 书单 tabs + 卡片 */
 .reading-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: var(--space-5, 24px);
+  margin-bottom: var(--space-5);
 }
 
 .reading-tab {
@@ -92,7 +112,7 @@
 .reading-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-4, 20px);
+  gap: var(--space-4);
 }
 
 .reading-card {
@@ -101,9 +121,21 @@
   gap: 10px;
   padding: 20px;
   background: var(--surface);
-  border: var(--line-width-strong) dashed var(--line);
+  border: var(--line-width-strong) solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+/* 卡片 hover 全站一套：抬 1px + 描边转强调色 + 阴影加深（与 doc-card 同族，
+   不跟老页的 rotate(--card-tilt)，避免新旧两套手绘语气打架）。 */
+.reading-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
 }
 
 .reading-head {
@@ -150,7 +182,7 @@
   display: grid;
   grid-template-columns: 120px 1fr;
   gap: 20px;
-  padding-bottom: var(--space-5, 24px);
+  padding-bottom: var(--space-5);
 }
 
 .report-node::before {
@@ -174,9 +206,19 @@
   position: relative;
   padding: 18px 20px;
   background: var(--surface);
-  border: var(--line-width-strong) dashed var(--line);
+  border: var(--line-width-strong) solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.report-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
 }
 
 .report-title {

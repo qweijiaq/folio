@@ -10,6 +10,7 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { categories, invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
 import { dateTimeShort } from '../../utils/format'
+import { KIND_META, WRITABLE_KINDS } from '../../utils/kinds'
 import Icon from '../../components/Icon.vue'
 import SelectBox from '../../components/SelectBox.vue'
 import AttachmentPanel from './AttachmentPanel.vue'
@@ -164,11 +165,19 @@ function removeTag(tag) {
 
     <div class="field">
       <label>类型</label>
-      <div class="segmented" :class="{ disabled: isEdit }">
-        <button type="button" :class="{ active: form.kind === 'article' }" @click="!isEdit && (form.kind = 'article')">文章</button>
-        <button type="button" :class="{ active: form.kind === 'doc' }" @click="!isEdit && (form.kind = 'doc')">文档</button>
+      <div class="segmented segmented--wrap" :class="{ disabled: isEdit }">
+        <button
+          v-for="kind in WRITABLE_KINDS"
+          :key="kind"
+          type="button"
+          :class="{ active: form.kind === kind }"
+          @click="!isEdit && (form.kind = kind)"
+        >
+          {{ KIND_META[kind].label }}
+        </button>
       </div>
-      <p class="hint">{{ form.kind === 'doc' ? '文档可以设置上级，组成左侧目录树。' : '文章按时间排列，出现在文章列表。' }}</p>
+      <p class="hint">{{ KIND_META[form.kind]?.hint || KIND_META.article.hint }}</p>
+      <p v-if="isEdit" class="hint">内容的发布后类型不可更改，需要换类型请新建一篇。</p>
     </div>
 
     <div v-if="form.kind === 'article'" class="field">
@@ -267,11 +276,23 @@ function removeTag(tag) {
         在搜索和文档列表中隐藏（仅作为目录节点）
       </label>
       <p v-if="form.searchHidden" class="hint">不会出现在全站搜索、AI 检索和公开文档列表里，但目录树和详情页仍然正常显示。</p>
+      <label class="checkbox">
+        <input v-model="form.liveDoc" type="checkbox" />
+        活文档（允许读者向 AI 提问本文）
+      </label>
+      <p class="hint">打开后，读者在正文里选中一段文字，就能就这篇文档追问 AI；范围限定本文。</p>
     </template>
-    <label v-else class="checkbox">
-      <input v-model="form.pinned" type="checkbox" />
-      在列表中置顶
-    </label>
+    <template v-else-if="form.kind === 'article'">
+      <label class="checkbox">
+        <input v-model="form.pinned" type="checkbox" />
+        在列表中置顶
+      </label>
+    </template>
+    <div v-else class="field">
+      <label for="editor-resource-sort">列表排序 <span class="hint">数字越大越靠前</span></label>
+      <input id="editor-resource-sort" v-model.number="form.sort" type="number" min="0" />
+      <p class="hint">{{ KIND_META[form.kind]?.label || '内容' }}页按这个数字倒序排列，同分时看发布时间。</p>
+    </div>
 
     <label class="checkbox">
       <input v-model="form.openComment" type="checkbox" />

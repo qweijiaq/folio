@@ -450,6 +450,52 @@ html[data-theme="dark"] {
   --hl-deletion: #d97b6c;
 }
 
+/* 终端主题：代码块退到比 --paper 更深一档的 --paper-deep，保留命令行质感；
+   高亮全用主题自己的 accent/success/danger/ink 系，字对底 5.41（comment）–14.07:1。
+   缺这一段时代码块会回落到 :root 的白底 + 浅色字（白底黑字压在深色页里最扎眼）。 */
+html[data-theme="terminal"] {
+  --code-bg: #101216;
+  --code-head-bg: #1b1e24;
+  --code-border: #3a424b;
+  --code-head-text: #93a39a;
+  --code-text: #d7e2d8;
+  --code-button-border: #4f5964;
+  --code-button-text: #93a39a;
+  --code-button-hover: #a3e6bd;
+  --hl-comment: #7f8d86;
+  --hl-keyword: #f0968a;
+  --hl-string: #7fd1a0;
+  --hl-number: #d9b26a;
+  --hl-title: #8fb3c9;
+  --hl-type: #c9a3c0;
+  --hl-variable: #d7c6a3;
+  --hl-tag: #9aa6b2;
+  --hl-deletion: #f0968a;
+}
+
+/* 纸张主题：代码块用暖白 --surface，字与高亮取纸墨色系（全部 ≥4.5:1，
+   最低 comment #6b5a4c 对 --surface 5.95:1）。缺这一段时回落到 :root 的纯白，
+   在宣纸底色上是一块冷白补丁。 */
+html[data-theme="paper"] {
+  --code-bg: #f8f3ea;
+  --code-head-bg: #efe6d8;
+  --code-border: #d8cbb6;
+  --code-head-text: #73614f;
+  --code-text: #3a2e24;
+  --code-button-border: #d8cbb6;
+  --code-button-text: #6b5a4c;
+  --code-button-hover: #7f2a19;
+  --hl-comment: #6b5a4c;
+  --hl-keyword: #9c3520;
+  --hl-string: #3f6b57;
+  --hl-number: #8a5a1f;
+  --hl-title: #7f2a19;
+  --hl-type: #6d3f6c;
+  --hl-variable: #57564f;
+  --hl-tag: #4f5d6b;
+  --hl-deletion: #9c3520;
+}
+
 .code-actions {
   display: inline-flex;
   align-items: center;

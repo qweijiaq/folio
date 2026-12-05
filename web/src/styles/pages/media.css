@@ -3,38 +3,15 @@
 .media-filter {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 12px);
-  margin-bottom: var(--space-6, 32px);
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
 }
 
-.media-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  font-size: var(--fs-meta);
-  color: var(--ink-soft);
-  background: var(--surface);
-  border: var(--line-width) dashed var(--line-strong);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.media-chip:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.media-chip--active {
-  color: var(--accent-strong);
-  border-style: solid;
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
+/* .media-chip / .media-chip--active 已上提到 components.css：变更日志也在用这套筛选块，
+   而它只懒加载 static-pages.css，拿不到本文件的规则。 */
 
 .media-loading {
-  padding: var(--space-8, 64px) 0;
+  padding: var(--space-8) 0;
   color: var(--ink-faint);
   text-align: center;
 }
@@ -43,8 +20,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: var(--space-5, 24px);
-  padding-top: var(--space-3, 16px);
+  margin-bottom: var(--space-5);
+  padding-top: var(--space-3);
   border-top: var(--line-width) dashed var(--line);
 }
 
@@ -53,7 +30,7 @@
 .media-gallery-wrap {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8, 64px);
+  gap: var(--space-8);
 }
 
 .media-album + .media-album {
@@ -64,7 +41,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: var(--space-4, 20px);
+  margin-bottom: var(--space-4);
   font-size: var(--fs-subtitle);
   color: var(--ink);
 }
@@ -77,7 +54,7 @@
 
 .media-gallery {
   display: grid;
-  gap: var(--space-4, 20px);
+  gap: var(--space-4);
 }
 
 .media-gallery--grid {
@@ -96,12 +73,12 @@
 .media-gallery--masonry {
   display: block;
   columns: 3 220px;
-  column-gap: var(--space-4, 20px);
+  column-gap: var(--space-4);
 }
 
 .media-gallery--masonry .media-card {
   break-inside: avoid;
-  margin-bottom: var(--space-4, 20px);
+  margin-bottom: var(--space-4);
 }
 
 .media-card {
@@ -112,7 +89,7 @@
   padding: 0;
   text-align: left;
   background: var(--surface);
-  border: var(--line-width-strong) dashed var(--line);
+  border: var(--line-width-strong) solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
@@ -120,8 +97,9 @@
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
+/* 卡片 hover 全站一套：抬 1px + 描边转强调色 + 阴影加深。 */
 .media-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   border-color: var(--accent);
   box-shadow: var(--shadow-md);
 }
@@ -180,13 +158,17 @@
   color: var(--ink-faint);
 }
 
+/* 缩略图上的徽标压在图上看，底色不能用表面的浅色（dark 下 --surface 比缩略图还深，
+   浅字压上去等于压在白底上，实测 1.01:1）。改成不透明的「深字底 + 纸字」：
+   text --paper on --ink-faint = light 5.96 / dark 5.62 / terminal 5.22 / paper 5.04，
+   四主题同向 ≥4.5:1。 */
 .media-card-badge,
 .media-card-duration {
   position: absolute;
   padding: 2px 8px;
   font-size: 0.7rem;
-  color: var(--surface);
-  background: rgba(30, 30, 26, 0.72);
+  color: var(--paper);
+  background: var(--ink-faint);
   border-radius: var(--radius-sm);
 }
 
@@ -250,7 +232,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4, 20px);
+  padding: var(--space-4);
   background: rgba(20, 20, 18, 0.66);
 }
 
@@ -545,8 +527,22 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
   font-size: var(--fs-meta);
   color: var(--accent);
+  cursor: pointer;
+}
+
+.media-lightbox-download-link:hover {
+  color: var(--accent-strong);
+}
+
+.media-lightbox-download-link:disabled {
+  color: var(--ink-faint);
+  cursor: progress;
 }
 
 @media (max-width: 859px) {

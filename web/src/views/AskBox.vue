@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
@@ -8,35 +9,60 @@ import { guardBusy } from '../composables/useRequest'
 import MarkdownView from '../components/MarkdownView.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../components/EmptyState.vue'
+import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
+import { resourceCrumbs } from '../data/siteMenu'
+import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/ugc.css'
 
 // 提问箱：匿名/实名提问，站主公开回答后展示。未回答的对公众不可见。
+// 分页以 URL 的 page 为唯一事实源。
+const PAGE_SIZE = 20
+
+const route = useRoute()
+const router = useRouter()
 const loading = ref(true)
 const items = ref([])
+const total = ref(0)
 const draft = ref('')
 const anonymous = ref(false)
 const submitting = ref(false)
 const justSubmitted = ref(false)
 
+const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const canAsk = computed(() => Boolean(auth.user))
+const crumbs = resourceCrumbs('/questions')
 
 usePageMeta(() => ({
   title: '提问箱',
   description: '有问题尽管问，站主会公开回答。',
+  image: '/api/art/cover.png?seed=site-questions&kind=site',
   url: '/questions'
 }))
 
 async function load() {
   loading.value = true
   try {
-    const data = await api.get('/questions', { pageSize: 30 })
+    const data = await api.get('/questions', { page: page.value, pageSize: PAGE_SIZE })
     items.value = data.items || []
+    total.value = data.total || 0
+    // 当前页可能因撤回/取消公开而空掉：回退一页，别停在空白页。
+    if (!items.value.length && page.value > 1 && total.value > 0) {
+      changePage(page.value - 1)
+    }
   } catch (err) {
     toastError(err)
   } finally {
     loading.value = false
   }
+}
+
+function changePage(p) {
+  const query = { ...route.query }
+  if (p > 1) query.page = String(p)
+  else delete query.page
+  router.replace({ query })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 async function submit() {
@@ -59,17 +85,20 @@ async function submit() {
 }
 
 onMounted(load)
+watch(page, load)
 </script>
 
 <template>
   <div class="page list-page ugc-page">
     <header class="page-hero container">
+      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">互动</span>
       <div class="page-hero-row">
         <div>
           <h1>提问箱</h1>
           <p class="page-lede">有问题尽管问，站主会公开回答。</p>
         </div>
+        <span class="page-count">{{ total }} 问</span>
       </div>
     </header>
 
@@ -110,6 +139,7 @@ onMounted(load)
           </div>
         </li>
       </ul>
+      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>

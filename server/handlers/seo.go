@@ -201,6 +201,18 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/projects", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/series", ChangeFreq: "weekly", Priority: "0.6"},
 		{Loc: base + "/about", ChangeFreq: "monthly", Priority: "0.6"},
+		// 十个静态资源页：都只有一个入口页（/media 的 13 个分类不单列），
+		// 不写进来就只能靠站内链接被发现。
+		{Loc: base + "/media", ChangeFreq: "weekly", Priority: "0.7"},
+		{Loc: base + "/reading", ChangeFreq: "weekly", Priority: "0.6"},
+		{Loc: base + "/faq", ChangeFreq: "monthly", Priority: "0.6"},
+		{Loc: base + "/shouts", ChangeFreq: "daily", Priority: "0.5"},
+		{Loc: base + "/questions", ChangeFreq: "daily", Priority: "0.5"},
+		{Loc: base + "/collections", ChangeFreq: "weekly", Priority: "0.6"},
+		{Loc: base + "/knowledge-map", ChangeFreq: "monthly", Priority: "0.5"},
+		{Loc: base + "/links", ChangeFreq: "monthly", Priority: "0.5"},
+		{Loc: base + "/changelog", ChangeFreq: "weekly", Priority: "0.5"},
+		{Loc: base + "/reports", ChangeFreq: "monthly", Priority: "0.5"},
 	}
 
 	var docs []models.Document
@@ -280,7 +292,10 @@ func (a *API) Robots(c *gin.Context) {
 		"Allow: /api/art/",
 		"Disallow: /api/",
 		"Disallow: /admin",
-		"Disallow: /me",
+		// 用 `$` 锚定 /me 本身：robots 按前缀匹配，光写 /me 会连 /media 与
+		// /media/:type 一起挡掉（两者都在 sitemap 里，自相矛盾）。客户端没有
+		// /me/* 子路由，故不再补 /me/ 前缀。
+		"Disallow: /me$",
 		"Disallow: /messages",
 		"Disallow: /write",
 		"Disallow: /login",
@@ -359,6 +374,24 @@ func (a *API) CoverPNG(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "public, max-age=604800")
 	c.Data(http.StatusOK, "image/png", data)
+}
+
+// mediaTypeLabels 是资源类型的中文名，与 web/src/utils/media.js 的 MEDIA_TYPES.label
+// 一一对应：分享卡片与浏览器标签用的就是客户端首屏那一份文案。
+var mediaTypeLabels = map[string]string{
+	models.AssetImage:       "图片作品集",
+	models.AssetPhoto:       "摄影集",
+	models.AssetGIF:         "动图",
+	models.AssetInfographic: "信息图",
+	models.AssetWallpaper:   "壁纸",
+	models.AssetIconPack:    "图标素材包",
+	models.AssetSticker:     "表情包",
+	models.AssetColoring:    "涂色页",
+	models.AssetVideo:       "视频",
+	models.AssetAudio:       "音频播客",
+	models.AssetSlides:      "幻灯片",
+	models.AssetEbook:       "电子书",
+	models.AssetDownload:    "资源下载",
 }
 
 type pageMeta struct {
@@ -460,6 +493,60 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 	case path == "/search" || strings.HasPrefix(path, "/search/"):
 		meta.Title = "搜索"
 		meta.NoIndex = true
+	case path == "/weekly":
+		// 订阅确认/退订链接都落在 /weekly?token=…，带一次性 token 的页面
+		// 不该进索引（客户端 Weekly.vue 的 usePageMeta 同样标了 noindex）。
+		meta.Title = "邮件周报"
+		meta.Description = "订阅每周精选文章。"
+		meta.NoIndex = true
+	// 以下十个是"只有列表页、没有详情"的资源页：以前落到默认分支，浏览器标签
+	// 与分享卡片只剩站名。文案与各视图 usePageMeta 逐字一致，水合后不跳变。
+	case path == "/media" || strings.HasPrefix(path, "/media/"):
+		// /media 与 /media/:type 共用一个视图，客户端把类型名当标题，
+		// 这里也按类型取标签，水合后标题不会从"资源库"跳成具体类型名。
+		mediaType := strings.TrimPrefix(strings.TrimPrefix(path, "/media"), "/")
+		meta.Title = "资源库"
+		meta.Description = "图片、摄影、视频、音频、幻灯片与可下载资料，都收在这里。"
+		meta.Image = base + "/api/art/cover.png?seed=site-media&kind=site"
+		if label, ok := mediaTypeLabels[mediaType]; ok {
+			meta.Title = label
+		}
+	case path == "/reading":
+		meta.Title = "书单影音"
+		meta.Description = "读过的书、看过的片、听过的播客，带评分与短评。"
+		meta.Image = base + "/api/art/cover.png?seed=site-reading&kind=site"
+	case path == "/faq":
+		meta.Title = "问答"
+		meta.Description = "这个站的常见问题与回答，也会作为站内 AI 问答的语料。"
+		meta.Image = base + "/api/art/cover.png?seed=site-faq&kind=site"
+	case path == "/shouts":
+		meta.Title = "留言墙"
+		meta.Description = "路过可以留一句话，审核后公开。"
+		meta.Image = base + "/api/art/cover.png?seed=site-shouts&kind=site"
+	case path == "/questions":
+		meta.Title = "提问箱"
+		meta.Description = "有问题尽管问，站主会公开回答。"
+		meta.Image = base + "/api/art/cover.png?seed=site-questions&kind=site"
+	case path == "/collections":
+		meta.Title = "策展"
+		meta.Description = "按主题把文章、文档与媒体串起来，能一条路逛下去。"
+		meta.Image = base + "/api/art/cover.png?seed=site-collections&kind=site"
+	case path == "/knowledge-map":
+		meta.Title = "知识地图"
+		meta.Description = "文章与文档是地图上的地点，共享标签的连成小路。展示最近 100 篇，拖拽平移、滚轮缩放。"
+		meta.Image = base + "/api/art/cover.png?seed=site-knowledge-map&kind=site"
+	case path == "/links":
+		meta.Title = "链接导航"
+		meta.Description = "友链、常用工具与学习资源，可直接跳转。"
+		meta.Image = base + "/api/art/cover.png?seed=site-links&kind=site"
+	case path == "/changelog":
+		meta.Title = "变更日志"
+		meta.Description = "站点功能更新记录，按版本与日期归档。"
+		meta.Image = base + "/api/art/cover.png?seed=site-changelog&kind=site"
+	case path == "/reports":
+		meta.Title = "报告"
+		meta.Description = "以月或年为单位，把站点的成长摊开来讲，数字都来自真实统计。"
+		meta.Image = base + "/api/art/cover.png?seed=site-reports&kind=site"
 	case strings.HasSuffix(path, "/edit"):
 		meta.Title = "编辑"
 		meta.NoIndex = true
@@ -654,15 +741,68 @@ func injectPageMeta(document, tags, title string) string {
 	return document
 }
 
+// contentPath 返回一条内容的规范地址：文章/文档有单篇页，问答/书单/报告只有列表页。
+// 与前端 web/src/utils/kinds.js 的 kindDetailPath 同口径，两边改动要一起改。
+func contentPath(kind string, id uint) string {
+	switch kind {
+	case models.KindDoc:
+		return "/docs/" + strconv.FormatUint(uint64(id), 10)
+	case models.KindFAQ:
+		return "/faq"
+	case models.KindReading:
+		return "/reading"
+	case models.KindReport:
+		return "/reports"
+	}
+	return "/articles/" + strconv.FormatUint(uint64(id), 10)
+}
+
+// redirectKindMismatch 处理「kind 与地址段不符」的内容页。
+// /articles/<faq-id> 这样的地址是能被构造出来的（外链、旧分享、手改 URL），
+// 爬虫顺着抓时会把它当成一篇独立文章收录，与 /faq 里的同一条内容形成重复。
+// 在 HTML 层给 302，规范地址只保留一个；页面内的守卫（ArticleDetail/DocDetail）
+// 负责浏览器端二次进入时的兜底。
+func (a *API) redirectKindMismatch(c *gin.Context, path string) bool {
+	var wantKind string
+	switch {
+	case strings.HasPrefix(path, "/articles/"):
+		wantKind = models.KindArticle
+	case strings.HasPrefix(path, "/docs/"):
+		wantKind = models.KindDoc
+	default:
+		return false
+	}
+	raw := path[strings.LastIndex(path, "/")+1:]
+	id, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil || id == 0 {
+		return false
+	}
+	var doc models.Document
+	if err := a.DB.Select("id", "kind").
+		Where("id = ? AND status = ?", uint(id), models.StatusPublished).
+		First(&doc).Error; err != nil {
+		return false
+	}
+	if doc.Kind == wantKind {
+		return false
+	}
+	c.Redirect(http.StatusFound, contentPath(doc.Kind, doc.ID))
+	return true
+}
+
 // ServeIndex 返回带服务端 SEO 元信息的 index.html，爬虫不执行 JS 也能读到标题、
 // 摘要、分享图和 canonical。
 func (a *API) ServeIndex(c *gin.Context, dist string) {
+	path := c.Request.URL.Path
+	// 地址段与内容 kind 不符时先 302 到规范地址，别把同一篇内容发两份 HTML。
+	if a.redirectKindMismatch(c, path) {
+		return
+	}
 	raw, err := os.ReadFile(filepath.Join(dist, "index.html"))
 	if err != nil {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	path := c.Request.URL.Path
 	meta := a.pageMetaFor(c, path)
 	name, _ := a.siteMeta()
 	title := meta.Title

@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api/client'
 import { loadHome, site } from '../stores/site'
+import { auth } from '../stores/auth'
 import Icon from '../components/Icon.vue'
 import SketchLink from '../components/SketchLink.vue'
 import { shortDate, formatNumber } from '../utils/format'
@@ -17,6 +18,9 @@ import '../styles/pages/heatmap.css'
 // 关于页是「人」的页面，不是产品说明书：首屏回答这是谁，其次才是做过什么、
 // 怎么联系、代表作。功能目录只留作折叠区的开发者视角，默认收起。
 const owner = computed(() => site.owner || {})
+// 与 App.vue 同一口径（super_admin / admin）：折叠区里的「代码考古 / 构建地图」
+// 两个入口的路由都有 staff 守卫，访客看到就是死链。
+const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 const ownerName = computed(() => (owner.value.name || '').trim() || site.name)
 const ownerBio = computed(() => (owner.value.bio || '').trim())
 const avatarSeed = computed(() => ownerName.value || 'owner')
@@ -430,7 +434,9 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
             </li>
           </ul>
         </div>
-        <p class="about-stack-deeper">
+        <!-- 两个入口都只有 staff 能进（守卫会把人弹回），访客点进去等于撞墙：
+             这里按身份条件渲染，而不是渲染出来再写一句「仅管理员可见」。 -->
+        <p v-if="staff" class="about-stack-deeper">
           看实现细节：
           <RouterLink to="/code-history" class="text-link">代码考古</RouterLink>
           ·

@@ -8,6 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"folio/server/handlers"
+
+	"github.com/gin-gonic/gin"
 )
 
 // minimalPNG 是最小合法 PNG 头（含 IHDR chunk），足以让 http.DetectContentType 判成 image/png。
@@ -159,6 +163,98 @@ func TestMediaListDetailDownload(t *testing.T) {
 	}
 	if status, _ := s.do(t, "GET", "/api/media/"+itoa(stickerID), "", nil); status != http.StatusNotFound {
 		t.Fatalf("删除后详情应 404，实际 %d", status)
+	}
+}
+
+// TestMediaUpdate 验证后台编辑元数据：改标题/排序/隐藏后再查列表的表现。
+func TestMediaUpdate(t *testing.T) {
+	s := newTestAPI(t)
+	ownerToken, _ := s.register(t, "root")
+	adminToken := s.promoteAdmin(t, ownerToken, "writer")
+
+	status, created := s.uploadMedia(t, adminToken, "wallpaper", "w.png", "image/png", minimalPNG, map[string]string{"title": "旧标题"})
+	if status != http.StatusCreated {
+		t.Fatalf("上传壁纸失败: %d %v", status, created)
+	}
+	id := uint(number(obj(created, "asset")["id"]))
+	path := "/api/media/" + itoa(id)
+
+	// 匿名改元数据应 401。
+	if status, _ := s.do(t, "PUT", path, "", map[string]any{"title": "x"}); status != http.StatusUnauthorized {
+		t.Fatalf("匿名编辑应 401，实际 %d", status)
+	}
+	// 空标题应 400。
+	if status, _ := s.do(t, "PUT", path, adminToken, map[string]any{"title": "  "}); status != http.StatusBadRequest {
+		t.Fatalf("空标题应 400，实际 %d", status)
+	}
+	// 非法状态应 400。
+	if status, _ := s.do(t, "PUT", path, adminToken, map[string]any{"status": "bogus"}); status != http.StatusBadRequest {
+		t.Fatalf("非法状态应 400，实际 %d", status)
+	}
+	// 非法 extra 应 400。
+	if status, _ := s.do(t, "PUT", path, adminToken, map[string]any{"extra": "{not json"}); status != http.StatusBadRequest {
+		t.Fatalf("非法 extra 应 400，实际 %d", status)
+	}
+
+	status, updated := s.do(t, "PUT", path, adminToken, map[string]any{
+		"title": "新标题", "description": "说明", "tags": []string{"壁纸", "壁纸"}, "sort": 7,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("编辑失败: %d %v", status, updated)
+	}
+	asset := obj(updated, "asset")
+	if asset["title"] != "新标题" || number(asset["sort"]) != 7 {
+		t.Fatalf("编辑后字段异常: %v", asset)
+	}
+	// 标签去重由 normalizeTags 负责。
+	if tags, ok := asset["tags"].([]any); !ok || len(tags) != 1 {
+		t.Fatalf("标签应去重成 1 个，实际 %v", asset["tags"])
+	}
+
+	// 隐藏后公共列表看不到，带 status=all 时管理员能看到。
+	if status, _ := s.do(t, "PUT", path, adminToken, map[string]any{"status": "hidden"}); status != http.StatusOK {
+		t.Fatalf("隐藏失败: %d", status)
+	}
+	_, public := s.do(t, "GET", "/api/media?type=wallpaper", "", nil)
+	if n := len(list(public, "items")); n != 0 {
+		t.Fatalf("隐藏后公共列表应为 0 条，实际 %d", n)
+	}
+	if status, _ := s.do(t, "GET", "/api/media?status=all", "", nil); status != http.StatusForbidden {
+		t.Fatalf("匿名查全部应 403，实际 %d", status)
+	}
+	_, adminList := s.do(t, "GET", "/api/media?status=all&type=wallpaper", adminToken, nil)
+	if n := len(list(adminList, "items")); n != 1 {
+		t.Fatalf("管理员应看到 1 条隐藏项，实际 %d", n)
+	}
+}
+
+// TestBodyLimitAllowsMediaUpload 验证 /api/media 走媒体上限而不是 2MB 的 JSON 上限：
+// 否则视频/音频上传会在中间件就被 413 截断，handler 里的 MaxVideoMB 校验永远触发不到。
+func TestBodyLimitAllowsMediaUpload(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.Use(handlers.BodyLimit(10, 200))
+	for _, path := range []string{"/api/media", "/api/media/1/download", "/api/docs"} {
+		p := path
+		engine.POST(p, func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
+	}
+	// 5MB 的请求体：媒体接口放行（上限 200MB），普通接口仍按 2MB 拒绝。
+	probe := func(path string) int {
+		body := bytes.Repeat([]byte("x"), 5<<20)
+		req := httptest.NewRequest("POST", path, bytes.NewReader(body))
+		req.ContentLength = int64(len(body))
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code := probe("/api/media"); code != http.StatusOK {
+		t.Fatalf("/api/media 应放行 5MB 请求体，实际 %d", code)
+	}
+	if code := probe("/api/media/1/download"); code != http.StatusOK {
+		t.Fatalf("/api/media/:id/download 应放行 5MB 请求体，实际 %d", code)
+	}
+	if code := probe("/api/docs"); code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("/api/docs 应 413，实际 %d", code)
 	}
 }
 

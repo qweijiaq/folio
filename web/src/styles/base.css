@@ -101,6 +101,13 @@
   /* 卡片 hover 的统一旋转角：doc-card 曾写 -0.35deg、hero 卡写 -0.3deg，
      同一屏里两套倾斜量看不出来源，统一收在这里。 */
   --card-tilt: -0.3deg;
+  /* 站点终端面板（App.vue 的 SiteTerminal）自带「命令行」气质，配色不跟随主题纸墨，
+     只有这三档：底 / 字 / 强调。暗色两主题同值（原手写 #0e1410/#c9e0cc/#3fbf7f），
+     浅色两主题换成同色相的浅底深字：字对底 12.81:1、强调 5.57:1，均 ≥4.5:1。
+     面板里的暗字/暗线/报错色都由 color-mix 从这三档派生，不再写裸 hex。 */
+  --term-bg: #edf0ea;
+  --term-fg: #1e2b23;
+  --term-accent: #276b46;
 }
 
 html[data-theme="dark"] {
@@ -125,6 +132,9 @@ html[data-theme="dark"] {
   --tint-3: #26251f;
   --shadow-sm: 2px 2px 0 rgba(235, 232, 222, 0.08);
   --shadow-md: 4px 4px 0 rgba(235, 232, 222, 0.1);
+  --term-bg: #0e1410;
+  --term-fg: #c9e0cc;
+  --term-accent: #3fbf7f;
 }
 
 /* ---------- 终端主题：等宽字体 + 命令行风。只覆盖颜色/线宽/圆角/字体，不改布局尺寸。
@@ -159,6 +169,10 @@ html[data-theme="terminal"] {
   --hand: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
   --serif: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
   --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
+  /* 终端主题本身就是深色命令行，面板沿用原来的暗底绿字。 */
+  --term-bg: #0e1410;
+  --term-fg: #c9e0cc;
+  --term-accent: #3fbf7f;
 }
 
 /* ---------- 纸张主题：宣纸暖底 + 衬线字体，久读更舒适。
@@ -192,6 +206,10 @@ html[data-theme="paper"] {
   --radius-lg: 22px 10px 20px 11px / 11px 20px 10px 22px;
   --hand: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  /* 纸张主题的终端面板跟着纸面走：暖白底 + 墨色字，不再落回白底黑字。 */
+  --term-bg: #f6efe3;
+  --term-fg: #3a2e24;
+  --term-accent: #8f331d;
 }
 
 /* 纸张纹理：横纹 + 顶部径向淡斑，纯 CSS，不动文字对比度。 */
@@ -726,6 +744,17 @@ select {
 .segmented.disabled {
   opacity: 0.6;
   pointer-events: none;
+}
+
+/* 五个类型按钮在 240px 宽的设置栏里放不下一行：允许换行，宽度铺满侧栏。 */
+.segmented--wrap {
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.segmented--wrap button {
+  flex: 1 1 auto;
+  padding: 6px 10px;
 }
 
 /* ---------- 标签 ---------- */
@@ -1380,6 +1409,15 @@ button.tag {
   padding: 10px 0 16px;
   border-top: var(--line-width) dashed var(--line-strong);
   background: var(--paper);
+  /* 菜单条目在 390px 宽下总高 1062px（匿名）/ 1304px（staff），远超一屏：
+     不设上限时「工具」「参与」两组整组落到视口外，且 header 因为自身比视口
+     还高而吸不住，往下滚会把关闭按钮顶出屏幕。这里限高到「视口 − 吸顶栏」
+     并在菜单内部滚动；body 由 App 加锁（见 lockBodyScroll），页面不跟着动。 */
+  max-height: calc(100dvh - var(--header-h));
+  overflow-y: auto;
+  /* 滚到菜单两端时不再把滚动传给 body，避免 iOS 上的橡皮筋与「越滚越乱」。 */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .mobile-link {
@@ -1539,10 +1577,32 @@ button.tag {
   transition: opacity var(--dur-fast) var(--ease-in-out), transform var(--dur-fast) var(--ease-in-out);
 }
 
+/* 供选择器：resource-panel / user-dropdown / select-box-menu。
+   .resource-panel 靠 left: 50% + translateX(-50%) 居中。过渡里若只写
+   translateY，动画期间 transform 会被整条替换成 translateY(-4px)，
+   居中立即丢失——面板平移到右侧一半宽度（901px 视口冲出 322px，
+   document.scrollWidth 比 clientWidth 多 1137）。所以 X 分量必须跟着写；
+   .user-dropdown 用 right: 0 定位、.select-box-menu 的 left/top 由 JS 写成
+   position: fixed 的行内样式，两者的 X 分量恒为 0，各自覆盖回纯 Y 位移。 */
 .dropdown-enter-from,
 .dropdown-leave-to {
   opacity: 0;
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.user-dropdown.dropdown-enter-from,
+.user-dropdown.dropdown-leave-to {
   transform: translateY(-4px);
+}
+
+.select-box-menu.dropdown-enter-from,
+.select-box-menu.dropdown-leave-to {
+  transform: translateY(-4px);
+}
+
+.select-box-menu.dropdown-enter-to,
+.select-box-menu.dropdown-leave-from {
+  transform: none;
 }
 
 .search-slide-enter-active,

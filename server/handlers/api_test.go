@@ -1878,6 +1878,14 @@ func TestSEOEndpoints(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(robots, "Sitemap: http://example.com/sitemap.xml") || !strings.Contains(robots, "Disallow: /admin") {
 		t.Fatalf("robots.txt 异常: %d %s", status, robots)
 	}
+	// robots 的 Disallow 是前缀匹配：裸写 "/me" 会连 sitemap 里的 /media 与
+	// /media/:type 一起挡掉，必须用 "$" 锚定到 /me 本身。
+	if strings.Contains(robots, "Disallow: /me\n") || !strings.Contains(robots, "Disallow: /me$") {
+		t.Fatalf("robots.txt 的 /me 未精确锚定，会误伤 /media: %s", robots)
+	}
+	if !strings.Contains(robots, "Allow: /") {
+		t.Fatalf("robots.txt 缺少 Allow: /: %s", robots)
+	}
 
 	status, headers, image := s.raw(t, "GET", "/api/art/cover.png?seed=1&kind=article", "")
 	if status != http.StatusOK || headers.Get("Content-Type") != "image/png" || !strings.HasPrefix(image, "\x89PNG") {
@@ -2105,6 +2113,136 @@ func TestSitemapIncludesSeriesAndProjects(t *testing.T) {
 		"http://example.com/series<",
 		fmt.Sprintf("http://example.com/series/%d<", seriesID),
 	} {
+		if !strings.Contains(sitemap, want) {
+			t.Fatalf("sitemap 缺少 %s: %s", want, sitemap)
+		}
+	}
+}
+
+// TestSEOMetaForResourcePages 覆盖十个"只有页面、没有详情"的资源页：
+// 这些页此前落到 switch 默认分支，浏览器标签与分享卡片都只剩站名。
+func TestSEOMetaForResourcePages(t *testing.T) {
+	s := newTestAPI(t)
+	engine := seoTestEngine(t, s)
+	fetch := func(path string) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s 应返回 200，实际 %d", path, rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	cases := []struct {
+		path     string
+		title    string
+		wantDesc string
+	}{
+		{path: "/media", title: "资源库", wantDesc: "图片、摄影、视频、音频、幻灯片与可下载资料，都收在这里。"},
+		{path: "/reading", title: "书单影音", wantDesc: "读过的书、看过的片、听过的播客，带评分与短评。"},
+		{path: "/faq", title: "问答", wantDesc: "这个站的常见问题与回答，也会作为站内 AI 问答的语料。"},
+		{path: "/shouts", title: "留言墙", wantDesc: "路过可以留一句话，审核后公开。"},
+		{path: "/questions", title: "提问箱", wantDesc: "有问题尽管问，站主会公开回答。"},
+		{path: "/collections", title: "策展", wantDesc: "按主题把文章、文档与媒体串起来，能一条路逛下去。"},
+		{path: "/knowledge-map", title: "知识地图", wantDesc: "文章与文档是地图上的地点，共享标签的连成小路。展示最近 100 篇，拖拽平移、滚轮缩放。"},
+		{path: "/links", title: "链接导航", wantDesc: "友链、常用工具与学习资源，可直接跳转。"},
+		{path: "/changelog", title: "变更日志", wantDesc: "站点功能更新记录，按版本与日期归档。"},
+		{path: "/reports", title: "报告", wantDesc: "以月或年为单位，把站点的成长摊开来讲，数字都来自真实统计。"},
+	}
+	for _, tc := range cases {
+		page := fetch(tc.path)
+		if strings.Contains(page, `<title>测试站</title>`) {
+			t.Fatalf("%s 的 title 不应只剩站名: %s", tc.path, page)
+		}
+		if want := fmt.Sprintf(`<title>%s · 测试站</title>`, tc.title); !strings.Contains(page, want) {
+			t.Fatalf("%s 的 title 应含中文页名 %q: %s", tc.path, tc.title, page)
+		}
+		wantOG := fmt.Sprintf(`property="og:title" content="%s · 测试站"`, tc.title)
+		if !strings.Contains(page, wantOG) {
+			t.Fatalf("%s 的 og:title 应含中文页名 %q: %s", tc.path, tc.title, page)
+		}
+		if !strings.Contains(page, `property="og:image:alt" content="`+tc.title) {
+			t.Fatalf("%s 应带非空 og:image:alt: %s", tc.path, page)
+		}
+		if want := `property="og:description" content="` + tc.wantDesc + `"`; !strings.Contains(page, want) {
+			t.Fatalf("%s 的 og:description 应为 %q: %s", tc.path, tc.wantDesc, page)
+		}
+		if !strings.Contains(page, `name="twitter:title" content="`+tc.title) {
+			t.Fatalf("%s 的 twitter 卡片应带页名: %s", tc.path, page)
+		}
+		// /media 曾因 /me 前缀规则被误标 noindex，这些公开页必须可索引。
+		if !strings.Contains(page, `name="robots" content="index, follow"`) {
+			t.Fatalf("%s 应可索引: %s", tc.path, page)
+		}
+	}
+
+	// /media/:type 十三个分类共用前缀匹配：标题取类型中文名（与视图 hero 同词），
+	// 分享图仍按 /media 的种子，避免每个分类都多画一张分享图。
+	for mediaType, label := range map[string]string{
+		"image": "图片作品集", "photo": "摄影集", "gif": "动图", "infographic": "信息图",
+		"wallpaper": "壁纸", "iconpack": "图标素材包", "sticker": "表情包", "coloring": "涂色页",
+		"video": "视频", "audio": "音频播客", "slides": "幻灯片", "ebook": "电子书", "download": "资源下载",
+	} {
+		page := fetch("/media/" + mediaType)
+		if !strings.Contains(page, `property="og:title" content="`+label+` · 测试站"`) {
+			t.Fatalf("/media/%s 的 og:title 应为类型名 %q: %s", mediaType, label, page)
+		}
+		if !strings.Contains(page, `property="og:image:alt" content="`+label) {
+			t.Fatalf("/media/%s 的 og:image:alt 应为类型名 %q: %s", mediaType, label, page)
+		}
+		if !strings.Contains(page, `property="og:image" content="http://example.com/api/art/cover.png?seed=site-media&amp;kind=site"`) {
+			t.Fatalf("/media/%s 的分享图应走 site-media 种子: %s", mediaType, page)
+		}
+	}
+}
+
+// TestSEOWeeklyIsNoIndex 钉住 /weekly 的 robots 口径：确认与退订链接都带一次性
+// token（/weekly?token=…），这类页面不该进索引，服务端与 Weekly.vue 的
+// usePageMeta(noindex) 必须一致，否则禁 JS 的首屏会把 token 页放给爬虫。
+func TestSEOWeeklyIsNoIndex(t *testing.T) {
+	s := newTestAPI(t)
+	engine := seoTestEngine(t, s)
+	for _, path := range []string{"/weekly", "/weekly?status=confirmed", "/weekly?token=secret-token"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", path, nil)
+		req.Host = "example.com"
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s 应返回 200，实际 %d", path, rec.Code)
+		}
+		page := rec.Body.String()
+		if !strings.Contains(page, `name="robots" content="noindex, nofollow"`) {
+			t.Fatalf("%s 应标 noindex: %s", path, page)
+		}
+		if !strings.Contains(page, `<title>邮件周报 · `) {
+			t.Fatalf("%s 的 title 应含中文页名: %s", path, page)
+		}
+		// canonical / og:url 只取路径，一次性 token 不能跟着 meta 外流。
+		if !strings.Contains(page, `property="og:url" content="http://example.com/weekly"`) {
+			t.Fatalf("%s 的 og:url 应为纯路径: %s", path, page)
+		}
+		if strings.Contains(page, "secret-token") {
+			t.Fatalf("%s 的 HTML 泄露了 token: %s", path, page)
+		}
+	}
+}
+
+// TestSitemapIncludesResourcePages 保证十个资源页在 sitemap 里有入口，
+// 否则整页只能靠站内链接被发现。
+func TestSitemapIncludesResourcePages(t *testing.T) {
+	s := newTestAPI(t)
+	status, _, sitemap := s.raw(t, "GET", "/sitemap.xml", "")
+	if status != http.StatusOK {
+		t.Fatalf("sitemap 状态异常: %d", status)
+	}
+	for _, path := range []string{
+		"/media", "/reading", "/faq", "/shouts", "/questions",
+		"/collections", "/knowledge-map", "/links", "/changelog", "/reports",
+	} {
+		want := "http://example.com" + path + "<"
 		if !strings.Contains(sitemap, want) {
 			t.Fatalf("sitemap 缺少 %s: %s", want, sitemap)
 		}
@@ -2399,6 +2537,103 @@ func TestFeaturedAndPublicCollections(t *testing.T) {
 	status, favorites = s.do(t, "GET", "/api/users/collectalice/favorites", "", nil)
 	if status != http.StatusOK || favorites["hidden"] != true {
 		t.Fatalf("关闭后收藏应隐藏: %d %v", status, favorites)
+	}
+}
+
+// TestCollectionPendingFlow 锁定读者策展的审核闭环：读者建公开合集 → 返回 pending
+// 且公开列表不可见 → staff 在审核队列里能看到 → approve 后才出现在公开列表；
+// 另一条被 reject 的即使过审也不会出现（拒绝后仍是不可见）。
+func TestCollectionPendingFlow(t *testing.T) {
+	s := newTestAPI(t)
+	rootToken, _ := s.register(t, "pendingroot")
+	adminToken := s.promoteAdmin(t, rootToken, "pendingstaff")
+	readerToken, _ := s.register(t, "pendingreader")
+
+	status, created := s.do(t, "POST", "/api/collections", readerToken, map[string]any{
+		"title": "读者公开策展", "visibility": "public", "items": []map[string]any{},
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("读者建公开合集失败: %d %v", status, created)
+	}
+	if created["pending"] != true {
+		t.Fatalf("读者公开合集应为待审: %v", created)
+	}
+	approvedID := uint(number(obj(created, "collection")["id"]))
+
+	// 待审期间公开列表为空（只有过审的才进）。
+	if _, pub := s.do(t, "GET", "/api/collections", "", nil); len(list(pub, "items")) != 0 {
+		t.Fatalf("待审合集不应出现在公开列表: %v", pub)
+	}
+	// 作者自己能打开自己的待审合集，好确认内容没错。
+	if status, _ := s.do(t, "GET", "/api/collections/"+itoa(approvedID), readerToken, nil); status != http.StatusOK {
+		t.Fatalf("作者应能看到自己的待审合集，实际 %d", status)
+	}
+	// 别的读者打不开，避免待审内容被分享链接泄漏。
+	otherToken, _ := s.register(t, "pendingother")
+	if status, _ := s.do(t, "GET", "/api/collections/"+itoa(approvedID), otherToken, nil); status != http.StatusNotFound {
+		t.Fatalf("他人查看待审合集应 404，实际 %d", status)
+	}
+
+	// staff 的审核队列要能看到这一条。
+	status, queue := s.do(t, "GET", "/api/admin/moderation/collections?status=pending", adminToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("读取合集审核队列失败: %d", status)
+	}
+	found := false
+	for _, raw := range list(queue, "items") {
+		if uint(number(raw.(map[string]any)["id"])) == approvedID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("待审合集应出现在审核队列: %v", queue)
+	}
+
+	// 过审后进公开列表。
+	if status, _ := s.do(t, "POST", "/api/admin/moderation/collections/"+itoa(approvedID)+"/approve", adminToken, nil); status != http.StatusOK {
+		t.Fatalf("通过审核失败: %d", status)
+	}
+	_, pub := s.do(t, "GET", "/api/collections", "", nil)
+	visible := false
+	for _, raw := range list(pub, "items") {
+		if uint(number(raw.(map[string]any)["id"])) == approvedID {
+			visible = true
+		}
+	}
+	if !visible {
+		t.Fatalf("过审合集应出现在公开列表: %v", pub)
+	}
+
+	// 另一条被拒绝：拒绝后仍不可见。
+	status, rejected := s.do(t, "POST", "/api/collections", readerToken, map[string]any{
+		"title": "被拒的公开策展", "visibility": "public", "items": []map[string]any{},
+	})
+	if status != http.StatusCreated || rejected["pending"] != true {
+		t.Fatalf("建第二条待审合集失败: %d %v", status, rejected)
+	}
+	rejectedID := uint(number(obj(rejected, "collection")["id"]))
+	if status, _ := s.do(t, "POST", "/api/admin/moderation/collections/"+itoa(rejectedID)+"/reject", adminToken, nil); status != http.StatusOK {
+		t.Fatalf("拒绝审核失败: %d", status)
+	}
+	_, after := s.do(t, "GET", "/api/collections", "", nil)
+	for _, raw := range list(after, "items") {
+		if uint(number(raw.(map[string]any)["id"])) == rejectedID {
+			t.Fatalf("被拒合集不应出现在公开列表: %v", after)
+		}
+	}
+	if len(list(after, "items")) != 1 {
+		t.Fatalf("公开列表应只剩 1 个过审合集，实际 %d", len(list(after, "items")))
+	}
+
+	// 读者建的私有合集不进审核队列（无公开面），直接可用。
+	status, private := s.do(t, "POST", "/api/collections", readerToken, map[string]any{
+		"title": "读者私密策展", "visibility": "private", "items": []map[string]any{},
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("建私有合集失败: %d %v", status, private)
+	}
+	if private["pending"] == true {
+		t.Fatalf("私有合集不该进审核: %v", private)
 	}
 }
 
