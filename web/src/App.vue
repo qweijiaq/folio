@@ -84,11 +84,9 @@ const menuGroups = computed(() =>
     .filter((group) => group.items.length > 0)
 )
 
-// 「参与」列保留在 footer（身份相关入口离用户最近），内容同样来自 siteMenu 的
-// 「参与」组，按 staff / 登录态过滤；未登录时该组为空，整列不渲染。
-const participateItems = computed(() => (siteMenu.find((group) => group.group === '参与')?.items || []).filter(canSee))
-
 // footer 第一列只留核心五链（label 从 siteMenu 反查），RSS 单独补在末尾。
+// 「参与」组不再单独占一列：头部资源下拉与移动菜单已经承载同一份清单，
+// 页尾再列一遍是重复链接（staff / 登录项在 dropdown 里同样可达）。
 const footerLinks = coreFooter.map((to) => ({ to, label: menuLabelOf(to) }))
 
 // 主栏五项（文章 / 知识库 / 项目 / 时间线 / 关于）已经在主导航里各占一个坑，
@@ -553,13 +551,6 @@ onBeforeUnmount(() => {
               <h4>浏览</h4>
               <RouterLink v-for="entry in footerLinks" :key="entry.to" :to="entry.to">{{ entry.label }}</RouterLink>
               <a href="/feed.xml">RSS 订阅</a>
-            </div>
-            <div v-if="participateItems.length" class="footer-col">
-              <h4>参与</h4>
-              <template v-for="entry in participateItems" :key="entry.to">
-                <RouterLink v-if="!entry.external" :to="entry.to">{{ entry.label }}</RouterLink>
-                <a v-else :href="entry.to">{{ entry.label }}</a>
-              </template>
             </div>
           </div>
         </div>
