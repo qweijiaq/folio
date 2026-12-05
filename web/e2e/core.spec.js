@@ -1,5 +1,27 @@
 import { expect, test } from '@playwright/test'
-import { apiLogin, authHeader, login } from './helpers'
+import { apiLogin, authHeader, login, loginHeadersWithIP } from './helpers'
+
+// 登录接口按客户端 IP 限流 20 次 / 5 分钟，本文件有 22 次登录（页面表单 12 次 +
+// 接口 10 次）。全落 127.0.0.1 同一个桶会在中后段撞线：登录页回一句
+// 「操作过于频繁」，用例随后 30 秒超时（基线 HEAD 上同样会挂，不是本任务引入的）。
+// 做法与 tabs/media/projects 一致：每次登录取一个测试私网 IP，各走各的桶
+// （服务端默认信任私网段的 X-Forwarded-For）。
+let ipSeq = 0
+function nextIP() {
+  ipSeq += 1
+  return loginHeadersWithIP(`10.41.9.${ipSeq}`)
+}
+
+// 页面登录：X-Forwarded-For 挂在 page 上，login() 提交表单时才带着它。
+async function loginFresh(page, username) {
+  await page.setExtraHTTPHeaders(nextIP())
+  await login(page, username)
+}
+
+// 接口登录：给 request 这一次登录单独一个 IP 桶。
+function apiLoginFresh(request, username) {
+  return apiLogin(request, username, nextIP())
+}
 
 test('resets scroll between pages and restores it on back', async ({ page }) => {
   await page.goto('/articles')
@@ -15,7 +37,7 @@ test('resets scroll between pages and restores it on back', async ({ page }) => 
 })
 
 test('login, open the user menu and log out', async ({ page }) => {
-  await login(page)
+  await loginFresh(page)
   await page.locator('.avatar-button').click()
   await expect(page.getByRole('link', { name: /创作与设置/ })).toBeVisible()
   await page.getByRole('button', { name: '退出登录' }).click()
@@ -23,11 +45,11 @@ test('login, open the user menu and log out', async ({ page }) => {
 })
 
 test('write, publish and clean up an article', async ({ page, request }) => {
-  const ownerToken = await apiLogin(request)
+  const ownerToken = await apiLoginFresh(request)
   const title = `E2E 文章 ${Date.now()}`
   let docID = 0
   try {
-    await login(page)
+    await loginFresh(page)
     await page.goto('/write')
     await expect(page.locator('#editor-title')).toBeVisible()
     await page.fill('#editor-title', title)
@@ -48,11 +70,11 @@ test('write, publish and clean up an article', async ({ page, request }) => {
 // Task 7：资源类创作入口。编辑器里选「问答」发布后应落到 /faq 列表，
 // 而不是被当成文章打开 /articles/:id（那会以文章样式渲染并写进浏览记录）。
 test('writes a FAQ from the editor and lands on /faq', async ({ page, request }) => {
-  const ownerToken = await apiLogin(request)
+  const ownerToken = await apiLoginFresh(request)
   const title = `E2E 问答 ${Date.now()}`
   let docID = 0
   try {
-    await login(page)
+    await loginFresh(page)
     await page.goto('/write')
     await expect(page.locator('#editor-title')).toBeVisible()
     await page.locator('.segmented--wrap').getByRole('button', { name: '问答', exact: true }).click()
@@ -79,7 +101,7 @@ test('writes a FAQ from the editor and lands on /faq', async ({ page, request })
 })
 
 test('request access to a private document', async ({ page, request }) => {
-  const ownerToken = await apiLogin(request)
+  const ownerToken = await apiLoginFresh(request)
   const title = `E2E 私密文档 ${Date.now()}`
   const created = await request.post('/api/docs', {
     headers: authHeader(ownerToken),
@@ -88,7 +110,7 @@ test('request access to a private document', async ({ page, request }) => {
   expect(created.status()).toBe(201)
   const docID = (await created.json()).doc.id
   try {
-    await login(page, 'chen')
+    await loginFresh(page, 'chen')
     await page.goto(`/docs/${docID}`)
     await expect(page.locator('.private-access-card')).toBeVisible()
     await page.locator('.private-access-note textarea').fill('希望阅读这篇文档，谢谢。')
@@ -101,7 +123,7 @@ test('request access to a private document', async ({ page, request }) => {
 })
 
 test('AI asks for a user supplied key before answering', async ({ page }) => {
-  await login(page, 'chen')
+  await loginFresh(page, 'chen')
   await page.goto('/ask')
   const input = page.locator('textarea')
   await expect(input).toBeVisible()
@@ -113,12 +135,12 @@ test('AI asks for a user supplied key before answering', async ({ page }) => {
 })
 
 test('creates category and series in the editor and collapses settings', async ({ page, request }) => {
-  const ownerToken = await apiLogin(request)
+  const ownerToken = await apiLoginFresh(request)
   const suffix = Date.now()
   const categoryName = `分类${String(suffix).slice(-6)}`
   const seriesTitle = `E2E 合集 ${suffix}`
   try {
-    await login(page)
+    await loginFresh(page)
     await page.goto('/write')
     await expect(page.locator('#editor-title')).toBeVisible()
     expect(await page.locator('select').count()).toBe(0)
@@ -161,7 +183,7 @@ test('creates category and series in the editor and collapses settings', async (
 })
 
 test('asks AI with a document context', async ({ page, request }) => {
-  const ownerToken = await apiLogin(request)
+  const ownerToken = await apiLoginFresh(request)
   const title = `E2E AI 上下文 ${Date.now()}`
   const created = await request.post('/api/docs', {
     headers: authHeader(ownerToken),
@@ -170,7 +192,7 @@ test('asks AI with a document context', async ({ page, request }) => {
   expect(created.status()).toBe(201)
   const doc = (await created.json()).doc
   try {
-    await login(page, 'chen')
+    await loginFresh(page, 'chen')
     await page.goto(`/ask?doc=${doc.id}`)
     await expect(page.locator('.ask-context')).toContainText(title)
     await page.getByRole('button', { name: '取消' }).click()
@@ -182,7 +204,7 @@ test('asks AI with a document context', async ({ page, request }) => {
 })
 
 test('adjusts reading tools and focus mode', async ({ page, request }) => {
-  const ownerToken = await apiLogin(request)
+  const ownerToken = await apiLoginFresh(request)
   const title = `E2E 阅读体验 ${Date.now()}`
   const created = await request.post('/api/docs', {
     headers: authHeader(ownerToken),
@@ -214,7 +236,7 @@ test('adjusts reading tools and focus mode', async ({ page, request }) => {
 })
 
 test('uses the site confirmation dialog for destructive actions', async ({ page, request }) => {
-  const ownerToken = await apiLogin(request)
+  const ownerToken = await apiLoginFresh(request)
   const title = `E2E 确认弹窗 ${Date.now()}`
   const created = await request.post('/api/docs', {
     headers: authHeader(ownerToken),
@@ -223,7 +245,7 @@ test('uses the site confirmation dialog for destructive actions', async ({ page,
   expect(created.status()).toBe(201)
   const doc = (await created.json()).doc
   try {
-    await login(page, 'chen')
+    await loginFresh(page, 'chen')
     await page.goto(`/articles/${doc.id}`)
     await page.locator('.comment-form textarea').fill('E2E 待删除评论')
     await page.locator('.comment-form').getByRole('button', { name: '发布' }).click()
@@ -243,7 +265,7 @@ test('uses the site confirmation dialog for destructive actions', async ({ page,
 })
 
 test('opens AI summary settings in the admin panel', async ({ page }) => {
-  await login(page)
+  await loginFresh(page)
   await page.goto('/admin?tab=ai')
   await expect(page.getByRole('heading', { name: 'AI 摘要' })).toBeVisible()
   await expect(page.locator('#ai-summary-provider')).toBeVisible()
@@ -254,7 +276,7 @@ test('opens AI summary settings in the admin panel', async ({ page }) => {
 })
 
 test('shows the current login session in account security', async ({ page }) => {
-  await login(page)
+  await loginFresh(page)
   await page.goto('/me?tab=security')
   await expect(page.getByRole('heading', { name: '登录设备' })).toBeVisible()
   await expect(page.locator('.session-row').first()).toBeVisible()
@@ -262,11 +284,11 @@ test('shows the current login session in account security', async ({ page }) => 
 })
 
 test('receives a new DM in real time over the app-level websocket', async ({ page, request }) => {
-  await login(page, 'chen')
+  await loginFresh(page, 'chen')
   await page.goto('/messages?tab=messages&with=weijia')
   // “实时连接”出现，说明 App 单例连接已建立、服务端 Hub 已登记这条连接。
   await expect(page.locator('.compose-status')).toHaveText('实时连接', { timeout: 8000 })
-  const senderToken = await apiLogin(request)
+  const senderToken = await apiLoginFresh(request)
   const text = `实时私信 ${Date.now()}`
   const res = await request.post('/api/messages/with/chen', { headers: authHeader(senderToken), data: { content: text } })
   expect(res.status()).toBe(201)
@@ -275,7 +297,7 @@ test('receives a new DM in real time over the app-level websocket', async ({ pag
 
 test('increments the unread badge in real time when an article gets liked', async ({ page, request }) => {
   // 建文档需要创作角色（StaffOnly），演示站里 lin 是管理员且与 weijia 已有会话。
-  const authorToken = await apiLogin(request, 'lin')
+  const authorToken = await apiLoginFresh(request, 'lin')
   const created = await request.post('/api/docs', {
     headers: authHeader(authorToken),
     data: { kind: 'article', title: `E2E 实时点赞 ${Date.now()}`, content: '用来验证实时通知角标的文章。', status: 'published' }
@@ -289,13 +311,13 @@ test('increments the unread badge in real time when an article gets liked', asyn
     const inbox = await (await request.get('/api/inbox', { headers: authHeader(authorToken) })).json()
     expect(inbox.messages + inbox.notifications + inbox.notices).toBe(0)
 
-    await login(page, 'lin')
+    await loginFresh(page, 'lin')
     await page.goto('/messages?tab=messages&with=weijia')
     await expect(page.locator('.compose-status')).toHaveText('实时连接', { timeout: 8000 })
     await page.goto('/')
     await expect(page.locator('.nav-badge')).toHaveCount(0)
 
-    const weijiaToken = await apiLogin(request)
+    const weijiaToken = await apiLoginFresh(request)
     const like = await request.post(`/api/docs/${docID}/like`, { headers: authHeader(weijiaToken) })
     expect(like.status()).toBe(200)
     // 角标只可能来自 WS 推送（60 秒兜底轮询还没到、期间没有路由切换）。

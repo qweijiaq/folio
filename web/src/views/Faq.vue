@@ -1,16 +1,27 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, h, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
-import MarkdownView from '../components/MarkdownView.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { resourceCrumbs } from '../data/siteMenu'
 import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/resources.css'
+
+// Markdown 渲染器含 markdown-it + highlight.js，整包 188K raw / 75K gz：
+// 本页首屏只需要标题，答案一律收在 <details> 里，因此改成按需加载——
+// 展开某条时才拉 chunk 并挂载（chunk 进模块缓存，之后展开都是同步的）。
+const AnswerLoading = {
+  render: () => h('p', { class: 'answer-loading' }, '正在加载…')
+}
+const MarkdownView = defineAsyncComponent({
+  loader: () => import('../components/MarkdownView.vue'),
+  loadingComponent: AnswerLoading,
+  delay: 120
+})
 
 // 问答 FAQ：分类标签（tags）筛选 + 折叠面板，答案默认收起，支持键盘 Enter/Space。
 // 筛选与分页都交服务端：标签计数来自全量 facet，不会只统计当前页。
@@ -27,6 +38,14 @@ const loading = ref(true)
 
 const activeTag = computed(() => String(route.query.tag || ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+// 展开过的条目才挂 MarkdownView：折叠时连组件带渲染都省掉，首屏不会为了
+// 20 条收起状态的答案去下载 188K 的渲染器。记录只增不减（首次展开后组件留在
+// <details> 里由浏览器隐藏），换页/切标签时整批清空——新列表的 <details> 都是
+// 收起的，留着旧记录只会让下一轮展开前的状态不可信。
+const opened = reactive(new Set())
+function onToggle(id, event) {
+  if (event.target.open) opened.add(id)
+}
 // 只展示出现次数最多的前 16 个标签，避免筛选条撑成两屏。
 const tags = computed(() => tagFacet.value.slice(0, 16))
 const crumbs = resourceCrumbs('/faq')
@@ -40,6 +59,7 @@ usePageMeta(() => ({
 
 async function load() {
   loading.value = true
+  opened.clear()
   try {
     const data = await api.get('/faq', {
       tag: activeTag.value || undefined,
@@ -113,13 +133,13 @@ onMounted(load)
       <div v-if="loading" class="resources-loading">正在加载…</div>
       <EmptyState v-else-if="!items.length" icon="info" title="还没有问答" description="把高频问题整理进来，读者和 AI 都能用上。" />
       <div v-else class="faq-list">
-        <details v-for="item in items" :key="item.id" class="faq-item">
+        <details v-for="item in items" :key="item.id" class="faq-item" @toggle="onToggle(item.id, $event)">
           <summary class="faq-question">
             <Icon name="chevronRight" :size="16" class="faq-caret" />
             <span>{{ item.title }}</span>
           </summary>
           <div class="faq-answer">
-            <MarkdownView :source="item.content" />
+            <MarkdownView v-if="opened.has(item.id)" :source="item.content" />
           </div>
         </details>
       </div>

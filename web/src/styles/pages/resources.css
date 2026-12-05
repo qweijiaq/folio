@@ -60,6 +60,14 @@
   margin-top: 14px;
 }
 
+/* 按需加载 MarkdownView 时的占位：语义是「答案那一行在加载」，
+   不能复用 .resources-loading（那是整页首屏的 64px 空块，会把答案区撑开）。 */
+.answer-loading {
+  margin: 14px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+
 /* 书单 tabs + 卡片 */
 .reading-tabs {
   display: flex;

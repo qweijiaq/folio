@@ -99,6 +99,54 @@ test('faq list pages to page 2 and keeps the tag facet', async ({ page, request 
   }
 })
 
+// 首屏体积：问答答案收在 <details> 里，MarkdownView（markdown-it + highlight.js，
+// 约 188K raw）改成按需加载——列表页首屏不该下载它。这里断言两件事：
+// ① 收起态没有任何 .prose，渲染器没被提前挂载；② 展开后 markdown 真的被解析
+// （加粗变成 <strong>、二级标题变成 h2），证明异步 chunk 落到页面上而不是失败。
+test('faq 答案按需加载 markdown 渲染器，展开后正常解析', async ({ page, request }) => {
+  const token = await apiLogin(request, 'weijia', ip)
+  const stamp = Date.now()
+  const title = `按需渲染问答 ${stamp}`
+  const ids = await createDocs(request, token, [
+    {
+      kind: 'faq',
+      title,
+      content: `## 小标题 ${stamp}\n\n这是 **加粗** 的答案。`,
+      tags: ['按需测试'],
+      status: 'published'
+    }
+  ])
+
+  try {
+    await page.goto('/faq')
+    await expect(page.locator('.resources-loading')).toHaveCount(0)
+    const item = page.locator('.faq-item', { hasText: title })
+    await expect(item).toBeVisible()
+    // 收起态不挂渲染器：整页一条 .prose 都没有。
+    await expect(page.locator('.faq-answer .prose')).toHaveCount(0)
+
+    await item.locator('.faq-question').click()
+    await expect(item).toHaveAttribute('open', '')
+    const prose = item.locator('.faq-answer .prose')
+    await expect(prose).toBeVisible()
+    // 标题里还挂着一个 # 锚点字符，用 toContainText 比整串更稳。
+    await expect(prose.locator('h2')).toContainText(`小标题 ${stamp}`)
+    await expect(prose.locator('strong')).toHaveText('加粗')
+
+    // 收起再展开：节点留在 <details> 里由浏览器隐藏，内容仍要能再看到（chunk 已缓存）。
+    await item.locator('.faq-question').click()
+    await expect(item).not.toHaveAttribute('open', '')
+    await expect(item.locator('.faq-answer .prose')).toBeHidden()
+    await item.locator('.faq-question').click()
+    await expect(item.locator('.faq-answer .prose')).toBeVisible()
+    await expect(item.locator('.faq-answer .prose strong')).toHaveText('加粗')
+  } finally {
+    for (const id of ids) {
+      await request.delete(`/api/docs/${id}`, { headers: authHeader(token) })
+    }
+  }
+})
+
 test('collections list pages to page 2', async ({ page, request }) => {
   const token = await apiLogin(request, 'weijia', ip)
   const stamp = Date.now()
