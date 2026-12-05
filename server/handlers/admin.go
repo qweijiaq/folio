@@ -229,6 +229,9 @@ func (a *API) AdminDeleteUser(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "删除失败")
 		return
 	}
+	// purgeUser 直接删文档树（未经 deleteDocuments），可见性索引必须在这里补一次失效，
+	// 否则被删用户留下的私密节点会在缓存里继续存在到 TTL 结束。
+	a.invalidateVisibility()
 	a.logAction(c, "删除用户", "user", target.ID, target.Username)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

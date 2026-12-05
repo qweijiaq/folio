@@ -37,6 +37,8 @@ type API struct {
 	Limiter *rateLimiter
 	// home 是匿名首页数据的短 TTL 缓存（见 site.go 的 homeCache）。
 	home homeCache
+	// visibility 是按查看者缓存的文档可见性索引（见 doc_visibility.go）。
+	visibility visibilityCache
 	// startedAt 记录进程启动时刻，/api/health 的 uptimeSeconds 由它推算。
 	startedAt time.Time
 }

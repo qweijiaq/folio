@@ -28,17 +28,17 @@ type docVisibilityIndex struct {
 
 // 可见性索引要扫全部 kind=doc 的行并做两轮递归，而它出现在首页、搜索、相邻内容、
 // 反链等一串公开端点里（同一个请求常常算两三次）。这里按查看者缓存：
-//   - 任何文档写入都会推进 generation，旧缓存立刻作废；
-//   - TTL 只作为漏掉失效调用时的兜底，保持很短，避免隐私状态长时间陈旧。
+//   - 任何文档写入都会推进 generation 并清空条目，旧缓存立刻作废；
+//   - TTL 只作为漏掉失效调用时的兜底：失效链已覆盖创建/更新（含 parent、private）/
+//     删除/恢复版本/审批/删除用户，所以兜底可以从 2s 放宽到 30s，
+//     让高频公开端点不必每次重建全表索引。
 const (
-	visibilityCacheTTL      = 2 * time.Second
-	visibilityCacheMaxItems = 256
-)
-
-var (
-	visibilityGen      atomic.Int64
-	visibilityCacheMu  sync.Mutex
-	visibilityCacheMap = make(map[string]visibilityCacheEntry)
+	visibilityCacheTTL = 30 * time.Second
+	// 条目数上限按"查看者"计（匿名共用 anon 一条）；节点总量上限才是内存的真正约束：
+	// 每个文档在每个查看者下约占 200 字节（nodes/effective/visible/guardian 四张表），
+	// 5 万节点约 10MB，超出后按构建时间从旧到新淘汰，宁可重建也不让缓存成为内存放大面。
+	visibilityCacheMaxItems = 64
+	visibilityCacheMaxNodes = 50000
 )
 
 type visibilityCacheEntry struct {
@@ -47,12 +47,96 @@ type visibilityCacheEntry struct {
 	index docVisibilityIndex
 }
 
+// visibilityCache 是单个 API 实例持有的可见性索引缓存。
+// 挂在实例上（而非包级全局）有两个好处：不同实例（含测试里各起一套库）互不串味，
+// 也方便测试注入时钟。
+type visibilityCache struct {
+	mu      sync.Mutex
+	gen     atomic.Int64
+	entries map[string]visibilityCacheEntry
+	// now 仅供测试注入时钟，nil 时使用 time.Now。
+	now func() time.Time
+}
+
+func (c *visibilityCache) clock() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+	return time.Now()
+}
+
+func (c *visibilityCache) get(viewer *models.User) (docVisibilityIndex, bool) {
+	key := visibilityViewerKey(viewer)
+	gen := c.gen.Load()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.entries[key]
+	if !ok || entry.gen != gen || c.clock().Sub(entry.built) > visibilityCacheTTL {
+		return docVisibilityIndex{}, false
+	}
+	return entry.index, true
+}
+
+func (c *visibilityCache) put(viewer *models.User, index docVisibilityIndex) {
+	size := len(index.nodes)
+	if size > visibilityCacheMaxNodes {
+		// 单个查看者的索引就超过总预算：干脆不缓存，避免一份超大索引把别的查看者全挤掉。
+		return
+	}
+	key := visibilityViewerKey(viewer)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entries == nil {
+		c.entries = make(map[string]visibilityCacheEntry, visibilityCacheMaxItems)
+	}
+	now := c.clock()
+	gen := c.gen.Load()
+	total := 0
+	// 先清掉结构性过期（代际不一致或超过 TTL）的条目，总量只按仍然有效的条目算。
+	for k, entry := range c.entries {
+		if entry.gen != gen || now.Sub(entry.built) > visibilityCacheTTL {
+			delete(c.entries, k)
+			continue
+		}
+		if k != key {
+			total += len(entry.index.nodes)
+		}
+	}
+	for len(c.entries) >= visibilityCacheMaxItems || total+size > visibilityCacheMaxNodes {
+		oldestKey := ""
+		var oldest time.Time
+		for k, entry := range c.entries {
+			if k == key {
+				continue
+			}
+			if oldestKey == "" || entry.built.Before(oldest) {
+				oldestKey, oldest = k, entry.built
+			}
+		}
+		if oldestKey == "" {
+			break
+		}
+		total -= len(c.entries[oldestKey].index.nodes)
+		delete(c.entries, oldestKey)
+	}
+	c.entries[key] = visibilityCacheEntry{gen: gen, built: now, index: index}
+}
+
+// invalidate 让所有查看者的缓存失效。推进 generation 是唯一的语义保证；
+// 同时清空条目，避免旧索引在 TTL 拉长后继续占内存。
+func (c *visibilityCache) invalidate() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gen.Add(1)
+	c.entries = nil
+}
+
 // invalidateVisibility 在文档结构/私密状态变化后调用，让所有查看者的缓存失效。
 // 首页匿名缓存（homeCache）同样会带着旧的标题/摘要/链接，必须一起丢弃：
 // 否则文档转私密、删除或改草稿后，首页还有最多 10 秒把已失效内容当成可见。
 // home.invalidate 只清 payload，不会回调这里，不存在循环失效。
 func (a *API) invalidateVisibility() {
-	visibilityGen.Add(1)
+	a.visibility.invalidate()
 	a.home.invalidate()
 }
 
@@ -64,29 +148,11 @@ func visibilityViewerKey(viewer *models.User) string {
 }
 
 func (a *API) cachedDocVisibility(viewer *models.User) (docVisibilityIndex, bool) {
-	key := visibilityViewerKey(viewer)
-	gen := visibilityGen.Load()
-	visibilityCacheMu.Lock()
-	defer visibilityCacheMu.Unlock()
-	entry, ok := visibilityCacheMap[key]
-	if !ok || entry.gen != gen || time.Since(entry.built) > visibilityCacheTTL {
-		return docVisibilityIndex{}, false
-	}
-	return entry.index, true
+	return a.visibility.get(viewer)
 }
 
-func storeDocVisibility(viewer *models.User, index docVisibilityIndex) {
-	visibilityCacheMu.Lock()
-	defer visibilityCacheMu.Unlock()
-	if len(visibilityCacheMap) >= visibilityCacheMaxItems {
-		// 条目数有上限：宁可整体清空，也不让缓存本身变成内存放大面。
-		visibilityCacheMap = make(map[string]visibilityCacheEntry, visibilityCacheMaxItems)
-	}
-	visibilityCacheMap[visibilityViewerKey(viewer)] = visibilityCacheEntry{
-		gen:   visibilityGen.Load(),
-		built: time.Now(),
-		index: index,
-	}
+func (a *API) storeDocVisibility(viewer *models.User, index docVisibilityIndex) {
+	a.visibility.put(viewer, index)
 }
 
 // docVisibility 返回当前查看者能看到的文档集合（带缓存）。
@@ -97,7 +163,7 @@ func (a *API) docVisibility(viewer *models.User) docVisibilityIndex {
 	index := a.buildDocVisibility(viewer)
 	// 查询失败的索引不缓存，让下一次请求有机会恢复。
 	if !index.failed {
-		storeDocVisibility(viewer, index)
+		a.storeDocVisibility(viewer, index)
 	}
 	return index
 }
