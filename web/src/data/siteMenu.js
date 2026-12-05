@@ -35,6 +35,7 @@ export const siteMenu = [
     items: [
       { label: '链接导航', to: '/links' },
       { label: '变更日志', to: '/changelog' },
+      { label: '配色方案', to: '/color-schemes' },
       { label: '搜索', to: '/search' },
       { label: '邮件周报', to: '/weekly' },
       { label: '关于本站', to: '/about' },
@@ -77,10 +78,11 @@ export function menuLabelOf(to) {
 // 不是内容浏览。两组都不算「资源」，否则同一屏会亮两个导航项、或在后台亮着资源。
 const navOwnedPaths = new Set(['/articles', '/docs', '/projects', '/timeline', '/about', '/series'])
 
-// 工具组里的两个入口虽然也在 siteMenu 里，但都有各自的头部入口、不靠「资源」定位：
-// /search 由搜索图标（及 / 与 ⌘K）进入，/weekly 是订阅类，落地即走「工具」语义。
+// 工具组里这三个入口虽也在 siteMenu 里，但都不是内容浏览、不靠「资源」定位：
+// /search 由搜索图标（及 / 与 ⌘K）进入，/weekly 是订阅类，/color-schemes 是
+// 设计 Token 展示页（工具语义，落地页也没有「首页 / 资源」面包屑）。
 // 资源区只认十个内容浏览页，这张豁免表让判定口径与走查结论一致。
-const notResourcePaths = new Set(['/search', '/weekly'])
+const notResourcePaths = new Set(['/search', '/weekly', '/color-schemes'])
 
 /** 属于「资源」区的公开入口路径（清单顺序，去重由 siteMenu 保证）。 */
 export const resourcePaths = siteMenu

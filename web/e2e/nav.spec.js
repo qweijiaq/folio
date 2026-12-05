@@ -236,6 +236,20 @@ test('资源页点亮头部「资源」按钮', async ({ page }) => {
   await expect(page.locator('.primary-nav .nav-link.is-active')).toHaveText('文章')
 })
 
+// 配色方案页一直有路由却没有任何入链（等于零入口的死页）。入口补在「工具」组、
+// 紧随变更日志：这里从头部资源下拉点进去，断言落地页与标题；
+// 同时它归「工具」而非资源区，站上去时头部「资源」按钮不该亮（同 /search、/weekly）。
+test('工具组里有配色方案入口，点进去且不点亮资源按钮', async ({ page }) => {
+  await page.goto('/articles')
+  await page.locator('.nav-resource').click()
+  const link = page.locator('.resource-panel').getByRole('link', { name: '配色方案' })
+  await expect(link).toHaveAttribute('href', '/color-schemes')
+  await link.click()
+  await page.waitForURL('**/color-schemes')
+  await expect(page.getByRole('heading', { name: '配色方案', level: 1 })).toBeVisible()
+  await expect(page.locator('.nav-resource')).not.toHaveClass(/is-active/)
+})
+
 // 面包屑：资源页以前只有 /docs 有归属提示，其余十页进去就断了上下层。
 // 断言「首页 / 资源 / 页名」三级都在，且末级是当前页（不再是链接）。
 test('/faq 显示「首页 / 资源 / 问答」面包屑', async ({ page }) => {
