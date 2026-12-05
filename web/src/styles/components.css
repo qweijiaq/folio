@@ -2596,3 +2596,50 @@
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* ---------- 资源页面包屑（PageBreadcrumb，十个资源页 hero 顶部） ---------- */
+/* 字号与 /docs 顶部那条 .breadcrumb 同一档，但独立一套类名：那条挂在
+   docs-topbar 里与「目录」按钮并排，资源页没有按钮，靠 hero 的 80px 上内距定位。 */
+.page-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--ink-faint);
+  font-size: var(--fs-meta);
+}
+
+.page-crumb-link {
+  color: var(--ink-soft);
+}
+
+.page-crumb-link:hover {
+  color: var(--accent);
+}
+
+/* 中间层没有可达地址（「资源」是下拉按钮不是页面）：与链接同色但不带下划线，
+   读者不会去点它。 */
+.page-crumb-mid {
+  color: var(--ink-soft);
+}
+
+.page-crumb-sep {
+  color: var(--line-strong);
+}
+
+/* 当前页名可能比前两级长（如「知识地图」+ 窄屏 320px）：
+   收起省略号而不是撑破容器，换行由 flex-wrap 兜住。 */
+.page-crumb-current {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 文章详情底部返回（正文末尾、评论之前） ---------- */
+.article-back {
+  margin: var(--space-5, 40px) 0 var(--space-2, 16px);
+}

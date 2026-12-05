@@ -9,6 +9,8 @@ import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { ratingFromTags } from '../utils/media'
+import { resourceCrumbs } from '../data/siteMenu'
+import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/resources.css'
 
 // 书单/影音清单：四类 tab（书/影/音/播客）+ 手绘星级。
@@ -36,6 +38,7 @@ const activeCategory = computed(() => {
   return categories.some((x) => x.key === c) ? c : ''
 })
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+const crumbs = resourceCrumbs('/reading')
 
 usePageMeta(() => ({
   title: '书单影音',
@@ -90,6 +93,7 @@ onMounted(load)
 <template>
   <div class="page list-page resources-page">
     <header class="page-hero container">
+      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">消费</span>
       <div class="page-hero-row">
         <div>

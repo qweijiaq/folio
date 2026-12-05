@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coreFooter, menuLabelOf, siteMenu } from './siteMenu.js'
+import { coreFooter, isResourceRoute, menuLabelOf, resourceCrumbs, resourcePaths, siteMenu } from './siteMenu.js'
 
 // router/index.js 在导入时就会 createRouter + createWebHistory，
 // 需要一个最小 DOM 桩才能在本测试环境（node）里静态导入。
@@ -224,5 +224,91 @@ describe('menuLabelOf', () => {
   it('未知路径返回空串', () => {
     expect(menuLabelOf('/no-such-page')).toBe('')
     expect(menuLabelOf()).toBe('')
+  })
+})
+
+// 「资源」按钮高亮：头部资源下拉不是 RouterLink，挂不上 vue-router 的 active-class，
+// 判定只能由 isResourceRoute 出。这四类路径覆盖了实际的坑：
+// ① 资源入口本身与它的子路径要亮；② 主导航五项 / /series 有各自的归属，不能同时亮；
+// ③ 账号与创作入口（staffOnly / needsAuth）不是内容浏览，不亮；④ 前缀相同的邻居路径不亮。
+describe('isResourceRoute', () => {
+  it('十个资源入口都算资源', () => {
+    const resourcePages = [
+      '/media',
+      '/reading',
+      '/faq',
+      '/shouts',
+      '/questions',
+      '/collections',
+      '/knowledge-map',
+      '/links',
+      '/changelog',
+      '/reports'
+    ]
+    for (const to of resourcePages) {
+      expect(isResourceRoute(to), `${to} 没有点亮「资源」`).toBe(true)
+    }
+    // 清单里筛出来的资源路径应当恰好覆盖这十个（/series 归知识库，/search、/weekly 归工具）。
+    expect(resourcePaths.slice().sort()).toEqual(resourcePages.slice().sort())
+  })
+
+  it('子路径归到所属入口（/media/video、/collections/7）', () => {
+    expect(isResourceRoute('/media/video')).toBe(true)
+    expect(isResourceRoute('/media/image')).toBe(true)
+    expect(isResourceRoute('/collections/7')).toBe(true)
+    expect(isResourceRoute('/faq/anything')).toBe(true)
+  })
+
+  it('主导航五项与 /series 不算资源', () => {
+    for (const to of ['/articles', '/docs', '/projects', '/timeline', '/about', '/series', '/docs/12', '/series/3']) {
+      expect(isResourceRoute(to), `${to} 不该点亮「资源」`).toBe(false)
+    }
+  })
+
+  it('账号与创作入口不算资源', () => {
+    for (const to of ['/admin', '/me', '/write', '/publish', '/messages', '/ask', '/login', '/u/weijia']) {
+      expect(isResourceRoute(to), `${to} 不该点亮「资源」`).toBe(false)
+    }
+  })
+
+  it('搜索与周报虽在清单里，但有各自入口，不算资源', () => {
+    expect(isResourceRoute('/search')).toBe(false)
+    expect(isResourceRoute('/weekly')).toBe(false)
+  })
+
+  it('同前缀的邻居路径与空值不误判', () => {
+    expect(isResourceRoute('/mediafoo')).toBe(false)
+    expect(isResourceRoute('/faq-x')).toBe(false)
+    expect(isResourceRoute('/linksomething')).toBe(false)
+    expect(isResourceRoute('')).toBe(false)
+    expect(isResourceRoute(null)).toBe(false)
+    expect(isResourceRoute(undefined)).toBe(false)
+  })
+
+  it('带 query / hash / 尾斜杠也能认出来', () => {
+    expect(isResourceRoute('/faq?tag=deploy')).toBe(true)
+    expect(isResourceRoute('/media/#top')).toBe(true)
+    expect(isResourceRoute('/media/')).toBe(true)
+  })
+})
+
+describe('resourceCrumbs', () => {
+  it('首页 / 资源 / 当前页名，最后一级不带 to', () => {
+    expect(resourceCrumbs('/faq')).toEqual([
+      { label: '首页', to: '/' },
+      { label: '资源' },
+      { label: '问答' }
+    ])
+    expect(resourceCrumbs('/knowledge-map').at(-1)).toEqual({ label: '知识地图' })
+  })
+
+  it('子路径回落到入口名', () => {
+    expect(resourceCrumbs('/media/video').at(-1)).toEqual({ label: '资源库' })
+    expect(resourceCrumbs('/collections/7').at(-1)).toEqual({ label: '策展' })
+  })
+
+  it('非资源路径只有前两级，不渲染空末级', () => {
+    expect(resourceCrumbs('/articles').map((c) => c.label)).toEqual(['首页', '资源'])
+    expect(resourceCrumbs('').map((c) => c.label)).toEqual(['首页', '资源'])
   })
 })

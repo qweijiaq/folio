@@ -5,12 +5,15 @@ import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import { buildEdges, layoutMap } from '../utils/mapLayout'
+import { resourceCrumbs } from '../data/siteMenu'
 import EmptyState from '../components/EmptyState.vue'
+import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/static-pages.css'
 
 // 手绘知识地图：文章/文档是地点，共享标签的连成小路。纯 SVG + 手绘描边，
 // 不引入 d3/vis。可拖拽平移、滚轮缩放；节点点击进详情。
 const router = useRouter()
+const crumbs = resourceCrumbs('/knowledge-map')
 const loading = ref(true)
 const rawNodes = ref([])
 const view = ref({ x: 0, y: 0, scale: 1 })
@@ -101,6 +104,7 @@ onMounted(load)
 <template>
   <div class="page list-page static-page">
     <header class="page-hero container">
+      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">探索</span>
       <div class="page-hero-row">
         <div>

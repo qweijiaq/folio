@@ -11,6 +11,8 @@ import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
+import { resourceCrumbs } from '../data/siteMenu'
+import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/ugc.css'
 
 // 提问箱：匿名/实名提问，站主公开回答后展示。未回答的对公众不可见。
@@ -29,6 +31,7 @@ const justSubmitted = ref(false)
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const canAsk = computed(() => Boolean(auth.user))
+const crumbs = resourceCrumbs('/questions')
 
 usePageMeta(() => ({
   title: '提问箱',
@@ -88,6 +91,7 @@ watch(page, load)
 <template>
   <div class="page list-page ugc-page">
     <header class="page-hero container">
+      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">互动</span>
       <div class="page-hero-row">
         <div>

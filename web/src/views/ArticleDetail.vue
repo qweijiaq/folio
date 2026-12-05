@@ -346,6 +346,12 @@ watch(
 
           <ErrataNotice :doc-id="doc.id" />
 
+          <!-- 正文很长时滚到底部就只剩评论区：这里补一条回列表的路，
+               读者不用再滚回页首或点导航。 -->
+          <RouterLink to="/articles" class="text-link article-back">
+            <Icon name="arrowLeft" :size="14" /> 返回文章列表
+          </RouterLink>
+
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
         </div>
 

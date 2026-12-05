@@ -8,6 +8,8 @@ import MarkdownView from '../components/MarkdownView.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
+import { resourceCrumbs } from '../data/siteMenu'
+import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/resources.css'
 
 // 问答 FAQ：分类标签（tags）筛选 + 折叠面板，答案默认收起，支持键盘 Enter/Space。
@@ -27,6 +29,7 @@ const activeTag = computed(() => String(route.query.tag || ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 // 只展示出现次数最多的前 16 个标签，避免筛选条撑成两屏。
 const tags = computed(() => tagFacet.value.slice(0, 16))
+const crumbs = resourceCrumbs('/faq')
 
 usePageMeta(() => ({
   title: '问答',
@@ -81,6 +84,7 @@ onMounted(load)
 <template>
   <div class="page list-page resources-page">
     <header class="page-hero container">
+      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">问答</span>
       <div class="page-hero-row">
         <div>

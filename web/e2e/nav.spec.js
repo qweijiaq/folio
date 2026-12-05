@@ -217,6 +217,67 @@ test('关于页折叠区的后台入口只对 staff 渲染', async ({ page, requ
   await expect(page.locator('.about-stack-deeper').getByRole('link', { name: '代码考古' })).toBeVisible()
 })
 
+// 资源页的导航归属：头部「资源」是下拉按钮而不是跳转链接，挂不上 RouterLink 的
+// active-class，以前站在 /media、/faq 这些页上时主导航一片灰，读者看不出自己在哪一区。
+// 这里断言按钮本体带上与主五链同款的 .nav-link.is-active，且同屏只该亮这一项。
+test('资源页点亮头部「资源」按钮', async ({ page }) => {
+  const trigger = page.locator('.nav-resource')
+
+  for (const path of ['/media', '/faq', '/links']) {
+    await page.goto(path)
+    await expect(trigger, `${path} 上「资源」没有高亮`).toHaveClass(/is-active/)
+    // 主五链同时不该亮：高亮是「当前区」的信号，两项同时亮就失去意义。
+    await expect(page.locator('.primary-nav .nav-link.is-active')).toHaveCount(1)
+  }
+
+  // 回到主导航自己的页面：资源按钮要灭掉，这一项让给「文章」。
+  await page.goto('/articles')
+  await expect(trigger).not.toHaveClass(/is-active/)
+  await expect(page.locator('.primary-nav .nav-link.is-active')).toHaveText('文章')
+})
+
+// 面包屑：资源页以前只有 /docs 有归属提示，其余十页进去就断了上下层。
+// 断言「首页 / 资源 / 页名」三级都在，且末级是当前页（不再是链接）。
+test('/faq 显示「首页 / 资源 / 问答」面包屑', async ({ page }) => {
+  await page.goto('/faq')
+  const crumb = page.locator('.page-hero .page-crumb')
+  await expect(crumb).toBeVisible()
+  await expect(crumb).toHaveAttribute('aria-label', '面包屑')
+  await expect(crumb.locator('.page-crumb-link')).toHaveText(['首页'])
+  await expect(crumb.locator('.page-crumb-mid')).toHaveText('资源')
+  await expect(crumb.locator('.page-crumb-current')).toHaveText('问答')
+
+  // 「首页」这一级真的能点回首页（面包屑不该只是装饰）。
+  await crumb.getByRole('link', { name: '首页' }).click()
+  await page.waitForURL('http://127.0.0.1:8091/')
+})
+
+// 长文滚到底部只剩评论区：这里补的「← 返回文章列表」必须真的落在正文末尾、
+// 评论之前，而不是又缩回页首导航里（那样滚到底的读者根本看不见）。
+test('文章详情底部有「返回文章列表」，位置在评论之前', async ({ page, request }) => {
+  const res = await request.get('/api/docs?kind=article&pageSize=1')
+  const items = (await res.json()).items || []
+  expect(items.length, '库里需要至少一篇文章').toBeGreaterThan(0)
+
+  await page.goto(`/articles/${items[0].id}`)
+  const back = page.locator('.article-body .article-back')
+  await expect(back).toHaveAttribute('href', '/articles')
+  await expect(back).toContainText('返回文章列表')
+
+  // 结构位置：文案里的「评论之前」要靠 DOM 顺序保证，光看可见不算。
+  const order = await page.evaluate(() => {
+    const back = document.querySelector('.article-body .article-back')
+    const comment = document.querySelector('.article-body .comment-section')
+    if (!back || !comment) return null
+    return Boolean(back.compareDocumentPosition(comment) & Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+  expect(order, '返回链接应在评论区之前').toBe(true)
+
+  // 点它必须落到列表页（不是首页，也不留在原地）。
+  await back.click()
+  await page.waitForURL('**/articles')
+})
+
 test('footer keeps only the core entries and drops the link dump', async ({ page }) => {
   await page.goto('/')
   const firstCol = page.locator('.footer-col').first()

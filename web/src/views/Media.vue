@@ -11,6 +11,8 @@ import MediaLightbox from '../components/MediaLightbox.vue'
 import Pagination from '../components/Pagination.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
+import { resourceCrumbs } from '../data/siteMenu'
+import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/media.css'
 
 // /media 聚合页与 /media/:type 分类页共用这一个视图：
@@ -32,6 +34,12 @@ const activeType = computed(() => {
 })
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const activeConfig = computed(() => (activeType.value ? MEDIA_TYPES[activeType.value] : null))
+// 面包屑末级跟标题走：/media/image 显示「资源库 / 图片作品集」而不是笼统的「资源库」。
+const crumbs = computed(() => {
+  const base = resourceCrumbs('/media')
+  if (!activeConfig.value) return base
+  return [...base.slice(0, 2), { label: activeConfig.value.label }]
+})
 
 const typeChips = computed(() =>
   ASSET_TYPE_ORDER.map((type) => ({ type, ...MEDIA_TYPES[type] }))
@@ -115,6 +123,7 @@ watch(() => [activeType.value, page.value], load, { immediate: true })
 <template>
   <div class="page list-page media-page">
     <header class="page-hero container">
+      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">资源库</span>
       <div class="page-hero-row">
         <div>

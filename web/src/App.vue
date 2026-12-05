@@ -5,7 +5,7 @@ import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/aut
 import { createRealtimeLoginSync } from './composables/useRealtime'
 import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
-import { coreFooter, menuLabelOf, siteMenu } from './data/siteMenu'
+import { coreFooter, isResourceRoute, menuLabelOf, siteMenu } from './data/siteMenu'
 import { applyTheme, currentThemeLabel, setTheme, toggleTheme, ui } from './stores/ui'
 import { applySketchCursor } from './composables/useSketchCursor'
 import { lockBodyScroll, unlockBodyScroll } from './composables/useModal'
@@ -223,6 +223,12 @@ function isNavActive(to) {
   return false
 }
 
+// 「资源」是下拉按钮而不是跳转链接，挂不上 RouterLink 的 active-class；
+// 当前路由属于 siteMenu 里任一资源入口（/media、/faq、/links…）时按钮自身点亮，
+// 与主五链同款 .nav-link.is-active，读者才知道自己在哪一区里。判定口径收在
+// siteMenu.isResourceRoute（纯函数，vitest 覆盖），这里只做接线。
+const resourceRouteActive = computed(() => isResourceRoute(route.path))
+
 function onKeydown(event) {
   const tag = (event.target.tagName || '').toLowerCase()
   const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || event.target.isContentEditable
@@ -377,7 +383,7 @@ onBeforeUnmount(() => {
                 aria-haspopup="dialog"
                 aria-controls="resource-panel"
                 :aria-expanded="resourceOpen ? 'true' : 'false'"
-                :class="{ 'is-active': resourceOpen }"
+                :class="{ 'is-active': resourceOpen || resourceRouteActive }"
                 @click="toggleResource"
               >
                 {{ item.label }}
