@@ -185,8 +185,8 @@ watch(() => [activeType.value, page.value], load, { immediate: true })
         <EmptyState
           v-if="!displayedItems.length"
           icon="image"
-          title="这里还没有资源"
-          description="上传第一批文件后，它们会出现在这里。"
+          :title="activeConfig ? `${activeConfig.label}还在整理` : '资源库还在整理'"
+          description="图片、摄影、视频与可下载资料会陆续收到这里，稍后再来看看。"
         />
         <template v-else>
           <MediaGallery :items="displayedItems" :type="activeType" @open="openLightbox" />
