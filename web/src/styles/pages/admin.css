@@ -1291,3 +1291,65 @@
   gap: 10px;
   margin-top: 10px;
 }
+
+/* ---------- 媒体管理（MediaPanel） ---------- */
+
+.media-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.media-upload-row .hint {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--fs-meta);
+  word-break: break-all;
+}
+
+.media-admin-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.media-admin-thumb {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 48px;
+  overflow: hidden;
+  border: var(--line-width) dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-faint);
+}
+
+.media-admin-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-admin-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: var(--line-width) dashed var(--line);
+}
+
+.media-admin-edit .form-actions {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .media-admin-edit {
+    grid-template-columns: 1fr;
+  }
+}

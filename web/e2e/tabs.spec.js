@@ -18,6 +18,7 @@ const adminTabs = [
   ['series', '合集管理'],
   ['projects', '项目管理'],
   ['images', '图片管理'],
+  ['media', '媒体管理'],
   ['requests', '阅读申请'],
   ['notices', '全站通知'],
   ['users', '用户与权限'],

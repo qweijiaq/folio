@@ -124,7 +124,29 @@ export const api = {
   put: (path, body, extra) => request(path, { method: 'PUT', body, ...extra }),
   del: (path, extra) => request(path, { method: 'DELETE', ...extra }),
   uploadImage: (file, extra) => uploadFile('/api/images', file, '图片上传失败', 'image', extra),
-  uploadAttachment: (file, extra) => uploadFile('/api/attachments', file, '附件上传失败', 'attachment', extra)
+  uploadAttachment: (file, extra) => uploadFile('/api/attachments', file, '附件上传失败', 'attachment', extra),
+  // 媒体上传：multipart，assetType 必填，其余字段（title/tags/extra…）随文件一起提交。
+  // 返回完整响应体（含 deduped），后台需要据此提示「已存在同一文件」。
+  uploadMedia: (file, fields = {}) => uploadMultipart('/api/media', file, '媒体上传失败', fields),
+  // 下载计数 +1 并拿回真实 fileURL，前台「下载原文件」先打这个接口。
+  mediaDownload: (id) => request(`/media/${id}/download`, { method: 'POST', body: {} })
+}
+
+// uploadMultipart 与 uploadFile 同内核，额外把 fields 作为表单字段一起发。
+async function uploadMultipart(endpoint, file, fallbackMessage, fields = {}) {
+  const form = new FormData()
+  form.append('file', file)
+  Object.entries(fields).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === '') return
+    form.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value))
+  })
+  return send(new URL(endpoint, window.location.origin), {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    body: form,
+    fallback: fallbackMessage,
+    timeout: 180000
+  })
 }
 
 // 上传走同一内核，只放宽默认超时（大文件 20 秒容易误伤）。
