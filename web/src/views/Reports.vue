@@ -1,18 +1,28 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import MarkdownView from '../components/MarkdownView.vue'
 import EmptyState from '../components/EmptyState.vue'
+import Pagination from '../components/Pagination.vue'
 import { shortDate } from '../utils/format'
 import { prefixedTag } from '../utils/media'
 import '../styles/pages/resources.css'
 
 // 月度/年度报告：时间轴布局（仿 Timeline.vue），每份报告一张卡片。
 // 报告正文里的统计数字应来自真实 /api/site 聚合，本页只渲染正文 Markdown。
+// 分页以 URL 的 page 为唯一事实源；后端按更新序返回（最近整理的在前）。
+const PAGE_SIZE = 20
+
+const route = useRoute()
+const router = useRouter()
 const items = ref([])
+const total = ref(0)
 const loading = ref(true)
+
+const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 
 usePageMeta(() => ({
   title: '报告',
@@ -32,16 +42,32 @@ const withPeriod = computed(() =>
   }))
 )
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
   try {
-    const data = await api.get('/reports', { pageSize: 50 })
+    const data = await api.get('/reports', { page: page.value, pageSize: PAGE_SIZE })
     items.value = data.items || []
+    total.value = data.total || 0
+    if (!items.value.length && page.value > 1 && total.value > 0) {
+      changePage(page.value - 1)
+    }
   } catch (err) {
     toastError(err)
   } finally {
     loading.value = false
   }
-})
+}
+
+function changePage(p) {
+  const query = { ...route.query }
+  if (p > 1) query.page = String(p)
+  else delete query.page
+  router.replace({ query })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+watch(page, load)
+onMounted(load)
 </script>
 
 <template>
@@ -53,7 +79,7 @@ onMounted(async () => {
           <h1>报告</h1>
           <p class="page-lede">以月或年为单位，把站点的成长摊开来讲，数字都来自真实统计。</p>
         </div>
-        <span class="page-count">{{ items.length }} 份</span>
+        <span class="page-count">{{ total }} 份</span>
       </div>
     </header>
 
@@ -73,6 +99,7 @@ onMounted(async () => {
           </article>
         </li>
       </ol>
+      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>

@@ -2147,7 +2147,7 @@ func TestSEOMetaForResourcePages(t *testing.T) {
 		{path: "/shouts", title: "留言墙", wantDesc: "路过可以留一句话，审核后公开。"},
 		{path: "/questions", title: "提问箱", wantDesc: "有问题尽管问，站主会公开回答。"},
 		{path: "/collections", title: "策展", wantDesc: "按主题把文章、文档与媒体串起来，能一条路逛下去。"},
-		{path: "/knowledge-map", title: "知识地图", wantDesc: "文章与文档是地图上的地点，共享标签的连成小路。拖拽平移、滚轮缩放。"},
+		{path: "/knowledge-map", title: "知识地图", wantDesc: "文章与文档是地图上的地点，共享标签的连成小路。展示最近 100 篇，拖拽平移、滚轮缩放。"},
 		{path: "/links", title: "链接导航", wantDesc: "友链、常用工具与学习资源，可直接跳转。"},
 		{path: "/changelog", title: "变更日志", wantDesc: "站点功能更新记录，按版本与日期归档。"},
 		{path: "/reports", title: "报告", wantDesc: "以月或年为单位，把站点的成长摊开来讲，数字都来自真实统计。"},

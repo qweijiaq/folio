@@ -17,9 +17,13 @@ const view = ref({ x: 0, y: 0, scale: 1 })
 const dragging = ref(false)
 let dragStart = null
 
+// 每种 kind 各取最近 50 篇（接口 pageSize 上限 50），合计 100 节点，
+// 与 utils/mapLayout 的 MAP_LIMIT 一致。地图只画最近的一批，不是全站目录。
+const PER_KIND = 50
+
 usePageMeta(() => ({
   title: '知识地图',
-  description: '文章与文档是地图上的地点，共享标签的连成小路。拖拽平移、滚轮缩放。',
+  description: '文章与文档是地图上的地点，共享标签的连成小路。展示最近 100 篇，拖拽平移、滚轮缩放。',
   image: '/api/art/cover.png?seed=site-knowledge-map&kind=site',
   url: '/knowledge-map'
 }))
@@ -45,10 +49,12 @@ const edgeLines = computed(() =>
 async function load() {
   loading.value = true
   try {
-    // 文章 + 文档各自取一批（含 tags/createdAt），合并成地图节点。
+    // 地图节点上限 100（与 mapLayout 的 MAP_LIMIT 对齐）：文章 + 文档各取最近 50 篇，
+    // 接口 pageSize 上限就是 50。超出部分不画，页面文案明说「完整目录见 /docs」，
+    // 避免节点被悄悄裁掉却没有任何说明。
     const [articles, docs] = await Promise.all([
-      api.get('/docs', { kind: 'article', pageSize: 50 }),
-      api.get('/docs', { kind: 'doc', pageSize: 50 })
+      api.get('/docs', { kind: 'article', pageSize: PER_KIND }),
+      api.get('/docs', { kind: 'doc', pageSize: PER_KIND })
     ])
     rawNodes.value = [...(articles.items || []), ...(docs.items || [])].map((d) => ({
       id: d.id,
@@ -100,6 +106,7 @@ onMounted(load)
         <div>
           <h1>知识地图</h1>
           <p class="page-lede">文章与文档是地图上的地点，共享标签的连成小路。拖拽平移、滚轮缩放。</p>
+          <p class="hint map-hint">地图只画最近 100 篇（文章与文档各 50 篇），完整目录见 <RouterLink to="/docs">文档库</RouterLink>。</p>
         </div>
       </div>
     </header>

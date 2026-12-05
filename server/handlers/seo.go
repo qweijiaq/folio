@@ -527,7 +527,7 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Image = base + "/api/art/cover.png?seed=site-collections&kind=site"
 	case path == "/knowledge-map":
 		meta.Title = "知识地图"
-		meta.Description = "文章与文档是地图上的地点，共享标签的连成小路。拖拽平移、滚轮缩放。"
+		meta.Description = "文章与文档是地图上的地点，共享标签的连成小路。展示最近 100 篇，拖拽平移、滚轮缩放。"
 		meta.Image = base + "/api/art/cover.png?seed=site-knowledge-map&kind=site"
 	case path == "/links":
 		meta.Title = "链接导航"

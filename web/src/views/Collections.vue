@@ -1,17 +1,26 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import EmptyState from '../components/EmptyState.vue'
+import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { shortDate } from '../utils/format'
 import '../styles/pages/collections.css'
 
 // 策展合集：官方精选 + 读者合集列表。详情见 CollectionDetail。
+// 分页以 URL 的 page 为唯一事实源。
+const PAGE_SIZE = 20
+
+const route = useRoute()
+const router = useRouter()
 const loading = ref(true)
 const collections = ref([])
 const total = ref(0)
+
+const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 
 usePageMeta(() => ({
   title: '策展',
@@ -20,17 +29,33 @@ usePageMeta(() => ({
   url: '/collections'
 }))
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
   try {
-    const data = await api.get('/collections', { pageSize: 30 })
+    const data = await api.get('/collections', { page: page.value, pageSize: PAGE_SIZE })
     collections.value = data.items || []
     total.value = data.total || 0
+    // 合集转私密/删除后当前页可能空掉：回退一页重取。
+    if (!collections.value.length && page.value > 1 && total.value > 0) {
+      changePage(page.value - 1)
+    }
   } catch (err) {
     toastError(err)
   } finally {
     loading.value = false
   }
-})
+}
+
+function changePage(p) {
+  const query = { ...route.query }
+  if (p > 1) query.page = String(p)
+  else delete query.page
+  router.replace({ query })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+watch(page, load)
+onMounted(load)
 </script>
 
 <template>
@@ -64,6 +89,7 @@ onMounted(async () => {
           </div>
         </RouterLink>
       </div>
+      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>

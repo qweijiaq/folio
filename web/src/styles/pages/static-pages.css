@@ -244,6 +244,16 @@
 }
 
 /* 知识地图 */
+.map-hint {
+  margin-top: 8px;
+}
+
+.map-hint a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .map-frame {
   position: relative;
   background: var(--surface);

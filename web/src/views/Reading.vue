@@ -6,12 +6,16 @@ import { toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import MarkdownView from '../components/MarkdownView.vue'
 import EmptyState from '../components/EmptyState.vue'
+import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { ratingFromTags } from '../utils/media'
 import '../styles/pages/resources.css'
 
 // 书单/影音清单：四类 tab（书/影/音/播客）+ 手绘星级。
 // 评分约定：tags 中的 rating:1..5；无效值（0、6、非整数）不渲染星星。
+// 分类与页码都放 URL：刷新、分享、回退都能回到同一屏。
+const PAGE_SIZE = 20
+
 const route = useRoute()
 const router = useRouter()
 
@@ -24,12 +28,14 @@ const categories = [
 ]
 
 const items = ref([])
+const total = ref(0)
 const loading = ref(true)
 
 const activeCategory = computed(() => {
   const c = String(route.query.category || '')
   return categories.some((x) => x.key === c) ? c : ''
 })
+const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 
 usePageMeta(() => ({
   title: '书单影音',
@@ -47,9 +53,15 @@ async function load() {
   try {
     const data = await api.get('/reading', {
       category: activeCategory.value || undefined,
-      pageSize: 50
+      page: page.value,
+      pageSize: PAGE_SIZE
     })
     items.value = data.items || []
+    total.value = data.total || 0
+    // 筛选或删改后当前页可能空掉：回退一页，别停在空白页。
+    if (!items.value.length && page.value > 1 && total.value > 0) {
+      changePage(page.value - 1)
+    }
   } catch (err) {
     toastError(err)
   } finally {
@@ -57,11 +69,21 @@ async function load() {
   }
 }
 
+// 切分类必须回第 1 页：否则第 3 页 + 只有 1 页的分类会直接空屏。
 function setCategory(key) {
   router.replace({ query: key ? { category: key } : {} })
 }
 
-watch(() => route.query.category, load)
+function changePage(p) {
+  const query = { ...route.query }
+  if (p > 1) query.page = String(p)
+  else delete query.page
+  router.replace({ query })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+// 分类与页码合成一个 watcher：切分类会同时清掉 page，两条 watcher 会重复请求一次。
+watch(() => [activeCategory.value, page.value], load)
 onMounted(load)
 </script>
 
@@ -74,7 +96,7 @@ onMounted(load)
           <h1>书单影音</h1>
           <p class="page-lede">读过的书、看过的片、听过的播客，带评分与短评。</p>
         </div>
-        <span class="page-count">{{ items.length }} 项</span>
+        <span class="page-count">{{ total }} 项</span>
       </div>
     </header>
 
@@ -111,6 +133,7 @@ onMounted(load)
           </details>
         </article>
       </div>
+      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>

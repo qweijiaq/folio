@@ -1,17 +1,32 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import MarkdownView from '../components/MarkdownView.vue'
 import EmptyState from '../components/EmptyState.vue'
+import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import '../styles/pages/resources.css'
 
 // 问答 FAQ：分类标签（tags）筛选 + 折叠面板，答案默认收起，支持键盘 Enter/Space。
+// 筛选与分页都交服务端：标签计数来自全量 facet，不会只统计当前页。
+// 筛选状态与页码都放 URL，刷新/分享能回到同一屏。
+const PAGE_SIZE = 20
+
+const route = useRoute()
+const router = useRouter()
+
 const items = ref([])
+const total = ref(0)
+const tagFacet = ref([])
 const loading = ref(true)
-const activeTag = ref('')
+
+const activeTag = computed(() => String(route.query.tag || ''))
+const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+// 只展示出现次数最多的前 16 个标签，避免筛选条撑成两屏。
+const tags = computed(() => tagFacet.value.slice(0, 16))
 
 usePageMeta(() => ({
   title: '问答',
@@ -20,28 +35,47 @@ usePageMeta(() => ({
   url: '/faq'
 }))
 
-const tags = computed(() => {
-  const counts = new Map()
-  for (const item of items.value) {
-    for (const tag of item.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1)
-  }
-  return [...counts.entries()].map(([name, count]) => ({ name, count })).slice(0, 16)
-})
-
-const visible = computed(() =>
-  activeTag.value ? items.value.filter((i) => (i.tags || []).includes(activeTag.value)) : items.value
-)
-
-onMounted(async () => {
+async function load() {
+  loading.value = true
   try {
-    const data = await api.get('/faq', { pageSize: 50 })
+    const data = await api.get('/faq', {
+      tag: activeTag.value || undefined,
+      page: page.value,
+      pageSize: PAGE_SIZE
+    })
     items.value = data.items || []
+    total.value = data.total || 0
+    tagFacet.value = data.tags || []
+    // 切标签或删改后当前页可能空掉：回退一页，别停在空白页。
+    if (!items.value.length && page.value > 1 && total.value > 0) {
+      changePage(page.value - 1)
+    }
   } catch (err) {
     toastError(err)
   } finally {
     loading.value = false
   }
-})
+}
+
+// 切标签回第 1 页：否则第 3 页 + 只有 1 页的标签会直接空屏。
+function setTag(name) {
+  const query = { ...route.query }
+  delete query.page
+  if (!name) delete query.tag
+  else query.tag = name
+  router.replace({ query })
+}
+
+function changePage(p) {
+  const query = { ...route.query }
+  if (p > 1) query.page = String(p)
+  else delete query.page
+  router.replace({ query })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+watch(() => [activeTag.value, page.value], load)
+onMounted(load)
 </script>
 
 <template>
@@ -53,29 +87,29 @@ onMounted(async () => {
           <h1>问答</h1>
           <p class="page-lede">这个站的常见问题与回答，也会作为站内 AI 问答的语料。</p>
         </div>
-        <span class="page-count">{{ visible.length }} 问</span>
+        <span class="page-count">{{ total }} 问</span>
       </div>
     </header>
 
     <div class="container">
       <div v-if="tags.length" class="filter-tags faq-tags">
-        <button type="button" class="tag" :class="{ 'tag--active': !activeTag }" @click="activeTag = ''">全部</button>
+        <button type="button" class="tag" :class="{ 'tag--active': !activeTag }" @click="setTag('')">全部</button>
         <button
           v-for="tag in tags"
           :key="tag.name"
           type="button"
           class="tag"
           :class="{ 'tag--active': activeTag === tag.name }"
-          @click="activeTag = tag.name"
+          @click="setTag(tag.name)"
         >
           {{ tag.name }}<span class="tag-count">{{ tag.count }}</span>
         </button>
       </div>
 
       <div v-if="loading" class="resources-loading">正在加载…</div>
-      <EmptyState v-else-if="!visible.length" icon="info" title="还没有问答" description="把高频问题整理进来，读者和 AI 都能用上。" />
+      <EmptyState v-else-if="!items.length" icon="info" title="还没有问答" description="把高频问题整理进来，读者和 AI 都能用上。" />
       <div v-else class="faq-list">
-        <details v-for="item in visible" :key="item.id" class="faq-item">
+        <details v-for="item in items" :key="item.id" class="faq-item">
           <summary class="faq-question">
             <Icon name="chevronRight" :size="16" class="faq-caret" />
             <span>{{ item.title }}</span>
@@ -85,6 +119,7 @@ onMounted(async () => {
           </div>
         </details>
       </div>
+      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>
