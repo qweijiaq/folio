@@ -292,7 +292,10 @@ func (a *API) Robots(c *gin.Context) {
 		"Allow: /api/art/",
 		"Disallow: /api/",
 		"Disallow: /admin",
-		"Disallow: /me",
+		// 用 `$` 锚定 /me 本身：robots 按前缀匹配，光写 /me 会连 /media 与
+		// /media/:type 一起挡掉（两者都在 sitemap 里，自相矛盾）。客户端没有
+		// /me/* 子路由，故不再补 /me/ 前缀。
+		"Disallow: /me$",
 		"Disallow: /messages",
 		"Disallow: /write",
 		"Disallow: /login",

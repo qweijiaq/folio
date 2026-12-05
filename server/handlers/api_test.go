@@ -1878,6 +1878,14 @@ func TestSEOEndpoints(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(robots, "Sitemap: http://example.com/sitemap.xml") || !strings.Contains(robots, "Disallow: /admin") {
 		t.Fatalf("robots.txt 异常: %d %s", status, robots)
 	}
+	// robots 的 Disallow 是前缀匹配：裸写 "/me" 会连 sitemap 里的 /media 与
+	// /media/:type 一起挡掉，必须用 "$" 锚定到 /me 本身。
+	if strings.Contains(robots, "Disallow: /me\n") || !strings.Contains(robots, "Disallow: /me$") {
+		t.Fatalf("robots.txt 的 /me 未精确锚定，会误伤 /media: %s", robots)
+	}
+	if !strings.Contains(robots, "Allow: /") {
+		t.Fatalf("robots.txt 缺少 Allow: /: %s", robots)
+	}
 
 	status, headers, image := s.raw(t, "GET", "/api/art/cover.png?seed=1&kind=article", "")
 	if status != http.StatusOK || headers.Get("Content-Type") != "image/png" || !strings.HasPrefix(image, "\x89PNG") {
