@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { apiLogin, authHeader, loginHeadersWithIP } from './helpers'
+import { apiLogin, authHeader, login, loginHeadersWithIP } from './helpers'
 
 // Task 6：资源列表分页。报告 / 问答 / 策展三页都走服务端分页（pageSize 20），
 // 这里造够 20 条以上，翻到第 2 页并断言内容确实变了——只锁「第 2 页有内容」不够，
