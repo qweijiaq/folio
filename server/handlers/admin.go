@@ -123,6 +123,10 @@ func (a *API) AdminUpdateRole(c *gin.Context) {
 		return
 	}
 	target.Role = in.Role
+	// 可见性索引按查看者缓存，且超管分支会放行全部私密文档：不失效的话，
+	// 一个刚被降级的人还能用旧索引继续看全部私密内容，直到 TTL（30s）到期。
+	// 这里连带 home.invalidate（见 invalidateVisibility），不需要再单独清。
+	a.invalidateVisibility()
 	a.logAction(c, "设置角色", "user", target.ID, target.Username+" → "+target.Role)
 	c.JSON(http.StatusOK, gin.H{"ok": true, "user": toBrief(target)})
 }

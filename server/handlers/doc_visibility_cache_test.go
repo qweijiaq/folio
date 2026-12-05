@@ -1,10 +1,16 @@
 package handlers
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"folio/server/models"
+
+	"github.com/gin-gonic/gin"
 )
 
 // TestVisibilityIndexCachedAcrossCalls 验证索引的构建成本被真正摊薄：
@@ -131,5 +137,75 @@ func TestVisibilityCacheBudget(t *testing.T) {
 	}
 	if _, ok := c.get(&models.User{Base: models.Base{ID: 1}}); ok {
 		t.Fatal("invalidate 后不应命中")
+	}
+}
+
+// TestRoleDowngradeInvalidatesVisibility 验证角色变更会立刻作废可见性缓存。
+// 索引按查看者缓存，并且里面带着「是不是超管」这一位：超管分支直接放行全部私密文档。
+// 角色变更若不失效，被降级的人在 TTL（30s）内仍能拿旧索引读到全部私密内容——
+// 这里把时钟钉死（永不过期），只有写路径主动失效才可能通过，TTL 兜底救不了。
+//
+// 为什么用「超管先取 → 改另一人的角色（走真实 handler）→ 立即再取」的写法：
+// AdminUpdateRole 明确禁止改超管自己的角色，唯一能触达的写路径是改 admin/user。
+// 但失效是全局的（按代际作废所有查看者），所以任意一次角色变更都必须让超管那份
+// 旧索引作废；随后把超管按库里真实降级后的角色重新建索引，可见性必须跟着变。
+func TestRoleDowngradeInvalidatesVisibility(t *testing.T) {
+	api := newCacheTestAPI(t)
+	// 查看者：索引构建时是超管，私密文档会被判为可见。
+	root := models.User{Username: "visroot", Nickname: "超管", Password: "x", Role: models.RoleSuperAdmin}
+	if err := api.DB.Create(&root).Error; err != nil {
+		t.Fatalf("创建超管失败: %v", err)
+	}
+	// 操作对象：管理员，经真实 handler 降为普通用户。
+	target := models.User{Username: "vistarget", Nickname: "待降级", Password: "x", Role: models.RoleAdmin}
+	if err := api.DB.Create(&target).Error; err != nil {
+		t.Fatalf("创建目标用户失败: %v", err)
+	}
+	author := models.User{Username: "viswriter", Nickname: "私密作者", Password: "x", Role: models.RoleAdmin}
+	if err := api.DB.Create(&author).Error; err != nil {
+		t.Fatalf("创建作者失败: %v", err)
+	}
+	privateDoc := models.Document{Kind: models.KindDoc, Title: "他人私密", Content: "x", Status: models.StatusPublished, AuthorID: author.ID, Private: true, Tags: []string{}}
+	if err := api.DB.Create(&privateDoc).Error; err != nil {
+		t.Fatalf("创建私密文档失败: %v", err)
+	}
+
+	frozen := time.Now()
+	api.visibility.now = func() time.Time { return frozen }
+
+	// 超管先取一次：私密文档可见，索引落到缓存里。
+	if !api.docVisibility(&root).visible[privateDoc.ID] {
+		t.Fatal("超管应能看到他人私密文档")
+	}
+	if _, ok := api.visibility.get(&root); !ok {
+		t.Fatal("首次取用应写入缓存（否则测不到失效）")
+	}
+
+	// 走真实 handler 改角色（禁止改超管与自己，所以只能改 admin/user 这一档）。
+	rec := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(rec)
+	ctx.Request = httptest.NewRequest(http.MethodPut, "/api/admin/users/"+strconv.FormatUint(uint64(target.ID), 10)+"/role",
+		strings.NewReader(`{"role":"user"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Params = gin.Params{{Key: "id", Value: strconv.FormatUint(uint64(target.ID), 10)}}
+	ctx.Set("user", &root)
+	api.AdminUpdateRole(ctx)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("改角色应成功，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 角色变更必须立刻推进代际并清空条目：时钟钉死时只有主动失效能生效。
+	if _, ok := api.visibility.get(&root); ok {
+		t.Fatal("角色变更后旧索引仍命中：降级者在 TTL 内仍能读到私密文档")
+	}
+
+	// handler 不允许改超管自己的角色，这里直接改库模拟「被别的超管降级 / 直改角色」。
+	// 关键点：不再手工失效，必须靠上一步 handler 留下的失效把旧索引挡掉。
+	if err := api.DB.Model(&models.User{}).Where("id = ?", root.ID).UpdateColumn("role", models.RoleUser).Error; err != nil {
+		t.Fatalf("降级超管失败: %v", err)
+	}
+	root.Role = models.RoleUser
+	if api.docVisibility(&root).visible[privateDoc.ID] {
+		t.Fatal("降级后应立即看不到他人私密文档，不得复用超管时期构建的索引")
 	}
 }
