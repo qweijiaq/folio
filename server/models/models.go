@@ -266,6 +266,8 @@ type CollectionItem struct {
 
 // Collection 是策展合集：Official=true 为站主官方策展，否则为读者自建合集。
 // Visibility 为 public/private；Items 用 serializer:json 存切片。
+// Status 走统一审核队列（pending/approved/rejected）：读者新建的公开合集默认 pending，
+// 审核通过后才出现在 /collections；官方策展与私有合集创建立即可见。
 type Collection struct {
 	Base
 	Title       string           `gorm:"size:200;not null" json:"title"`
@@ -274,6 +276,7 @@ type Collection struct {
 	Owner       User             `gorm:"foreignKey:OwnerID" json:"owner"`
 	Official    bool             `gorm:"index" json:"official"`
 	Visibility  string           `gorm:"size:16;default:public" json:"visibility"`
+	Status      string           `gorm:"size:16;index;default:approved" json:"status"`
 	Items       []CollectionItem `gorm:"type:text;serializer:json" json:"items"`
 }
 
