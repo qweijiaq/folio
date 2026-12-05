@@ -192,6 +192,22 @@ func positiveInt(raw string) int {
 	return n
 }
 
+// MaxMediaMB 返回媒体上传（/api/media）的请求体上限：取图片/视频/音频三者最大值，
+// 缺省项按 MaxUploadMB 算。BodyLimit 用它放行视频，否则视频会被按图片上限截断。
+func (c Config) MaxMediaMB() int {
+	mb := c.MaxUploadMB
+	if mb < 1 {
+		mb = 10
+	}
+	if c.MaxVideoMB > mb {
+		mb = c.MaxVideoMB
+	}
+	if c.MaxAudioMB > mb {
+		mb = c.MaxAudioMB
+	}
+	return mb
+}
+
 func (c Config) AIEnabled() bool {
 	return strings.TrimSpace(c.AIAPIKey) != ""
 }

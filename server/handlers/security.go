@@ -32,19 +32,27 @@ func SecurityHeaders(cfg config.Config) gin.HandlerFunc {
 	}
 }
 
-// BodyLimit 限制请求体大小：普通 JSON 2MB，图片上传为配置上限再加 1MB 的 multipart 余量。
-func BodyLimit(maxUploadMB int) gin.HandlerFunc {
+// BodyLimit 限制请求体大小：普通 JSON 2MB，图片/附件上传为配置上限再加 1MB 的 multipart 余量。
+// mediaMB 是媒体上传（/api/media）的放行上限，取图片/视频/音频三个配置里的最大值：
+// 否则视频会被按图片上限截断，handler 里基于 MaxVideoMB 的校验永远触发不到。
+func BodyLimit(maxUploadMB, mediaMB int) gin.HandlerFunc {
 	if maxUploadMB < 1 {
 		maxUploadMB = 10
 	}
+	if mediaMB < maxUploadMB {
+		mediaMB = maxUploadMB
+	}
 	jsonLimit := int64(2 << 20)
 	uploadLimit := int64(maxUploadMB)*(1<<20) + (1 << 20)
+	mediaLimit := int64(mediaMB)*(1<<20) + (1 << 20)
 	return func(c *gin.Context) {
 		limit := jsonLimit
 		// 图片与附件都是 multipart 大文件上传，否则附件会被 2MB 硬截断，
 		// handler 里基于 MaxUploadMB 的校验永远触发不到。
 		if p := c.Request.URL.Path; strings.HasPrefix(p, "/api/images") || strings.HasPrefix(p, "/api/attachments") {
 			limit = uploadLimit
+		} else if strings.HasPrefix(c.Request.URL.Path, "/api/media") {
+			limit = mediaLimit
 		}
 		if c.Request.ContentLength > limit {
 			fail(c, http.StatusRequestEntityTooLarge, fmt.Sprintf("请求体不能超过 %dMB", limit>>20))
