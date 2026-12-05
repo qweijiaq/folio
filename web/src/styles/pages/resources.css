@@ -121,9 +121,21 @@
   gap: 10px;
   padding: 20px;
   background: var(--surface);
-  border: var(--line-width-strong) dashed var(--line);
+  border: var(--line-width-strong) solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+/* 卡片 hover 全站一套：抬 1px + 描边转强调色 + 阴影加深（与 doc-card 同族，
+   不跟老页的 rotate(--card-tilt)，避免新旧两套手绘语气打架）。 */
+.reading-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
 }
 
 .reading-head {
@@ -194,9 +206,19 @@
   position: relative;
   padding: 18px 20px;
   background: var(--surface);
-  border: var(--line-width-strong) dashed var(--line);
+  border: var(--line-width-strong) solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.report-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
 }
 
 .report-title {

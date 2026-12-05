@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
@@ -18,7 +18,13 @@ const loading = ref(true)
 const rawNodes = ref([])
 const view = ref({ x: 0, y: 0, scale: 1 })
 const dragging = ref(false)
-let dragStart = null
+const svgRef = ref(null)
+// 指针拖拽状态：pointerId 归一，触屏/笔/鼠标同一套代码。
+let dragState = null
+// 位移超过阈值才算「拖动」，否则松开仍按点击处理，避免手指抖一下就打不开节点。
+const DRAG_THRESHOLD = 4
+// 一次拖动结束后紧跟的 click 要吞掉，不然拖完地图会顺手打开手指下的节点。
+let suppressClick = false
 
 // 每种 kind 各取最近 50 篇（接口 pageSize 上限 50），合计 100 节点，
 // 与 utils/mapLayout 的 MAP_LIMIT 一致。地图只画最近的一批，不是全站目录。
@@ -82,23 +88,99 @@ function zoom(delta) {
   view.value.scale = Math.min(2, Math.max(0.5, view.value.scale + delta))
 }
 
-function startDrag(event) {
+// ---- 拖拽：Pointer Events ----
+// 鼠标 / 触屏 / 手写笔统一走 pointer*，配合 setPointerCapture 让手指滑出 SVG 边界后
+// 依然能收到 move/up（旧的 mouse* 实现在触屏上完全不触发，地图等于卡死）。
+function onPointerDown(event) {
+  // 只处理主按键；触摸与笔的 button 也是 0。
+  if (event.button !== undefined && event.button > 0) return
+  dragState = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    ox: view.value.x,
+    oy: view.value.y,
+    moved: false
+  }
   dragging.value = true
-  dragStart = { x: event.clientX, y: event.clientY, ox: view.value.x, oy: view.value.y }
+  try {
+    event.currentTarget.setPointerCapture(event.pointerId)
+  } catch {
+    // 某些旧浏览器不支持捕获，退化为普通事件流即可。
+  }
 }
 
-function onDrag(event) {
-  if (!dragging.value || !dragStart) return
-  view.value.x = dragStart.ox + (event.clientX - dragStart.x)
-  view.value.y = dragStart.oy + (event.clientY - dragStart.y)
+function onPointerMove(event) {
+  if (!dragState || event.pointerId !== dragState.id) return
+  const dx = event.clientX - dragState.x
+  const dy = event.clientY - dragState.y
+  if (!dragState.moved) {
+    if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+    // 方向锁：首段位移以纵向为主就交给浏览器滚页面（touch-action: pan-y 已经放行），
+    // 地图不动，否则在地图上竖划会一边滚页面一边把地图推歪。
+    if (Math.abs(dy) > Math.abs(dx)) {
+      dragState = null
+      dragging.value = false
+      return
+    }
+    dragState.moved = true
+  }
+  view.value.x = dragState.ox + dx
+  view.value.y = dragState.oy + dy
 }
 
-function endDrag() {
+function onPointerUp(event) {
+  if (!dragState || event.pointerId !== dragState.id) return
+  // 真的拖动过才吞掉紧随其后的 click，轻点照常打开节点。
+  suppressClick = dragState.moved
+  if (event.currentTarget?.releasePointerCapture) {
+    try {
+      event.currentTarget.releasePointerCapture(dragState.id)
+    } catch {
+      // 捕获可能已被浏览器自动释放。
+    }
+  }
+  dragState = null
   dragging.value = false
-  dragStart = null
+  // 拖拽结束点不在节点上时不会有 click 来消费这个标记，定时清掉，
+  // 否则之后第一次正常点击会被误吞。
+  if (suppressClick) setTimeout(() => { suppressClick = false }, 0)
+}
+
+function onNodeClick(node) {
+  if (suppressClick) {
+    suppressClick = false
+    return
+  }
+  openNode(node)
+}
+
+// ---- 滚轮缩放 ----
+// 只在指针位于地图内时拦默认（阻止页面跟着一起滚），触摸板的双指捏合会以
+// ctrlKey + wheel 形式到达，同样能缩放。双指触摸捏合（PointerEvents 多指手势）
+// 留到 P3，当前触屏靠工具条上的 ＋/－ 按钮缩放。
+function onWheel(event) {
+  event.preventDefault()
+  const step = event.deltaY > 0 ? -0.1 : 0.1
+  zoom(step)
+}
+
+// Vue 的 @wheel 绑定是普通监听，Chrome 对它默认 passive，阻止不了页面跟着滚。
+// 地图容器由 v-else 条件渲染（加载完才有），所以用函数 ref 在元素出现/销毁时
+// 挂上和摘下 { passive: false } 的 wheel 监听。
+function setMapEl(el) {
+  if (el === svgRef.value) return
+  svgRef.value?.removeEventListener('wheel', onWheel)
+  svgRef.value = el
+  el?.addEventListener('wheel', onWheel, { passive: false })
 }
 
 onMounted(load)
+
+onBeforeUnmount(() => {
+  svgRef.value?.removeEventListener('wheel', onWheel)
+  svgRef.value = null
+})
 </script>
 
 <template>
@@ -124,14 +206,16 @@ onMounted(load)
           <button type="button" class="btn btn-sm" aria-label="缩小" @click="zoom(-0.2)">－</button>
         </div>
         <svg
+          :ref="setMapEl"
           class="knowledge-map"
+          :class="{ 'is-dragging': dragging }"
           :viewBox="`0 0 ${layout.width} ${layout.height}`"
           role="img"
           aria-label="知识地图"
-          @mousedown.prevent="startDrag"
-          @mousemove="onDrag"
-          @mouseup="endDrag"
-          @mouseleave="endDrag"
+          @pointerdown.prevent="onPointerDown"
+          @pointermove="onPointerMove"
+          @pointerup="onPointerUp"
+          @pointercancel="onPointerUp"
         >
           <g :transform="`translate(${view.x} ${view.y}) scale(${view.scale})`">
             <line
@@ -151,7 +235,7 @@ onMounted(load)
               role="button"
               tabindex="0"
               :aria-label="node.title"
-              @click="openNode(node)"
+              @click="onNodeClick(node)"
               @keydown.enter="openNode(node)"
               @keydown.space.prevent="openNode(node)"
             >

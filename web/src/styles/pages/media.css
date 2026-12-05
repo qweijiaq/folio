@@ -89,7 +89,7 @@
   padding: 0;
   text-align: left;
   background: var(--surface);
-  border: var(--line-width-strong) dashed var(--line);
+  border: var(--line-width-strong) solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
@@ -97,8 +97,9 @@
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
+/* 卡片 hover 全站一套：抬 1px + 描边转强调色 + 阴影加深。 */
 .media-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   border-color: var(--accent);
   box-shadow: var(--shadow-md);
 }

@@ -49,14 +49,16 @@
   gap: 6px;
   padding: 14px 16px;
   background: var(--surface);
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 
+/* 卡片 hover 全站一套：抬 1px + 描边转强调色 + 阴影加深。 */
 .link-card:hover {
   border-color: var(--accent);
   transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 
 .link-card-title {
@@ -270,7 +272,14 @@
   width: 100%;
   height: auto;
   cursor: grab;
-  touch-action: none;
+  /* pan-y：横向拖动交给地图（Pointer Events 自己处理平移），纵向手势仍交给浏览器，
+     手机上在地图里竖划照样能滚页面——原来是 touch-action: none，等于把整页滚动手势也吞了。
+     双指捏合缩放留到 P3，触屏目前用右上角 ＋/－ 缩放。 */
+  touch-action: pan-y;
+}
+
+.knowledge-map.is-dragging {
+  cursor: grabbing;
 }
 
 .map-edge {
