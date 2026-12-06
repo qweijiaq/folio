@@ -26,7 +26,6 @@ export const siteMenu = [
     items: [
       { label: '留言墙', to: '/shouts' },
       { label: '提问箱', to: '/questions' },
-      { label: '知识地图', to: '/knowledge-map' },
       { label: '知识图谱', to: '/graph' },
       { label: '报告', to: '/reports' }
     ]
@@ -78,7 +77,7 @@ const navOwnedPaths = new Set(['/articles', '/docs', '/projects', '/timeline', '
 
 // 工具组里 /search 不在清单里（它由搜索图标、/ 与 ⌘K 进入，浮层是快速跳转、
 // /search 是完整搜索页，无需在资源下拉里再占一格），这里保留豁免项只为兜住
-// 直接传参的调用方。资源区只认十个内容浏览页，这张豁免表让判定口径与走查结论一致。
+// 直接传参的调用方。资源区只认九个内容浏览页，这张豁免表让判定口径与走查结论一致。
 const notResourcePaths = new Set(['/search'])
 
 /** 属于「资源」区的公开入口路径（清单顺序，去重由 siteMenu 保证）。 */

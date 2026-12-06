@@ -64,7 +64,7 @@ test('mobile menu groups the resources and hides staff-only entries', async ({ p
   const nav = page.locator('.mobile-nav')
   await expect(nav).toBeVisible()
   await expect(nav.getByRole('heading', { name: '读', exact: true })).toBeVisible()
-  await expect(nav.getByRole('link', { name: '知识地图' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: '知识图谱' })).toBeVisible()
   // 未登录时「参与」组整组为空：staff 项与需登录项都不渲染。
   await expect(nav.getByRole('link', { name: '写文章' })).toHaveCount(0)
   await expect(nav.getByRole('heading', { name: '参与', exact: true })).toHaveCount(0)
@@ -272,9 +272,9 @@ test('footer keeps only the core entries and drops the link dump', async ({ page
   await expect(footer.getByRole('link', { name: '全部文章' })).toBeVisible()
   await expect(footer.getByRole('link', { name: '知识库' })).toBeVisible()
 
-  // 长尾入口（书单影音 / 知识地图 / 资源库 / 关于）只在头部资源区，footer 不再倾倒。
+  // 长尾入口（书单影音 / 知识图谱 / 资源库 / 关于）只在头部资源区，footer 不再倾倒。
   await expect(footer.getByRole('link', { name: '书单影音' })).toHaveCount(0)
-  await expect(footer.getByRole('link', { name: '知识地图' })).toHaveCount(0)
+  await expect(footer.getByRole('link', { name: '知识图谱' })).toHaveCount(0)
   await expect(footer.getByRole('link', { name: '资源库' })).toHaveCount(0)
   await expect(footer.getByRole('link', { name: '关于本站' })).toHaveCount(0)
 })

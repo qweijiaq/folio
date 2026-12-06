@@ -23,7 +23,6 @@ const routes = [
   { path: '/collections/:id', name: 'collection-detail', component: () => import('../views/CollectionDetail.vue'), meta: { title: '策展' } },
   { path: '/links', name: 'links', component: () => import('../views/Links.vue'), meta: { title: '链接导航' } },
   { path: '/changelog', name: 'changelog', component: () => import('../views/Changelog.vue'), meta: { title: '变更日志' } },
-  { path: '/knowledge-map', name: 'knowledge-map', component: () => import('../views/KnowledgeMap.vue'), meta: { title: '知识地图' } },
   { path: '/search', name: 'search', component: () => import('../views/Search.vue'), meta: { title: '搜索' } },
   { path: '/about', name: 'about', component: () => import('../views/About.vue'), meta: { title: '关于' } },
   { path: '/graph', name: 'graph', component: () => import('../views/Graph.vue'), meta: { title: '知识图谱' } },

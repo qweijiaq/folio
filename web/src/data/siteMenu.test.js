@@ -155,10 +155,10 @@ describe('siteMenu 结构', () => {
     expect(media.needsAuth).toBeFalsy()
   })
 
-  it('原有 footer 的 17 条公开链一条都不少', () => {
-    // 迁移自 footer 第一列（17 条 RouterLink + RSS），写死以便整组被删时报警。
+  it('原有 footer 的 16 条公开链一条都不少', () => {
+    // 迁移自 footer 第一列（16 条 RouterLink + RSS），写死以便整组被删时报警。
     // /search 已从清单移除：它由搜索图标、浮层与 /search 页自身承载，
-    // 资源下拉里不再重复一条；因此这里只剩 17 条（18 − /search）。
+    // 资源下拉里不再重复一条；知识地图页已删除，因此这里剩 16 条。
     const footerPublicLinks = [
       '/articles',
       '/docs',
@@ -170,7 +170,6 @@ describe('siteMenu 结构', () => {
       '/questions',
       '/collections',
       '/timeline',
-      '/knowledge-map',
       '/projects',
       '/series',
       '/links',
@@ -178,7 +177,7 @@ describe('siteMenu 结构', () => {
       '/about',
       '/feed.xml'
     ]
-    expect(footerPublicLinks.length).toBe(17)
+    expect(footerPublicLinks.length).toBe(16)
     const allTo = new Set(siteMenu.flatMap((group) => group.items.map((item) => item.to)))
     const missing = footerPublicLinks.filter((to) => !allTo.has(to))
     expect(missing, `siteMenu 丢失了 footer 公开链：\n${missing.join('\n')}`).toEqual([])
@@ -246,7 +245,6 @@ describe('isResourceRoute', () => {
       '/shouts',
       '/questions',
       '/collections',
-      '/knowledge-map',
       '/graph',
       '/links',
       '/changelog',
@@ -255,7 +253,7 @@ describe('isResourceRoute', () => {
     for (const to of resourcePages) {
       expect(isResourceRoute(to), `${to} 没有点亮「资源」`).toBe(true)
     }
-    // 清单里筛出来的资源路径应当恰好覆盖这十个（/series 归知识库，
+    // 清单里筛出来的资源路径应当恰好覆盖这九个（/series 归知识库，
     // /search 不在清单里）。
     expect(resourcePaths.slice().sort()).toEqual(resourcePages.slice().sort())
   })
@@ -306,7 +304,7 @@ describe('resourceCrumbs', () => {
       { label: '资源' },
       { label: '问答' }
     ])
-    expect(resourceCrumbs('/knowledge-map').at(-1)).toEqual({ label: '知识地图' })
+    expect(resourceCrumbs('/graph').at(-1)).toEqual({ label: '知识图谱' })
   })
 
   it('子路径回落到入口名', () => {

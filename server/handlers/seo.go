@@ -201,7 +201,7 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/projects", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/series", ChangeFreq: "weekly", Priority: "0.6"},
 		{Loc: base + "/about", ChangeFreq: "monthly", Priority: "0.6"},
-		// 十个静态资源页：都只有一个入口页（/media 的 13 个分类不单列），
+		// 静态资源页都只有一个入口页（/media 的 13 个分类不单列），
 		// 不写进来就只能靠站内链接被发现。
 		{Loc: base + "/media", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/reading", ChangeFreq: "weekly", Priority: "0.6"},
@@ -209,7 +209,6 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/shouts", ChangeFreq: "daily", Priority: "0.5"},
 		{Loc: base + "/questions", ChangeFreq: "daily", Priority: "0.5"},
 		{Loc: base + "/collections", ChangeFreq: "weekly", Priority: "0.6"},
-		{Loc: base + "/knowledge-map", ChangeFreq: "monthly", Priority: "0.5"},
 		{Loc: base + "/graph", ChangeFreq: "monthly", Priority: "0.5"},
 		{Loc: base + "/links", ChangeFreq: "monthly", Priority: "0.5"},
 		{Loc: base + "/changelog", ChangeFreq: "weekly", Priority: "0.5"},
@@ -526,10 +525,6 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Title = "策展"
 		meta.Description = "按主题把文章、文档与媒体串起来，能一条路逛下去。"
 		meta.Image = base + "/api/art/cover.png?seed=site-collections&kind=site"
-	case path == "/knowledge-map":
-		meta.Title = "知识地图"
-		meta.Description = "文章与文档是地图上的地点，共享标签的连成小路。展示最近 100 篇，拖拽平移、滚轮缩放。"
-		meta.Image = base + "/api/art/cover.png?seed=site-knowledge-map&kind=site"
 	case path == "/graph":
 		meta.Title = "知识图谱"
 		meta.Description = "把站内双向链接画成一张可拖拽的关系图：每篇内容是一个节点，引用关系是连线。"
