@@ -72,7 +72,50 @@ func migrate(gdb *gorm.DB) error {
 	); err != nil {
 		return err
 	}
+	// 常用过滤组合的复合索引。AutoMigrate 只会按字段 tag 建单列索引，
+	// 搜索与列表页的 WHERE 是 (kind,status[,published_at]) 与 (author_id,status)
+	// 这种组合，单列索引各挑一个仍然要回表扫大量行。
+	if err := ensureCompositeIndexes(gdb); err != nil {
+		return err
+	}
 	return ensureSuperAdmin(gdb)
+}
+
+// compositeIndex 描述一条复合索引：表名、索引名、列顺序。
+// 列顺序按"等值在前、范围/排序在后"排，WHERE kind=? AND status=? ORDER BY published_at
+// 才能用上索引的最后一段。
+type compositeIndex struct {
+	table   string
+	name    string
+	columns []string
+}
+
+var documentIndexes = []compositeIndex{
+	// 列表页与搜索的主过滤：kind + status，附带按发布时间的排序段。
+	{table: "documents", name: "idx_documents_kind_status_published", columns: []string{"kind", "status", "published_at"}},
+	// 个人主页/作者维度的列表：某人的已发布内容。
+	{table: "documents", name: "idx_documents_author_status", columns: []string{"author_id", "status"}},
+}
+
+// ensureCompositeIndexes 幂等创建复合索引：已有同名索引则跳过。
+// 走 Exec 手写 SQL 而不是 Migrator.CreateIndex：CreateIndex 只接受单列名，
+// 复合索引要靠字段 tag 定义，而 kind/status/published_at 这些列的 tag 还要
+// 继续服务单列索引，不能改。SQLite 与 MySQL 都支持 CREATE [UNIQUE] INDEX 语法，
+// 差异只在 IF NOT EXISTS，因此统一先 HasIndex 再建。
+func ensureCompositeIndexes(gdb *gorm.DB) error {
+	migrator := gdb.Migrator()
+	for _, idx := range documentIndexes {
+		if migrator.HasIndex(idx.table, idx.name) {
+			continue
+		}
+		sql := fmt.Sprintf("CREATE INDEX %s ON %s (%s)",
+			idx.name, idx.table, strings.Join(idx.columns, ", "))
+		if err := gdb.Exec(sql).Error; err != nil {
+			// 索引建不上不该阻止启动（数据量大时可能锁表超时），但要留痕。
+			log.Printf("创建索引 %s 失败（启动继续）: %v", idx.name, err)
+		}
+	}
+	return nil
 }
 
 // ensureSuperAdmin 兼容旧数据：如果库里还没有超级管理员，

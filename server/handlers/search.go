@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"folio/server/models"
@@ -18,6 +19,18 @@ import (
 // 否则前端会翻到永远为空的页码。配合候选查询里的"标题命中优先"排序，
 // 标题含关键词的老文档不会被最新发布内容的洪水挤出候选窗口。
 const searchCandidateLimit = 2000
+
+// searchKeywordMax 是关键词长度上限（按 rune 计）。搜索是公开接口，超长关键词
+// 会把 LIKE 模式拼得很长，既浪费 DB 扫描也在打日志时放大体积。
+const searchKeywordMax = 64
+
+// searchRateLimit / searchRateWindow：每 IP 10 次/分钟。
+// 搜索比列表多一次全表 LIKE 扫描，匿名可刷，必须限流；沿用登录等接口的同一套
+// 固定窗口限流器（见 ratelimit.go），单进程内即可。
+const (
+	searchRateLimit  = 10
+	searchRateWindow = time.Minute
+)
 
 type searchScoredDoc struct {
 	doc   models.Document
@@ -129,8 +142,19 @@ func searchTagsFrom(docs []models.Document, limit int) []tagCount {
 
 // Search 对文章和文档做加权检索，返回相关度排序、摘要片段和标签建议。
 func (a *API) Search(c *gin.Context) {
+	// 限流只算"真的在检索"的请求：空关键词的空态请求不打 DB，不该消耗配额。
 	keyword := trim(c.Query("q"))
 	tag := trim(c.Query("tag"))
+	if utf8.RuneCountInString(keyword) > searchKeywordMax {
+		bad(c, "搜索词最多 64 个字符")
+		return
+	}
+	if keyword != "" || tag != "" {
+		if ok, retry := a.Limiter.Allow(ipRateKey("search", c.ClientIP()), searchRateLimit, searchRateWindow); !ok {
+			tooMany(c, retry)
+			return
+		}
+	}
 	kind := strings.ToLower(trim(c.Query("kind")))
 	// 搜索是文章+文档的检索入口：只接受这两类 kind，其余一律视为“未指定”。
 	// 未指定时下面默认收敛到 CoreKinds，资源型 kind 不在搜索范围。
