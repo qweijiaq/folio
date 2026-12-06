@@ -494,13 +494,7 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 	case path == "/search" || strings.HasPrefix(path, "/search/"):
 		meta.Title = "搜索"
 		meta.NoIndex = true
-	case path == "/weekly":
-		// 订阅确认/退订链接都落在 /weekly?token=…，带一次性 token 的页面
-		// 不该进索引（客户端 Weekly.vue 的 usePageMeta 同样标了 noindex）。
-		meta.Title = "邮件周报"
-		meta.Description = "订阅每周精选文章。"
-		meta.NoIndex = true
-	// 以下十个是"只有列表页、没有详情"的资源页：以前落到默认分支，浏览器标签
+	// 以下是"只有列表页、没有详情"的资源页：以前落到默认分支，浏览器标签
 	// 与分享卡片只剩站名。文案与各视图 usePageMeta 逐字一致，水合后不跳变。
 	case path == "/media" || strings.HasPrefix(path, "/media/"):
 		// /media 与 /media/:type 共用一个视图，客户端把类型名当标题，

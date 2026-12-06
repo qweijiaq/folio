@@ -2200,37 +2200,6 @@ func TestSEOMetaForResourcePages(t *testing.T) {
 	}
 }
 
-// TestSEOWeeklyIsNoIndex 钉住 /weekly 的 robots 口径：确认与退订链接都带一次性
-// token（/weekly?token=…），这类页面不该进索引，服务端与 Weekly.vue 的
-// usePageMeta(noindex) 必须一致，否则禁 JS 的首屏会把 token 页放给爬虫。
-func TestSEOWeeklyIsNoIndex(t *testing.T) {
-	s := newTestAPI(t)
-	engine := seoTestEngine(t, s)
-	for _, path := range []string{"/weekly", "/weekly?status=confirmed", "/weekly?token=secret-token"} {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest("GET", path, nil)
-		req.Host = "example.com"
-		engine.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s 应返回 200，实际 %d", path, rec.Code)
-		}
-		page := rec.Body.String()
-		if !strings.Contains(page, `name="robots" content="noindex, nofollow"`) {
-			t.Fatalf("%s 应标 noindex: %s", path, page)
-		}
-		if !strings.Contains(page, `<title>邮件周报 · `) {
-			t.Fatalf("%s 的 title 应含中文页名: %s", path, page)
-		}
-		// canonical / og:url 只取路径，一次性 token 不能跟着 meta 外流。
-		if !strings.Contains(page, `property="og:url" content="http://example.com/weekly"`) {
-			t.Fatalf("%s 的 og:url 应为纯路径: %s", path, page)
-		}
-		if strings.Contains(page, "secret-token") {
-			t.Fatalf("%s 的 HTML 泄露了 token: %s", path, page)
-		}
-	}
-}
-
 // TestSitemapIncludesResourcePages 保证十个资源页在 sitemap 里有入口，
 // 否则整页只能靠站内链接被发现。
 func TestSitemapIncludesResourcePages(t *testing.T) {

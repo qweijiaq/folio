@@ -121,28 +121,6 @@ func main() {
 
 	api := handlers.New(gdb, cfg, rcache)
 	api.StartPresenceBroadcast(rootCtx.Done())
-	// 邮件周报：每周一 09:00（服务器本地时间）向已确认订阅者发送。未配置 SMTP 时内部自动跳过。
-	go func() {
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-rootCtx.Done():
-				return
-			case now := <-ticker.C:
-				if now.Weekday() == time.Monday && now.Hour() == 9 && now.Minute() < 1 {
-					func() {
-						defer func() {
-							if rec := recover(); rec != nil {
-								log.Printf("发送周报 panic: %v", rec)
-							}
-						}()
-						api.SendWeeklyDigest(now)
-					}()
-				}
-			}
-		}
-	}()
 	log.Printf("图片存储: %s", api.Storage.Provider())
 	r := gin.New()
 	if err := r.SetTrustedProxies(cfg.TrustedProxyList()); err != nil {

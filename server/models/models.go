@@ -672,13 +672,3 @@ type ViewHistory struct {
 	UserID uint `gorm:"uniqueIndex:idx_history_user_doc" json:"userID"`
 	DocID  uint `gorm:"uniqueIndex:idx_history_user_doc;index" json:"docID"`
 }
-
-// WeeklySubscription 是邮件周报订阅（double opt-in：确认后才算生效）。
-// Token 用于确认与退订链接，不对外暴露邮箱名单。
-type WeeklySubscription struct {
-	Base
-	Email          string     `gorm:"size:128;uniqueIndex;not null" json:"email"`
-	Token          string     `gorm:"size:64;uniqueIndex;not null" json:"-"`
-	Confirmed      bool       `gorm:"index" json:"confirmed"`
-	UnsubscribedAt *time.Time `json:"unsubscribedAt"`
-}
