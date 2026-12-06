@@ -787,7 +787,70 @@ cd /opt/folio
 
 如果服务器访问 GitHub 超时，稍后重试，或者用 `git bundle` 手动同步。
 
-### 9.4 常用命令
+### 9.4 小内存服务器：本地构建镜像再上传
+
+这台生产机是 1.6GB 内存的共享机，同时跑着多个项目。在上面跑 `docker build` 时，
+`go build` 会因为内存紧张 + swap 把编译拖到几十分钟甚至看起来"卡死"（实测超 40 分钟未完成），
+`docker load` 与 `git pull` 的 SSH 也会频繁超时。这种情况别在服务器上编，改成本地构建再传：
+
+```bash
+# 1) 本地（Mac/Linux，Docker Desktop 可用）构建 linux/amd64 镜像
+SHA=$(git rev-parse --short HEAD)
+docker buildx build --platform linux/amd64 \
+  --build-arg "FOLIO_SHA=$SHA" \
+  --build-arg "GOPROXY=https://goproxy.cn,direct" \
+  --build-arg "NPM_REGISTRY=https://registry.npmmirror.com" \
+  --tag folio-app:latest --tag "folio:$SHA" --load .
+
+# 2) 导出并压缩（约 40MB → 16MB）
+docker save folio-app:latest "folio:$SHA" -o /tmp/folio-$SHA.tar
+gzip -c /tmp/folio-$SHA.tar > /tmp/folio-$SHA.tar.gz
+
+# 3) 传到服务器并加载（先校验 md5 一致）
+scp /tmp/folio-$SHA.tar.gz root@SERVER:/tmp/
+ssh root@SERVER 'md5sum /tmp/folio-$SHA.tar.gz'   # 与本地 md5 比对
+ssh root@SERVER 'gunzip -c /tmp/folio-$SHA.tar.gz | docker load'
+
+# 4) 切换（compose 默认引用 folio:latest，必须给它打上新镜像的标签）
+ssh root@SERVER 'docker tag folio-app:latest folio:latest'
+ssh root@SERVER 'cd /opt/folio && docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --force-recreate --no-deps app'
+
+# 5) 验证
+curl -fsS https://folio.weijia.asia/api/health
+```
+
+几个容易踩的点：
+
+- **必须显式传 `GOPROXY=https://goproxy.cn,direct`**：服务器直连 `proxy.golang.org` 超时，
+  `.env` 里虽配了 goproxy.cn，但手动 `docker build` 不吃 `.env`，要走 build-arg。
+- **必须 `--platform linux/amd64`**：在 Apple Silicon 上不加会构建出 arm64 镜像，
+  传到 x86 服务器直接起不来。用 `docker buildx build ... --load` 才会落到本地镜像表。
+- **镜像名对齐**：compose 里是 `image: ${FOLIO_IMAGE:-folio:latest}`，而构建产物常被打成
+  `folio-app:latest`（compose 自动项目名 + 服务名）。要么给 `folio:latest` 补标签，要么
+  `FOLIO_IMAGE=folio-app:latest` 启动，否则 `up -d` 会认为镜像没变、不重启。
+- 切换后 `docker inspect folio-app-1 --format '{{.Image}}'` 应指向新镜像 ID；
+  再 `curl` 首页确认引用的是新构建的 `/assets/index-<hash>.js`。
+
+### 9.5 容器实际挂载的 Caddy 配置
+
+这台机器的站点配置**不在仓库文件里**：`folio-caddy-1` 把 `/opt/folio/deploy/Caddyfile`
+只读挂成全局配置，而该文件内容只有一行 `import /config/sites/*.caddy`，
+真正的站点块在 Docker 卷 `folio_caddy-config` 的 `sites/` 目录（如 `folio.caddy`）。
+
+所以：
+
+- 改域名、反代、安全头等**线上生效的配置**，要改卷里的 `sites/*.caddy`，然后
+  `docker exec folio-caddy-1 caddy reload --config /etc/caddy/Caddyfile`；
+- **不要**改仓库里的 `deploy/Caddyfile` 并指望发布生效——它只是模板，而且 `git pull`
+  会把服务器上的 `import` 版本覆盖回仓库模板，**直接导致整站 404**；
+- 发布前若服务器上 `deploy/Caddyfile` 有本地改动，先 `git stash push -- deploy/Caddyfile`，
+  拉取后 `git checkout stash@{0} -- deploy/Caddyfile` 恢复。
+
+安全头只由应用（`server/handlers/security.go`）发一次；卷里的站点块**不要**再设
+`Strict-Transport-Security` 等头，否则每个响应头会出现两次（用
+`curl -sD - -o /dev/null https://folio.weijia.asia/api/health | grep -i strict-transport` 检查，应只有一行）。
+
+### 9.6 常用命令
 
 ```bash
 cd /opt/folio

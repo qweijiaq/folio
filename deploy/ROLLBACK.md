@@ -28,6 +28,47 @@ cd /opt/folio
 它跳过 `git pull`，直接在当前工作区构建。工作区可以用 `git bundle` 同步，
 见 `DEPLOY.md` 10.10。
 
+## 小内存服务器：不要在本机编译
+
+这台 1.6GB 的共享机跑 `docker build` 时，`go build` 会被内存 + swap 拖到几十分钟
+甚至像卡死。改在本地（或 CI）构建 amd64 镜像再传上来：
+
+```bash
+SHA=$(git rev-parse --short HEAD)
+docker buildx build --platform linux/amd64 \
+  --build-arg "FOLIO_SHA=$SHA" \
+  --build-arg "GOPROXY=https://goproxy.cn,direct" \
+  --build-arg "NPM_REGISTRY=https://registry.npmmirror.com" \
+  --tag folio-app:latest --tag "folio:$SHA" --load .
+docker save folio-app:latest "folio:$SHA" | gzip > /tmp/folio-$SHA.tar.gz
+scp /tmp/folio-$SHA.tar.gz root@SERVER:/tmp/
+ssh root@SERVER 'gunzip -c /tmp/folio-$SHA.tar.gz | docker load && docker tag folio-app:latest folio:latest'
+ssh root@SERVER 'cd /opt/folio && docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --force-recreate --no-deps app'
+```
+
+要点：
+
+- 必须 `--platform linux/amd64`（Apple Silicon 默认出 arm64，x86 服务器起不来）。
+- 必须显式 `GOPROXY=https://goproxy.cn,direct`（服务器直连 proxy.golang.org 超时）。
+- `docker tag folio-app:latest folio:latest` 不能省：compose 默认引用 `folio:latest`，
+  否则 `up -d` 认为镜像没变、不重启。
+
+## Caddy 配置在卷里，不在仓库
+
+`/opt/folio/deploy/Caddyfile` 的内容只有 `import /config/sites/*.caddy`，
+站点块在 Docker 卷 `folio_caddy-config` 的 `sites/` 下。`git pull` 会把该文件覆盖回
+仓库模板，**导致整站不可用**。发布前先 stash，拉取后再恢复：
+
+```bash
+git stash push -- deploy/Caddyfile
+git pull --ff-only
+git checkout stash@{0} -- deploy/Caddyfile
+```
+
+改站点配置请直接改卷里的 `sites/folio.caddy`，然后
+`docker exec folio-caddy-1 caddy reload --config /etc/caddy/Caddyfile`。
+安全头由应用统一发，卷内站点块不要再重复设置。
+
 ## 回滚
 
 先看现在跑的是哪一版、上一版是哪个 sha：
