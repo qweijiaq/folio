@@ -1,11 +1,14 @@
 # ---------- 前端构建 ----------
 FROM node:22-alpine AS web
-WORKDIR /app/web
+# 构建脚本（build-metrics / git-heatmap）按「脚本上一级 = 仓库根」定位 web/dist，
+# 所以这里要保留 scripts/ 与 web/ 的同级结构，工作目录放 /app 而不是 /app/web。
+WORKDIR /app
 ARG NPM_REGISTRY=https://registry.npmjs.org
-COPY web/package.json web/package-lock.json ./
-RUN npm ci --registry=${NPM_REGISTRY}
-COPY web/ ./
-RUN npm run build
+COPY web/package.json web/package-lock.json ./web/
+RUN cd web && npm ci --registry=${NPM_REGISTRY}
+COPY web/ ./web/
+COPY scripts/ ./scripts/
+RUN cd web && npm run build
 
 # ---------- 后端构建 ----------
 FROM golang:1.26-alpine AS server
