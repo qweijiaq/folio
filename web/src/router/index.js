@@ -23,24 +23,9 @@ const routes = [
   { path: '/collections/:id', name: 'collection-detail', component: () => import('../views/CollectionDetail.vue'), meta: { title: '策展' } },
   { path: '/links', name: 'links', component: () => import('../views/Links.vue'), meta: { title: '链接导航' } },
   { path: '/changelog', name: 'changelog', component: () => import('../views/Changelog.vue'), meta: { title: '变更日志' } },
-  { path: '/color-schemes', name: 'color-schemes', component: () => import('../views/ColorSchemes.vue'), meta: { title: '配色方案' } },
-  { path: '/knowledge-map', name: 'knowledge-map', component: () => import('../views/KnowledgeMap.vue'), meta: { title: '知识地图' } },
   { path: '/search', name: 'search', component: () => import('../views/Search.vue'), meta: { title: '搜索' } },
   { path: '/about', name: 'about', component: () => import('../views/About.vue'), meta: { title: '关于' } },
   { path: '/graph', name: 'graph', component: () => import('../views/Graph.vue'), meta: { title: '知识图谱' } },
-  { path: '/weekly', name: 'weekly', component: () => import('../views/Weekly.vue'), meta: { title: '邮件周报' } },
-  {
-    path: '/build-map',
-    name: 'build-map',
-    component: () => import('../views/BuildMap.vue'),
-    meta: { title: '构建地图', auth: true, staff: true }
-  },
-  {
-    path: '/code-history',
-    name: 'code-history',
-    component: () => import('../views/CodeHistory.vue'),
-    meta: { title: '代码考古', auth: true, staff: true }
-  },
   { path: '/u/:username', name: 'profile', component: () => import('../views/Profile.vue'), meta: { title: '主页' } },
   { path: '/login', name: 'login', component: () => import('../views/Login.vue'), meta: { title: '登录', guest: true } },
   { path: '/register', name: 'register', component: () => import('../views/Register.vue'), meta: { title: '注册', guest: true } },

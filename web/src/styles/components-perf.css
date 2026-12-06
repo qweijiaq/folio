@@ -2,9 +2,9 @@
 
 .perf-hud {
   position: fixed;
-  right: 18px;
+  left: 18px;
   bottom: 18px;
-  /* 固定在抽屉层以下、正文之上：不压 modal，也不与回顶按钮重叠（回顶在 scroll 后出现） */
+  /* 固定在抽屉层以下、正文之上：不压 modal。左下角与回顶按钮（右下）分居两侧，永不重叠。 */
   z-index: calc(var(--z-drawer) - 20);
 }
 
@@ -236,7 +236,7 @@
 
 @media (max-width: 640px) {
   .perf-hud {
-    right: 12px;
+    left: 12px;
     bottom: 12px;
   }
 

@@ -24,7 +24,6 @@ import ShortcutPanel from './components/ShortcutPanel.vue'
 import DeveloperCard from './components/DeveloperCard.vue'
 import RouteTransition from './components/RouteTransition.vue'
 import FestivalDecor from './components/FestivalDecor.vue'
-import SiteTerminal from './components/SiteTerminal.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -49,7 +48,6 @@ const showBackTop = ref(false)
 const shortcutOpen = ref(false)
 const konamiOpen = ref(false)
 const konami = createKonami()
-const terminalOpen = ref(false)
 let inboxTimer = null
 
 const unreadTotal = computed(() => (auth.unread.messages || 0) + (auth.unread.notifications || 0) + (auth.unread.notices || 0))
@@ -249,11 +247,6 @@ function onKeydown(event) {
       setTheme('terminal')
       konamiOpen.value = !konamiOpen.value
     }
-  }
-  // 终端彩蛋：Ctrl+`（反引号）打开，不放主导航。
-  if ((event.ctrlKey || event.metaKey) && (event.key === '`' || event.code === 'Backquote')) {
-    event.preventDefault()
-    terminalOpen.value = !terminalOpen.value
   }
   if (event.key === 'Escape') {
     // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
@@ -558,30 +551,21 @@ onBeforeUnmount(() => {
     </main>
 
     <footer class="site-footer">
-      <div class="container">
-        <div class="footer-top">
-          <div class="footer-brand">
-            <RouterLink to="/" class="brand">
-              <span class="brand-mark"><BrandMark /></span>
-              <span class="brand-name">{{ site.name }}</span>
-            </RouterLink>
-            <p>{{ site.description }}</p>
-          </div>
-          <div class="footer-cols">
-            <div class="footer-col">
-              <h4>浏览</h4>
-              <RouterLink v-for="entry in footerLinks" :key="entry.to" :to="entry.to">{{ entry.label }}</RouterLink>
-              <a href="/feed.xml">RSS 订阅</a>
-            </div>
-          </div>
-        </div>
-        <div class="footer-bottom">
+      <div class="container footer-quiet">
+        <RouterLink to="/" class="brand">
+          <span class="brand-mark"><BrandMark /></span>
+          <span class="brand-name">{{ site.name }}</span>
+        </RouterLink>
+        <nav class="footer-quiet-links" aria-label="页脚链接">
+          <RouterLink v-for="entry in footerLinks" :key="entry.to" :to="entry.to">{{ entry.label }}</RouterLink>
+          <a href="/feed.xml">RSS</a>
+        </nav>
+        <div class="footer-quiet-meta">
           <span>© {{ today }} {{ site.name }} · 由 {{ site.owner.name }} 维护</span>
-          <span v-if="site.icpBeian || site.policeBeian" class="footer-filings">
-            <a v-if="site.icpBeian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.icpBeian }}</a>
+          <span v-if="site.icpBeian" class="footer-filings">
+            <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.icpBeian }}</a>
             <a v-if="site.policeBeian" href="https://beian.mps.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.policeBeian }}</a>
           </span>
-          <span class="footer-meta">手写 CSS · 生成式封面与头像</span>
         </div>
       </div>
     </footer>
@@ -598,6 +582,5 @@ onBeforeUnmount(() => {
     <DeveloperCard v-model:open="konamiOpen" />
     <CommandPalette />
     <ConfirmHost />
-    <SiteTerminal :open="terminalOpen" @close="terminalOpen = false" />
   </div>
 </template>

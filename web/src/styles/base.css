@@ -101,13 +101,6 @@
   /* 卡片 hover 的统一旋转角：doc-card 曾写 -0.35deg、hero 卡写 -0.3deg，
      同一屏里两套倾斜量看不出来源，统一收在这里。 */
   --card-tilt: -0.3deg;
-  /* 站点终端面板（App.vue 的 SiteTerminal）自带「命令行」气质，配色不跟随主题纸墨，
-     只有这三档：底 / 字 / 强调。暗色两主题同值（原手写 #0e1410/#c9e0cc/#3fbf7f），
-     浅色两主题换成同色相的浅底深字：字对底 12.81:1、强调 5.57:1，均 ≥4.5:1。
-     面板里的暗字/暗线/报错色都由 color-mix 从这三档派生，不再写裸 hex。 */
-  --term-bg: #edf0ea;
-  --term-fg: #1e2b23;
-  --term-accent: #276b46;
 }
 
 html[data-theme="dark"] {
@@ -132,9 +125,6 @@ html[data-theme="dark"] {
   --tint-3: #26251f;
   --shadow-sm: 2px 2px 0 rgba(235, 232, 222, 0.08);
   --shadow-md: 4px 4px 0 rgba(235, 232, 222, 0.1);
-  --term-bg: #0e1410;
-  --term-fg: #c9e0cc;
-  --term-accent: #3fbf7f;
 }
 
 /* ---------- 终端主题：等宽字体 + 命令行风。只覆盖颜色/线宽/圆角/字体，不改布局尺寸。
@@ -169,10 +159,6 @@ html[data-theme="terminal"] {
   --hand: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
   --serif: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
   --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
-  /* 终端主题本身就是深色命令行，面板沿用原来的暗底绿字。 */
-  --term-bg: #0e1410;
-  --term-fg: #c9e0cc;
-  --term-accent: #3fbf7f;
 }
 
 /* ---------- 纸张主题：宣纸暖底 + 衬线字体，久读更舒适。
@@ -206,10 +192,6 @@ html[data-theme="paper"] {
   --radius-lg: 22px 10px 20px 11px / 11px 20px 10px 22px;
   --hand: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
-  /* 纸张主题的终端面板跟着纸面走：暖白底 + 墨色字，不再落回白底黑字。 */
-  --term-bg: #f6efe3;
-  --term-fg: #3a2e24;
-  --term-accent: #8f331d;
 }
 
 /* 纸张纹理：横纹 + 顶部径向淡斑，纯 CSS，不动文字对比度。 */
@@ -1568,6 +1550,54 @@ button.tag {
 .footer-filings a:hover {
   color: var(--accent);
   text-decoration: underline;
+}
+
+/* 页脚只做「落款」：一行品牌 + 少量必要链接，不承担站点地图。 */
+.footer-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-6);
+}
+
+.footer-quiet .brand {
+  font-size: 0.95rem;
+}
+
+.footer-quiet-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.footer-quiet-links a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.footer-quiet-links a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.footer-quiet-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .footer-quiet {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 /* ---------- 过渡 ---------- */

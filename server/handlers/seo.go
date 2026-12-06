@@ -201,7 +201,7 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/projects", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/series", ChangeFreq: "weekly", Priority: "0.6"},
 		{Loc: base + "/about", ChangeFreq: "monthly", Priority: "0.6"},
-		// 十个静态资源页：都只有一个入口页（/media 的 13 个分类不单列），
+		// 静态资源页都只有一个入口页（/media 的 13 个分类不单列），
 		// 不写进来就只能靠站内链接被发现。
 		{Loc: base + "/media", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/reading", ChangeFreq: "weekly", Priority: "0.6"},
@@ -209,7 +209,6 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/shouts", ChangeFreq: "daily", Priority: "0.5"},
 		{Loc: base + "/questions", ChangeFreq: "daily", Priority: "0.5"},
 		{Loc: base + "/collections", ChangeFreq: "weekly", Priority: "0.6"},
-		{Loc: base + "/knowledge-map", ChangeFreq: "monthly", Priority: "0.5"},
 		{Loc: base + "/graph", ChangeFreq: "monthly", Priority: "0.5"},
 		{Loc: base + "/links", ChangeFreq: "monthly", Priority: "0.5"},
 		{Loc: base + "/changelog", ChangeFreq: "weekly", Priority: "0.5"},
@@ -494,13 +493,7 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 	case path == "/search" || strings.HasPrefix(path, "/search/"):
 		meta.Title = "搜索"
 		meta.NoIndex = true
-	case path == "/weekly":
-		// 订阅确认/退订链接都落在 /weekly?token=…，带一次性 token 的页面
-		// 不该进索引（客户端 Weekly.vue 的 usePageMeta 同样标了 noindex）。
-		meta.Title = "邮件周报"
-		meta.Description = "订阅每周精选文章。"
-		meta.NoIndex = true
-	// 以下十个是"只有列表页、没有详情"的资源页：以前落到默认分支，浏览器标签
+	// 以下是"只有列表页、没有详情"的资源页：以前落到默认分支，浏览器标签
 	// 与分享卡片只剩站名。文案与各视图 usePageMeta 逐字一致，水合后不跳变。
 	case path == "/media" || strings.HasPrefix(path, "/media/"):
 		// /media 与 /media/:type 共用一个视图，客户端把类型名当标题，
@@ -532,10 +525,6 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Title = "策展"
 		meta.Description = "按主题把文章、文档与媒体串起来，能一条路逛下去。"
 		meta.Image = base + "/api/art/cover.png?seed=site-collections&kind=site"
-	case path == "/knowledge-map":
-		meta.Title = "知识地图"
-		meta.Description = "文章与文档是地图上的地点，共享标签的连成小路。展示最近 100 篇，拖拽平移、滚轮缩放。"
-		meta.Image = base + "/api/art/cover.png?seed=site-knowledge-map&kind=site"
 	case path == "/graph":
 		meta.Title = "知识图谱"
 		meta.Description = "把站内双向链接画成一张可拖拽的关系图：每篇内容是一个节点，引用关系是连线。"

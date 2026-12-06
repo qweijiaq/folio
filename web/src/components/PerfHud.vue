@@ -35,7 +35,8 @@ const minRouteStart = computed(() =>
   routeResources.value.length ? Math.min(...routeResources.value.map((item) => item.startTime)) : -1
 )
 
-useModal(open, { containerRef: panel, onClose: () => (open.value = false) })
+// 性能面板是常驻小工具而非模态：不锁页面滚动，只保留 Esc 关闭与焦点归还。
+useModal(open, { containerRef: panel, lockScroll: false, onClose: () => (open.value = false) })
 
 onMounted(async () => {
   try {

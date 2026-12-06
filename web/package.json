@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node ../scripts/build-metrics.mjs && node ../scripts/git-heatmap.mjs && node ../scripts/code-archaeology.mjs",
+    "build": "vite build && node ../scripts/build-metrics.mjs && node ../scripts/git-heatmap.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

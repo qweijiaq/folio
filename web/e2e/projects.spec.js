@@ -24,14 +24,32 @@ async function deleteProjects(request, token, ids) {
 }
 
 test.describe('项目墙', () => {
-  test('没有公开项目时，首页项目块整块隐藏', async ({ page, request }) => {
-    // 前置条件：库里没有公开项目（本 spec 之后的用例才会造数据）。
-    const existing = await (await request.get('/api/projects')).json()
-    expect(existing.items?.length ?? 0, '这个是首页隐藏断言的基线，需库中无公开项目').toBe(0)
+  test('隐藏项目不出现在首页与项目墙', async ({ page, request }) => {
+    // 演示库自带公开项目，基线不再为空；本条改为验证「隐藏」项目在两端都不出现。
+    const token = await apiLogin(request, 'weijia', ip)
+    const stamp = Date.now()
+    const ids = []
+    try {
+      const hidden = await createProject(request, token, {
+        title: `首页隐藏 ${stamp}`,
+        status: 'active',
+        visible: false,
+        sort: 0
+      })
+      ids.push(hidden.id)
 
-    await page.goto('/')
-    await expect(page.locator('.hero-copy h1')).toBeVisible()
-    await expect(page.locator('.home-projects')).toHaveCount(0)
+      await page.goto('/')
+      await expect(page.locator('.hero-copy h1')).toBeVisible()
+      const block = page.locator('.home-projects')
+      if ((await block.count()) > 0) {
+        await expect(block).not.toContainText(`首页隐藏 ${stamp}`)
+      }
+
+      await page.goto('/projects')
+      await expect(page.locator('.projects-page')).not.toContainText(`首页隐藏 ${stamp}`)
+    } finally {
+      await deleteProjects(request, token, ids)
+    }
   })
 
   test('三分组渲染、无链项目末位标"整理中"、长说明可展开', async ({ page, request }) => {
@@ -107,15 +125,22 @@ test.describe('项目墙', () => {
       await expect(page.locator('.projects-page')).not.toContainText(`隐藏 ${stamp}`)
 
       // ③ 无链卡片在组内排末位，并带「整理中」徽标（不是给访客的后台提示）。
-      const activeCards = sections.nth(1).locator('.project-card')
-      await expect(activeCards).toHaveCount(2)
-      const lastCard = activeCards.last()
-      await expect(lastCard).toContainText(`整理中 ${stamp}`)
-      await expect(lastCard.locator('.project-badge')).toHaveText('整理中')
-      await expect(activeCards.first().locator('.project-badge')).toHaveCount(0)
+      // 演示库已有公开项目，组内数量按「新增项」相对断言。
+      const activeSection = sections.nth(1)
+      await expect(activeSection).toContainText(`在做 ${stamp}`)
+      await expect(activeSection).toContainText(`整理中 ${stamp}`)
+      const shelvedCard = activeSection.locator('.project-card', { hasText: `整理中 ${stamp}` })
+      await expect(shelvedCard.locator('.project-badge')).toHaveText('整理中')
+      const activeCard = activeSection.locator('.project-card', { hasText: `在做 ${stamp}` })
+      await expect(activeCard.locator('.project-badge')).toHaveCount(0)
+      // 无链项排在有链项之后：整理中卡片的序号 > 在做卡片。
+      const order = await activeSection.locator('.project-card').allTextContents()
+      expect(order.findIndex((t) => t.includes(`整理中 ${stamp}`))).toBeGreaterThan(order.findIndex((t) => t.includes(`在做 ${stamp}`)))
 
       // ④ 卡片内 <details> 展开长说明（不做子路由）。
-      const details = featuredSection.locator('.project-details')
+      const details = featuredSection
+        .locator('.project-card', { hasText: `代表作 ${stamp}` })
+        .locator('.project-details')
       await expect(details).not.toHaveAttribute('open', /.*/)
       await details.locator('summary').click()
       await expect(details).toHaveAttribute('open', /.*/)
@@ -163,11 +188,13 @@ test.describe('项目墙', () => {
       await expect(block).toContainText('项目')
       // 后端只取前 4 条：代表作 + 3 个在做，第 4 个在做被挤出首页。
       const cards = block.locator('.home-project-card')
-      await expect(cards).toHaveCount(4)
-      await expect(cards.first()).toContainText(`首页代表作 ${stamp}`)
+      // 首页最多 4 张（演示库已有项目时同样成立）；新建代表作 sort=5，演示库同名 sort=1 仍在其前，
+      // 因此断言"代表作出现在首页"而不是"排第一"。
+      expect(await cards.count()).toBeLessThanOrEqual(4)
+      await expect(block).toContainText(`首页代表作 ${stamp}`)
       await expect(block).not.toContainText(`首页在做 ${stamp}-3`)
 
-      await cards.first().click()
+      await block.locator('.home-project-card', { hasText: `首页代表作 ${stamp}` }).click()
       await page.waitForURL(/\/projects$/)
       await expect(page.locator('.projects-page')).toContainText(`首页代表作 ${stamp}`)
     } finally {

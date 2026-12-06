@@ -53,9 +53,12 @@ Open <http://localhost:5173> and sign in with the demo account `weijia / folio12
 - **One admin for posts and docs**: articles and documentation share users, comments, favourites, search, notifications and the admin console.
 - **Generative visuals**: rough.js draws covers and avatars from the title, summary, tags and category — no image assets to upload.
 - **Real interaction**: two-level comments, comment likes, content likes, collections, follows, direct messages, notifications, @mentions.
-- **Knowledge-base features**: documentation tree, private subtrees with read requests, wiki links and backlinks, version diffs, scheduled publishing.
+- **Knowledge-base features**: documentation tree, private subtrees with read requests, wiki links and backlinks, a hand-drawn knowledge graph, version diffs, scheduled publishing.
+- **A personal site, not just a blog**: layered home page (identity, picks, works, status), a person-first About page with editable Q&A, an editable projects wall, and a hand-drawn paper-and-ink visual system built on design tokens.
+- **Media library**: thirteen asset kinds (images, galleries, video, audio, slides, downloads…) with an admin panel, download counts and a public gallery.
 - **AI Q&A with your own key**: chunked retrieval over your own content, strict or general mode, follow-up turns, streaming answers, cited sources.
-- **SEO and syndication**: RSS 2.0, sitemap.xml, robots.txt, server-injected OG and JSON-LD share metadata.
+- **Fast by default**: Go-rendered home shell, gzip and immutable caching, route-split CSS, near-zero CLS.
+- **SEO and syndication**: RSS 2.0, sitemap.xml, robots.txt, server-injected OG and JSON-LD share metadata for every section.
 - **Dark and light themes**, native CSS, responsive down to a phone.
 
 ## Three ways to run it
