@@ -130,7 +130,10 @@ func (a *API) ImageUpload(c *gin.Context) {
 		return
 	}
 
-	relPath := filepath.ToSlash(filepath.Join(time.Now().Format("2006/01"), hash[:24]+ext))
+	// 三类上传在对象存储里各归其目录：images/、attachments/、media/。
+	// 历史上图片没有前缀，直接落在桶根；新增前缀只影响新文件，旧 key 仍在库里，
+	// 读取端按完整 Path 拼 URL，不依赖目录结构。
+	relPath := filepath.ToSlash(filepath.Join("images", time.Now().Format("2006/01"), hash[:24]+ext))
 	object, err := a.Storage.Put(c.Request.Context(), relPath, data, mimeType)
 	if err != nil {
 		log.Printf("保存图片失败: %v", err)
