@@ -39,10 +39,15 @@ type docInput struct {
 	Sort         int                  `json:"sort"`
 	Dedupe       string               `json:"dedupe"`
 	// 文章增强字段（仅 article 生效，其它 kind 忽略）。
-	Runnable       *bool  `json:"runnable"`
-	RunnableConfig string `json:"runnableConfig"`
-	LiveDoc        *bool  `json:"liveDoc"`
-	LiveDocScope   string `json:"liveDocScope"`
+	// DraftOnly=true：只把改动写进改稿缓冲，线上正文保持原样（已发布内容编辑用）。
+	DraftOnly bool `json:"draftOnly"`
+	// ExpectedUpdatedAt：客户端最后一次看到的 updatedAt（RFC3339）。
+	// 与库里不一致说明别人已经改过，返回 409 而不是静默覆盖。
+	ExpectedUpdatedAt string `json:"expectedUpdatedAt"`
+	Runnable          *bool  `json:"runnable"`
+	RunnableConfig    string `json:"runnableConfig"`
+	LiveDoc           *bool  `json:"liveDoc"`
+	LiveDocScope      string `json:"liveDocScope"`
 }
 
 // sanitizeJSONString 把文章增强的 JSON 配置规范化：空串合法（返回空）；
@@ -711,6 +716,24 @@ func (a *API) DocUpdate(c *gin.Context) {
 		bad(c, "标题长度需在 1-120 个字符之间")
 		return
 	}
+	// 版本冲突：客户端带回自己看到的 updatedAt，与库里不一致说明期间有人改过。
+	// 只在“已发布内容的实际更新”上拦；草稿缓冲（draftOnly）允许多人接力，不拦。
+	if !in.DraftOnly && in.ExpectedUpdatedAt != "" {
+		// RFC3339Nano：JSON 里的时间带小数秒，用 time.RFC3339 解析会静默失败（布局不含小数），
+		// 冲突检测就形同虚设。
+		if expected, err := time.Parse(time.RFC3339Nano, in.ExpectedUpdatedAt); err == nil {
+			// 容差 2ms：数据库往返可能让同一版本的时间戳舍入略有出入，
+		// 但真正的"别人改过"至少差一个写入周期，远大于此。
+		if doc.UpdatedAt.Sub(expected).Abs() > 2*time.Millisecond {
+				c.JSON(http.StatusConflict, gin.H{
+					"error":     "这篇内容在你编辑期间已被更新，请刷新后再改，避免覆盖别人的修改",
+					"conflict":  true,
+					"updatedAt": doc.UpdatedAt.Format(time.RFC3339),
+				})
+				return
+			}
+		}
+	}
 	if in.Status != models.StatusDraft && in.Status != models.StatusScheduled && in.Status != models.StatusPublished {
 		in.Status = doc.Status
 	}
@@ -758,6 +781,26 @@ func (a *API) DocUpdate(c *gin.Context) {
 			return
 		}
 	}
+	// 已发布内容的「只写缓冲」：不改线上正文，只把这次的标题/摘要/正文/标签存进
+	// Draft* 字段，线上内容读者看到的仍然是原样。零风险地保存改稿。
+	if in.DraftOnly {
+		now := time.Now()
+		if err := a.DB.Model(&models.Document{}).Where("id = ?", doc.ID).Updates(map[string]any{
+			"draft_title":      in.Title,
+			"draft_abstract":   abstract,
+			"draft_content":    in.Content,
+			"draft_tags":       normalizeTags(in.Tags),
+			"draft_updated_at": &now,
+			"draft_updated_by": u.ID,
+		}).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "保存草稿失败")
+			return
+		}
+		a.DB.First(&doc, doc.ID)
+		c.JSON(http.StatusOK, gin.H{"doc": doc, "draftSaved": true})
+		return
+	}
+
 	changed := a.documentChanged(&doc, in, abstract, categoryID)
 	if !changed && in.Attachments != nil && !sameAttachments(doc.Attachments, attachments) {
 		changed = true
@@ -781,6 +824,14 @@ func (a *API) DocUpdate(c *gin.Context) {
 	doc.Sort = in.Sort
 	reprivatize := false
 	fields := []string{"title", "abstract", "content", "tags", "status", "publish_at", "parent_id", "category_id", "series_id", "series_order", "sort"}
+	// 正式保存即视作把缓冲落地：清掉 Draft*，避免旧的未发布稿残留在详情接口里。
+	doc.DraftTitle = ""
+	doc.DraftAbstract = ""
+	doc.DraftContent = ""
+	doc.DraftTags = nil
+	doc.DraftUpdatedAt = nil
+	doc.DraftUpdatedBy = 0
+	fields = append(fields, "draft_title", "draft_abstract", "draft_content", "draft_tags", "draft_updated_at", "draft_updated_by")
 	if in.Attachments != nil {
 		doc.Attachments = attachments
 		fields = append(fields, "attachments")

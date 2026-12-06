@@ -155,6 +155,16 @@ type Document struct {
 	// LiveDoc 允许读者选中文本后就本文追问 AI；LiveDocScope 为 JSON（docID/maxChunks）。
 	LiveDoc      bool   `gorm:"not null;default:false" json:"liveDoc"`
 	LiveDocScope string `gorm:"size:500" json:"liveDocScope"`
+
+	// 改稿缓冲：已发布内容再次编辑时，草稿先落在这里，线上正文保持原样，
+	// 点「更新并发布」才覆盖。DraftUpdatedAt 为 nil 表示没有未发布的修改。
+	// 这是创作链路唯一"不可逆"环节的缓冲层：改错字、两人同改、手机补一句都不会直接上线。
+	DraftTitle     string     `gorm:"size:200" json:"draftTitle,omitempty"`
+	DraftAbstract  string     `gorm:"size:500" json:"draftAbstract,omitempty"`
+	DraftContent   string     `gorm:"type:longtext" json:"draftContent,omitempty"`
+	DraftTags      []string   `gorm:"type:text;serializer:json" json:"draftTags,omitempty"`
+	DraftUpdatedAt *time.Time `json:"draftUpdatedAt,omitempty"`
+	DraftUpdatedBy uint       `json:"draftUpdatedBy,omitempty"`
 }
 
 // Series 是文章的合集/系列，按 SeriesOrder 排序。

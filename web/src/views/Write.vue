@@ -80,11 +80,17 @@ function toggleFields() {
 }
 
 const editingId = computed(() => (route.params.id ? Number(route.params.id) : 0))
+// 已发布内容的未落地改稿（来自后端 draft* 字段）。
+const pendingDraft = ref(null)
+// 进入页面时看到的内容版本：更新时回传，用于检测「编辑期间别人改过」。
+const baselineUpdatedAt = ref('')
 const isEdit = computed(() => Boolean(editingId.value))
 const coverSeed = computed(() => editingId.value || `new-${form.kind}`)
 const publishAction = computed(() => (form.publishAt && form.status !== 'published' ? 'scheduled' : 'published'))
 const statusLabel = computed(() => {
   if (dirty.value) return '未保存'
+  // 线上已发布、但还压着一份未落地的改稿：让作者一眼看出"线上不是正在改的这一版"。
+  if (pendingDraft.value && form.status === 'published') return '已发布 · 改稿待更新'
   if (form.status === 'published') return '已发布'
   if (form.status === 'scheduled') return '定时发布'
   return '草稿'
@@ -234,6 +240,7 @@ async function load({ signal } = {}) {
       const data = await api.get(`/docs/${editingId.value}/edit`, undefined, { signal })
       if (signal?.aborted) return
       doc.value = data.doc
+      baselineUpdatedAt.value = data.doc.updatedAt || ''
       form.kind = data.doc.kind
       form.title = data.doc.title
       form.abstract = data.doc.abstract || ''
@@ -252,6 +259,22 @@ async function load({ signal } = {}) {
       form.openComment = data.doc.openComment !== false
       form.liveDoc = Boolean(data.doc.liveDoc)
       form.sort = data.doc.sort || 0
+      // 已发布内容若存在未发布的改稿缓冲：默认把缓冲放回编辑器继续编辑，
+      // 线上正文不受影响；同样用编辑器里的「更新并发布」才会真正上线。
+      if (data.doc.draftUpdatedAt) {
+        pendingDraft.value = {
+          title: data.doc.draftTitle || '',
+          abstract: data.doc.draftAbstract || '',
+          content: data.doc.draftContent || '',
+          tags: data.doc.draftTags || [],
+          updatedAt: data.doc.draftUpdatedAt
+        }
+        form.title = pendingDraft.value.title || form.title
+        form.abstract = pendingDraft.value.abstract
+        form.content = pendingDraft.value.content
+        form.tags = [...pendingDraft.value.tags]
+        toast('已载入未发布的改稿草稿；线上仍是上次发布的版本')
+      }
     }
   } catch (err) {
     // 被更新的编辑对象取消的旧加载：静默丢弃，不弹错也不覆盖表单。
@@ -321,12 +344,39 @@ async function save(status = 'draft') {
     openComment: form.openComment,
     // 活文档只对文章与文档有意义；其它 kind 一律传 false，避免写进无渲染面的内容。
     liveDoc: form.kind === 'article' || form.kind === 'doc' ? form.liveDoc : false,
-    sort: Number(form.sort) || 0
+    sort: Number(form.sort) || 0,
+    // 已发布的已有内容：传回打开时的版本，服务端不一致直接 409，不静默覆盖别人。
+    expectedUpdatedAt: isEdit.value ? baselineUpdatedAt.value || undefined : undefined
   }
+  // 已发布内容再次编辑：除非本次明确要「更新并发布/定时」，否则只写改稿缓冲，
+  // 线上正文不变。这样改错字、手机补一句都不会直接生效。
+  const publishesNow = status === 'published' || status === 'scheduled'
+  const draftOnly = isEdit.value && form.status === 'published' && !publishesNow
+  if (draftOnly) payload.draftOnly = true
   try {
     if (isEdit.value) {
       const data = await api.put(`/docs/${editingId.value}`, payload)
       doc.value = data.doc
+      if (data.draftSaved) {
+        pendingDraft.value = {
+          title: form.title,
+          abstract: form.abstract,
+          content: form.content,
+          tags: [...form.tags],
+          updatedAt: data.doc.draftUpdatedAt
+        }
+        savedSnapshot.value = snapshot()
+        try {
+          localStorage.removeItem(draftKey())
+        } catch {
+          /* ignore */
+        }
+        draftSavedAt.value = 0
+        toast('改稿已保存为草稿，线上仍是上一版；点「更新并发布」才会生效')
+        return
+      }
+      pendingDraft.value = null
+      baselineUpdatedAt.value = data.doc.updatedAt || baselineUpdatedAt.value
       form.status = data.doc.status || status
       form.publishAt = data.doc.status === 'scheduled' && data.doc.publishAt ? toLocalInput(data.doc.publishAt) : ''
       savedSnapshot.value = snapshot()
@@ -363,7 +413,11 @@ async function save(status = 'draft') {
     invalidateDocLinks()
     invalidateTaxonomy()
   } catch (err) {
-    toastError(err)
+    if (err.status === 409) {
+      toast('这篇内容在你编辑期间已被更新：请复制你的修改，刷新后再粘贴，避免覆盖别人的改动', 'error')
+    } else {
+      toastError(err)
+    }
   } finally {
     saving.value = ''
   }
@@ -468,6 +522,13 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </header>
+
+      <div v-if="pendingDraft && !dirty && form.status === 'published'" class="draft-recover">
+        <span><Icon name="clock" :size="15" /> 线上仍是上一版；当前有未更新的改稿</span>
+        <button class="btn btn-primary btn-sm" type="button" :disabled="Boolean(saving)" @click="save('published')">
+          更新并发布
+        </button>
+      </div>
 
       <div v-if="draftAvailable && !loading" class="draft-recover">
         <span><Icon name="clock" :size="15" /> 发现 {{ draftTime }} 自动保存的本地草稿</span>
