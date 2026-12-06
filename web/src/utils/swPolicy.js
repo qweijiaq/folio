@@ -7,7 +7,7 @@ const STATIC_EXACT = new Set(['/theme-boot.js', '/favicon.svg', '/manifest.webma
 // 允许 stale-while-revalidate 的公开 API（读）。
 const PUBLIC_API_PREFIXES = ['/api/docs', '/api/site', '/api/doc-tree', '/api/art/']
 // 绝不缓存：含凭据/私密语义的前缀。
-const DENY_PREFIXES = ['/api/me', '/api/messages', '/api/inbox', '/api/notifications', '/api/notices', '/api/ai', '/api/admin', '/api/ws', '/api/auth']
+const DENY_PREFIXES = ['/api/me', '/api/session', '/api/messages', '/api/inbox', '/api/notifications', '/api/notices', '/api/ai', '/api/admin', '/api/ws', '/api/auth']
 
 export function isStaticAsset(url) {
   const path = url.pathname
