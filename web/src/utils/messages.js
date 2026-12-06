@@ -51,3 +51,48 @@ export function createFailureGate() {
 export function isManualLoad(auto) {
   return auto !== true
 }
+
+// ---------------- 通知类型分支 ----------------
+// 审核结果通知（留言/勘误/提问/策展）与评论通知语义完全不同：它没有 actor 行为，
+// content 就是完整文案（如「你的留言已通过审核」），不能套评论模板渲染成「X 评论了你」。
+
+export function isModerationNotification(item) {
+  return item?.type === 'moderation'
+}
+
+// 通知的跳转目标。审核通知：staff 去后台审核队列；作者侧服务端只下发文案，
+// 没有回指字段（见报告 B1 接口缺口），因此返回空串表示「不可跳转」。
+export function notificationTarget(item, { staff = false } = {}) {
+  if (!item) return ''
+  if (isModerationNotification(item)) return staff ? '/admin?tab=moderation' : ''
+  if (item.type === 'access_request') return '/admin?tab=requests'
+  if (item.type === 'access_result') {
+    return item.docID ? `/docs/${item.docID}` : ''
+  }
+  if (!item.docID) return item.actor?.username ? `/u/${item.actor.username}` : ''
+  return `/${item.docKind === 'doc' ? 'docs' : 'articles'}/${item.docID}`
+}
+
+// 通知正文旁的动作描述。审核通知直接用服务端内容（含「已驳回（理由）」），
+// 其余类型按 actor 行为生成。
+export function notificationText(item) {
+  if (!item) return ''
+  if (isModerationNotification(item)) return String(item.content || '你的内容审核状态已更新')
+  if (item.type === 'follow') return '关注了你'
+  if (item.type === 'mention') return '在评论中提到了你'
+  if (item.type === 'access_request') return '申请阅读你的私密文档'
+  if (item.type === 'access_result') return '处理了你的私密阅读申请'
+  if (item.type === 'like') return `赞了你的${item.docKind === 'doc' ? '文档' : '文章'}`
+  return `评论了你的${item.docKind === 'doc' ? '文档' : '文章'}`
+}
+
+// 通知图标：审核结果用勾选，避免落到默认的「评论气泡」。
+export function notificationIcon(item) {
+  if (!item) return 'comment'
+  if (isModerationNotification(item)) return 'check'
+  if (item.type.startsWith('access')) return 'lock'
+  if (item.type === 'follow') return 'follow'
+  if (item.type === 'mention') return 'message'
+  if (item.type === 'like') return 'heart'
+  return 'comment'
+}

@@ -15,7 +15,11 @@ import {
   createClickOutsideHandler,
   createFailureGate,
   mergeMessagesById,
-  isManualLoad
+  isManualLoad,
+  isModerationNotification,
+  notificationIcon,
+  notificationTarget,
+  notificationText
 } from '../utils/messages'
 import '../styles/pages/messages.css'
 import '../styles/pages/admin.css'
@@ -28,6 +32,8 @@ usePageMeta(() => ({ title: '消息', description: '知微私信与通知', noin
 
 const tab = computed(() => (route.query.tab === 'notifications' ? 'notifications' : 'messages'))
 const withUser = computed(() => String(route.query.with || ''))
+// 审核通知的去向按角色分叉：staff 回后台审核队列，作者侧只看到结果文案。
+const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 
 const conversations = ref([])
 const notifications = ref([])
@@ -44,6 +50,7 @@ const notifFilters = [
   { key: 'like', label: '点赞' },
   { key: 'follow', label: '关注' },
   { key: 'mention', label: '提及' },
+  { key: 'moderation', label: '审核' },
   { key: 'access_request', label: '阅读申请' },
   { key: 'access_result', label: '申请结果' }
 ]
@@ -375,21 +382,21 @@ function onSearchInput() {
 }
 
 function notifLink(item) {
-  if (item.type === 'access_request') return '/admin?tab=requests'
-  if (item.type === 'access_result') {
-    return item.docID ? `/docs/${item.docID}` : '/messages?tab=notifications'
-  }
-  if (!item.docID) return `/u/${item.actor.username}`
-  return `/${item.docKind === 'doc' ? 'docs' : 'articles'}/${item.docID}`
+  // 无目标（作者侧审核通知）时回退到当前通知页，避免生成 /u/undefined 这类死链。
+  return notificationTarget(item, { staff: staff.value }) || '/messages?tab=notifications'
 }
 
 function notifText(item) {
-  if (item.type === 'follow') return '关注了你'
-  if (item.type === 'mention') return '在评论中提到了你'
-  if (item.type === 'access_request') return '申请阅读你的私密文档'
-  if (item.type === 'access_result') return '处理了你的私密阅读申请'
-  if (item.type === 'like') return `赞了你的${item.docKind === 'doc' ? '文档' : '文章'}`
-  return `评论了你的${item.docKind === 'doc' ? '文档' : '文章'}`
+  return notificationText(item)
+}
+
+function notifIcon(item) {
+  return notificationIcon(item)
+}
+
+// 审核通知是纯文本结果，不展示 actor 头像与「评论了…」模板。
+function isResultNotice(item) {
+  return isModerationNotification(item)
 }
 
 watch(
@@ -670,20 +677,24 @@ onBeforeUnmount(() => {
                 :key="item.id"
                 :to="notifLink(item)"
                 class="notif-item"
-                :class="{ unread: !item.read }"
+                :class="{ unread: !item.read, 'notif-item--result': isResultNotice(item) }"
                 @click="markNotificationRead(item)"
               >
-                <UserAvatar :username="item.actor.username" :nickname="item.actor.nickname" :size="38" />
+                <span v-if="isResultNotice(item)" class="notif-result-mark" aria-hidden="true">
+                  <Icon name="check" :size="16" />
+                </span>
+                <UserAvatar v-else :username="item.actor.username" :nickname="item.actor.nickname" :size="38" />
                 <span class="notif-main">
-                  <span class="notif-line">
+                  <span v-if="isResultNotice(item)" class="notif-line notif-line--result">{{ notifText(item) }}</span>
+                  <span v-else class="notif-line">
                     <strong>{{ item.actor.nickname }}</strong>
                     {{ notifText(item) }}
                     <em v-if="item.docTitle">《{{ item.docTitle }}》</em>
                   </span>
-                  <span v-if="item.content" class="notif-excerpt">{{ item.content }}</span>
+                  <span v-if="item.content && !isResultNotice(item)" class="notif-excerpt">{{ item.content }}</span>
                   <span class="notif-time">{{ shortDate(item.createdAt) }}</span>
                 </span>
-                <Icon :name="item.type.startsWith('access') ? 'lock' : item.type === 'follow' ? 'follow' : item.type === 'mention' ? 'message' : item.type === 'like' ? 'heart' : 'comment'" :size="16" class="notif-icon" />
+                <Icon :name="notifIcon(item)" :size="16" class="notif-icon" />
               </RouterLink>
             </div>
           </template>

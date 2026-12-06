@@ -358,6 +358,31 @@
   color: var(--ink);
 }
 
+/* 审核结果通知：纯文本结果，不带 actor 头像与「评论了…」模板，
+   左侧用一枚结果图标占位，气泡样式与评论通知区分开。 */
+.notif-item--result {
+  align-items: center;
+}
+
+.notif-result-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: var(--line-width) solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-soft) 60%, transparent);
+  color: var(--accent);
+}
+
+.notif-line--result {
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
 .notif-line em {
   color: var(--accent);
   font-style: normal;
