@@ -10,6 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+
+	"folio/server/models"
 )
 
 // wsSendQueue 是每个连接的发送队列长度。队列满说明客户端已经读不动，
@@ -298,13 +300,23 @@ func (a *API) WebSocket(c *gin.Context) {
 	if err != nil {
 		return
 	}
+	a.serveWS(c, user, claims, conn)
+}
+
+// serveWS 接管一条已升级的连接：注册进 Hub、启动写循环与心跳，并跑读循环。
+// 所有 goroutine 与连接的清理都挂在 defer 上，任何出口（就绪帧写失败、
+// 读循环报错、心跳判定会话失效）都必须走到同一套清理，否则异常出口会把
+// 连接对象和 25 秒心跳一起留在 Hub 里，被反复"建连即断"拖到耗尽进程。
+func (a *API) serveWS(c *gin.Context, user *models.User, claims *tokenClaims, conn *websocket.Conn) {
 	client := newWSClient(conn, claims.ID)
+	done := make(chan struct{})
 	a.Hub.add(user.ID, client)
 	go client.writeLoop()
 	defer func() {
 		a.Hub.remove(user.ID, client)
 		client.close()
 	}()
+	defer close(done)
 
 	if err := client.writeJSON(gin.H{"type": "ready", "userID": user.ID}); err != nil {
 		return
@@ -315,7 +327,6 @@ func (a *API) WebSocket(c *gin.Context) {
 		return conn.SetReadDeadline(time.Now().Add(75 * time.Second))
 	})
 
-	done := make(chan struct{})
 	go func() {
 		ticker := time.NewTicker(25 * time.Second)
 		defer ticker.Stop()
@@ -363,7 +374,6 @@ func (a *API) WebSocket(c *gin.Context) {
 			}
 		}
 	}
-	close(done)
 }
 
 // StartPresenceBroadcast 起一个 10 秒周期的共读人数广播。由 main 在启动时调用一次。
