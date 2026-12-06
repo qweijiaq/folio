@@ -43,6 +43,7 @@ const doc = ref(null)
 const following = ref(false)
 const pendingFollow = ref(false)
 const toc = ref([])
+const commentAnchors = ref([])
 const related = ref([])
 const prevArticle = ref(null)
 const nextArticle = ref(null)
@@ -260,7 +261,7 @@ watch(
             :right-collapsed="rightCollapsed"
             @toggle="toggleSide($event.side)"
           />
-          <TranslateToggle :source="doc.content" @toc="toc = $event" />
+          <TranslateToggle :source="doc.content" :comment-anchors="commentAnchors" @toc="toc = $event" />
 
           <div v-if="doc.tags?.length" class="article-tags">
             <Icon name="tag" :size="15" />
@@ -354,7 +355,7 @@ watch(
             <Icon name="arrowLeft" :size="14" /> 返回文章列表
           </RouterLink>
 
-          <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
+          <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" @anchors="commentAnchors = $event" />
         </div>
 
         <aside class="article-aside">

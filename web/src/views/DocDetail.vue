@@ -48,6 +48,8 @@ const recentViews = ref(0)
 const presence = usePresence(() => route.params.id, recentViews)
 const presenceText = computed(() => (doc.value ? presenceLabel(presence.count.value, recentViews.value) : ''))
 const toc = ref([])
+// 段落评论的 anchor 列表：由 CommentSection 上抛，正文据此高亮有讨论的段落。
+const commentAnchors = ref([])
 const loading = ref(true)
 const notFound = ref(false)
 const privateBlocked = ref(false)
@@ -375,7 +377,7 @@ watch(
             :right-collapsed="rightCollapsed"
             @toggle="toggleSide($event.side)"
           />
-          <MarkdownView :source="doc.content" @toc="toc = $event" />
+          <MarkdownView :source="doc.content" :comment-anchors="commentAnchors" @toc="toc = $event" />
 
           <div v-if="doc.tags?.length" class="article-tags">
             <Icon name="tag" :size="15" />
@@ -413,7 +415,7 @@ watch(
           <DocTimeline :doc-id="doc.id" :can-edit="canEdit" />
           <Backlinks :doc-id="doc.id" />
 
-          <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
+          <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" @anchors="commentAnchors = $event" />
           <DocMiniMap v-if="doc && !loading" :items="treeItems" :active-id="doc.id" />
         </article>
 

@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, nextTick } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, nextTick } from 'vue'
 import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
@@ -9,12 +9,13 @@ import UserAvatar from './UserAvatar.vue'
 import Icon from './Icon.vue'
 import Pagination from './Pagination.vue'
 import MentionText from './MentionText.vue'
+import { anchorCommentCount } from '../utils/commentAnchors'
 
 const props = defineProps({
   docId: { type: [Number, String], required: true },
   open: { type: Boolean, default: true }
 })
-const emit = defineEmits(['count'])
+const emit = defineEmits(['count', 'anchors'])
 
 const items = ref([])
 const total = ref(0)
@@ -29,22 +30,49 @@ const textarea = ref(null)
 const pendingAnchor = ref('')
 const pendingQuote = ref('')
 const anchors = ref([])
+// 段落评论筛选：''=全部，否则只看该 anchor 段落的讨论。
+const anchorFilter = ref('')
+const articleLevel = ref([])
+const paragraphTotal = computed(() => anchorCommentCount({ anchors: anchors.value }))
+// 段落分组标签：用引文首句做名字，没有引文就退回 anchor 前缀。
+const anchorOptions = computed(() =>
+  anchors.value.map((group) => ({
+    anchor: group.anchor,
+    label: String(group.quote || '').slice(0, 24) || `段落 ${String(group.anchor || '').slice(0, 8)}`,
+    count: Array.isArray(group.comments) ? group.comments.length : 0
+  }))
+)
 // 评论点赞按 id 维度禁点：一条在途不阻塞其他评论。ref(new Set()) 深层响应，has/add/delete 均触发更新。
 const pendingLikeIds = ref(new Set())
 
 async function load() {
   loading.value = true
   try {
-    const data = await api.get(`/docs/${props.docId}/comments`, { page: page.value, pageSize })
+    const data = await api.get(`/docs/${props.docId}/comments`, {
+      page: page.value,
+      pageSize,
+      anchor: anchorFilter.value || undefined
+    })
     items.value = data.items
     anchors.value = data.anchors || []
+    articleLevel.value = data.articleLevel || []
     total.value = data.total
     emit('count', data.total)
+    // 段落 anchor 列表上抛：正文据此给对应段落加高亮。
+    emit('anchors', anchors.value.map((group) => group.anchor).filter(Boolean))
   } catch (err) {
     toastError(err)
   } finally {
     loading.value = false
   }
+}
+
+// 切到某段讨论：回第一页重新拉（服务端按 anchor 过滤根评论）。
+function setAnchorFilter(anchor) {
+  if (anchorFilter.value === anchor) return
+  anchorFilter.value = anchor
+  page.value = 1
+  load()
 }
 
 function focusComposer() {
@@ -172,6 +200,38 @@ onMounted(load)
       </div>
     </header>
 
+    <!-- 段落讨论：正文里选一段评论后，评论按段落归组在这条筛选条里切换。 -->
+    <div v-if="anchorOptions.length" class="anchor-filter">
+      <div class="anchor-filter-head">
+        <span class="anchor-filter-label">段落讨论</span>
+        <span class="hint">{{ anchorOptions.length }} 段 · {{ paragraphTotal }} 条</span>
+      </div>
+      <div class="anchor-filter-chips">
+        <button
+          type="button"
+          class="tag"
+          :class="{ 'tag--active': !anchorFilter }"
+          @click="setAnchorFilter('')"
+        >
+          全部
+        </button>
+        <button
+          v-for="option in anchorOptions"
+          :key="option.anchor"
+          type="button"
+          class="tag tag--quote"
+          :class="{ 'tag--active': anchorFilter === option.anchor }"
+          @click="setAnchorFilter(option.anchor)"
+        >
+          {{ option.label }}
+          <span class="tag-count">{{ option.count }}</span>
+        </button>
+      </div>
+    </div>
+    <p v-else-if="!loading && articleLevel.length && !items.length" class="hint anchor-empty-hint">
+      还没有段落评论。在正文里选中一段文字，点浮出的「评这段」就能针对它讨论。
+    </p>
+
     <div v-if="!open" class="comment-closed">
       作者关闭了这篇内容的评论。已有的讨论仍然可以阅读和点赞。
     </div>
@@ -212,16 +272,33 @@ onMounted(load)
     </div>
 
     <p v-if="loading" class="muted loading-line">正在加载评论…</p>
-    <p v-else-if="!items.length" class="empty-inline">还没有评论，来写下第一条吧。</p>
+    <p v-else-if="!items.length" class="empty-inline">
+      {{ anchorFilter ? '这一段还没有评论，说说你的看法吧。' : '还没有评论，来写下第一条吧。' }}
+    </p>
 
     <div v-else class="comment-list">
-      <article v-for="comment in items" :key="comment.id" class="comment">
+      <article
+        v-for="comment in items"
+        :key="comment.id"
+        class="comment"
+        :class="{ 'comment--anchored': comment.anchor }"
+      >
         <UserAvatar :username="comment.user.username" :nickname="comment.user.nickname" :size="38" />
         <div class="comment-main">
           <header class="comment-head">
             <RouterLink :to="`/u/${comment.user.username}`" class="comment-author">{{ comment.user.nickname }}</RouterLink>
             <span class="comment-time">{{ timeAgo(comment.createdAt) }}</span>
+            <button
+              v-if="comment.anchor"
+              type="button"
+              class="comment-anchor-chip"
+              title="只看这一段的讨论"
+              @click="setAnchorFilter(comment.anchor)"
+            >
+              段落评论
+            </button>
           </header>
+          <blockquote v-if="comment.quote" class="comment-quote">{{ comment.quote }}</blockquote>
           <p class="comment-body"><MentionText :text="comment.content" /></p>
           <div class="comment-actions">
             <button

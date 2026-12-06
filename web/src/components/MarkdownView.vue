@@ -9,11 +9,14 @@ import CodeRunner from './CodeRunner.vue'
 import { useDocLinks } from '../composables/useDocLinks'
 import { STAMPS } from '../data/stamps'
 import { anchorOf, quoteOf } from '../utils/anchor'
+import { markCommentAnchors } from '../utils/commentAnchors'
 import CodeExplain from './CodeExplain.vue'
 import '../styles/markdown.css'
 
 const props = defineProps({
-  source: { type: String, default: '' }
+  source: { type: String, default: '' },
+  // 段落评论的 anchor 列表：有值时给对应段落/标题打高亮标记（B4）。
+  commentAnchors: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['toc'])
 
@@ -74,6 +77,16 @@ watch(
     unmountRunners()
     nextTick(mountRunners)
   }
+)
+// 段落评论高亮：渲染完成或 anchor 列表变化后，给命中的段落/标题打标。
+// 滚动跟随不在这里处理——高亮只是 CSS 背景，不改布局高度。
+function paintCommentAnchors() {
+  if (!proseEl.value) return
+  markCommentAnchors(proseEl.value, props.commentAnchors || [])
+}
+watch(
+  () => [rendered.value.html, props.commentAnchors],
+  () => nextTick(paintCommentAnchors)
 )
 watch(
   () => rendered.value.toc,
@@ -138,7 +151,10 @@ onMounted(() => {
   loadDocLinks()
   document.addEventListener('mouseup', onSelectionChange)
   document.addEventListener('selectionchange', onSelectionChange)
-  nextTick(mountRunners)
+  nextTick(() => {
+    mountRunners()
+    paintCommentAnchors()
+  })
 })
 onBeforeUnmount(() => {
   document.removeEventListener('mouseup', onSelectionChange)

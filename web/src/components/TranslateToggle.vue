@@ -8,7 +8,9 @@ import Icon from './Icon.vue'
 // 正文翻译：在原文与译文之间切换。未登录或未配置 Key 时入口置灰并说明原因。
 // 译文以覆盖方式替换正文渲染，可随时切回原文；代码块由分块逻辑原样保留。
 const props = defineProps({
-  source: { type: String, default: '' }
+  source: { type: String, default: '' },
+  // 段落评论锚点：透传给正文渲染器做高亮（译文态不参与，锚点是原文内容哈希）。
+  commentAnchors: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['toc'])
 
@@ -88,6 +90,6 @@ onBeforeUnmount(() => controller?.abort())
     </div>
     <p v-if="error" class="translate-error" role="status">{{ error }}</p>
     <p v-if="active" class="translate-notice">以下为 AI 生成译文，仅供参考。</p>
-    <MarkdownView :source="displayed" @toc="emit('toc', $event)" />
+    <MarkdownView :source="displayed" :comment-anchors="active ? [] : commentAnchors" @toc="emit('toc', $event)" />
   </div>
 </template>
