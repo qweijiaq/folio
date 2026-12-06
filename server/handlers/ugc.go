@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -13,12 +15,19 @@ import (
 )
 
 // notifyModeration 给 UGC 作者推送审核/回答结果通知（走现有通知通道，尊重用户设置）。
-func (a *API) notifyModeration(c *gin.Context, userID uint, content string) {
-	if userID == 0 {
+//
+// actorID 必须是真实用户：notifications.actor_id 上有指向 users 的外键，
+// 留空（0）会直接 FOREIGN KEY constraint failed，而这里此前吞掉了错误——
+// 结果就是"审核通知"从上到下一条都没落过库，作者永远收不到结果。
+// 审核动作的处理人（staff）恰好就是最合适的 actor。
+func (a *API) notifyModeration(c *gin.Context, userID, actorID uint, content string) {
+	if userID == 0 || actorID == 0 {
+		log.Printf("跳过审核通知：user=%d actor=%d（actor 不能为空，外键要求）", userID, actorID)
 		return
 	}
-	n := models.Notification{UserID: userID, Type: models.NotifyModeration, Content: content}
+	n := models.Notification{UserID: userID, ActorID: actorID, Type: models.NotifyModeration, Content: content}
 	if err := a.DB.Create(&n).Error; err != nil {
+		log.Printf("写入审核通知失败 user=%d actor=%d: %v", userID, actorID, err)
 		return
 	}
 	a.Hub.send([]uint{userID}, gin.H{
@@ -262,20 +271,29 @@ func (a *API) ModerationShout(c *gin.Context) {
 		fail(c, http.StatusNotFound, "留言不存在")
 		return
 	}
+	reason := ""
 	switch action {
 	case "approve":
 		shout.Status = models.ModerationApproved
 	case "reject":
 		shout.Status = models.ModerationRejected
+		reason = readRejectReason(c)
 	default:
 		bad(c, "未知操作")
 		return
 	}
-	if err := a.DB.Model(&shout).UpdateColumn("status", shout.Status).Error; err != nil {
+	now := time.Now()
+	if err := a.DB.Model(&shout).Updates(map[string]any{
+		"status":     shout.Status,
+		"handled_by": currentUser(c).ID,
+		"handled_at": &now,
+		"reason":     reason,
+	}).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "操作失败")
 		return
 	}
-	a.notifyModeration(c, shout.UserID, moderationText(action, "留言"))
+	a.logAction(c, moderationLogAction(action, "留言"), "moderation", shout.ID, clipRunesStr(shout.Content, 60))
+	a.notifyModeration(c, shout.UserID, currentUser(c).ID, moderationReasonText(moderationText(action, "留言"), reason))
 	c.JSON(http.StatusOK, gin.H{"ok": true, "status": shout.Status})
 }
 
@@ -291,22 +309,35 @@ func (a *API) ModerationErratum(c *gin.Context) {
 		fail(c, http.StatusNotFound, "勘误不存在")
 		return
 	}
+	reason := ""
 	switch action {
 	case "fix":
 		erratum.Status = models.ErratumFixed
-		now := time.Now()
-		erratum.FixedAt = &now
 	case "reject":
 		erratum.Status = models.ErratumRejected
+		reason = readRejectReason(c)
 	default:
 		bad(c, "未知操作")
 		return
 	}
-	if err := a.DB.Model(&erratum).Updates(map[string]any{"status": erratum.Status, "fixed_at": erratum.FixedAt}).Error; err != nil {
+	now := time.Now()
+	updates := map[string]any{
+		"status":     erratum.Status,
+		"handled_by": currentUser(c).ID,
+		"handled_at": &now,
+		"reason":     reason,
+	}
+	if erratum.Status == models.ErratumFixed {
+		updates["fixed_at"] = &now
+	} else {
+		updates["fixed_at"] = nil
+	}
+	if err := a.DB.Model(&erratum).Updates(updates).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "操作失败")
 		return
 	}
-	a.notifyModeration(c, erratum.UserID, moderationText(action, "勘误"))
+	a.logAction(c, moderationLogAction(action, "勘误"), "moderation", erratum.ID, clipRunesStr(erratum.Content, 60))
+	a.notifyModeration(c, erratum.UserID, currentUser(c).ID, moderationReasonText(moderationText(action, "勘误"), reason))
 	c.JSON(http.StatusOK, gin.H{"ok": true, "status": erratum.Status})
 }
 
@@ -362,12 +393,15 @@ func (a *API) ModerationQuestion(c *gin.Context) {
 		"status":      models.QuestionAnswered,
 		"answered_at": &now,
 		"public":      public,
+		"handled_by":  currentUser(c).ID,
+		"handled_at":  &now,
 	}
 	if err := a.DB.Model(&question).Updates(updates).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "保存回答失败")
 		return
 	}
-	a.notifyModeration(c, question.UserID, "你的提问已被回答")
+	a.logAction(c, "回答提问", "moderation", question.ID, clipRunesStr(answer, 60))
+	a.notifyModeration(c, question.UserID, currentUser(c).ID, "你的提问已被回答")
 	c.JSON(http.StatusOK, gin.H{"ok": true, "status": models.QuestionAnswered})
 }
 
@@ -382,10 +416,20 @@ func (a *API) ModerationRejectQuestion(c *gin.Context) {
 		fail(c, http.StatusNotFound, "提问不存在")
 		return
 	}
-	if err := a.DB.Model(&question).UpdateColumn("status", models.QuestionRejected).Error; err != nil {
+	reason := readRejectReason(c)
+	now := time.Now()
+	if err := a.DB.Model(&question).Updates(map[string]any{
+		"status":     models.QuestionRejected,
+		"handled_by": currentUser(c).ID,
+		"handled_at": &now,
+		"reason":     reason,
+	}).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "操作失败")
 		return
 	}
+	a.logAction(c, "驳回提问", "moderation", question.ID, clipRunesStr(question.Content, 60))
+	// 此前提问被驳回只改状态、不通知作者，作者永远不知道结果。
+	a.notifyModeration(c, question.UserID, currentUser(c).ID, moderationReasonText("你的提问未通过审核", reason))
 	c.JSON(http.StatusOK, gin.H{"ok": true, "status": models.QuestionRejected})
 }
 
@@ -444,4 +488,39 @@ func moderationText(action, noun string) string {
 		return "你的" + noun + "反馈已被采纳并修复，感谢"
 	}
 	return noun + "状态已更新"
+}
+
+// moderationReasonText 把审核理由拼进通知正文。理由为空时不加尾巴，
+// 避免出现「未通过审核：（空）」这种半截文案。
+func moderationReasonText(base, reason string) string {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return base
+	}
+	return base + "：" + reason
+}
+
+// readRejectReason 读取可选的驳回理由，超长直接截断到 200 字（与模型列一致），
+// 不因理由过长让整个审核动作失败。
+func readRejectReason(c *gin.Context) string {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		return ""
+	}
+	return clipRunesStr(trim(in.Reason), 200)
+}
+
+// moderationLogAction 生成操作日志的动作名（「通过留言」「驳回勘误」…）。
+func moderationLogAction(action, noun string) string {
+	switch action {
+	case "approve":
+		return "通过" + noun
+	case "reject":
+		return "驳回" + noun
+	case "fix":
+		return "采纳" + noun
+	}
+	return noun + "审核"
 }

@@ -223,6 +223,10 @@ type Shout struct {
 	Content string `gorm:"size:500" json:"content"`
 	Status  string `gorm:"size:16;index;default:pending" json:"status"`
 	IP      string `gorm:"size:64" json:"-"`
+	// 审核留痕：谁在处理、何时处理、驳回理由（仅驳回时有值）。
+	HandledBy uint       `gorm:"index" json:"handledBy"`
+	HandledAt *time.Time `json:"handledAt"`
+	Reason    string     `gorm:"size:200" json:"reason"`
 }
 
 func (Shout) TableName() string { return "shouts" }
@@ -237,6 +241,9 @@ type Erratum struct {
 	Content    string     `gorm:"size:1000" json:"content"`
 	Status     string     `gorm:"size:16;index;default:open" json:"status"`
 	FixedAt    *time.Time `json:"fixedAt"`
+	HandledBy  uint       `gorm:"index" json:"handledBy"`
+	HandledAt  *time.Time `json:"handledAt"`
+	Reason     string     `gorm:"size:200" json:"reason"`
 }
 
 func (Erratum) TableName() string { return "errata" }
@@ -253,6 +260,9 @@ type Question struct {
 	Status     string     `gorm:"size:16;index;default:pending" json:"status"`
 	AnsweredAt *time.Time `json:"answeredAt"`
 	Public     bool       `gorm:"not null;default:false" json:"public"`
+	HandledBy  uint       `gorm:"index" json:"handledBy"`
+	HandledAt  *time.Time `json:"handledAt"`
+	Reason     string     `gorm:"size:200" json:"reason"`
 }
 
 func (Question) TableName() string { return "questions" }
@@ -278,6 +288,9 @@ type Collection struct {
 	Visibility  string           `gorm:"size:16;default:public" json:"visibility"`
 	Status      string           `gorm:"size:16;index;default:approved" json:"status"`
 	Items       []CollectionItem `gorm:"type:text;serializer:json" json:"items"`
+	HandledBy   uint             `gorm:"index" json:"handledBy"`
+	HandledAt   *time.Time       `json:"handledAt"`
+	Reason      string           `gorm:"size:200" json:"reason"`
 }
 
 func (Collection) TableName() string { return "collections" }

@@ -65,7 +65,10 @@ func collectionPayload(c models.Collection) gin.H {
 		"official":    c.Official,
 		"visibility":  c.Visibility,
 		"status":      c.Status,
-		"itemCount":   len(c.Items),
+		// 审核结果对作者可见：被驳回时要能看到理由，知道改了什么才能重投。
+		"reason":    c.Reason,
+		"handledAt": c.HandledAt,
+		"itemCount": len(c.Items),
 		"createdAt":   c.CreatedAt,
 		"updatedAt":   c.UpdatedAt,
 	}
@@ -303,8 +306,13 @@ func (a *API) CollectionUpdate(c *gin.Context) {
 	// 读者把私有合集改成公开则重新回到待审，避免用「先存私有再改公开」绕过审核。
 	if official || visibility == "private" {
 		updates["status"] = models.ModerationApproved
-	} else if !isStaff(u) && col.Visibility == "private" && visibility == "public" {
+	} else if !isStaff(u) && (col.Status == models.ModerationRejected || (col.Visibility == "private" && visibility == "public")) {
+		// 被驳回的合集此前是死路：作者怎么改都停在 rejected，永远回不到审核队列。
+		// 读者把公开合集内容改过之后重新进入待审；作者同时清空上一轮的驳回理由与处理人。
 		updates["status"] = models.ModerationPending
+		updates["reason"] = ""
+		updates["handled_by"] = 0
+		updates["handled_at"] = nil
 	}
 	if in.Items != nil {
 		updates["items"] = cleanCollectionItems(in.Items)
@@ -377,19 +385,28 @@ func (a *API) ModerationCollection(c *gin.Context) {
 		fail(c, http.StatusNotFound, "合集不存在")
 		return
 	}
+	reason := ""
 	switch action {
 	case "approve":
 		col.Status = models.ModerationApproved
 	case "reject":
 		col.Status = models.ModerationRejected
+		reason = readRejectReason(c)
 	default:
 		bad(c, "未知操作")
 		return
 	}
-	if err := a.DB.Model(&col).UpdateColumn("status", col.Status).Error; err != nil {
+	now := time.Now()
+	if err := a.DB.Model(&col).Updates(map[string]any{
+		"status":     col.Status,
+		"handled_by": currentUser(c).ID,
+		"handled_at": &now,
+		"reason":     reason,
+	}).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "操作失败")
 		return
 	}
-	a.notifyModeration(c, col.OwnerID, moderationText(action, "策展"))
+	a.logAction(c, moderationLogAction(action, "策展"), "moderation", col.ID, col.Title)
+	a.notifyModeration(c, col.OwnerID, currentUser(c).ID, moderationReasonText(moderationText(action, "策展"), reason))
 	c.JSON(http.StatusOK, gin.H{"ok": true, "status": col.Status})
 }
