@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"regexp"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var mentionPattern = regexp.MustCompile(`(?:^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{2,20})`)
@@ -257,7 +259,13 @@ func (a *API) CommentCreate(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "评论失败")
 		return
 	}
-	a.recalcComments(doc.ID)
+	// 计数原子 +1，不用 COUNT 回写（MySQL RR 下事务内 COUNT 可能读旧快照）；
+	// 冗余计数只增不减整条链路，历史漂移用后台校准一次性修。
+	if err := a.DB.Model(&models.Document{}).Where("id = ?", doc.ID).
+		UpdateColumn("comment_count", gorm.Expr("comment_count + 1")).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "评论失败")
+		return
+	}
 	// 评论/提及通知带上 comment_id：删评论时可精确清理，不必按"最后一条"猜测。
 	a.notifyWithComment(c, recipient, u.ID, models.NotifyComment, doc, ellipsisRunes(in.Content, 80), cm.ID)
 	names := commentMentionNames(in.Content)
@@ -333,7 +341,12 @@ func (a *API) CommentDelete(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "删除评论失败")
 		return
 	}
-	a.recalcComments(cm.DocID)
+	// 级联删除的条数就是 ids 的长度（根 + 全部回复），原子减回去并防负。
+	if err := a.DB.Model(&models.Document{}).Where("id = ?", cm.DocID).
+		UpdateColumn("comment_count", gorm.Expr("CASE WHEN comment_count >= ? THEN comment_count - ? ELSE 0 END", len(ids), len(ids))).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "删除评论失败")
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -349,31 +362,55 @@ func (a *API) CommentLike(c *gin.Context) {
 	}
 	viewer := currentUser(c)
 	liked := false
-	var err error
-	err = a.DB.Transaction(func(tx *gorm.DB) error {
+	var count int
+	err := a.DB.Transaction(func(tx *gorm.DB) error {
+		// 先探存在性，再按"插入/删除其实发生没发生"决定计数：
+		// 点赞本身幂等（唯一键 + OnConflict 忽略），重复请求不会把计数叠起来；
+		// 计数用原子增减而不是 COUNT 回写——MySQL 默认 RR 隔离级别下，
+		// 事务内新 COUNT 读的是快照，并发点赞会被写成同一个旧值。
 		var existing models.CommentLike
-		e := tx.Where("user_id = ? AND comment_id = ?", viewer.ID, cm.ID).First(&existing).Error
-		if e == gorm.ErrRecordNotFound {
-			if err := tx.Create(&models.CommentLike{UserID: viewer.ID, CommentID: cm.ID}).Error; err != nil {
-				return err
+		err := tx.Where("user_id = ? AND comment_id = ?", viewer.ID, cm.ID).First(&existing).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			res := tx.Clauses(clause.OnConflict{DoNothing: true}).
+				Create(&models.CommentLike{UserID: viewer.ID, CommentID: cm.ID})
+			if res.Error != nil {
+				return res.Error
 			}
-			liked = true
-		} else if e != nil {
-			return e
-		} else if err := tx.Delete(&existing).Error; err != nil {
+			if res.RowsAffected > 0 {
+				liked = true
+				if err := tx.Model(&models.Comment{}).Where("id = ?", cm.ID).
+					UpdateColumn("like_count", gorm.Expr("like_count + 1")).Error; err != nil {
+					return err
+				}
+			}
+		case err != nil:
+			return err
+		default:
+			res := tx.Where("user_id = ? AND comment_id = ?", viewer.ID, cm.ID).Delete(&models.CommentLike{})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected > 0 {
+				// 计数不能减成负数：脏数据（历史 COUNT 回写留下的偏差）也不能把界面弄成 -1。
+				if err := tx.Model(&models.Comment{}).Where("id = ?", cm.ID).
+					UpdateColumn("like_count", gorm.Expr("CASE WHEN like_count > 0 THEN like_count - 1 ELSE 0 END")).Error; err != nil {
+					return err
+				}
+			}
+		}
+		var row models.Comment
+		if err := tx.Select("id", "like_count").First(&row, cm.ID).Error; err != nil {
 			return err
 		}
-		var n int64
-		tx.Model(&models.CommentLike{}).Where("comment_id = ?", cm.ID).Count(&n)
-		return tx.Model(&models.Comment{}).Where("id = ?", cm.ID).UpdateColumn("like_count", n).Error
+		count = row.LikeCount
+		return nil
 	})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "操作失败")
 		return
 	}
-	var n int64
-	a.DB.Model(&models.CommentLike{}).Where("comment_id = ?", cm.ID).Count(&n)
-	c.JSON(http.StatusOK, gin.H{"liked": liked, "likeCount": n})
+	c.JSON(http.StatusOK, gin.H{"liked": liked, "likeCount": count})
 }
 
 func ellipsisRunes(s string, n int) string {

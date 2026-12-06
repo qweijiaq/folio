@@ -133,10 +133,12 @@ func (a *API) DocLike(c *gin.Context) {
 	}
 	viewer := currentUser(c)
 	liked := false
-	var n int64
+	var count int
 	err := a.DB.Transaction(func(tx *gorm.DB) error {
 		// 点赞用“存在即忽略”的幂等写入，取消点赞用 RowsAffected 判断是否真的删掉，
 		// 这样双击/重放不会再撞唯一键把整个事务打回 500。
+		// 计数用原子增减而不是 COUNT 回写：MySQL 默认 RR 隔离级别下，
+		// 事务内新 COUNT 读的是快照，并发点赞会被写成同一个旧值。
 		var existing models.Like
 		err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).First(&existing).Error
 		switch {
@@ -146,18 +148,34 @@ func (a *API) DocLike(c *gin.Context) {
 			if res.Error != nil {
 				return res.Error
 			}
-			liked = true
+			if res.RowsAffected > 0 {
+				liked = true
+				if err := tx.Model(&models.Document{}).Where("id = ?", doc.ID).
+					UpdateColumn("like_count", gorm.Expr("like_count + 1")).Error; err != nil {
+					return err
+				}
+			}
 		case err != nil:
 			return err
 		default:
-			if err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).Delete(&models.Like{}).Error; err != nil {
-				return err
+			res := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).Delete(&models.Like{})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected > 0 {
+				// 历史 COUNT 回写留下的偏差不能让计数减成负数。
+				if err := tx.Model(&models.Document{}).Where("id = ?", doc.ID).
+					UpdateColumn("like_count", gorm.Expr("CASE WHEN like_count > 0 THEN like_count - 1 ELSE 0 END")).Error; err != nil {
+					return err
+				}
 			}
 		}
-		if err := tx.Model(&models.Like{}).Where("doc_id = ?", doc.ID).Count(&n).Error; err != nil {
+		var row models.Document
+		if err := tx.Select("id", "like_count").First(&row, doc.ID).Error; err != nil {
 			return err
 		}
-		return tx.Model(&models.Document{}).Where("id = ?", doc.ID).UpdateColumn("like_count", n).Error
+		count = row.LikeCount
+		return nil
 	})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "操作失败")
@@ -169,7 +187,7 @@ func (a *API) DocLike(c *gin.Context) {
 	} else {
 		a.DB.Where("user_id = ? AND actor_id = ? AND type = ? AND doc_id = ?", doc.AuthorID, viewer.ID, models.NotifyLike, doc.ID).Delete(&models.Notification{})
 	}
-	c.JSON(http.StatusOK, gin.H{"liked": liked, "likeCount": n})
+	c.JSON(http.StatusOK, gin.H{"liked": liked, "likeCount": count})
 }
 
 func (a *API) DocFavorite(c *gin.Context) {
@@ -208,7 +226,7 @@ func (a *API) DocFavorite(c *gin.Context) {
 
 	favorited := false
 	moved := false
-	var n int64
+	var count int
 	err = a.DB.Transaction(func(tx *gorm.DB) error {
 		var existing models.Favorite
 		err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).First(&existing).Error
@@ -219,24 +237,40 @@ func (a *API) DocFavorite(c *gin.Context) {
 			if res.Error != nil {
 				return res.Error
 			}
-			favorited = true
+			if res.RowsAffected > 0 {
+				favorited = true
+				if err := tx.Model(&models.Document{}).Where("id = ?", doc.ID).
+					UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error; err != nil {
+					return err
+				}
+			}
 		case err != nil:
 			return err
 		case in.FolderID != nil:
+			// 已有收藏只是换文件夹：收藏数不变，不该再动计数。
 			if err := tx.Model(&existing).UpdateColumn("folder_id", folderID).Error; err != nil {
 				return err
 			}
 			favorited = true
 			moved = true
 		default:
-			if err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).Delete(&models.Favorite{}).Error; err != nil {
-				return err
+			res := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).Delete(&models.Favorite{})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected > 0 {
+				if err := tx.Model(&models.Document{}).Where("id = ?", doc.ID).
+					UpdateColumn("favorite_count", gorm.Expr("CASE WHEN favorite_count > 0 THEN favorite_count - 1 ELSE 0 END")).Error; err != nil {
+					return err
+				}
 			}
 		}
-		if err := tx.Model(&models.Favorite{}).Where("doc_id = ?", doc.ID).Count(&n).Error; err != nil {
+		var row models.Document
+		if err := tx.Select("id", "favorite_count").First(&row, doc.ID).Error; err != nil {
 			return err
 		}
-		return tx.Model(&models.Document{}).Where("id = ?", doc.ID).UpdateColumn("favorite_count", n).Error
+		count = row.FavoriteCount
+		return nil
 	})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "操作失败")
@@ -244,7 +278,7 @@ func (a *API) DocFavorite(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"favorited":     favorited,
-		"favoriteCount": n,
+		"favoriteCount": count,
 		"folderID":      folderID,
 		"moved":         moved,
 	})

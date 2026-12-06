@@ -3,7 +3,9 @@ package handlers
 import (
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,24 +15,31 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+var (
+	wsServerOnce   sync.Once
+	wsServerInst   *httptest.Server
+	wsServerAccept chan *websocket.Conn
+)
+
 // wsConnPair 起一个真实的升级端点，返回服务端与客户端两侧的连接，
 // 便于在不启动整套 API 的前提下直接驱动 serveWS。
 func wsConnPair(t *testing.T) (*websocket.Conn, *websocket.Conn) {
 	t.Helper()
-	serverSide := make(chan *websocket.Conn, 1)
-	upgrader := websocket.Upgrader{}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := upgrader.Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-		serverSide <- conn
-		// 保持处理函数不返回，避免升级后的连接被 httptest 直接关掉。
-		<-r.Context().Done()
-	}))
-	t.Cleanup(server.Close)
-
-	wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
+	wsServerOnce.Do(func() {
+		wsServerAccept = make(chan *websocket.Conn, 64)
+		upgrader := websocket.Upgrader{}
+		// 升级后 hijack 的连接不受 ServeHTTP 生命周期管理，处理器发完连接直接返回。
+		// 旧写法阻塞在 r.Context().Done()，hijack 后该 context 不会被取消，
+		// 每轮凭空多一个脚手架 goroutine，污染泄漏计数。
+		wsServerInst = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			conn, err := upgrader.Upgrade(w, r, nil)
+			if err != nil {
+				return
+			}
+			wsServerAccept <- conn
+		}))
+	})
+	wsURL := "ws" + strings.TrimPrefix(wsServerInst.URL, "http")
 	clientConn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
 	if err != nil {
 		t.Fatalf("建立测试 WebSocket 失败: %v", err)
@@ -38,7 +47,7 @@ func wsConnPair(t *testing.T) (*websocket.Conn, *websocket.Conn) {
 	t.Cleanup(func() { _ = clientConn.Close() })
 
 	select {
-	case conn := <-serverSide:
+	case conn := <-wsServerAccept:
 		return conn, clientConn
 	case <-time.After(3 * time.Second):
 		t.Fatal("等待服务端连接超时")
@@ -109,5 +118,44 @@ func TestWebSocketReadLoopExitCleansUp(t *testing.T) {
 	api.Hub.mu.RUnlock()
 	if remaining != 0 {
 		t.Fatalf("读循环退出后 Hub 应清空，实际仍有 %d 条", remaining)
+	}
+}
+
+// TestWebSocketHandshakeFailureReleasesHeartbeat 用 goroutine 计数看「建连即断」
+// 反复发生后进程是否会持续增长。
+//
+// 实测结论：修复前的代码里心跳 goroutine 是在 ready 帧写成功之后才启动的，
+// ready 写失败的出口根本走不到那里，所以审计描述的「就绪帧写失败 → 心跳泄漏」
+// 在旧代码上复现不出来（用旧实现做对照，30 轮 goroutine 计数没有增长）。
+// 真正的价值是兜住清理结构：清理全部收敛到 defer 之后，任何出口（包括将来
+// 在 ready 之前新增的先启动后校验逻辑）都不能留下心跳/写循环。这条用例是
+// 「不增长」守卫，不是旧 bug 的回归证明。
+func TestWebSocketHandshakeFailureReleasesHeartbeat(t *testing.T) {
+	api := &API{Hub: newWSHub()}
+	user := &models.User{Base: models.Base{ID: 43}}
+
+	rounds := 30
+	// 先跑一轮热身，把一次性初始化（连接池、ticker 等）排除在增量之外。
+	round := func() {
+		serverConn, client := wsConnPair(t)
+		_ = client.Close()
+		_ = serverConn.Close()
+		claims := &tokenClaims{UserID: user.ID, RegisteredClaims: jwt.RegisteredClaims{ID: "tok-leak"}}
+		api.serveWS(nil, user, claims, serverConn)
+	}
+	round()
+	time.Sleep(100 * time.Millisecond)
+	before := runtime.NumGoroutine()
+
+	for i := 0; i < rounds; i++ {
+		round()
+	}
+	// 给已关闭的心跳 goroutine 一点退出时间；泄漏的 goroutine 会卡到 25s ticker。
+	time.Sleep(300 * time.Millisecond)
+	after := runtime.NumGoroutine()
+
+	// 允许少量抖动（net/http 空闲连接清理等），但不能整批滞留。
+	if after-before > rounds/3 {
+		t.Fatalf("就绪帧写失败后 goroutine 滞留：修复前 %d，之后 %d（%d 轮）", before, after, rounds)
 	}
 }
