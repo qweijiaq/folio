@@ -2,18 +2,18 @@
 	email {$ACME_EMAIL}
 }
 
+# 安全头唯一来源：应用自身（server/handlers/security.go 的 SecurityHeaders）。
+# 这里刻意不再重复设置 HSTS / X-Content-Type-Options / Referrer-Policy /
+# Permissions-Policy——两边都写会出现重复响应头（Caddy 的 header 指令虽然默认
+# 覆盖，但只要有人改成 +Header 或上游又加一层代理，就会变成双发），浏览器对
+# 重复安全头的处理各不一致。Caddy 只负责 TLS 与转发，头交给 Go。
 {$FOLIO_DOMAIN} {
 	encode zstd gzip
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-	}
 	reverse_proxy app:8080 {
 		# 覆盖客户端伪造的转发头，只把真实客户端 IP 交给应用。
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}
+		# 应用靠这个判断要不要下 HSTS 头（见 SecurityHeaders），必须在 TLS 链路上透传。
 		header_up X-Forwarded-Proto {scheme}
 	}
 }

@@ -11,8 +11,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// SecurityHeaders 给所有响应补上基础安全头。CSP 允许站点自己的脚本、
-// 内联样式（Vue 会写 style 属性）、站内 WebSocket，以及 Markdown 里的 https 图片。
+// SecurityHeaders 给所有响应补上基础安全头。
+//
+// 这里是全站安全头的唯一来源：部署层的 Caddyfile 刻意不再设置 HSTS、
+// X-Content-Type-Options、Referrer-Policy、Permissions-Policy（见 deploy/Caddyfile
+// 顶部注释）。两边都写会出现重复响应头，浏览器对重复安全头的取舍不一致；
+// 统一由 Go 输出也保证本地 go run 与容器内行为一致。
+//
+// CSP 允许站点自己的脚本、内联样式（Vue 会写 style 属性）、站内 WebSocket，
+// 以及 Markdown 里的 https 图片。
 func SecurityHeaders(cfg config.Config) gin.HandlerFunc {
 	const csp = "default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; " +
 		"style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws: wss:; " +

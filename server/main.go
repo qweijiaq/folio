@@ -122,6 +122,8 @@ func main() {
 	api := handlers.New(gdb, cfg, rcache)
 	api.StartPresenceBroadcast(rootCtx.Done())
 	log.Printf("图片存储: %s", api.Storage.Provider())
+	// .webmanifest / .ico 的 MIME 依赖扩展名表，必须在 http.Server 起来之前注册。
+	handlers.EnsureStaticMIMETypes()
 	r := gin.New()
 	if err := r.SetTrustedProxies(cfg.TrustedProxyList()); err != nil {
 		log.Fatalf("设置可信代理失败: %v", err)
@@ -203,10 +205,16 @@ func main() {
 	log.Printf("知微已启动：%s（数据库：%s）", displayAddr, location)
 	// 自建 http.Server：显式连接超时，并支持优雅停机，
 	// 避免 Docker/k8s 发 SIGTERM 时把正在进行的上传和 AI 流式回答直接截断。
+	//
+	// ReadTimeout 取 10 分钟：这是个"读完整个请求体"的上限，媒体上传可达数百 MB，
+	// 慢速移动网络下 30 秒会把大文件截断。ReadHeaderTimeout 只覆盖请求头，
+	// 用 30 秒足够挡 slowloris。故意不设 WriteTimeout：AI 问答是流式长连接，
+	// 固定写超时会把它从中间掐断；写侧靠 IdleTimeout 与反向代理兜底。
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           r,
 		ReadHeaderTimeout: 30 * time.Second,
+		ReadTimeout:       10 * time.Minute,
 		IdleTimeout:       120 * time.Second,
 	}
 	go func() {
