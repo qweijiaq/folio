@@ -249,10 +249,22 @@ function buildHistory() {
     .map((item) => ({ role: item.role, content: item.content }))
 }
 
+// 流式跟随：只有用户本来就贴在底部时才自动滚（否则中途回看会被不断拽回）。
+// 旧实现直接 scrollTop = scrollHeight，而桌面端 thread 没有限高、不是滚动容器，
+// 这行等于 no-op；现在容器限高（见 ask.css），并加了一个 stickyToBottom 开关。
+const stickyToBottom = ref(true)
+
+function updateSticky() {
+  const el = threadEl.value
+  if (!el) return
+  // 距底部 80px 内都算「在看最新内容」。
+  stickyToBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+}
+
 async function scrollThread() {
   await nextTick()
   const el = threadEl.value
-  if (el) el.scrollTop = el.scrollHeight
+  if (el && stickyToBottom.value) el.scrollTop = el.scrollHeight
 }
 
 function applyStreamEvent(raw, assistant) {
@@ -600,7 +612,7 @@ onBeforeUnmount(() => {
           <p v-else>回答会显示在这里，每轮都会重新检索站内资料。</p>
         </header>
 
-        <div v-if="thread.length" ref="threadEl" class="ask-thread">
+        <div v-if="thread.length" ref="threadEl" class="ask-thread" @scroll.passive="updateSticky">
           <div v-for="(message, index) in thread" :key="index" class="ask-message" :class="`ask-message--${message.role}`">
             <template v-if="message.role === 'user'">
               <div class="ask-user-bubble">{{ message.content }}</div>

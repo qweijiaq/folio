@@ -36,7 +36,43 @@ useModal(lightbox, { containerRef: lightboxPanel, onClose: closeLightbox })
 // 印章小卡片：与灯箱共用 useModal 栈，Esc 只关最上层。
 useModal(stampCard, { containerRef: stampPanel, onClose: () => (stampCard.value = null) })
 
-const rendered = computed(() => renderMarkdown(props.source, linkMap.value))
+// ── 渲染节流 ──────────────────────────────────────────────────
+// Ask 页流式回答每来一个 token 就更新 source；旧实现每次整篇重跑 markdown-it +
+// highlight.js，长回答是 O(n²)。这里把「渲染源」与「外面传进来的 source」解耦：
+// 输入后最多每 120ms 渲染一次（rAF 对齐帧），且流式结束（source 不再变化）时补一帧终稿。
+const renderSource = ref(props.source || '')
+let renderTimer = 0
+let lastRenderAt = 0
+
+function scheduleRender() {
+  if (renderTimer) return
+  const now = performance.now()
+  const wait = Math.max(0, 120 - (now - lastRenderAt))
+  const fire = () => {
+    renderTimer = 0
+    lastRenderAt = performance.now()
+    renderSource.value = props.source || ''
+  }
+  if (wait === 0) {
+    renderTimer = window.requestAnimationFrame(fire)
+  } else {
+    renderTimer = window.setTimeout(fire, wait)
+  }
+}
+
+watch(
+  () => props.source,
+  () => scheduleRender()
+)
+onBeforeUnmount(() => {
+  if (renderTimer) {
+    window.cancelAnimationFrame?.(renderTimer)
+    window.clearTimeout(renderTimer)
+    renderTimer = 0
+  }
+})
+
+const rendered = computed(() => renderMarkdown(renderSource.value, linkMap.value))
 // 已挂载的沙箱子应用，卸载时要统一 unmount，避免 iframe/监听泄漏。
 const runnerApps = []
 

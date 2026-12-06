@@ -1107,6 +1107,11 @@
   gap: 22px;
   margin-top: 20px;
   padding-right: 6px;
+  /* 长对话限高并自己滚：否则流式「跟随到底部」在桌面端只是对页面 no-op，
+     用户找不到刚生成的内容；留出视口高度让回答区自己滚动。 */
+  max-height: min(70vh, 720px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .ask-message {
