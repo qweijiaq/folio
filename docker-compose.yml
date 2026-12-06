@@ -38,6 +38,8 @@ services:
       retries: 20
 
   app:
+    # 发布脚本通过 FOLIO_IMAGE 指定带 sha 的镜像（folio:<sha>）；默认回落到 latest。
+    image: "${FOLIO_IMAGE:-folio:latest}"
     build:
       context: .
       args:

@@ -297,6 +297,12 @@ docker compose -f docker-compose.yml -f docker-compose.edge.yml logs -f caddy
 certificate obtained successfully
 ```
 
+> **生产注意：站点配置在挂载卷里，不在仓库文件里。**
+> 现网把站点配置放在服务器卷 `/config/sites/*.caddy`（Caddyfile 里 `import`），
+> 改线上域名/头/代理规则要直接改那份挂载卷并 `caddy reload`，**不要**去改仓库里的
+> `deploy/Caddyfile` —— 它只是模板，改了并发布也不会生效。碰服务器卷前先备份
+> （`cp -r` 或 `git stash` 暂存仓库里误改的同名文件）。
+
 验证：
 
 ```bash
@@ -770,10 +776,14 @@ cd /opt/folio
 
 脚本会：
 
-1. `git pull --ff-only`
-2. 重新构建应用镜像
-3. 用 edge compose 更新容器
-4. 清理旧镜像
+1. `git pull --ff-only`（失败时可用 `git bundle` 手动同步，见 10.10）
+2. 按提交 sha 构建并打标签的应用镜像（保留上一版，用于回滚）
+3. 用 edge compose 更新容器，健康检查失败自动回滚上一版
+4. 只清理未打标签的中间层，保留最近两个 sha 镜像
+
+> 镜像按 sha 打标签、发布失败自动回滚、保留 N−1 版镜像的完整步骤与回滚命令见
+> [deploy/ROLLBACK.md](deploy/ROLLBACK.md)。发布是**可回滚**的：切换失败会退回上一版，
+> 也可手动指定上一个 sha 镜像重启。
 
 如果服务器访问 GitHub 超时，稍后重试，或者用 `git bundle` 手动同步。
 
@@ -872,7 +882,10 @@ MySQL 容器只在首次初始化数据卷时使用 `MYSQL_PASSWORD`。
 ### 10.9 备份里没有图片
 
 - 本地存储：检查 `FOLIO_UPLOAD_DIR` 和 `uploads-data` 卷；
-- 七牛存储：七牛图片不在本地备份里，需要单独做七牛备份/跨区域复制。
+- 七牛存储：`backup.sh` 会查 `images`/`media_assets` 两表生成 `media_manifest.json`，
+  再按清单把七牛文件逐个下载到包内 `qiniu-media/`。若某条 `downloaded=false`
+  （私有读 bucket 常见 401/403），备份会以退出码 2 失败，`offsite-backup.sh` 也会拒绝上传；
+  用 qshell 按清单补下即可 —— 完整恢复与校验步骤见 [docs/BACKUP.md](docs/BACKUP.md)。
 
 ### 10.10 服务器访问 GitHub 超时
 
@@ -897,7 +910,7 @@ MySQL 容器只在首次初始化数据卷时使用 `MYSQL_PASSWORD`。
 - [ ] 七牛存储已测试（如使用）
 - [ ] HTTPS 证书有效，HTTP 自动跳转
 - [ ] `/feed.xml`、`/sitemap.xml`、`/robots.txt` 正常
-- [ ] 本地备份已执行
+- [ ] 本地备份已执行，且 `media_manifest.json` 里 `downloaded` 全为 true（或已用 qshell 补齐）
 - [ ] OSS 异地备份已上传并验证解密
 - [ ] 监控告警测试邮件已收到
 - [ ] Docker 日志轮转已配置

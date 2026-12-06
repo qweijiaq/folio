@@ -671,9 +671,11 @@ curl -s http://localhost:8080/api/health
 ```
 
 - [ ] `backups/` 下出现带时间戳的 `folio-*.tar.gz`，`latest.tar.gz` 指向最新备份；
-- [ ] 压缩包内包含 `folio.sql` 和 `uploads/`；
-- [ ] `BACKUP_KEEP_DAYS=0 ./scripts/backup.sh` 不会清理旧备份；
-- [ ] 七牛模式下没有本地上传文件时，脚本仍能完成数据库备份并给出提示。
+- [ ] 压缩包内包含 `folio.sql`、`media_manifest.json` 与 `env.backup`；本地存储模式下还应有 `uploads/`；
+- [ ] 七牛模式下 `qiniu-media/` 里有下载到的文件，`media_manifest.json` 每条 `downloaded=true`；
+- [ ] 若媒体下载不全，脚本以退出码 2 失败，`offsite-backup.sh` 拒绝上传异地副本；
+- [ ] `BACKUP_KEEP_DAYS=0 ./scripts/backup.sh` 不会清理旧备份。
+- [ ] 恢复演练按 [docs/BACKUP.md](docs/BACKUP.md) 执行：停应用 → 恢复库 → 恢复媒体 → 校验 `downloaded` 全为 true。
 
 ## 前端自动化测试
 
@@ -684,7 +686,7 @@ npx playwright install chromium   # 首次需要
 npm run test:e2e  # Playwright，自动启动 8091 的独立演示库
 ```
 
-- [ ] Vitest 覆盖格式化、文档树和 Markdown 渲染；
-- [ ] E2E 覆盖登录退出、写作发布、私密阅读申请、AI 未填 Key 提示和登录设备；
+- [ ] Vitest 覆盖格式化、文档树、Markdown 渲染、导入 frontmatter、段落锚点等（当前 54 个文件 / 393 条用例）；
+- [ ] Playwright E2E 共 13 个 spec / 69 条用例，覆盖登录退出、写作发布、私密阅读申请、AI 未填 Key 提示、登录设备、导航与资源下拉、列表分页、问答按需渲染等；
 - [ ] E2E 使用 `.run/e2e.db`，不会读写 Docker 或本地开发库；
 - [ ] CI 工作流能通过后端测试、前端单元测试与构建、Playwright。

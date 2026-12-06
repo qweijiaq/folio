@@ -23,6 +23,9 @@ RUN go build -trimpath -ldflags "-s -w" -o /out/folio .
 
 # ---------- 运行镜像 ----------
 FROM alpine:3.22
+# 版本标签：发布脚本用 --build-arg FOLIO_SHA 注入提交号，回滚时据此认镜像。
+ARG FOLIO_SHA=dev
+LABEL folio.sha="${FOLIO_SHA}"
 RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 COPY --from=server /out/folio /app/folio
