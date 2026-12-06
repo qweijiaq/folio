@@ -56,7 +56,7 @@ export const siteMenu = [
 ]
 
 // footer 第一列只保留核心五链，其余入口交给头部资源区。
-export const coreFooter = ['/articles', '/docs', '/projects', '/timeline', '/about']
+export const coreFooter = ['/articles', '/docs']
 
 const labelIndex = new Map()
 for (const group of siteMenu) {

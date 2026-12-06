@@ -558,30 +558,21 @@ onBeforeUnmount(() => {
     </main>
 
     <footer class="site-footer">
-      <div class="container">
-        <div class="footer-top">
-          <div class="footer-brand">
-            <RouterLink to="/" class="brand">
-              <span class="brand-mark"><BrandMark /></span>
-              <span class="brand-name">{{ site.name }}</span>
-            </RouterLink>
-            <p>{{ site.description }}</p>
-          </div>
-          <div class="footer-cols">
-            <div class="footer-col">
-              <h4>浏览</h4>
-              <RouterLink v-for="entry in footerLinks" :key="entry.to" :to="entry.to">{{ entry.label }}</RouterLink>
-              <a href="/feed.xml">RSS 订阅</a>
-            </div>
-          </div>
-        </div>
-        <div class="footer-bottom">
+      <div class="container footer-quiet">
+        <RouterLink to="/" class="brand">
+          <span class="brand-mark"><BrandMark /></span>
+          <span class="brand-name">{{ site.name }}</span>
+        </RouterLink>
+        <nav class="footer-quiet-links" aria-label="页脚链接">
+          <RouterLink v-for="entry in footerLinks" :key="entry.to" :to="entry.to">{{ entry.label }}</RouterLink>
+          <a href="/feed.xml">RSS</a>
+        </nav>
+        <div class="footer-quiet-meta">
           <span>© {{ today }} {{ site.name }} · 由 {{ site.owner.name }} 维护</span>
-          <span v-if="site.icpBeian || site.policeBeian" class="footer-filings">
-            <a v-if="site.icpBeian" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.icpBeian }}</a>
+          <span v-if="site.icpBeian" class="footer-filings">
+            <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.icpBeian }}</a>
             <a v-if="site.policeBeian" href="https://beian.mps.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.policeBeian }}</a>
           </span>
-          <span class="footer-meta">手写 CSS · 生成式封面与头像</span>
         </div>
       </div>
     </footer>

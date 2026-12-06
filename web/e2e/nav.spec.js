@@ -294,15 +294,15 @@ test('文章详情底部有「返回文章列表」，位置在评论之前', as
 
 test('footer keeps only the core entries and drops the link dump', async ({ page }) => {
   await page.goto('/')
-  const firstCol = page.locator('.footer-col').first()
-  // 未登录态精确 6 条：核心五链 + RSS 一条；上浮即说明 footer 又在膨胀。
-  expect(await firstCol.locator('a').count()).toBe(6)
-  await expect(firstCol.getByRole('link', { name: '全部文章' })).toBeVisible()
-  await expect(firstCol.getByRole('link', { name: '关于本站' })).toBeVisible()
-
-  // 长尾入口（书单影音 / 知识地图 / 资源库）只在头部资源区，footer 不再倾倒。
   const footer = page.locator('.site-footer')
+  // 页脚只做落款：品牌 + 文章/知识库/RSS（导航区正好 3 条），再加一条即说明 footer 又膨胀了。
+  expect(await footer.locator('.footer-quiet-links a').count()).toBe(3)
+  await expect(footer.getByRole('link', { name: '全部文章' })).toBeVisible()
+  await expect(footer.getByRole('link', { name: '知识库' })).toBeVisible()
+
+  // 长尾入口（书单影音 / 知识地图 / 资源库 / 关于）只在头部资源区，footer 不再倾倒。
   await expect(footer.getByRole('link', { name: '书单影音' })).toHaveCount(0)
   await expect(footer.getByRole('link', { name: '知识地图' })).toHaveCount(0)
   await expect(footer.getByRole('link', { name: '资源库' })).toHaveCount(0)
+  await expect(footer.getByRole('link', { name: '关于本站' })).toHaveCount(0)
 })
