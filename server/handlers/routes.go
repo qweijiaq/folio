@@ -217,6 +217,7 @@ func (a *API) Routes(r *gin.Engine) {
 	admin.GET("/stats", a.StaffOnly(), a.AdminStats)
 	admin.GET("/dashboard", a.StaffOnly(), a.AdminDashboard)
 	admin.GET("/export", a.StaffOnly(), a.ExportContent)
+	admin.GET("/ai-feedback", a.StaffOnly(), a.AdminAIFeedback)
 	admin.POST("/publish/review", a.StaffOnly(), a.PublishReview)
 	admin.POST("/markdown/format", a.StaffOnly(), a.MarkdownFormat)
 	admin.GET("/settings", a.SuperAdminOnly(), a.AdminSettings)
