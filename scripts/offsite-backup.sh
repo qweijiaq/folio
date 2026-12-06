@@ -49,6 +49,22 @@ if [ ! -e "$LATEST" ]; then
   exit 1
 fi
 
+# 不完整的备份不该被加密上传后当成"异地有一份"。backup.sh 缺媒体时会以 2 退出，
+# 这里再解一层清单做二次确认，防止有人手动跳过上面的调用、直接上传旧包。
+MANIFEST_CHECK="$(mktemp)"
+tar -xzf "$LATEST" -O media_manifest.json > "$MANIFEST_CHECK" 2>/dev/null || true
+if [ -s "$MANIFEST_CHECK" ]; then
+  MISSING="$(python3 -c 'import json,sys;print(sum(1 for i in json.load(open(sys.argv[1])) if not i.get("downloaded")))' "$MANIFEST_CHECK" 2>/dev/null || echo 0)"
+  rm -f "$MANIFEST_CHECK"
+  if [ "${MISSING:-0}" -gt 0 ] 2>/dev/null; then
+    echo "备份不完整：$MISSING 条媒体缺失，拒绝上传异地副本。" >&2
+    exit 2
+  fi
+else
+  rm -f "$MANIFEST_CHECK"
+  echo "警告：备份包内没有 media_manifest.json，可能是旧版备份。" >&2
+fi
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
