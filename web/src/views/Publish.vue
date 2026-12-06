@@ -21,6 +21,7 @@ import ImportPanel from './publish/ImportPanel.vue'
 import SettingsPanel from './publish/SettingsPanel.vue'
 import ReviewPanel from './publish/ReviewPanel.vue'
 import { applyEdits, parseTags, hasRelativeImage, sameTitle } from './publish/parse'
+import { parentBlockedMessage, reviewTargets, unpublishedParent } from './publish/chapters'
 import '../styles/pages/publish.css'
 
 usePageMeta(() => ({ title: '发布助手', description: '导入 Markdown、上传图片、AI 审校并创建草稿', noindex: true }))
@@ -77,6 +78,18 @@ model.pendingImages = computed(() => {
   return model.chapters.some((chapter) => hasRelativeImage(chapter.content))
 })
 model.canPublish = computed(() => Boolean(model.title.trim() && model.rawMarkdown.trim()))
+// 上级文档还是草稿时不允许发布子文档：读者点不进父节点，子文档等于发进虚空。
+// 只对文档类型且会挂到已有节点上的情况生效（自动建树的新节点本身就是 published）。
+model.blockedParent = computed(() => {
+  if (model.targetKind !== 'doc') return null
+  return unpublishedParent(model.allDocs, {
+    autoTree: model.autoTree,
+    parentID: model.parentID,
+    rootTitle: model.rootTitle,
+    sectionTitle: model.sectionTitle
+  })
+})
+model.parentBlockedMessage = computed(() => parentBlockedMessage(model.blockedParent))
 provide('publishModel', model)
 
 const reviewing = ref(false)
@@ -205,25 +218,47 @@ async function review() {
     }
   }
   reviewing.value = true
+  // 逐章审校：批量导入时 rawMarkdown 只是第一章，其余章节此前从未被检查。
+  // 问题/建议按「第 N 章」前缀汇总，标题/摘要/标签建议取第一份非空结果。
+  const targets = reviewTargets(model.chapters, model.rawMarkdown)
+  const issues = []
+  const edits = []
+  const usesChapters = targets.length > 1
+  let suggestedTitle = ''
+  let suggestedAbstract = ''
+  let suggestedTags = []
   try {
-    const data = await api.post('/admin/publish/review', {
-      content: model.rawMarkdown,
-      title: model.title,
-      abstract: model.abstract,
-      tags: model.tags,
-      perspective: model.perspective,
-      mode: model.removeAIFlavor ? 'full' : 'proofread',
-      kind: model.targetKind,
-      reference: model.referenceContent,
-      referenceTitle: model.referenceTitle
-    })
-    model.issues = data.issues || []
-    model.edits = data.edits || []
-    model.suggestedTitle = data.title || ''
-    model.suggestedAbstract = data.abstract || ''
-    model.suggestedTags = data.tags || []
-    model.revisedMarkdown = applyEdits(model.rawMarkdown, model.edits)
-    toast(`审校完成：${model.issues.length} 个问题，${model.edits.length} 条修改建议`)
+    for (const target of targets) {
+      if (!target.content.trim()) continue
+      const label = usesChapters ? `${target.title}：` : ''
+      const data = await api.post('/admin/publish/review', {
+        content: target.content,
+        title: usesChapters ? target.title : model.title,
+        abstract: model.abstract,
+        tags: model.tags,
+        perspective: model.perspective,
+        mode: model.removeAIFlavor ? 'full' : 'proofread',
+        kind: model.targetKind,
+        reference: model.referenceContent,
+        referenceTitle: model.referenceTitle
+      })
+      for (const issue of data.issues || []) issues.push(`${label}${issue}`)
+      for (const edit of data.edits || []) edits.push({ ...edit, chapter: usesChapters ? target.title : '' })
+      if (!suggestedTitle && data.title) suggestedTitle = data.title
+      if (!suggestedAbstract && data.abstract) suggestedAbstract = data.abstract
+      if (!suggestedTags.length && Array.isArray(data.tags)) suggestedTags = data.tags
+    }
+    model.issues = issues
+    model.edits = edits
+    model.suggestedTitle = suggestedTitle
+    model.suggestedAbstract = suggestedAbstract
+    model.suggestedTags = suggestedTags
+    model.revisedMarkdown = applyEdits(model.rawMarkdown, edits.filter((edit) => !edit.chapter))
+    toast(
+      usesChapters
+        ? `已审校 ${targets.length} 个章节：${issues.length} 个问题，${edits.length} 条修改建议`
+        : `审校完成：${issues.length} 个问题，${edits.length} 条修改建议`
+    )
   } catch (err) {
     toastError(err)
   } finally {
@@ -255,6 +290,10 @@ async function ensureDoc(docTitle, parent, dedupe) {
 async function publish() {
   if (!model.canPublish) {
     toast('请填写标题和正文')
+    return
+  }
+  if (model.blockedParent) {
+    toast(model.parentBlockedMessage)
     return
   }
   if (model.uploading) {
@@ -392,11 +431,12 @@ onMounted(async () => {
           <button class="btn btn-ghost btn-sm" type="button" :disabled="reviewing" @click="review">
             {{ reviewing ? '审校中…' : 'AI 审校' }}
           </button>
-          <button class="btn btn-primary btn-sm" type="button" :disabled="publishing || !model.canPublish" @click="publish">
+          <button class="btn btn-primary btn-sm" type="button" :disabled="publishing || !model.canPublish || Boolean(model.blockedParent)" @click="publish">
             {{ publishing ? '创建中…' : batchRetryLabel || '创建草稿 / 发布' }}
           </button>
         </div>
       </header>
+      <p v-if="model.blockedParent" class="hint publish-warn">{{ model.parentBlockedMessage }}</p>
 
       <div class="publish-grid">
         <ImportPanel />

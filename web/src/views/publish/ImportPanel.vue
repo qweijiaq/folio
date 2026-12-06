@@ -10,6 +10,7 @@ import { auth } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import Icon from '../../components/Icon.vue'
 import { extractFrontmatter, guessTitle, replaceImagePaths } from './parse'
+import { sortChapterEntries } from './chapters'
 
 const model = inject('publishModel')
 
@@ -54,9 +55,8 @@ async function handleFile(file) {
       return
     }
     const bookEntry = markdownFiles.find((item) => /(^|\/)book\.md$/i.test(item.name))
-    const chapterEntries = markdownFiles
-      .filter((item) => item !== bookEntry)
-      .sort((a, b) => a.name.localeCompare(b.name))
+    // 自然序：chapters/2.md 必须排在 chapters/10.md 之前，localeCompare 的字典序会把 10 提到 2 前。
+    const chapterEntries = sortChapterEntries(markdownFiles.filter((item) => item !== bookEntry))
     model.bookTitle = bookEntry ? guessTitle(await bookEntry.async('string'), file.name.replace(/\.zip$/i, '')) : ''
 
     if (bookEntry) {
