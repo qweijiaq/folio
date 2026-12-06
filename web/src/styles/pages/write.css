@@ -137,12 +137,50 @@
 }
 
 .tag-editor {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 8px;
   background: var(--surface);
+}
+
+/* 标签补全下拉：绝对定位浮在编辑器上方，不挤压表单高度 */
+.tag-suggest {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: var(--z-dropdown, 30);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft, 0 6px 18px rgba(0, 0, 0, 0.08));
+}
+
+.tag-suggest li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tag-suggest li.is-active,
+.tag-suggest li:hover {
+  background: var(--accent-wash, rgba(0, 0, 0, 0.05));
+}
+
+.tag-suggest-count {
+  color: var(--ink-faint);
+  font-size: 11px;
 }
 
 .tag-editor .tag {

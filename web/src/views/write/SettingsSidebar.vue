@@ -5,10 +5,10 @@
 // seriesOptions 由壳层 load() 拉取（保持原请求时机），只读；新建合集通过
 // series-created 事件交回壳层写入列表。collapsed/toggle 由壳层持有，因为
 // editor-shell 的外层类名联动在壳层模板上。
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
-import { categories, invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
+import { categories, invalidate as invalidateTaxonomy, tags as allTags, loadTags } from '../../stores/taxonomy'
 import { dateTimeShort } from '../../utils/format'
 import { KIND_META, WRITABLE_KINDS } from '../../utils/kinds'
 import Icon from '../../components/Icon.vue'
@@ -121,9 +121,71 @@ async function createSeriesInline() {
 
 function addTag() {
   flushTagInput(form, props.tagsUi)
+  tagSuggestOpen.value = false
 }
 
+// ── 标签自动补全 ─────────────────────────────────────────────
+// 站内已有标签只用在标签云，写文章时得凭记忆重敲。这里按输入前缀在已有标签里过滤，
+// 键盘上下选择 + 回车确认；候选项排除已选中的标签。
+const tagSuggestOpen = ref(false)
+const tagActiveIndex = ref(-1)
+const tagSuggestions = computed(() => {
+  const q = String(props.tagsUi.input || '').trim().toLowerCase()
+  if (!q) return []
+  const chosen = new Set(form.tags.map((t) => t.toLowerCase()))
+  return allTags.value
+    .filter((item) => !chosen.has(String(item.name).toLowerCase()))
+    .filter((item) => String(item.name).toLowerCase().includes(q))
+    .slice(0, 8)
+})
+
+function pickSuggestion(item) {
+  if (form.tags.length >= 6) return
+  if (!form.tags.some((t) => t.toLowerCase() === String(item.name).toLowerCase())) {
+    form.tags = [...form.tags, item.name]
+  }
+  props.tagsUi.input = ''
+  tagSuggestOpen.value = false
+  tagActiveIndex.value = -1
+}
+
+function onTagInput() {
+  tagSuggestOpen.value = true
+  tagActiveIndex.value = -1
+}
+
+function onTagKeyNav(event) {
+  if (!tagSuggestOpen.value || !tagSuggestions.value.length) return false
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    tagActiveIndex.value = (tagActiveIndex.value + 1) % tagSuggestions.value.length
+    return true
+  }
+  if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    tagActiveIndex.value = tagActiveIndex.value <= 0 ? tagSuggestions.value.length - 1 : tagActiveIndex.value - 1
+    return true
+  }
+  if (event.key === 'Enter' && tagActiveIndex.value >= 0) {
+    event.preventDefault()
+    pickSuggestion(tagSuggestions.value[tagActiveIndex.value])
+    return true
+  }
+  if (event.key === 'Escape') {
+    tagSuggestOpen.value = false
+    tagActiveIndex.value = -1
+    return true
+  }
+  return false
+}
+
+onMounted(() => {
+  // 写文章需要全站标签做补全（不只是当前 kind 的桶）。
+  loadTags(false)
+})
+
 function onTagKey(event) {
+  if (onTagKeyNav(event)) return
   if (event.key === ',' || event.key === '，' || event.key === '、' || event.key === ';' || event.key === '；') {
     event.preventDefault()
     addTag()
@@ -220,7 +282,7 @@ function removeTag(tag) {
 
     <div class="field">
       <label>标签 <span class="hint">最多 6 个</span></label>
-      <div class="tag-editor">
+      <div class="tag-editor" @focusout="tagSuggestOpen = false">
         <span v-for="tag in form.tags" :key="tag" class="tag">
           {{ tag }}
           <button type="button" aria-label="移除标签" @click="removeTag(tag)">
@@ -231,11 +293,35 @@ function removeTag(tag) {
           v-model="tagsUi.input"
           maxlength="200"
           placeholder="回车或逗号添加，可一次粘贴多个"
+          role="combobox"
+          :aria-expanded="tagSuggestOpen && tagSuggestions.length > 0"
+          aria-autocomplete="list"
+          aria-controls="tag-suggest-list"
           @keydown.enter.prevent="addTag"
           @keydown="onTagKey"
+          @input="onTagInput"
+          @focus="onTagInput"
           @paste="onTagPaste"
           @blur="addTag"
         />
+        <ul
+          v-if="tagSuggestOpen && tagSuggestions.length"
+          id="tag-suggest-list"
+          class="tag-suggest"
+          role="listbox"
+        >
+          <li
+            v-for="(item, index) in tagSuggestions"
+            :key="item.name"
+            role="option"
+            :aria-selected="index === tagActiveIndex"
+            :class="{ 'is-active': index === tagActiveIndex }"
+            @mousedown.prevent="pickSuggestion(item)"
+          >
+            {{ item.name }}
+            <span class="tag-suggest-count">{{ item.count }}</span>
+          </li>
+        </ul>
       </div>
     </div>
 
