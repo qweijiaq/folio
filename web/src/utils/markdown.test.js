@@ -55,6 +55,36 @@ describe('markdown rendering', () => {
   })
 })
 
+describe('引用标号 [n]', () => {
+  it('把 [1] 渲染成指向证据列表的锚点', () => {
+    const { html } = renderMarkdown('先看结论 [1]，再看细节 [2]。')
+    expect(html).toContain('<a href="#cite-1" class="cite"')
+    expect(html).toContain('<a href="#cite-2" class="cite"')
+    expect(html).toContain('>[1]</a>')
+  })
+
+  it('普通链接与代码段里的方括号不受影响', () => {
+    const { html } = renderMarkdown('见 [1](https://example.com) 和 `arr[1]`')
+    // Markdown 链接保持原样，不被引用规则吞掉
+    expect(html).toContain('href="https://example.com"')
+    expect(html).not.toContain('href="#cite-1"')
+    // 行内代码里的 [1] 原样保留
+    expect(html).toContain('arr[1]')
+  })
+
+  it('引用式链接定义 [1]: url 不被当成引用标号', () => {
+    const { html } = renderMarkdown('[1]: https://example.com\n\n正文见 [1]')
+    expect(html).not.toContain('href="#cite-1"')
+  })
+
+  it('强调、列表、表格里的引用标号同样渲染成锚点', () => {
+    const { html } = renderMarkdown('**重点 [1]**\n\n- 条目 [2]\n\n| 列 | 值 |\n| --- | --- |\n| 甲 | [3] |')
+    expect(html).toContain('href="#cite-1"')
+    expect(html).toContain('href="#cite-2"')
+    expect(html).toContain('href="#cite-3"')
+  })
+})
+
 describe('手绘印章', () => {
   it('已知 stamp 渲染成按钮，不被 wiki 双链吞掉', () => {
     const { html } = renderMarkdown('正文 [[stamp:first-commit]] 结束')

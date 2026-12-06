@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
@@ -10,6 +10,7 @@ import Icon from '../components/Icon.vue'
 import { createAnswerRenderer } from '../utils/asyncView'
 import { resourceCrumbs } from '../data/siteMenu'
 import PageBreadcrumb from '../components/PageBreadcrumb.vue'
+import { faqAnchor } from '../utils/citations'
 import '../styles/pages/resources.css'
 
 // Markdown 渲染器含 markdown-it + highlight.js，整包 188K raw / 75K gz：
@@ -98,7 +99,23 @@ function changePage(p) {
 }
 
 watch(() => [activeTag.value, page.value], load)
-onMounted(load)
+onMounted(async () => {
+  await load()
+  openFromHash()
+})
+
+// 站外/AI 引用可能带 #faq-<id> 直达某一问：答案默认收起且按需挂载渲染器，
+// 浏览器只会滚过去看到一条没展开的标题。这里主动展开目标条目再滚到位。
+async function openFromHash() {
+  const id = Number(String(window.location.hash || '').replace(/^#faq-/, 0))
+  if (!id || !items.value.some((item) => item.id === id)) return
+  opened.add(id)
+  await nextTick()
+  const el = document.getElementById(faqAnchor(id))
+  if (!el) return
+  el.open = true
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
 </script>
 
 <template>
@@ -133,7 +150,7 @@ onMounted(load)
       <div v-if="loading" class="resources-loading">正在加载…</div>
       <EmptyState v-else-if="!items.length" icon="info" title="还没有问答" description="把高频问题整理进来，读者和 AI 都能用上。" />
       <div v-else class="faq-list">
-        <details v-for="item in items" :key="item.id" class="faq-item" @toggle="onToggle(item.id, $event)">
+        <details v-for="item in items" :id="faqAnchor(item.id)" :key="item.id" class="faq-item" @toggle="onToggle(item.id, $event)">
           <summary class="faq-question">
             <Icon name="chevronRight" :size="16" class="faq-caret" />
             <span>{{ item.title }}</span>

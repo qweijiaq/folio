@@ -127,6 +127,30 @@
   text-decoration: none;
 }
 
+/* 引用标号 [1]：指向正文下方证据列表的锚点。
+   用上标 + 结构色，避免和普通链接混成一片蓝色下划线。 */
+.prose a.cite {
+  padding: 0 2px;
+  color: var(--accent);
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  vertical-align: super;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+}
+
+.prose a.cite:hover {
+  color: var(--accent-strong);
+  text-decoration: none;
+}
+
+/* 引用目标：锚点跳转后的落点要有可见提示（:target 高亮）。 */
+.cite-target:target,
+.prose :target {
+  scroll-margin-top: 90px;
+}
+
 .prose strong {
   color: var(--ink);
   font-weight: 650;

@@ -62,6 +62,41 @@ md.renderer.rules.wiki_link = (tokens, idx, options, env) => {
   return `<a class="wiki-link" href="/${kind}/${item.id}">${md.utils.escapeHtml(title)}</a>`
 }
 
+// 引用标号 [1]：AI 回答里的资料来源编号。渲染成指向证据列表的锚点，
+// 而不是留着一段没人能点的纯文本。
+// 位置在 link 规则之前（backticks 之后），代码段内的 [1] 不会被误伤；
+// 后面紧跟 ( 或 : 的是普通链接/引用式定义，交还给 link 规则。
+md.inline.ruler.before('link', 'citation', (state, silent) => {
+  const start = state.pos
+  if (state.src.charCodeAt(start) !== 0x5b) return false
+  const end = state.src.indexOf(']', start + 1)
+  if (end < 0) return false
+  const inner = state.src.slice(start + 1, end)
+  if (!/^\d{1,3}$/.test(inner)) return false
+  const next = state.src.charCodeAt(end + 1)
+  // ( = 普通链接，: = 引用式链接定义，都让位。
+  if (next === 0x28 || next === 0x3a) return false
+  // 已有的引用式定义（[1]: url）优先：让 reference 规则把它解析成链接。
+  const references = state.env?.references
+  if (references && references[inner]) return false
+  // 链接文字里的 [1] 不能再渲成 <a>（<a> 套 <a> 是非法嵌套）。
+  if (state.linkLevel > 0) return false
+  if (!silent) {
+    const prefix = state.env?.citePrefix || 'cite-'
+    const token = state.push('citation', 'a', 0)
+    token.content = inner
+    token.meta = { href: `#${prefix}${inner}` }
+  }
+  state.pos = end + 1
+  return true
+})
+
+md.renderer.rules.citation = (tokens, idx) => {
+  const n = tokens[idx].content
+  const href = tokens[idx].meta?.href || `#cite-${n}`
+  return `<a href="${md.utils.escapeHtml(href)}" class="cite" title="查看第 ${n} 条引用资料">[${n}]</a>`
+}
+
 md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   const token = tokens[idx]
   const info = (token.info || '').trim()

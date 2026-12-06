@@ -9,6 +9,7 @@ import PasswordInput from '../components/PasswordInput.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import SelectBox from '../components/SelectBox.vue'
+import { citeId, citedNumbers, sourceUrl } from '../utils/citations'
 import '../styles/pages/ask.css'
 import '../styles/pages/site-misc.css'
 
@@ -105,8 +106,33 @@ function modeLabel(value) {
 
 function sourceKindLabel(kind) {
   if (kind === 'help') return '站点帮助'
+  if (kind === 'faq') return '问答'
   if (kind === 'doc') return '文档'
   return '文章'
+}
+
+// 回答里被 [n] 引用到的编号：证据列表据此把未被引用的条目弱化。
+function citedOf(message) {
+  return citedNumbers(message?.content)
+}
+
+function isCited(message, index) {
+  return citedOf(message).includes(index + 1)
+}
+
+// 点正文里的 [n]：目标证据默认是 <details> 收起状态，浏览器只会滚过去而看不到内容，
+// 这里顺手展开它，再滚到列表位置。
+async function onAnswerClick(event) {
+  const link = event.target.closest?.('a.cite')
+  if (!link) return
+  const id = (link.getAttribute('href') || '').replace(/^#/, '')
+  if (!id) return
+  event.preventDefault()
+  const target = document.getElementById(id)
+  if (!target) return
+  if (target.tagName === 'DETAILS') target.open = true
+  await nextTick()
+  target.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
 function resetForProvider(id) {
@@ -586,7 +612,7 @@ onBeforeUnmount(() => {
                 <span v-if="message.retrieved"> · {{ message.retrieved }} 个来源</span>
               </div>
               <p v-if="message.pending && !message.content" class="muted loading-line">{{ loadingStage || '正在生成回答…' }}</p>
-              <div v-if="message.content" class="ask-answer">
+              <div v-if="message.content" class="ask-answer" @click="onAnswerClick">
                 <MarkdownView :source="message.content" />
               </div>
               <p v-if="message.error" class="form-error">{{ message.error }}</p>
@@ -610,8 +636,14 @@ onBeforeUnmount(() => {
                 </button>
               </div>
               <section v-if="message.sources?.length" class="ask-sources">
-                <h3>引用资料</h3>
-                <details v-for="source in message.sources" :key="source.ref" class="ask-source-item">
+                <h3>引用资料 <span class="hint">正文里的 [n] 可点回这里</span></h3>
+                <details
+                  v-for="(source, sourceIndex) in message.sources"
+                  :id="citeId(sourceIndex + 1)"
+                  :key="source.ref || sourceIndex"
+                  class="ask-source-item"
+                  :class="{ 'is-uncited': message.content && !isCited(message, sourceIndex) }"
+                >
                   <summary>
                     <span class="badge">{{ sourceKindLabel(source.kind) }}</span>
                     <span class="ask-source-title">{{ source.title }}</span>
@@ -619,7 +651,7 @@ onBeforeUnmount(() => {
                     <Icon name="chevronDown" :size="14" />
                   </summary>
                   <p class="ask-source-excerpt">{{ source.excerpt }}</p>
-                  <a :href="source.url" class="text-link">打开原文</a>
+                  <a :href="sourceUrl(source)" class="text-link">打开原文</a>
                 </details>
               </section>
             </template>

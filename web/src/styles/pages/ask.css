@@ -1155,6 +1155,18 @@
   padding: 8px 0;
 }
 
+/* 跳转落点：点 [n] 后展开的证据条目要有明确高亮，否则读者不知道落在哪一条。 */
+.ask-source-item:target {
+  scroll-margin-top: 90px;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+
+/* 回答里没引用到的资料弱化显示，突出真正被用到的证据。 */
+.ask-source-item.is-uncited summary {
+  opacity: 0.62;
+}
+
 .ask-source-item summary {
   display: flex;
   align-items: center;
