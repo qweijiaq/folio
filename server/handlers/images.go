@@ -171,11 +171,17 @@ func (a *API) ImageList(c *gin.Context) {
 		q = q.Where(`filename LIKE ? ESCAPE '!'`, likePattern(keyword))
 	}
 	var total int64
-	q.Count(&total)
+	if err := q.Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	var images []models.Image
-	q.Preload("User", func(db *gorm.DB) *gorm.DB {
+	if err := q.Preload("User", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-	}).Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&images)
+	}).Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&images).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	items := make([]gin.H, 0, len(images))
 	for _, img := range images {
 		items = append(items, a.imagePayload(img))

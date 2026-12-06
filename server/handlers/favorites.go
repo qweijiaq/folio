@@ -297,9 +297,12 @@ func (a *API) PublicFavorites(c *gin.Context) {
 	}
 	var docs []models.Document
 	if len(ids) > 0 {
-		a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
+		if err := a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("id IN ?", ids).Find(&docs)
+		}).Where("id IN ?", ids).Find(&docs).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "读取失败")
+			return
+		}
 	}
 	byID := map[uint]models.Document{}
 	for _, doc := range docs {

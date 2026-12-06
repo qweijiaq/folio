@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -57,28 +58,43 @@ func deviceLabel(ua string) string {
 	return browser + " · " + osName
 }
 
-// sessionAllowed 校验 token 对应的会话仍有效。
-// 查不到会话行时直接拒绝（fail-closed）：db.CleanupSessions 会删除撤销超过七天的
+// sessionState 是会话校验的三种结果。
+type sessionState int
+
+const (
+	// sessionOK 会话有效。
+	sessionOK sessionState = iota
+	// sessionInvalid 会话确实失效：查不到行、已撤销、已过期或用户不匹配 → 401。
+	sessionInvalid
+	// sessionTransient 查询本身出错（DB 抖动）→ 503，不能当登出处理。
+	sessionTransient
+)
+
+// checkSession 查询会话有效性。区分"确实没有这条会话"与"查询失败"：
+// 前者是真 401，后者是 DB 抖动，若一并按 401 处理会让全站在抖动时被登出。
+//
+// 查不到会话行时一律拒绝（fail-closed）：db.CleanupSessions 会删除撤销超过七天的
 // 会话行，如果在这里自动补建会话，已经撤销的 30 天 token 会重新生效。
-func (a *API) sessionAllowed(c *gin.Context, u *models.User, claims *tokenClaims) bool {
+func (a *API) checkSession(u *models.User, claims *tokenClaims) sessionState {
 	if claims == nil || claims.ID == "" {
-		return false
+		return sessionInvalid
 	}
 	var session models.UserSession
 	err := a.DB.Where("token_id = ?", claims.ID).First(&session).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return false
+		return sessionInvalid
 	}
 	if err != nil {
-		return false
+		log.Printf("查询登录会话失败 token_id=%s: %v", claims.ID, err)
+		return sessionTransient
 	}
 	if session.UserID != u.ID || session.RevokedAt != nil || time.Now().After(session.ExpiresAt) {
-		return false
+		return sessionInvalid
 	}
 	if time.Since(session.LastSeenAt) > time.Minute {
 		a.DB.Model(&models.UserSession{}).Where("id = ?", session.ID).UpdateColumn("last_seen_at", time.Now())
 	}
-	return true
+	return sessionOK
 }
 
 func sessionPayload(session models.UserSession, currentTokenID string) gin.H {

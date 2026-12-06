@@ -210,7 +210,9 @@ func (a *API) userFromToken(token string, ctx context.Context) (*models.User, *t
 	return &u, &claims
 }
 
-func (a *API) userFromRequest(c *gin.Context) *models.User {
+// userFromRequest 解析并校验请求身份。第二个返回值用于把"未登录"与
+// "会话查询失败"分开：后者是 DB 抖动，调用方应回 503 而不是让前端登出。
+func (a *API) userFromRequest(c *gin.Context) (*models.User, sessionState) {
 	// Authorization: Bearer 优先（脚本、e2e 与 api_test 继续可用），
 	// 其次回落到 httpOnly 会话 Cookie（浏览器）。
 	raw := ""
@@ -222,17 +224,23 @@ func (a *API) userFromRequest(c *gin.Context) *models.User {
 		viaCookie = true
 	}
 	if raw == "" {
-		return nil
+		return nil, sessionInvalid
 	}
 	u, claims := a.userFromToken(raw, c.Request.Context())
-	if u == nil || claims == nil || !a.sessionAllowed(c, u, claims) {
-		return nil
+	if u == nil || claims == nil {
+		return nil, sessionInvalid
+	}
+	switch a.checkSession(u, claims) {
+	case sessionTransient:
+		return nil, sessionTransient
+	case sessionInvalid:
+		return nil, sessionInvalid
 	}
 	if viaCookie {
 		c.Set("authViaCookie", true)
 	}
 	c.Set("claims", claims)
-	return u
+	return u, sessionOK
 }
 
 // csrfBlocked 对通过 Cookie 完成认证的写请求做来源校验：浏览器会自动携带
@@ -259,7 +267,16 @@ func (a *API) csrfBlocked(c *gin.Context) bool {
 
 func (a *API) Auth() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		u := a.userFromRequest(c)
+		u, state := a.userFromRequest(c)
+		switch state {
+		case sessionTransient:
+			// DB 抖动不该被前端当成登出，否则全站用户会被一起踢下线。
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+				"error":     "登录状态暂时无法校验，请稍后重试",
+				"transient": true,
+			})
+			return
+		}
 		if u == nil {
 			fail(c, http.StatusUnauthorized, "请先登录")
 			return
@@ -275,7 +292,15 @@ func (a *API) Auth() gin.HandlerFunc {
 
 func (a *API) OptionalAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if u := a.userFromRequest(c); u != nil {
+		u, state := a.userFromRequest(c)
+		if state == sessionTransient {
+			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+				"error":     "登录状态暂时无法校验，请稍后重试",
+				"transient": true,
+			})
+			return
+		}
+		if u != nil {
 			if a.csrfBlocked(c) {
 				fail(c, http.StatusForbidden, "跨站请求已被阻止")
 				return

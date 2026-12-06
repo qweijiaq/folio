@@ -92,7 +92,13 @@ func (a *API) AINavigate(c *gin.Context) {
 	}
 
 	// 候选：复用站内检索，最多 8 篇；只取可信字段（标题/摘要/kind/id）。
-	sources := a.retrieveQAContext(in.Query, me, isStaff(me))
+	sources, err := a.retrieveQAContext(in.Query, me, isStaff(me))
+	if err != nil {
+		// 检索挂了就明说，别回"站内没有明显相关的内容"——那是在撒谎。
+		log.Printf("导航助手检索失败: %v", err)
+		fail(c, http.StatusBadGateway, "检索暂时不可用，请稍后重试")
+		return
+	}
 	if len(sources) > 8 {
 		sources = sources[:8]
 	}

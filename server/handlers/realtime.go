@@ -290,7 +290,19 @@ func (a *API) WebSocket(c *gin.Context) {
 		}
 	}
 	user, claims := a.userFromToken(token, c.Request.Context())
-	if user == nil || claims == nil || !a.sessionAllowed(c, user, claims) {
+	if user == nil || claims == nil {
+		fail(c, http.StatusUnauthorized, "请先登录")
+		return
+	}
+	switch a.checkSession(user, claims) {
+	case sessionTransient:
+		// 握手期间 DB 抖动：给个可重试的 503，别让前端误判成凭据失效。
+		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{
+			"error":     "登录状态暂时无法校验，请稍后重试",
+			"transient": true,
+		})
+		return
+	case sessionInvalid:
 		fail(c, http.StatusUnauthorized, "请先登录")
 		return
 	}

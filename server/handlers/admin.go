@@ -79,11 +79,19 @@ func (a *API) AdminDocs(c *gin.Context) {
 		q = q.Where("status = ?", status)
 	}
 	var total int64
-	q.Count(&total)
+	if err := q.Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	var docs []models.Document
-	q.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
+	// 列表读失败不能返回空列表：后台会显示"一条内容都没有"，
+	// 管理员据此误判，实际是 DB 抖动。
+	if err := q.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-	}).Order("updated_at DESC, id DESC").Offset((page - 1) * size).Limit(size).Find(&docs)
+	}).Order("updated_at DESC, id DESC").Offset((page - 1) * size).Limit(size).Find(&docs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	blankContent(docs)
 	c.JSON(http.StatusOK, gin.H{"items": docs, "total": total, "page": page, "pageSize": size})
 }

@@ -267,10 +267,11 @@ const qaMatchTermLimit = 8
 
 // retrieveQAContext 把已发布内容和站点帮助切块后按相关度排序，返回合并后的引用来源。
 // viewer 用于按查看者身份过滤私密文档，需与 focus 分支的 canViewDocument 保持同一套可见性语义。
-func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool) []qaSource {
+// 返回错误表示"检索没跑成"（DB 查询失败），调用方必须回 502，不能把它当成"站内没有资料"。
+func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool) ([]qaSource, error) {
 	terms := qaTerms(question)
 	if len(terms) == 0 {
-		return nil
+		return nil, nil
 	}
 	phrase := qaNormalize(question)
 	chunks := make([]qaChunk, 0, 160)
@@ -306,9 +307,10 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 	// 与列表/搜索同一时间排序（docs.go、search.go）：命中集仍超 500 时，
 	// 热度排序会把低浏览的新文档再挤出去，复现按 view_count 截断的原 bug。
 	if err := docQuery.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(500).Find(&docs).Error; err != nil {
-		// 查询失败不能伪装成“站内没有相关资料”。
+		// 查询失败不能伪装成“站内没有相关资料”：把错误交回调用方回 502，
+		// 前端才能区分"资料真的没有"和"检索暂时挂了"。
 		log.Printf("检索问答语料失败: %v", err)
-		return nil
+		return nil, fmt.Errorf("检索问答语料失败: %w", err)
 	}
 	for _, doc := range docs {
 		category := ""
@@ -368,7 +370,7 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 	}
 
 	if len(chunks) == 0 {
-		return nil
+		return nil, nil
 	}
 	// 每个 chunk 的检索文本只拼一次并小写化，避免按词重复分配大字符串。
 	haystacks := make([]string, len(chunks))
@@ -447,7 +449,7 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 		scored = append(scored, chunk)
 	}
 	if len(scored) == 0 {
-		return nil
+		return nil, nil
 	}
 	sort.SliceStable(scored, func(i, j int) bool { return scored[i].Score > scored[j].Score })
 
@@ -511,5 +513,5 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 			break
 		}
 	}
-	return sources
+	return sources, nil
 }

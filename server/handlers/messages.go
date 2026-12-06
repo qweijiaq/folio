@@ -278,18 +278,29 @@ func (a *API) Notifications(c *gin.Context) {
 		q = q.Where("`read` = ?", false)
 	}
 	var items []models.Notification
-	q.Preload("Actor", func(db *gorm.DB) *gorm.DB {
+	// 通知列表是用户判断"有没有人找我"的唯一入口：读失败必须报错，
+	// 静默返回空列表会让用户以为一切已读、没有新消息。
+	if err := q.Preload("Actor", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-	}).Order("id DESC").Limit(60).Find(&items)
+	}).Order("id DESC").Limit(60).Find(&items).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 
 	var unread int64
-	a.DB.Model(&models.Notification{}).Where("user_id = ? AND `read` = ?", me.ID, false).Count(&unread)
+	if err := a.DB.Model(&models.Notification{}).Where("user_id = ? AND `read` = ?", me.ID, false).Count(&unread).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 
 	var rows []struct {
 		Type  string
 		Count int64
 	}
-	a.DB.Model(&models.Notification{}).Select("type, COUNT(*) AS count").Where("user_id = ?", me.ID).Group("type").Scan(&rows)
+	if err := a.DB.Model(&models.Notification{}).Select("type, COUNT(*) AS count").Where("user_id = ?", me.ID).Group("type").Scan(&rows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	counts := map[string]int64{"all": 0}
 	for _, row := range rows {
 		counts[row.Type] = row.Count

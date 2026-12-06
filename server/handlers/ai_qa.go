@@ -485,7 +485,13 @@ func (a *API) prepareQA(c *gin.Context, in qaAskInput) (qaPrepared, int, string)
 		return qaPrepared{}, http.StatusBadRequest, fmt.Sprintf("请填写你自己的 %s API Key，或在问答页勾选「记住 Key」后保存", provider.Name)
 	}
 	history := normalizeQAHistory(in.History)
-	sources := a.retrieveQAContext(qaSearchQuestion(in.Question, history), user, isStaff(user))
+	sources, err := a.retrieveQAContext(qaSearchQuestion(in.Question, history), user, isStaff(user))
+	if err != nil {
+		// 检索层故障不等于"站内没资料"：501/502 必须让用户看到可重试的提示，
+		// 否则会得到一句"站内资料里没有"，被误导成内容缺失。
+		log.Printf("问答检索失败: %v", err)
+		return qaPrepared{}, http.StatusBadGateway, "检索暂时不可用，请稍后重试"
+	}
 	focusNote := ""
 	if in.DocID != nil && *in.DocID > 0 {
 		var focus models.Document
