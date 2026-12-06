@@ -29,8 +29,10 @@ func (s *testAPI) promoteAdmin(t *testing.T, ownerToken, username string) string
 	return adminToken
 }
 
-// TestResourceKindsDoNotLeak 锁定 §2.2 的 kind 收敛：新增资源型 kind 的已发布记录，
-// 绝不能出现在文章列表、知识库、搜索、首页、时间线、sitemap、RSS 里。
+// TestResourceKindsDoNotLeak 锁定 kind 收敛：
+//   - 混合列表（文章/知识库/首页/时间线/sitemap/RSS）只收 article/doc，资源型 kind 不得漏进来；
+//   - 但「搜索」是刻意覆盖全部内容型 kind 的（第 11 条）：FAQ/书单/报告必须搜得到，
+//     否则 IA 扩了资源页之后这些内容在站内根本没法被找到。
 func TestResourceKindsDoNotLeak(t *testing.T) {
 	s := newTestAPI(t)
 	ownerToken, _ := s.register(t, "root")
@@ -66,11 +68,16 @@ func TestResourceKindsDoNotLeak(t *testing.T) {
 	_, docs := s.do(t, "GET", "/api/docs?kind=doc", "", nil)
 	assertKindsOnly(t, "GET /api/docs?kind=doc", docs, "doc")
 
-	// 搜索：资源 kind 的专属词必须搜不到；普通文章仍能命中（确认收敛没误伤）。
+	// 搜索覆盖全部内容型 kind：资源 kind 的专属词必须命中（普通文章同样命中）。
 	for _, seed := range seeds[2:] {
 		_, res := s.do(t, "GET", "/api/search?q="+seed.word, "", nil)
-		if n := len(list(res, "items")); n != 0 {
-			t.Errorf("搜索「%s」命中了资源 kind（%s），应 0 条，实际 %d", seed.word, seed.kind, n)
+		hits := list(res, "items")
+		if len(hits) == 0 {
+			t.Errorf("搜索「%s」应命中 %s，实际 0 条", seed.word, seed.kind)
+			continue
+		}
+		if kind, _ := hits[0].(map[string]any)["kind"].(string); kind != seed.kind {
+			t.Errorf("搜索「%s」命中的应是 %s，实际 %s", seed.word, seed.kind, kind)
 		}
 	}
 	if _, res := s.do(t, "GET", "/api/search?q=甲乙丙", "", nil); len(list(res, "items")) == 0 {

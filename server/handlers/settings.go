@@ -205,9 +205,11 @@ func (a *API) AdminAccessUpdate(c *gin.Context) {
 
 func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	var in struct {
-		SiteName        string                   `json:"siteName"`
-		SiteDesc        string                   `json:"siteDesc"`
-		SiteOwner       string                   `json:"siteOwner"`
+		// 三个站点字段改为指针：前端按卡片分次保存，只提交本卡字段时，
+		// nil 表示「这次不改」，不能被零值覆盖成空串（站点名清空会让前台标题消失）。
+		SiteName        *string                  `json:"siteName"`
+		SiteDesc        *string                  `json:"siteDesc"`
+		SiteOwner       *string                  `json:"siteOwner"`
 		AllowRegister   *bool                    `json:"allowRegister"`
 		LoginCaptcha    *bool                    `json:"loginCaptcha"`
 		ICPBeian        *string                  `json:"icpBeian"`
@@ -228,20 +230,26 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		bad(c, "请求格式错误")
 		return
 	}
-	in.SiteName = trim(in.SiteName)
-	in.SiteDesc = trim(in.SiteDesc)
-	in.SiteOwner = trim(in.SiteOwner)
-	if runeLen(in.SiteName) < 1 || runeLen(in.SiteName) > 32 {
-		bad(c, "站点名称需在 1-32 个字符之间")
-		return
+	if in.SiteName != nil {
+		*in.SiteName = trim(*in.SiteName)
+		if runeLen(*in.SiteName) < 1 || runeLen(*in.SiteName) > 32 {
+			bad(c, "站点名称需在 1-32 个字符之间")
+			return
+		}
 	}
-	if runeLen(in.SiteDesc) > 120 {
-		bad(c, "站点描述最多 120 个字符")
-		return
+	if in.SiteDesc != nil {
+		*in.SiteDesc = trim(*in.SiteDesc)
+		if runeLen(*in.SiteDesc) > 120 {
+			bad(c, "站点描述最多 120 个字符")
+			return
+		}
 	}
-	if runeLen(in.SiteOwner) > 32 {
-		bad(c, "维护者名称最多 32 个字符")
-		return
+	if in.SiteOwner != nil {
+		*in.SiteOwner = trim(*in.SiteOwner)
+		if runeLen(*in.SiteOwner) > 32 {
+			bad(c, "维护者名称最多 32 个字符")
+			return
+		}
 	}
 	if in.ICPBeian != nil {
 		*in.ICPBeian = trim(*in.ICPBeian)
@@ -349,9 +357,15 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "读取站点设置失败")
 		return
 	}
-	setting.SiteName = in.SiteName
-	setting.SiteDesc = in.SiteDesc
-	setting.SiteOwner = in.SiteOwner
+	if in.SiteName != nil {
+		setting.SiteName = *in.SiteName
+	}
+	if in.SiteDesc != nil {
+		setting.SiteDesc = *in.SiteDesc
+	}
+	if in.SiteOwner != nil {
+		setting.SiteOwner = *in.SiteOwner
+	}
 	if in.AllowRegister != nil {
 		setting.AllowRegister = *in.AllowRegister
 	}

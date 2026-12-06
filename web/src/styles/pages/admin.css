@@ -1420,3 +1420,57 @@
   border-radius: var(--radius-sm, 8px);
   z-index: 2;
 }
+
+/* 设置拆卡（第 30 条）：每卡独立保存 + 状态行 */
+.settings-card {
+  margin: 18px 0;
+  padding: 18px 20px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.settings-card-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.settings-card-status {
+  flex-shrink: 0;
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.settings-card-status[data-state="saved"] {
+  color: var(--accent);
+}
+
+.settings-card-status[data-state="error"] {
+  color: var(--danger, #b4452e);
+}
+
+.settings-card-status[data-state="saving"] {
+  color: var(--ink-soft);
+}
+
+.settings-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.settings-subcard {
+  padding: 12px;
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm, 8px);
+  margin: 10px 0;
+}
