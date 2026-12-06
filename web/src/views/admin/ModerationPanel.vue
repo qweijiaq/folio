@@ -339,7 +339,7 @@ onMounted(loadAll)
         {{ activeTab === 'errata' ? '标记已修复' : '通过' }}
       </button>
       <button type="button" class="btn btn-sm" :disabled="busy" @click="askReject([...selected])">拒绝</button>
-      <button type="button" class="text-link" @click="selected = new Set()">取消选择</button>
+      <button type="button" class="text-link" @click="selected.value = new Set()">取消选择</button>
     </div>
 
     <div v-if="loading" class="panel-empty">正在加载…</div>
