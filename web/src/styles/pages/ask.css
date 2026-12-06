@@ -1376,3 +1376,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+.ask-truncated-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent-soft, var(--line));
+  background: var(--accent-wash, rgba(0, 0, 0, 0.03));
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}

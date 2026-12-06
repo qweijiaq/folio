@@ -297,6 +297,9 @@ function applyStreamEvent(raw, assistant) {
   } else if (event === 'done') {
     if (!assistant.content && payload.answer) assistant.content = payload.answer
     assistant.pending = false
+    // 服务端触到 max_tokens 或超时会把部分回答当 done 返回，并带 truncated 标记。
+    // 不标出来，用户会把半截回答当成完整答案。
+    assistant.truncated = Boolean(payload.truncated)
     loadingStage.value = ''
   } else if (event === 'error') {
     assistant.error = payload.error || '生成回答失败'
@@ -370,6 +373,7 @@ async function ask() {
     mode: mode.value,
     retrieved: 0,
     pending: true,
+    truncated: false,
     error: '',
     feedback: ''
   }
