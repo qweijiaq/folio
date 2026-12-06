@@ -238,7 +238,7 @@ describe('menuLabelOf', () => {
 // ① 资源入口本身与它的子路径要亮；② 主导航五项 / /series 有各自的归属，不能同时亮；
 // ③ 账号与创作入口（staffOnly / needsAuth）不是内容浏览，不亮；④ 前缀相同的邻居路径不亮。
 describe('isResourceRoute', () => {
-  it('十个资源入口都算资源', () => {
+  it('资源入口都算资源', () => {
     const resourcePages = [
       '/media',
       '/reading',
@@ -247,6 +247,7 @@ describe('isResourceRoute', () => {
       '/questions',
       '/collections',
       '/knowledge-map',
+      '/graph',
       '/links',
       '/changelog',
       '/reports'

@@ -27,6 +27,7 @@ export const siteMenu = [
       { label: '留言墙', to: '/shouts' },
       { label: '提问箱', to: '/questions' },
       { label: '知识地图', to: '/knowledge-map' },
+      { label: '知识图谱', to: '/graph' },
       { label: '报告', to: '/reports' }
     ]
   },
