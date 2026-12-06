@@ -80,12 +80,16 @@ async function exportContent() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `folio-export-${new Date().toISOString().slice(0, 10)}.zip`
+    // 优先用服务端 Content-Disposition 里的文件名（含导出时间），拿不到再退回日期。
+    const disposition = response.headers.get('content-disposition') || ''
+    const matched = /filename="([^"]+)"/.exec(disposition)
+    link.download = matched ? matched[1] : `folio-export-${new Date().toISOString().slice(0, 10)}.zip`
     document.body.appendChild(link)
     link.click()
     link.remove()
-    URL.revokeObjectURL(url)
-    toast('导出已开始')
+    // 延迟释放：大归档在部分浏览器里下载还没开始就 revoke 会直接失败。
+    setTimeout(() => URL.revokeObjectURL(url), 4000)
+    toast('全站归档已开始下载')
   } catch {
     toast('导出失败，请检查网络', 'error')
   } finally {
@@ -122,8 +126,14 @@ onMounted(() => loadDocs(1))
         <p>{{ isSuper ? '全站内容都在这里，可以编辑或删除。' : '这里只显示你创建的内容。' }}</p>
       </div>
       <div class="admin-actions">
-        <button class="btn btn-ghost btn-sm" type="button" :disabled="exporting" @click="exportContent">
-          {{ exporting ? '导出中…' : '导出 Markdown' }}
+        <button
+          class="btn btn-ghost btn-sm"
+          type="button"
+          :disabled="exporting"
+          title="导出全站归档（zip）：所有内容 Markdown + 策展合集 + 项目 + 媒体清单；媒体二进制需另行备份 uploads/"
+          @click="exportContent"
+        >
+          {{ exporting ? '导出中…' : '导出全站归档（zip）' }}
         </button>
         <RouterLink to="/write" class="btn btn-ghost btn-sm">写文章</RouterLink>
         <RouterLink to="/write?kind=doc" class="btn btn-primary btn-sm">新建文档</RouterLink>
