@@ -148,7 +148,30 @@ func main() {
 	if err := os.MkdirAll(uploadDir, 0o755); err != nil {
 		log.Fatalf("创建上传目录失败: %v", err)
 	}
-	r.Static("/uploads", uploadDir)
+	// /uploads：先找本地文件；本地没有时若该 key 已迁移到对象存储，
+	// 由 RedirectUploads 302 过去（切存储后历史文章里的旧地址不 404）。
+	r.GET("/uploads/*filepath", func(c *gin.Context) {
+		rel := strings.TrimPrefix(c.Param("filepath"), "/")
+		full := filepath.Join(uploadDir, filepath.FromSlash(rel))
+		if within(uploadDir, full) {
+			if info, err := os.Stat(full); err == nil && !info.IsDir() {
+				c.File(full)
+				return
+			}
+		}
+		api.RedirectUploads(c)
+	})
+	r.HEAD("/uploads/*filepath", func(c *gin.Context) {
+		rel := strings.TrimPrefix(c.Param("filepath"), "/")
+		full := filepath.Join(uploadDir, filepath.FromSlash(rel))
+		if within(uploadDir, full) {
+			if info, err := os.Stat(full); err == nil && !info.IsDir() {
+				c.Status(http.StatusOK)
+				return
+			}
+		}
+		c.Status(http.StatusNotFound)
+	})
 
 	dist, err := filepath.Abs(cfg.WebDist)
 	if err != nil {
@@ -230,4 +253,9 @@ func main() {
 		log.Printf("优雅停机超时，强制退出: %v", err)
 	}
 	log.Printf("知微已停止")
+}
+
+// within 判断 p 是否位于 root 之内（含等于），用于静态文件路径校验。
+func within(root, p string) bool {
+	return p == root || strings.HasPrefix(p, root+string(filepath.Separator))
 }

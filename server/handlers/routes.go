@@ -229,6 +229,9 @@ func (a *API) Routes(r *gin.Engine) {
 	admin.GET("/access", a.SuperAdminOnly(), a.AdminAccess)
 	admin.PUT("/access", a.SuperAdminOnly(), a.AdminAccessUpdate)
 	admin.GET("/storage", a.SuperAdminOnly(), a.AdminStorage)
+	// 本地→对象存储的一次性迁移：启动 / 查进度。仅超管。
+	admin.POST("/storage/migrate", a.SuperAdminOnly(), a.AdminStorageMigrate)
+	admin.GET("/storage/migrate/status", a.SuperAdminOnly(), a.AdminStorageMigrateStatus)
 	admin.PUT("/storage", a.SuperAdminOnly(), a.AdminStorageUpdate)
 	admin.POST("/storage/test", a.SuperAdminOnly(), a.AdminStorageTest)
 	admin.GET("/ai-summary", a.SuperAdminOnly(), a.AdminAISummary)

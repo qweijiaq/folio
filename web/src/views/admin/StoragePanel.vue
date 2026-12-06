@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { useGuardedAsync } from '../../composables/useRequest'
+import { confirmDialog } from '../../stores/confirm'
 import PasswordInput from '../../components/PasswordInput.vue'
 import SelectBox from '../../components/SelectBox.vue'
 
@@ -23,6 +24,69 @@ const storageForm = reactive({
   qiniuRegion: '',
   qiniuPrefix: 'folio'
 })
+// 本地 → 七牛的迁移：范围选择 + 后台任务轮询进度。
+const migrateScope = ref('all')
+const migrateScopes = [
+  { value: 'all', label: '全部（图片+媒体+附件）' },
+  { value: 'images', label: '仅图片' },
+  { value: 'media', label: '仅资源库媒体' },
+  { value: 'attachments', label: '仅附件' }
+]
+const migrateJob = reactive({ running: false, total: 0, done: 0, failed: 0, migrated: 0, endedAt: null, lastError: '' })
+const migrating = ref(false)
+let migrateTimer = 0
+
+const migratePercent = computed(() => (migrateJob.total ? Math.round((migrateJob.done / migrateJob.total) * 100) : 0))
+const canMigrate = computed(() => storageInfo.active === 'qiniu' && !migrateJob.running)
+
+function applyMigrateJob(job = {}) {
+  Object.assign(migrateJob, {
+    running: Boolean(job.running),
+    total: Number(job.total) || 0,
+    done: Number(job.done) || 0,
+    failed: Number(job.failed) || 0,
+    migrated: Number(job.migrated) || 0,
+    endedAt: job.endedAt || null,
+    lastError: job.lastError || ''
+  })
+}
+
+async function pollMigrate() {
+  try {
+    const data = await api.get('/admin/storage/migrate/status')
+    applyMigrateJob(data.job)
+    if (migrateJob.running) {
+      migrateTimer = window.setTimeout(pollMigrate, 1000)
+    } else {
+      migrating.value = false
+      if (migrateJob.failed) toast(`迁移结束：成功 ${migrateJob.migrated}，失败 ${migrateJob.failed}`, 'error')
+      else if (migrateJob.total) toast(`迁移完成：${migrateJob.migrated} 个文件已上七牛`)
+    }
+  } catch (err) {
+    migrating.value = false
+    toastError(err)
+  }
+}
+
+async function startMigrate() {
+  if (!canMigrate.value) return
+  const label = migrateScopes.find((item) => item.value === migrateScope.value)?.label || migrateScope.value
+  if (!(await confirmDialog({
+    title: '迁移历史资源到七牛',
+    message: `将把本地已选范围（${label}）的文件上传到七牛并改写正文引用，过程只新增记录、不删除本地文件。确定开始？`,
+    confirmText: '开始迁移'
+  }))) return
+  migrating.value = true
+  try {
+    const data = await api.post('/admin/storage/migrate', { scope: migrateScope.value })
+    applyMigrateJob(data.job)
+    pollMigrate()
+  } catch (err) {
+    migrating.value = false
+    toastError(err)
+  }
+}
+
 const storageInfo = reactive({
   provider: 'local',
   active: 'local',
@@ -56,6 +120,10 @@ const storageRegionOptions = [
   { value: 'na0', label: 'na0 · 北美' },
   { value: 'as0', label: 'as0 · 新加坡' }
 ]
+
+onBeforeUnmount(() => {
+  if (migrateTimer) window.clearTimeout(migrateTimer)
+})
 
 function applyStorageInfo(storage = {}) {
   Object.assign(storageInfo, {
@@ -156,7 +224,17 @@ watch(storageForm, () => {
   if (storageTestResult.value.message) storageTestResult.value = { ok: null, message: '' }
 }, { deep: true })
 
-onMounted(loadStorage)
+onMounted(() => {
+  loadStorage()
+  // 进页面时若已有迁移在跑（之前离开过），接着轮询进度。
+  api
+    .get('/admin/storage/migrate/status')
+    .then((data) => {
+      applyMigrateJob(data.job)
+      if (migrateJob.running) pollMigrate()
+    })
+    .catch(() => {})
+})
 </script>
 
 <template>
@@ -263,5 +341,52 @@ onMounted(loadStorage)
         </button>
       </div>
     </form>
+
+    <!-- 历史资源一次性迁移：只在七牛生效时可用；只新增不删除本地文件。 -->
+    <section v-if="!loading" class="storage-migrate">
+      <header class="storage-migrate-head">
+        <div>
+          <h3>迁移历史资源到七牛</h3>
+          <p class="hint">
+            切换存储只影响新上传；这里把本地已有的图片、资源库媒体与附件一次性上传到七牛，
+            并把正文里的本地图片地址改写成七牛地址。本地文件不会被删除。
+          </p>
+        </div>
+      </header>
+
+      <p v-if="!canMigrate && !migrateJob.running" class="hint storage-migrate-hint">
+        先把上面的存储切换为「七牛云对象存储」并保存，迁移才会可用。
+      </p>
+
+      <div class="storage-migrate-controls">
+        <SelectBox
+          id="migrate-scope"
+          v-model="migrateScope"
+          :options="migrateScopes"
+          aria-label="迁移范围"
+          :disabled="migrateJob.running"
+        />
+        <button
+          class="btn btn-primary btn-sm"
+          type="button"
+          :disabled="!canMigrate || migrating"
+          @click="startMigrate"
+        >
+          {{ migrateJob.running ? '迁移中…' : '开始迁移' }}
+        </button>
+      </div>
+
+      <div v-if="migrateJob.total || migrateJob.running" class="storage-migrate-progress">
+        <div class="storage-migrate-bar">
+          <span :style="{ width: migratePercent + '%' }"></span>
+        </div>
+        <p class="hint">
+          {{ migrateJob.done }} / {{ migrateJob.total }} · 成功 {{ migrateJob.migrated }} · 失败 {{ migrateJob.failed }}
+          <template v-if="migrateJob.running"> · 迁移中，可离开本页，回来会继续显示进度</template>
+          <template v-else-if="migrateJob.endedAt"> · 已结束</template>
+        </p>
+        <p v-if="migrateJob.lastError" class="form-error">最近一条失败：{{ migrateJob.lastError }}</p>
+      </div>
+    </section>
   </div>
 </template>

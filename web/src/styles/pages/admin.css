@@ -1496,3 +1496,47 @@
 .log-action-filter {
   min-width: 132px;
 }
+
+/* 存储面板：历史资源迁移卡片 */
+.storage-migrate {
+  margin-top: 22px;
+  padding: 18px 20px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.storage-migrate-head h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.storage-migrate-hint {
+  margin: 4px 0 10px;
+}
+
+.storage-migrate-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.storage-migrate-progress {
+  margin-top: 8px;
+}
+
+.storage-migrate-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.storage-migrate-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}

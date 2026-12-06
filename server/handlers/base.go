@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -41,6 +42,13 @@ type API struct {
 	visibility visibilityCache
 	// startedAt 记录进程启动时刻，/api/health 的 uptimeSeconds 由它推算。
 	startedAt time.Time
+	// 本地→对象存储迁移的状态与映射（见 storage_migrate.go）。同一时刻只允许一个迁移。
+	migrateMu    sync.Mutex
+	migrateState *migrationJob
+	// migratedKeys 记录 原 key → 七牛 URL：正文改写与旧 /uploads 链接兜底重定向都用它。
+	migratedKeys map[string]string
+	// migrateTarget 是迁移时的目标存储；生产为空表示用 Storage.For("qiniu")，测试可替换。
+	migrateTarget storage.Storage
 }
 
 func New(db *gorm.DB, cfg config.Config, rc *cache.Cache) *API {
