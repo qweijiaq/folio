@@ -38,13 +38,19 @@ async function loadHistory() {
   }
 }
 
-usePageMeta(() => ({
-  title: series.value?.title || '合集',
-  description: series.value?.description || '知微文章合集',
-  image: series.value ? `/api/art/cover.png?seed=series-${series.value.id}&kind=site` : '/api/art/cover.png?seed=series&kind=site',
-  url: series.value ? `/series/${series.value.id}` : '/series',
-  type: 'website'
-}))
+usePageMeta(() => {
+  // 合集不存在时既不给自指 canonical，也不让收录。
+  if (notFound.value) {
+    return { title: '合集不存在', description: '合集可能已删除或还没有公开。', noindex: true }
+  }
+  return {
+    title: series.value?.title || '合集',
+    description: series.value?.description || '知微文章合集',
+    image: series.value ? `/api/art/cover.png?seed=series-${series.value.id}&kind=site` : '/api/art/cover.png?seed=series&kind=site',
+    url: series.value ? `/series/${series.value.id}` : '/series',
+    type: 'website'
+  }
+})
 
 async function load() {
   loading.value = true

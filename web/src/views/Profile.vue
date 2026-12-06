@@ -36,6 +36,10 @@ const collectionHidden = ref(false)
 
 usePageMeta(() => {
   const current = profile.value
+  // 读者不存在：不给自指 canonical，也不让收录。
+  if (notFound.value) {
+    return { title: '读者不存在', description: '用户名可能写错了，或者这个账号已经离开。', noindex: true }
+  }
   if (!current) return { title: '读者主页', description: '知微读者主页' }
   const user = current.user
   const image = `/api/art/cover.png?seed=${encodeURIComponent(user.username)}&kind=user`

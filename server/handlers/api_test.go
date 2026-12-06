@@ -2016,10 +2016,20 @@ func TestSEOMetaForNewRoutes(t *testing.T) {
 		t.Fatalf("文章分享图应用 doc-<id> 种子 %s: %s", want, articlePage)
 	}
 
-	// 查库失败时合集详情回落默认文案，不能输出空标题。
-	missingPage := fetch(fmt.Sprintf("/series/%d", seriesID+9999))
+	// 查库失败（合集不存在）时回落默认标题，且整页状态码是 404 而不是 200 空壳。
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", fmt.Sprintf("/series/%d", seriesID+9999), nil)
+	req.Host = "example.com"
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("缺失合集应 404，实际 %d", rec.Code)
+	}
+	missingPage := rec.Body.String()
 	if !strings.Contains(missingPage, `property="og:title" content="合集 · 测试站"`) {
 		t.Fatalf("缺失合集应回落默认标题: %s", missingPage)
+	}
+	if strings.Contains(missingPage, `rel="canonical"`) {
+		t.Fatalf("缺失合集不应带 canonical: %s", missingPage)
 	}
 }
 

@@ -391,9 +391,13 @@ func (a *API) DocList(c *gin.Context) {
 
 func (a *API) DocTree(c *gin.Context) {
 	var docs []models.Document
-	a.DB.Select("id", "title", "parent_id", "sort", "private", "created_at", "updated_at", "view_count", "like_count").
+	// 失败返回 500：读空与"本来就没有"在前端看起来一样，静默会隐藏 DB 故障。
+	if err := a.DB.Select("id", "title", "parent_id", "sort", "private", "created_at", "updated_at", "view_count", "like_count").
 		Where("kind = ? AND status = ?", models.KindDoc, models.StatusPublished).
-		Order("sort ASC, id ASC").Find(&docs)
+		Order("sort ASC, id ASC").Find(&docs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	viewer := currentUser(c)
 	hidden := map[uint]bool{}
 	for _, id := range a.hiddenDocIDs(viewer) {
@@ -428,12 +432,16 @@ func (a *API) DocDetail(c *gin.Context) {
 	if err := a.DB.Preload("Category").Preload("Series").Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 	}).First(&doc, id).Error; err != nil {
-		fail(c, http.StatusNotFound, "内容不存在")
+		// 硬 404：记录不存在（已删除或从未存在）。与"未发布"分开文案，
+		// 分享链接失效时作者能判断是删了还是没发。
+		fail(c, http.StatusNotFound, "内容不存在或已被删除")
 		return
 	}
 	viewer := currentUser(c)
 	if doc.Status != models.StatusPublished && !canEdit(viewer, &doc) {
-		fail(c, http.StatusNotFound, "内容不存在")
+		// 软 404 的源头就在这里：以前返回 200 空壳。未发布/已下架对无权限者
+		// 必须也是 404，否则 SEO 会把草稿地址当成有效页面收录。
+		fail(c, http.StatusNotFound, "内容未发布或已下架")
 		return
 	}
 	if !a.canViewDocument(viewer, &doc) {
@@ -959,11 +967,17 @@ func (a *API) MyDocs(c *gin.Context) {
 		}
 	}
 	var total int64
-	q.Count(&total)
+	if err := q.Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	var docs []models.Document
-	q.Preload("Category").Preload("Series").Preload("Author", func(db *gorm.DB) *gorm.DB {
+	if err := q.Preload("Category").Preload("Series").Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-	}).Order("updated_at DESC").Offset((page - 1) * size).Limit(size).Find(&docs)
+	}).Order("updated_at DESC").Offset((page - 1) * size).Limit(size).Find(&docs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	blankContent(docs)
 	c.JSON(http.StatusOK, gin.H{"items": docs, "total": total, "page": page, "pageSize": size})
 }
@@ -987,9 +1001,15 @@ func (a *API) MyFavorites(c *gin.Context) {
 		Where("status = ? OR author_id = ?", models.StatusPublished, u.ID)
 	q = q.Where("doc_id IN (?)", visibleDocs)
 	var total int64
-	q.Count(&total)
+	if err := q.Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	var favs []models.Favorite
-	q.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&favs)
+	if err := q.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&favs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取失败")
+		return
+	}
 	ids := make([]uint, 0, len(favs))
 	for _, f := range favs {
 		ids = append(ids, f.DocID)
@@ -999,9 +1019,12 @@ func (a *API) MyFavorites(c *gin.Context) {
 		var docs []models.Document
 		// 与 total 同口径：转草稿/下架的他人文档不再展示（点开必 404），
 		// 但作者收藏自己的草稿仍可见。
-		a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
+		if err := a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("id IN ? AND (status = ? OR author_id = ?)", ids, models.StatusPublished, u.ID).Find(&docs)
+		}).Where("id IN ? AND (status = ? OR author_id = ?)", ids, models.StatusPublished, u.ID).Find(&docs).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "读取失败")
+			return
+		}
 		byID := map[uint]models.Document{}
 		for _, d := range docs {
 			byID[d.ID] = d

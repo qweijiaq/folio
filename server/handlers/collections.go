@@ -174,17 +174,17 @@ func (a *API) CollectionDetail(c *gin.Context) {
 	if err := a.DB.Preload("Owner", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 	}).First(&col, id).Error; err != nil {
-		fail(c, http.StatusNotFound, "合集不存在")
+		fail(c, http.StatusNotFound, "合集不存在或已被删除")
 		return
 	}
 	viewer := currentUser(c)
 	if col.Visibility != "public" && (viewer == nil || (viewer.ID != col.OwnerID && !isStaff(viewer))) {
-		fail(c, http.StatusNotFound, "合集不存在")
+		fail(c, http.StatusNotFound, "合集为私有，或你无权查看")
 		return
 	}
 	// 待审的公开合集只有作者与管理员能打开：分享链接在过审前不带内容。
 	if col.Status != models.ModerationApproved && (viewer == nil || (viewer.ID != col.OwnerID && !isStaff(viewer))) {
-		fail(c, http.StatusNotFound, "合集不存在")
+		fail(c, http.StatusNotFound, "合集还在审核中，暂未公开")
 		return
 	}
 	payload := collectionPayload(col)

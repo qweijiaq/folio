@@ -140,8 +140,13 @@ func (a *API) RSSFeed(c *gin.Context) {
 	name, description := a.siteMeta()
 
 	var docs []models.Document
-	a.DB.Preload("Category").Where("kind = ? AND status = ?", models.KindArticle, models.StatusPublished).
-		Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(30).Find(&docs)
+	// 读失败必须返回 5xx：返回一个"合法但空"的 feed 会让订阅者以为站内
+	// 文章被清空，也把 DB 故障伪装成正常空状态。
+	if err := a.DB.Preload("Category").Where("kind = ? AND status = ?", models.KindArticle, models.StatusPublished).
+		Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(30).Find(&docs).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "生成订阅失败")
+		return
+	}
 
 	items := make([]rssItem, 0, len(docs))
 	for _, doc := range docs {
@@ -405,6 +410,9 @@ type pageMeta struct {
 	Tags        []string
 	JSONLD      any
 	NoIndex     bool
+	// NotFound 表示这条地址不该是 200：未知路由，或详情页对应的记录不存在。
+	// ServeIndex 据此把响应码降成 404，避免爬虫把空壳页当成有效页面收录。
+	NotFound bool
 }
 
 func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
@@ -475,7 +483,13 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 					meta.Description = clipText(desc, 100)
 				}
 				meta.Image = fmt.Sprintf("%s/api/art/cover.png?seed=series-%d&kind=site", base, series.ID)
+			} else {
+				meta.NotFound = true
+				meta.NoIndex = true
 			}
+		} else {
+			meta.NotFound = true
+			meta.NoIndex = true
 		}
 	case path == "/about":
 		meta.Title = "关于"
@@ -525,6 +539,28 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Title = "策展"
 		meta.Description = "按主题把文章、文档与媒体串起来，能一条路逛下去。"
 		meta.Image = base + "/api/art/cover.png?seed=site-collections&kind=site"
+	case strings.HasPrefix(path, "/collections/"):
+		// 合集详情：未知/私有/待审的合集对爬虫也是 404，与 API 口径一致。
+		meta.Title = "策展"
+		meta.Description = "按主题把文章、文档与媒体串起来，能一条路逛下去。"
+		meta.Image = base + "/api/art/cover.png?seed=site-collections&kind=site"
+		if id, err := strconv.ParseUint(strings.TrimPrefix(path, "/collections/"), 10, 64); err == nil {
+			var col models.Collection
+			if err := a.DB.Where("id = ? AND visibility = ? AND status = ?", id, "public", models.ModerationApproved).
+				First(&col).Error; err == nil {
+				meta.Title = col.Title
+				if desc := strings.TrimSpace(col.Description); desc != "" {
+					meta.Description = clipText(desc, 100)
+				}
+				meta.Image = fmt.Sprintf("%s/api/art/cover.png?seed=collection-%d&kind=site", base, col.ID)
+			} else {
+				meta.NotFound = true
+				meta.NoIndex = true
+			}
+		} else {
+			meta.NotFound = true
+			meta.NoIndex = true
+		}
 	case path == "/graph":
 		meta.Title = "知识图谱"
 		meta.Description = "把站内双向链接画成一张可拖拽的关系图：每篇内容是一个节点，引用关系是连线。"
@@ -550,7 +586,14 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 			var doc models.Document
 			if err := a.DB.Preload("Category").Preload("Author").Where("id = ? AND kind = ? AND status = ?", id, models.KindArticle, models.StatusPublished).First(&doc).Error; err == nil {
 				a.fillDocumentMeta(&meta, base, &doc)
+			} else {
+				// 记录不存在/未发布：404，别让空壳页带 canonical 被收录。
+				meta.NotFound = true
+				meta.NoIndex = true
 			}
+		} else {
+			meta.NotFound = true
+			meta.NoIndex = true
 		}
 	case strings.HasPrefix(path, "/docs/"):
 		id, err := strconv.ParseUint(strings.TrimPrefix(path, "/docs/"), 10, 64)
@@ -563,7 +606,13 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 				} else {
 					a.fillDocumentMeta(&meta, base, &doc)
 				}
+			} else {
+				meta.NotFound = true
+				meta.NoIndex = true
 			}
+		} else {
+			meta.NotFound = true
+			meta.NoIndex = true
 		}
 	case strings.HasPrefix(path, "/u/"):
 		username := strings.TrimPrefix(path, "/u/")
@@ -588,13 +637,46 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 					"url":           meta.URL,
 				},
 			}
+		} else {
+			meta.NotFound = true
+			meta.NoIndex = true
 		}
 	case strings.HasPrefix(path, "/ask"):
 		meta.Title = "问 AI"
 		meta.NoIndex = true
-	case strings.HasPrefix(path, "/login"), strings.HasPrefix(path, "/register"), strings.HasPrefix(path, "/forgot"),
-		strings.HasPrefix(path, "/me"), strings.HasPrefix(path, "/write"), strings.HasPrefix(path, "/messages"), strings.HasPrefix(path, "/admin"):
+	case strings.HasPrefix(path, "/login"):
+		meta.Title = "登录"
 		meta.NoIndex = true
+	case strings.HasPrefix(path, "/register"):
+		meta.Title = "注册"
+		meta.NoIndex = true
+	case strings.HasPrefix(path, "/forgot"):
+		meta.Title = "找回密码"
+		meta.NoIndex = true
+	case path == "/me" || strings.HasPrefix(path, "/me/"):
+		meta.Title = "我的"
+		meta.NoIndex = true
+	case strings.HasPrefix(path, "/write"):
+		meta.Title = "写作"
+		meta.NoIndex = true
+	case strings.HasPrefix(path, "/messages"):
+		meta.Title = "消息"
+		meta.NoIndex = true
+	case strings.HasPrefix(path, "/admin"):
+		meta.Title = "管理后台"
+		meta.NoIndex = true
+	}
+	// 兜底：以上所有分支都会设置标题（哪怕只是站名），标题仍为空说明这条路径
+	// 没有任何分支认领——未知路由不该以 200 返回 SPA 壳。前端 notfound 视图
+	// 仍会渲染，但状态码先由服务端说清。
+	if meta.Title == "" {
+		meta.NotFound = true
+		meta.NoIndex = true
+	}
+	// 404 页不带 canonical：自指 canonical 正是"软 404"的毒点，会把死链固化成
+	// 规范地址。og:url 一并清空，只留 noindex 与通用分享图。
+	if meta.NotFound {
+		meta.URL = ""
 	}
 	return meta
 }
@@ -822,7 +904,13 @@ func (a *API) ServeIndex(c *gin.Context, dist string) {
 		c.Status(http.StatusNotModified)
 		return
 	}
-	c.Data(http.StatusOK, "text/html; charset=utf-8", body)
+	// 软 404 收口：详情页记录不存在、未知路由都返回 404 状态码（前端仍渲染
+	// notfound 视图，SPA 体验不变），爬虫不会把空壳页当作 200 有效页收录。
+	status := http.StatusOK
+	if meta.NotFound {
+		status = http.StatusNotFound
+	}
+	c.Data(status, "text/html; charset=utf-8", body)
 }
 
 // etagFor 用 body 的 SHA1 生成强 ETag。注入 SEO 元信息之后的内容参与计算，

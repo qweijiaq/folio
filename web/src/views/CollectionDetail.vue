@@ -46,10 +46,17 @@ async function remove() {
 
 const canEdit = () => auth.user && collection.value && (collection.value.ownerID === auth.user.id || staff())
 
-usePageMeta(() => ({
-  title: collection.value?.title || '策展',
-  description: collection.value?.description || '按主题策展的合集。'
-}))
+usePageMeta(() => {
+  // 合集不存在/不可见：不给自指 canonical，也不让收录。
+  if (failed.value) {
+    return { title: '合集不存在', description: '它可能已删除或不可见。', noindex: true }
+  }
+  return {
+    title: collection.value?.title || '策展',
+    description: collection.value?.description || '按主题策展的合集。',
+    url: collection.value ? `/collections/${collection.value.id}` : '/collections'
+  }
+})
 
 watch(() => route.params.id, load)
 onMounted(load)

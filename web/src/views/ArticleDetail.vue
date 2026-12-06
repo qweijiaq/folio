@@ -62,7 +62,9 @@ const articleToc = computed(() => toc.value.filter((item) => item.level <= 3))
 
 usePageMeta(() => {
   const current = doc.value
-  if (!current) return { title: '文章', description: '知微文章', image: '/api/art/cover.png?seed=articles&kind=site' }
+  // 找不到/加载失败：不写 canonical 也不让爬虫收录。自指 canonical 会把死链
+  // 固化成规范地址，正是软 404 的毒点；服务端已同步返回 404 状态码。
+  if (!current) return { title: notFound.value ? '文章不存在' : '文章', description: '知微文章', image: '/api/art/cover.png?seed=articles&kind=site', noindex: true }
   const image = `/api/art/cover.png?seed=doc-${current.id}&kind=article`
   return {
     title: current.title,

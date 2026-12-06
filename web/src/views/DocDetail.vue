@@ -105,7 +105,8 @@ const docPrivate = computed(() => {
 
 usePageMeta(() => {
   const current = doc.value
-  if (!current) return { title: '文档', description: '知微知识库', image: '/api/art/cover.png?seed=docs&kind=site' }
+  // 找不到的文档不写 canonical：自指 canonical 会把死链固化成规范地址。
+  if (!current) return { title: notFound.value ? '文档不存在' : '文档', description: '知微知识库', image: '/api/art/cover.png?seed=docs&kind=site', noindex: true }
   const image = `/api/art/cover.png?seed=doc-${current.id}&kind=doc`
   return {
     title: current.title,
