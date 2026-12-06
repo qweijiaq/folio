@@ -251,6 +251,7 @@ func (a *API) AdminDeleteUser(c *gin.Context) {
 // purgeUser 删除用户及其全部痕迹：文档树、评论、互动、关注、私信和通知。
 func (a *API) purgeUser(ctx context.Context, userID uint) error {
 	var images []models.Image
+	var mediaAssets []models.MediaAsset
 	err := a.DB.Transaction(func(tx *gorm.DB) error {
 		// 该用户创建的文档（含子文档）
 		var ownDocs []uint
@@ -394,6 +395,29 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 		if err := tx.Where("user_id = ?", userID).Delete(&models.AIFeedback{}).Error; err != nil {
 			return err
 		}
+		// 以下六类内容此前完全没清，用户删掉后公开页会长出"没有作者的留言"、
+		// 对象存储里继续留着没人认领的媒体。个人站语义下这些内容随用户一起删。
+		if err := tx.Where("owner_id = ?", userID).Delete(&models.Collection{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.Shout{}).Error; err != nil {
+			return err
+		}
+		// 用户提交的勘误：针对别人文档的勘误记录本身已无意义，一并删除；
+		// 针对自己文档的勘误会随着文档删除清掉，这里不重复。
+		if err := tx.Where("user_id = ?", userID).Delete(&models.Erratum{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.Question{}).Error; err != nil {
+			return err
+		}
+		// 媒体资产：先取出对象存储路径，事务提交后按路径清理二进制，避免"记录删了、文件还在"。
+		if err := tx.Where("author_id = ?", userID).Find(&mediaAssets).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("author_id = ?", userID).Delete(&models.MediaAsset{}).Error; err != nil {
+			return err
+		}
 		var email string
 		if err := tx.Model(&models.User{}).Where("id = ?", userID).Pluck("email", &email).Error; err != nil {
 			return err
@@ -462,6 +486,18 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 	}
 	for _, img := range images {
 		a.removeImageIfUnused(ctx, img.Provider, img.Path)
+	}
+	for _, asset := range mediaAssets {
+		// 媒体二进制与 Image 分表，removeImageIfUnused 只查 images 表，
+		// 这里要用同一判断口径单独清：没有其它媒体记录再引用同一对象时才删。
+		var count int64
+		a.DB.Model(&models.MediaAsset{}).Where("provider = ? AND path = ?", asset.Provider, asset.Path).Count(&count)
+		if count > 0 || asset.Path == "" {
+			continue
+		}
+		if err := a.Storage.For(asset.Provider).Delete(ctx, asset.Path); err != nil {
+			log.Printf("删除媒体对象失败 (%s %s): %v", asset.Provider, asset.Path, err)
+		}
 	}
 	return nil
 }

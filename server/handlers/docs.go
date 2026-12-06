@@ -904,7 +904,62 @@ func deleteDocumentsTx(tx *gorm.DB, ids []uint) error {
 	if err := tx.Where("source_id IN ?", ids).Delete(&models.DocReference{}).Error; err != nil {
 		return err
 	}
-	return tx.Where("id IN ?", ids).Delete(&models.Document{}).Error
+	// 针对这些文档的勘误也一并清理，否则后台审核队列里会一直挂着指向已删文章的错误报告。
+	if err := tx.Where("document_id IN ?", ids).Delete(&models.Erratum{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("id IN ?", ids).Delete(&models.Document{}).Error; err != nil {
+		return err
+	}
+	// 策展条目用 JSON 存在 collections.items 里，没有外键；必须逐条扫描并剔除
+	// 被删文档的条目，并把因此变空的合集一并删除，否则公开页会出现点进去 404 的死条目。
+	return pruneCollectionItemsTx(tx, ids)
+}
+
+// pruneCollectionItemsTx 把引用被删内容的策展条目剔除；整条合集清零时删除该合集。
+func pruneCollectionItemsTx(tx *gorm.DB, docIDs []uint) error {
+	if len(docIDs) == 0 {
+		return nil
+	}
+	gone := make(map[uint]bool, len(docIDs))
+	for _, id := range docIDs {
+		gone[id] = true
+	}
+	var cols []models.Collection
+	if err := tx.Select("id", "items").Find(&cols).Error; err != nil {
+		return err
+	}
+	for _, col := range cols {
+		kept := make([]models.CollectionItem, 0, len(col.Items))
+		changed := false
+		for _, item := range col.Items {
+			// 只处理 article/doc 条目；media 条目指向媒体资产，不走文档删除。
+			if (item.Kind == models.KindArticle || item.Kind == models.KindDoc) && gone[item.ID] {
+				changed = true
+				continue
+			}
+			kept = append(kept, item)
+		}
+		if !changed {
+			continue
+		}
+		if len(kept) == 0 {
+			if err := tx.Where("id = ?", col.ID).Delete(&models.Collection{}).Error; err != nil {
+				return err
+			}
+			continue
+		}
+		// Update/UpdateColumn 都不会触发 serializer:json（只有模型字段赋值才走），
+		// 这里手动序列化再写列，否则驱动会报「unsupported type CollectionItem」。
+		payload, err := json.Marshal(kept)
+		if err != nil {
+			return err
+		}
+		if err := tx.Model(&models.Collection{}).Where("id = ?", col.ID).UpdateColumn("items", string(payload)).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *API) deleteDocuments(ids []uint) error {
