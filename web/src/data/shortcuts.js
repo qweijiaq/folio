@@ -19,8 +19,6 @@ export function shortcutList(platform) {
 export function hiddenEntries({ staff = false } = {}) {
   const items = [{ label: '命令面板', hint: '按 / 或 ⌘K', to: 'palette' }]
   if (staff) {
-    items.push({ label: '构建地图', hint: '/build-map', to: '/build-map' })
-    items.push({ label: '代码考古', hint: '/code-history', to: '/code-history' })
     items.push({ label: '知识图谱', hint: '/graph', to: '/graph' })
   }
   return items

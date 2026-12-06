@@ -256,7 +256,7 @@ describe('isResourceRoute', () => {
       expect(isResourceRoute(to), `${to} 没有点亮「资源」`).toBe(true)
     }
     // 清单里筛出来的资源路径应当恰好覆盖这十个（/series 归知识库，
-    // /search、/color-schemes 归工具）。
+    // /search 不在清单里）。
     expect(resourcePaths.slice().sort()).toEqual(resourcePages.slice().sort())
   })
 
@@ -279,10 +279,8 @@ describe('isResourceRoute', () => {
     }
   })
 
-  it('搜索与配色方案虽在清单里，但有各自入口，不算资源', () => {
+  it('搜索虽不在清单里，也不算资源', () => {
     expect(isResourceRoute('/search')).toBe(false)
-    // 配色方案是设计 Token 工具页，同样归「工具」而不是「资源」区。
-    expect(isResourceRoute('/color-schemes')).toBe(false)
   })
 
   it('同前缀的邻居路径与空值不误判', () => {

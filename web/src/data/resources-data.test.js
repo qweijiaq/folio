@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { changelog } from './changelog.js'
-import { colorSchemes, tokensToCss } from './colorSchemes.js'
 import { linkGroups } from './linkGroups.js'
 
 describe('changelog', () => {
@@ -15,22 +14,6 @@ describe('changelog', () => {
         expect(tags.has(item.tag), `未知 tag: ${item.tag}`).toBe(true)
       }
     }
-  })
-})
-
-describe('colorSchemes', () => {
-  it('每套配色都有名字、色板与 token', () => {
-    for (const scheme of colorSchemes) {
-      expect(scheme.name).toBeTruthy()
-      expect(scheme.colors.length).toBeGreaterThan(0)
-      expect(Object.keys(scheme.tokens).every((k) => k.startsWith('--'))).toBe(true)
-    }
-  })
-
-  it('tokensToCss 只输出 -- 开头的字符串变量', () => {
-    expect(tokensToCss({ '--accent': '#2f4f9e', bad: 'x', '--n': 5 })).toBe(':root {\n  --accent: #2f4f9e;\n}')
-    expect(tokensToCss({})).toBe('')
-    expect(tokensToCss(null)).toBe('')
   })
 })
 

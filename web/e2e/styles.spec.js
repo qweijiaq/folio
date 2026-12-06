@@ -1,24 +1,11 @@
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-
 import { expect, test } from '@playwright/test'
 
-// 默认主题（无 localStorage、系统浅色）下 :root 的 --term-bg。期望值直接从 base.css 读
-// 第一处声明（即 :root 块），令牌改色时断言跟着变，不会退化成「只要非空就算过」。
-const baseCss = readFileSync(fileURLToPath(new URL('../src/styles/base.css', import.meta.url)), 'utf8')
-const lightTermBg = /--term-bg:\s*(#[0-9a-fA-F]{6})\b/.exec(baseCss)[1]
-
-function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16)
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
-}
-
-// 跨页样式归位的冷启动守卫：终端 / 正文翻译 / 活文档 / 勘误这四组组件挂在 App.vue 与
-// 文章详情上，但它们的样式一度住在只由资源页懒加载的 static-pages.css、ugc.css 里。
+// 跨页样式归位的冷启动守卫：正文翻译 / 活文档 / 勘误这三组组件挂在文章详情上，
+// 但它们的样式一度住在只由资源页懒加载的 static-pages.css、ugc.css 里。
 // 只要没先访问过那些页，直接打开文章就是裸样式。这里每个用例都在全新的 context 里
 // 从一个「从未加载过资源页样式表」的状态直接进文章，断言计算样式不是浏览器默认值。
 //
-// 探针（probe）：部分组件（终端、活文档）需要交互或文章属性才渲染，光等元素出现
+// 探针（probe）：部分组件（活文档）需要交互或文章属性才渲染，光等元素出现
 // 会把用例写成「能不能点到」。这里把带类名的裸节点挂到 body 上读计算样式——类名规则
 // 没跟着首屏加载，探针就会退回浏览器默认值，正是要抓的回归。
 
@@ -94,33 +81,8 @@ test.describe('冷启动直接进文章详情，四件套样式完整', () => {
     expect(reportStyle.borderRadius).not.toBe('0px')
   })
 
-  test('终端面板与活文档面板拿到令牌化配色', async ({ page, request }) => {
-    // 钉住默认主题：期望色取自 base.css 的 :root 块，只有确定是浅色主题才能逐值比对。
-    await page.addInitScript(() => window.localStorage.setItem('folio.theme', 'light'))
+  test('活文档面板不是裸样式', async ({ page, request }) => {
     await page.goto(await firstArticlePath(request))
-
-    // 终端：Ctrl+` 打开，面板底色取自 --term-bg，字体是等宽栈。
-    await page.keyboard.press('Control+Backquote')
-    const panel = page.locator('.site-terminal-panel')
-    await expect(panel).toBeVisible()
-    const terminal = await panel.evaluate((el) => {
-      const cs = getComputedStyle(el)
-      const root = getComputedStyle(document.documentElement)
-      return {
-        background: cs.backgroundColor,
-        termBg: root.getPropertyValue('--term-bg').trim(),
-        fontFamily: cs.fontFamily,
-        borderStyle: cs.borderTopStyle
-      }
-    })
-    expect(terminal.termBg, '--term-bg 令牌缺失或与 base.css 不一致').toBe(lightTermBg)
-    // 面板底色必须真的用上这个令牌，而不只是「令牌存在」。
-    expect(terminal.background, '终端面板底色没有取自 --term-bg').toBe(hexToRgb(lightTermBg))
-    expect(terminal.borderStyle).toBe('solid')
-    expect(terminal.fontFamily.toLowerCase()).toContain('mono')
-
-    await page.locator('.site-terminal-head button').click()
-    await expect(panel).toHaveCount(0)
 
     // 活文档问答：面板左侧粗描边 + 引用条左边框，都是组件样式里的固定值。
     const livedoc = await probeStyle(page, 'livedoc-quote', 'blockquote', ['borderLeftStyle', 'borderLeftWidth', 'paddingLeft'])

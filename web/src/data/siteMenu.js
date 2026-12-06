@@ -36,7 +36,6 @@ export const siteMenu = [
     items: [
       { label: '链接导航', to: '/links' },
       { label: '变更日志', to: '/changelog' },
-      { label: '配色方案', to: '/color-schemes' },
       { label: '关于本站', to: '/about' },
       { label: 'RSS 订阅', to: '/feed.xml', external: true }
     ]
@@ -77,12 +76,10 @@ export function menuLabelOf(to) {
 // 不是内容浏览。两组都不算「资源」，否则同一屏会亮两个导航项、或在后台亮着资源。
 const navOwnedPaths = new Set(['/articles', '/docs', '/projects', '/timeline', '/about', '/series'])
 
-// 工具组的入口虽也在 siteMenu 里，但不是内容浏览、不靠「资源」定位：
-// /color-schemes 是设计 Token 展示页（工具语义，落地页也没有「首页 / 资源」面包屑）。
-// 资源区只认十个内容浏览页，这张豁免表让判定口径与走查结论一致。
-// /search 不在清单里（它由搜索图标、/ 与 ⌘K 进入，浮层是快速跳转、/search 是
-// 完整搜索页，无需在资源下拉里再占一格），这里保留豁免项只为兜住直接传参的调用方。
-const notResourcePaths = new Set(['/search', '/color-schemes'])
+// 工具组里 /search 不在清单里（它由搜索图标、/ 与 ⌘K 进入，浮层是快速跳转、
+// /search 是完整搜索页，无需在资源下拉里再占一格），这里保留豁免项只为兜住
+// 直接传参的调用方。资源区只认十个内容浏览页，这张豁免表让判定口径与走查结论一致。
+const notResourcePaths = new Set(['/search'])
 
 /** 属于「资源」区的公开入口路径（清单顺序，去重由 siteMenu 保证）。 */
 export const resourcePaths = siteMenu

@@ -2194,101 +2194,10 @@
   cursor: pointer;
 }
 
-/* ---------- 站点终端（SiteTerminal，App.vue 常驻） ----------
-   这三组组件挂在全局（App.vue / ArticleDetail），原先样式写在只由资源页懒加载的
-   static-pages.css、ugc.css 里：没进过那些页就直接打开文章详情时，终端、正文翻译、
-   活文档、勘误条全是裸样式。现在统一落在 components.css，随首屏一起到。
-   终端面板的 12 处裸 hex 收进 --term-bg/--term-fg/--term-accent 三档令牌
-   （base.css 四个主题各有值），面板内的线/暗色/报错由 color-mix 派生。 */
-.site-terminal {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 0 8vh;
-  background: rgba(10, 12, 10, 0.55);
-}
-
-.site-terminal-panel {
-  width: min(760px, 92vw);
-  max-height: 70vh;
-  display: flex;
-  flex-direction: column;
-  font-family: var(--mono);
-  font-size: 0.85rem;
-  color: color-mix(in srgb, var(--term-fg) 82%, var(--term-bg));
-  background: var(--term-bg);
-  border: var(--line-width-strong) solid color-mix(in srgb, var(--term-fg) 20%, var(--term-bg));
-  border-radius: var(--radius-sm);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-  overflow: auto;
-}
-
-.site-terminal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px;
-  border-bottom: 1px solid color-mix(in srgb, var(--term-fg) 20%, var(--term-bg));
-  color: var(--term-accent);
-}
-
-.site-terminal-head button {
-  background: none;
-  border: 0;
-  color: color-mix(in srgb, var(--term-fg) 72%, var(--term-bg));
-  cursor: pointer;
-}
-
-.site-terminal-output {
-  padding: 10px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.site-terminal-output p {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.term-cmd {
-  color: var(--term-fg);
-}
-
-.term-dim {
-  color: color-mix(in srgb, var(--term-fg) 72%, var(--term-bg));
-}
-
-.term-err {
-  color: var(--danger);
-}
-
-.term-prompt {
-  color: var(--term-accent);
-}
-
-.site-terminal-input {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-top: 1px solid color-mix(in srgb, var(--term-fg) 20%, var(--term-bg));
-}
-
-.site-terminal-input input {
-  flex: 1;
-  background: none;
-  border: 0;
-  outline: none;
-  font-family: var(--mono);
-  font-size: 0.85rem;
-  color: color-mix(in srgb, var(--term-fg) 82%, var(--term-bg));
-}
-
+/* ---------- 正文翻译 / 活文档 / 勘误条 ----------
+   这三组组件挂在文章详情上，原先样式写在只由资源页懒加载的 static-pages.css、
+   ugc.css 里：没进过那些页就直接打开文章详情时，翻译、活文档、勘误条全是裸样式。
+   现在统一落在 components.css，随首屏一起到。 */
 /* ---------- 正文翻译（TranslateToggle，文章详情顶部） ---------- */
 .translate-wrap {
   position: relative;

@@ -45,7 +45,7 @@ function tagLabel(tag) {
         <div>
           <h1>变更日志</h1>
           <p class="page-lede">站点功能更新记录，按版本与日期归档。</p>
-          <p class="hint">条目按里程碑人工归档，不是自动生成的全部提交；日常改动见代码考古页。</p>
+          <p class="hint">条目按里程碑人工归档，不是自动生成的全部提交。</p>
         </div>
       </div>
     </header>

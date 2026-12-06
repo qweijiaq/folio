@@ -24,7 +24,6 @@ import ShortcutPanel from './components/ShortcutPanel.vue'
 import DeveloperCard from './components/DeveloperCard.vue'
 import RouteTransition from './components/RouteTransition.vue'
 import FestivalDecor from './components/FestivalDecor.vue'
-import SiteTerminal from './components/SiteTerminal.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -49,7 +48,6 @@ const showBackTop = ref(false)
 const shortcutOpen = ref(false)
 const konamiOpen = ref(false)
 const konami = createKonami()
-const terminalOpen = ref(false)
 let inboxTimer = null
 
 const unreadTotal = computed(() => (auth.unread.messages || 0) + (auth.unread.notifications || 0) + (auth.unread.notices || 0))
@@ -249,11 +247,6 @@ function onKeydown(event) {
       setTheme('terminal')
       konamiOpen.value = !konamiOpen.value
     }
-  }
-  // 终端彩蛋：Ctrl+`（反引号）打开，不放主导航。
-  if ((event.ctrlKey || event.metaKey) && (event.key === '`' || event.code === 'Backquote')) {
-    event.preventDefault()
-    terminalOpen.value = !terminalOpen.value
   }
   if (event.key === 'Escape') {
     // searchOpen 的 Esc 关闭移交 CommandPalette 的 useModal（浮层栈栈顶语义），
@@ -589,6 +582,5 @@ onBeforeUnmount(() => {
     <DeveloperCard v-model:open="konamiOpen" />
     <CommandPalette />
     <ConfirmHost />
-    <SiteTerminal :open="terminalOpen" @close="terminalOpen = false" />
   </div>
 </template>

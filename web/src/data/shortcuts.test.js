@@ -41,10 +41,9 @@ describe('hiddenEntries', () => {
     expect(items[0].label).toBe('命令面板')
   })
 
-  it('staff 额外看到构建地图与代码考古', () => {
+  it('staff 额外看到知识图谱', () => {
     const items = hiddenEntries({ staff: true })
     const labels = items.map((item) => item.label)
-    expect(labels).toContain('构建地图')
-    expect(labels).toContain('代码考古')
+    expect(labels).toContain('知识图谱')
   })
 })

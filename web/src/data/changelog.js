@@ -19,7 +19,7 @@ export const changelog = [
     title: '展示力升级与四态主题',
     items: [
       { text: '终端主题与纸张主题，四态循环切换', tag: 'design' },
-      { text: '构建期指标、性能 HUD、Git 热力图、构建地图与代码考古', tag: 'feature' }
+      { text: '构建期指标、性能 HUD 与 Git 热力图', tag: 'feature' }
     ]
   },
   {

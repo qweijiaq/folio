@@ -203,20 +203,6 @@ test('admin 角色下拉开合时没有横向跳变', async ({ page, request }) 
   await expect(menu).toHaveCount(0)
 })
 
-// 访客进 /about 折叠区不该看到 staff 专属的「代码考古 / 构建地图」——
-// 点了会被路由守卫弹回，等于一路死链。staff 登录后仍然要能看到。
-test('关于页折叠区的后台入口只对 staff 渲染', async ({ page, request }) => {
-  await page.goto('/about')
-  await page.locator('.about-stack-details summary').click()
-  await expect(page.locator('.about-stack-deeper')).toHaveCount(0)
-
-  await loginAs(page, request, 'weijia', '10.9.7.12')
-  await page.goto('/about')
-  await page.locator('.about-stack-details summary').click()
-  await expect(page.locator('.about-stack-deeper')).toBeVisible()
-  await expect(page.locator('.about-stack-deeper').getByRole('link', { name: '代码考古' })).toBeVisible()
-})
-
 // 资源页的导航归属：头部「资源」是下拉按钮而不是跳转链接，挂不上 RouterLink 的
 // active-class，以前站在 /media、/faq 这些页上时主导航一片灰，读者看不出自己在哪一区。
 // 这里断言按钮本体带上与主五链同款的 .nav-link.is-active，且同屏只该亮这一项。
@@ -234,20 +220,6 @@ test('资源页点亮头部「资源」按钮', async ({ page }) => {
   await page.goto('/articles')
   await expect(trigger).not.toHaveClass(/is-active/)
   await expect(page.locator('.primary-nav .nav-link.is-active')).toHaveText('文章')
-})
-
-// 配色方案页一直有路由却没有任何入链（等于零入口的死页）。入口补在「工具」组、
-// 紧随变更日志：这里从头部资源下拉点进去，断言落地页与标题；
-// 同时它归「工具」而非资源区，站上去时头部「资源」按钮不该亮（同 /search）。
-test('工具组里有配色方案入口，点进去且不点亮资源按钮', async ({ page }) => {
-  await page.goto('/articles')
-  await page.locator('.nav-resource').click()
-  const link = page.locator('.resource-panel').getByRole('link', { name: '配色方案' })
-  await expect(link).toHaveAttribute('href', '/color-schemes')
-  await link.click()
-  await page.waitForURL('**/color-schemes')
-  await expect(page.getByRole('heading', { name: '配色方案', level: 1 })).toBeVisible()
-  await expect(page.locator('.nav-resource')).not.toHaveClass(/is-active/)
 })
 
 // 面包屑：资源页以前只有 /docs 有归属提示，其余十页进去就断了上下层。
