@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
@@ -9,6 +9,7 @@ import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import DocCard from '../components/DocCard.vue'
 import EmptyState from '../components/EmptyState.vue'
+import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
@@ -26,6 +27,11 @@ const loading = ref(true)
 const notFound = ref(false)
 const tab = ref('articles')
 const docs = ref([])
+// 列表分页：角标用服务端全量 counts，列表必须能翻到对应条数，否则会出现
+// 「文章 50」却只展示 12 条、后面 38 条无处可看的口径断裂。
+const docPage = ref(1)
+const docTotal = ref(0)
+const docPageSize = 12
 const people = ref([])
 const tabLoading = ref(false)
 const peopleHidden = ref(false)
@@ -116,6 +122,7 @@ async function loadProfile() {
 async function loadTab() {
   if (!profile.value) return
   tabLoading.value = true
+  if (!['articles', 'docs'].includes(tab.value)) docPage.value = 1
   docs.value = []
   people.value = []
   peopleHidden.value = false
@@ -128,15 +135,21 @@ async function loadTab() {
         {
           author: username.value,
           kind: tab.value === 'articles' ? 'article' : 'doc',
-          pageSize: 12
+          page: docPage.value,
+          pageSize: docPageSize
         },
         { signal }
       )
-      if (tab.value === 'articles' && profile.value.topDoc) {
-        const filtered = data.items.filter((doc) => doc.id !== profile.value.topDoc.id)
+      // 置顶文章已在页面上方单独展示：第一页把它从列表里去掉，总数相应减 1，
+      // 这样角标（全量 counts）与「置顶 + 列表可翻到的条数」始终对得上。
+      const pinned = tab.value === 'articles' ? profile.value.topDoc?.id : null
+      if (pinned && docPage.value === 1) {
+        const filtered = data.items.filter((doc) => doc.id !== pinned)
         docs.value = filtered.length ? filtered : data.items
+        docTotal.value = Math.max(0, (data.total || 0) - (filtered.length !== data.items.length ? 1 : 0))
       } else {
         docs.value = data.items
+        docTotal.value = data.total || 0
       }
     } else if (tab.value === 'collections') {
       await loadCollections({ signal })
@@ -186,7 +199,15 @@ async function selectCollectionFolder(folder) {
 function setTab(key) {
   if (tab.value === key) return
   tab.value = key
+  docPage.value = 1
   loadTab()
+}
+
+// 翻页：只对文章/文档 tab 生效，滚动回列表顶部。
+function changeDocPage(value) {
+  docPage.value = value
+  loadTab()
+  nextTick(() => document.querySelector('.profile-body')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
 async function toggleFollow() {
