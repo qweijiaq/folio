@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { auth, logoutLocal } from './auth.js'
+import { auth, logoutLocal, refreshMe } from './auth.js'
 
 // node 环境用 Map 模拟 Web Storage，验证 logoutLocal 的用户命名空间清理。
 function makeStorage() {
@@ -80,6 +80,59 @@ describe('logoutLocal 用户数据清理', () => {
     logoutLocal()
     expect(ls.getItem('folio.publish.images.v1.7')).not.toBeNull()
     expect(ls.getItem('folio.theme')).toBe('light')
+    expect(auth.user).toBeNull()
+  })
+})
+
+// 探活失败不等于会话失效：网络抖动 / 超时 / 503 都不能把人踢下线，
+// 只有服务端明确 401/403 才清用户态（第 3 条：DB 抖一下前端被登出的根因）。
+describe('refreshMe 只对 401/403 清用户态', () => {
+  async function withMockGet(impl, fn) {
+    const { api } = await import('../api/client.js')
+    const original = api.get
+    api.get = impl
+    try {
+      return await fn()
+    } finally {
+      api.get = original
+    }
+  }
+
+  it('网络错误（status 0）保持登录态', async () => {
+    auth.user = { id: 7, username: 'jia' }
+    auth.ready = false
+    const { ApiError } = await import('../api/client.js')
+    await withMockGet(
+      async () => {
+        throw new ApiError('网络连接失败', 0)
+      },
+      () => refreshMe()
+    )
+    expect(auth.user?.id).toBe(7)
+    expect(auth.ready).toBe(true)
+  })
+
+  it('503 服务不可用也保持登录态', async () => {
+    auth.user = { id: 8, username: 'jia' }
+    const { ApiError } = await import('../api/client.js')
+    await withMockGet(
+      async () => {
+        throw new ApiError('服务暂时不可用', 503)
+      },
+      () => refreshMe()
+    )
+    expect(auth.user?.id).toBe(8)
+  })
+
+  it('401 明确失效才清空用户态', async () => {
+    auth.user = { id: 9, username: 'jia' }
+    const { ApiError } = await import('../api/client.js')
+    await withMockGet(
+      async () => {
+        throw new ApiError('未登录', 401)
+      },
+      () => refreshMe()
+    )
     expect(auth.user).toBeNull()
   })
 })

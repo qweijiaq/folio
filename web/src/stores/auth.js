@@ -30,9 +30,13 @@ async function loadMe() {
     const data = await api.get('/me')
     auth.user = data.user
     await refreshInbox()
-  } catch {
-    // 401 视为未登录；其他错误也保持原有行为清空用户态。
-    auth.user = null
+  } catch (err) {
+    // 只有「服务端明确说这个会话无效」（401/403）才清用户态。
+    // 网络抖动、超时、503（数据库瞬断）都不该把人踢下线：那只是这一次探活失败，
+    // 会话本身没被吊销，清掉用户态会连带触发登出流程、清草稿与未读角标。
+    if (err?.status === 401 || err?.status === 403) {
+      auth.user = null
+    }
   } finally {
     auth.ready = true
   }
