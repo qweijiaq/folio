@@ -237,14 +237,37 @@ func aboutDraft() (string, string, []models.AboutQAItem) {
 }
 
 // PublishScheduled 把到点的定时内容转为已发布。
+// 不能用一条 UPDATE 同时 `published_at = publish_at` 和 `publish_at = NULL`：
+// GORM 对 map 更新按 key 字母序拼 SQL（publish_at 在 published_at 之前），
+// 结果是先清空 publish_at、再把 NULL 读进 published_at——定时内容会丢失发布时间。
+// 这里先把到点文档的 publish_at 读出来，再分两步写。
 func PublishScheduled(gdb *gorm.DB) error {
-	return gdb.Model(&models.Document{}).
-		Where("status = ? AND publish_at IS NOT NULL AND publish_at <= ?", models.StatusScheduled, time.Now()).
-		Updates(map[string]any{
-			"status":       models.StatusPublished,
-			"published_at": gorm.Expr("publish_at"),
-			"publish_at":   nil,
-		}).Error
+	now := time.Now()
+	var due []models.Document
+	if err := gdb.Select("id", "publish_at").
+		Where("status = ? AND publish_at IS NOT NULL AND publish_at <= ?", models.StatusScheduled, now).
+		Find(&due).Error; err != nil {
+		return err
+	}
+	if len(due) == 0 {
+		return nil
+	}
+	return gdb.Transaction(func(tx *gorm.DB) error {
+		for _, doc := range due {
+			if doc.PublishAt == nil {
+				continue
+			}
+			if err := tx.Model(&models.Document{}).Where("id = ?", doc.ID).
+				Updates(map[string]any{
+					"status":       models.StatusPublished,
+					"published_at": *doc.PublishAt,
+					"publish_at":   nil,
+				}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // CleanupSessions 删除已过期或撤销超过七天的登录会话。
