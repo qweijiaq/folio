@@ -156,9 +156,10 @@ func (a *API) Search(c *gin.Context) {
 		}
 	}
 	kind := strings.ToLower(trim(c.Query("kind")))
-	// 搜索是文章+文档的检索入口：只接受这两类 kind，其余一律视为“未指定”。
-	// 未指定时下面默认收敛到 CoreKinds，资源型 kind 不在搜索范围。
-	if !models.IsCoreKind(kind) {
+	// 搜索覆盖全部内容型 kind（文章/文档/问答/书单/报告）：IA 扩了资源页之后，
+	// 搜索只搜文章+文档会让 FAQ、书单、报告整类搜不到，读者以为站里没有。
+	// 未指定时收敛到 ContentKinds；不允许只有列表页的 show 类 kind 混进来。
+	if !models.IsContentKind(kind) {
 		kind = ""
 	}
 	page, size := pageParams(c)
@@ -169,7 +170,7 @@ func (a *API) Search(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"items":    []models.Document{},
 			"total":    0,
-			"counts":   gin.H{"all": 0, "article": 0, "doc": 0},
+			"counts":   emptySearchCounts(),
 			"page":     page,
 			"pageSize": size,
 			"tags":     []tagCount{},
@@ -211,20 +212,25 @@ func (a *API) Search(c *gin.Context) {
 		if withKind != "" {
 			query = query.Where("kind = ?", withKind)
 		} else {
-			query = query.Where("kind IN ?", models.CoreKinds())
+			query = query.Where("kind IN ?", models.ContentKinds())
 		}
 		return query
 	}
 
-	var articleCount, docCount int64
+	// 按 kind 取计数：前端据此渲染「全部 / 文章 / 文档 / 问答 …」页签。
 	// count 失败不能伪装成“没有搜索结果”。
-	if err := build(models.KindArticle).Count(&articleCount).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "搜索失败")
-		return
+	kindCounts := map[string]int64{}
+	for _, k := range models.ContentKinds() {
+		var n int64
+		if err := build(k).Count(&n).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "搜索失败")
+			return
+		}
+		kindCounts[k] = n
 	}
-	if err := build(models.KindDoc).Count(&docCount).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "搜索失败")
-		return
+	allCount := int64(0)
+	for _, n := range kindCounts {
+		allCount += n
 	}
 
 	var candidates []models.Document
@@ -285,13 +291,9 @@ func (a *API) Search(c *gin.Context) {
 			return scored[i].score > scored[j].score
 		})
 	}
-	total := articleCount + docCount
+	total := allCount
 	if kind != "" {
-		if kind == models.KindArticle {
-			total = articleCount
-		} else {
-			total = docCount
-		}
+		total = kindCounts[kind]
 	}
 	// 候选集被 Limit 截断时，全量 total 会让前端翻到后面的页码永远是空的。
 	if len(candidates) >= searchCandidateLimit && total > int64(len(scored)) {
@@ -309,12 +311,26 @@ func (a *API) Search(c *gin.Context) {
 	for _, item := range scored[start:end] {
 		items = append(items, item.doc)
 	}
+	counts := gin.H{"all": allCount}
+	for k, n := range kindCounts {
+		counts[k] = n
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"items":    items,
 		"total":    total,
-		"counts":   gin.H{"all": articleCount + docCount, "article": articleCount, "doc": docCount},
+		"counts":   counts,
 		"page":     page,
 		"pageSize": size,
 		"tags":     suggestions,
 	})
+}
+
+// emptySearchCounts 是「还没输入关键词」时的空态计数，键与真实计数保持一致，
+// 前端不必为两种形状写两套取值逻辑。
+func emptySearchCounts() gin.H {
+	counts := gin.H{"all": 0}
+	for _, k := range models.ContentKinds() {
+		counts[k] = 0
+	}
+	return counts
 }

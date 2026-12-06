@@ -13,6 +13,7 @@ import Pagination from '../components/Pagination.vue'
 import NavigatePanel from '../components/NavigatePanel.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
+import { WRITABLE_KINDS, kindLabel } from '../utils/kinds'
 import '../styles/pages/docs.css'
 import '../styles/pages/site-misc.css'
 
@@ -32,7 +33,10 @@ const page = computed(() => Number(route.query.page) || 1)
 const pageSize = 12
 const items = ref([])
 const total = ref(0)
-const counts = reactive({ all: 0, article: 0, doc: 0 })
+const counts = reactive({ all: 0, article: 0, doc: 0, faq: 0, reading: 0, report: 0 })
+// 搜索页签：覆盖全部内容型 kind；计数为 0 的页签不渲染，避免一排空页签。
+const SEARCH_TABS = WRITABLE_KINDS.map((kind) => ({ key: kind, label: kindLabel(kind) }))
+const visibleTabs = computed(() => SEARCH_TABS.filter((item) => (counts[item.key] || 0) > 0))
 const relatedTags = ref([])
 // 热门标签走 taxonomy store 的全量桶，仅在本页截前 14 个。
 const popularTags = computed(() => allTags.value.slice(0, 14))
@@ -48,7 +52,7 @@ const label = computed(() => activeTag.value || keyword.value)
 
 usePageMeta(() => ({
   title: label.value ? `搜索：${label.value}` : '搜索',
-  description: '在知微的文章与文档中搜索。',
+  description: '在知微的文章、文档、问答、书单与报告中搜索。',
   noindex: true,
   url: '/search'
 }))
@@ -100,7 +104,7 @@ async function run() {
   if (error) return toastError(error)
   items.value = value.items || []
   total.value = value.total || 0
-  Object.assign(counts, { all: 0, article: 0, doc: 0 }, value.counts || {})
+  Object.assign(counts, { all: 0, article: 0, doc: 0, faq: 0, reading: 0, report: 0 }, value.counts || {})
   relatedTags.value = value.tags || []
   if (keyword.value) {
     rememberSearch(keyword.value)
@@ -200,8 +204,15 @@ onMounted(() => loadTags())
       <template v-if="mode === 'search'">
       <div v-if="searched" class="tabs">
         <button type="button" :class="{ active: tab === 'all' }" @click="setTab('all')">全部 <span>{{ counts.all }}</span></button>
-        <button type="button" :class="{ active: tab === 'article' }" @click="setTab('article')">文章 <span>{{ counts.article }}</span></button>
-        <button type="button" :class="{ active: tab === 'doc' }" @click="setTab('doc')">文档 <span>{{ counts.doc }}</span></button>
+        <button
+          v-for="item in visibleTabs"
+          :key="item.key"
+          type="button"
+          :class="{ active: tab === item.key }"
+          @click="setTab(item.key)"
+        >
+          {{ item.label }} <span>{{ counts[item.key] }}</span>
+        </button>
       </div>
 
       <div v-if="searched && relatedTags.length" class="search-related-tags">
