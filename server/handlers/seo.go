@@ -210,6 +210,7 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/questions", ChangeFreq: "daily", Priority: "0.5"},
 		{Loc: base + "/collections", ChangeFreq: "weekly", Priority: "0.6"},
 		{Loc: base + "/knowledge-map", ChangeFreq: "monthly", Priority: "0.5"},
+		{Loc: base + "/graph", ChangeFreq: "monthly", Priority: "0.5"},
 		{Loc: base + "/links", ChangeFreq: "monthly", Priority: "0.5"},
 		{Loc: base + "/changelog", ChangeFreq: "weekly", Priority: "0.5"},
 		{Loc: base + "/reports", ChangeFreq: "monthly", Priority: "0.5"},
@@ -535,6 +536,10 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Title = "知识地图"
 		meta.Description = "文章与文档是地图上的地点，共享标签的连成小路。展示最近 100 篇，拖拽平移、滚轮缩放。"
 		meta.Image = base + "/api/art/cover.png?seed=site-knowledge-map&kind=site"
+	case path == "/graph":
+		meta.Title = "知识图谱"
+		meta.Description = "把站内双向链接画成一张可拖拽的关系图：每篇内容是一个节点，引用关系是连线。"
+		meta.Image = base + "/api/art/cover.png?seed=site-graph&kind=site"
 	case path == "/links":
 		meta.Title = "链接导航"
 		meta.Description = "友链、常用工具与学习资源，可直接跳转。"
