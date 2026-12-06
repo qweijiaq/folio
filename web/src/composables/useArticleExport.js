@@ -41,6 +41,20 @@ export function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
 
+// 站内预览画布（CoverImage 经 defineExpose 暴露的 toBlob）→ PNG Blob。
+// 导出必须与用户看到的预览同源：服务端 /api/art/cover.png 是极简索引卡，不含标题/摘要/标签。
+// 画布尚未绘制、被跨域污染或环境不支持 toBlob 时返回 null，由调用方回退。
+export async function blobFromCanvas(target, type = 'image/png') {
+  if (!target || typeof target.toBlob !== 'function') return null
+  try {
+    const blob = await target.toBlob(type)
+    return blob || null
+  } catch {
+    return null
+  }
+}
+
+// 降级：拿不到预览画布时退回服务端生成的极简封面。
 export async function fetchCoverBlob(seed, kind = 'article') {
   try {
     const res = await fetch(`/api/art/cover.png?seed=${encodeURIComponent(seed)}&kind=${encodeURIComponent(kind)}`)
@@ -51,8 +65,15 @@ export async function fetchCoverBlob(seed, kind = 'article') {
   }
 }
 
-export async function exportZip(doc) {
-  const cover = await fetchCoverBlob(doc.id ?? doc.title, doc.kind || 'article')
-  const blob = await buildArchive(doc, { coverBlob: cover })
-  downloadBlob(blob, `${sanitizeFilename(doc.title)}.zip`)
+// 只负责产出 zip（封面优先取预览画布，取不到才回退服务端），便于单测。
+export async function buildExportBlob(doc, { coverSource = null } = {}) {
+  let cover = await blobFromCanvas(coverSource)
+  if (!cover) cover = await fetchCoverBlob(doc?.id ?? doc?.title, doc?.kind || 'article')
+  return buildArchive(doc, { coverBlob: cover })
+}
+
+export async function exportZip(doc, options = {}) {
+  const blob = await buildExportBlob(doc, options)
+  downloadBlob(blob, `${sanitizeFilename(doc?.title)}.zip`)
+  return blob
 }

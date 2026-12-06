@@ -40,12 +40,15 @@ async function nativeShare() {
 }
 
 const exporting = ref(false)
+const cover = ref(null)
+
 async function exportArticle() {
   if (exporting.value) return
   exporting.value = true
   try {
-    await exportZip(props.doc)
-    toast('已打包下载（Markdown + 封面）')
+    // 封面直接取预览画布，导出图与用户看到的一致；拿不到才由 useArticleExport 回退服务端封面。
+    await exportZip(props.doc, { coverSource: cover.value })
+    toast('已打包下载（Markdown + 封面 PNG）')
   } catch {
     toast('导出失败，请稍后再试', 'error')
   } finally {
@@ -72,7 +75,7 @@ function printArticle() {
           </header>
 
           <div class="share-card-preview">
-            <CoverImage :doc="doc" />
+            <CoverImage ref="cover" :doc="doc" />
           </div>
           <div class="share-card-copy">
             <strong>{{ doc.title }}</strong>
@@ -87,8 +90,13 @@ function printArticle() {
             <button v-if="canNativeShare" class="btn btn-ghost btn-sm" type="button" @click="nativeShare">
               <Icon name="share" :size="15" /> 系统分享
             </button>
-            <button class="btn btn-ghost btn-sm" type="button" title="导出 Markdown + 封面 PNG" @click="exportArticle">
-              <Icon name="cloud" :size="15" /> 导出
+            <button
+              class="btn btn-ghost btn-sm"
+              type="button"
+              title="下载 Markdown 正文 + 与预览一致的封面 PNG（zip）"
+              @click="exportArticle"
+            >
+              <Icon name="cloud" :size="15" /> Markdown + 封面 PNG
             </button>
             <button class="btn btn-ghost btn-sm" type="button" title="打印或另存为 PDF" @click="printArticle">
               <Icon name="book" :size="15" /> 打印

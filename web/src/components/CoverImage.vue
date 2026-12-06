@@ -82,6 +82,30 @@ function scheduleRender() {
   }, 150)
 }
 
+// 导出分享卡时直接从预览画布取图，保证导出的封面与用户看到的是同一张。
+// 画布还没绘制（懒绘制未触发）时先补画一次；仍拿不到就返回 null，由调用方回退服务端封面。
+function toBlob(type = 'image/png') {
+  const el = canvas.value
+  if (!el || typeof el.toBlob !== 'function') return Promise.resolve(null)
+  if (!visible) {
+    visible = true
+    if (intersectionObserver) {
+      intersectionObserver.disconnect()
+      intersectionObserver = null
+    }
+    render()
+  }
+  return new Promise((resolve) => {
+    try {
+      el.toBlob((blob) => resolve(blob || null), type)
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+defineExpose({ toBlob })
+
 function reveal() {
   if (visible) return
   visible = true
