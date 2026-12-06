@@ -34,7 +34,10 @@ func Run(gdb *gorm.DB, cfg config.Config) error {
 		return err
 	}
 	if count > 0 {
-		return nil
+		// 老库：基础演示数据已经写过，这里只把资源型内容（问答/书单/报告、
+		// 系列、策展、项目、留言与提问）按标题逐条补齐；每一条都先查存在，
+		// 重复启动不会重复插入，也不会覆盖作者自己改过的内容。
+		return seedExtras(gdb)
 	}
 	seedPwd, err := seedPassword(cfg)
 	if err != nil {
@@ -1071,6 +1074,11 @@ GMP 调度、内存分配、垃圾回收。读完最大的收获不是记住细�
 			"comment_count":  commentCount,
 			"updated_at":     d.UpdatedAt,
 		}).Error)
+	}
+	// 资源型内容与 UGC 在基础数据之后补：它们依赖上面的用户与内容 ID，
+	// 所以放在同一个事务里，任一步失败整体回滚。
+	if err := seedExtras(tx); err != nil {
+		return err
 	}
 	if seedFirstErr != nil {
 		return seedFirstErr
