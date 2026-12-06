@@ -239,6 +239,11 @@
   font-family: var(--sans) !important;
 }
 
+.editor-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .toolbar-spacer {
   flex: 1;
 }

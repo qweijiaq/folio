@@ -3,7 +3,7 @@
 // AI 摘要 / Markdown 排版。契约：form 是壳层的 reactive 表单引用，正文与
 // 标题/摘要/标签就地修改；aiEnabled 由壳层 load() 拉取（保持原请求时机）；
 // coverSeed/autoSavedTime 是壳层派生展示值，只读。
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
@@ -28,6 +28,98 @@ const markdownBackup = ref('')
 
 const form = props.form
 const wordCount = computed(() => (form.content || '').replace(/\s/g, '').length)
+
+// ── 撤销/重做栈 ───────────────────────────────────────────────
+// 旧实现误操作只能靠整篇历史版本回滚。这里做基于输入的合并式撤销：
+// 连续在 500ms 内敲的字合并成一步，避免每个字符一步、栈瞬间见底。
+const UNDO_LIMIT = 80
+const undoStack = ref([])
+const redoStack = ref([])
+let lastPushAt = 0
+let pushingSelf = false
+
+function pushUndo(value) {
+  const now = Date.now()
+  const merged = now - lastPushAt < 500
+  lastPushAt = now
+  if (merged && undoStack.value.length) {
+    // 合并窗口内只更新栈顶为「这段输入开始前」的内容，不追加新步。
+    return
+  }
+  if (undoStack.value[undoStack.value.length - 1] === value) return
+  undoStack.value.push(value)
+  if (undoStack.value.length > UNDO_LIMIT) undoStack.value.shift()
+  redoStack.value = []
+}
+
+watch(
+  () => form.content,
+  (next, prev) => {
+    if (pushingSelf) return
+    pushUndo(prev ?? '')
+  }
+)
+
+const canUndo = computed(() => undoStack.value.length > 0)
+const canRedo = computed(() => redoStack.value.length > 0)
+
+function undo() {
+  if (!undoStack.value.length) return
+  const prev = undoStack.value.pop()
+  redoStack.value.push(form.content)
+  pushingSelf = true
+  form.content = prev
+  nextTick(() => {
+    pushingSelf = false
+  })
+}
+
+function redo() {
+  if (!redoStack.value.length) return
+  const next = redoStack.value.pop()
+  undoStack.value.push(form.content)
+  pushingSelf = true
+  form.content = next
+  nextTick(() => {
+    pushingSelf = false
+  })
+}
+
+function onEditorKeydown(event) {
+  const mod = event.metaKey || event.ctrlKey
+  if (!mod) return
+  if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
+    event.preventDefault()
+    undo()
+  } else if ((event.key.toLowerCase() === 'z' && event.shiftKey) || event.key.toLowerCase() === 'y') {
+    event.preventDefault()
+    redo()
+  }
+}
+
+// ── 预览渲染节流 ──────────────────────────────────────────────
+// 旧实现每敲一个字整篇重渲 markdown（highlight.js + 表格/代码块插件全跑一遍）。
+// 这里把「预览源」与「输入」解耦：输入后 160ms 才刷新预览，且预览隐藏时完全不渲染。
+const previewSource = ref(form.content || '')
+let previewTimer = 0
+watch(
+  () => form.content,
+  (value) => {
+    if (!preview.value) return
+    if (previewTimer) clearTimeout(previewTimer)
+    previewTimer = setTimeout(() => {
+      previewTimer = 0
+      previewSource.value = value
+    }, 160)
+  }
+)
+watch(preview, (visible) => {
+  if (visible) previewSource.value = form.content || ''
+})
+
+onBeforeUnmount(() => {
+  if (previewTimer) clearTimeout(previewTimer)
+})
 const coverCategory = computed(
   () => categories.value.find((item) => String(item.id) === String(form.categoryID))?.name || ''
 )
@@ -241,6 +333,24 @@ async function aiAnalyze() {
       <button type="button" title="代码块" @click="insertSnippet('\n```go\n\n```\n')">代码块</button>
       <button type="button" title="分割线" @click="insertSnippet('\n\n---\n\n')">分割线</button>
       <span class="toolbar-spacer"></span>
+      <button
+        type="button"
+        class="preview-toggle"
+        :disabled="!canUndo"
+        title="撤销（Ctrl/Cmd+Z）"
+        @click="undo"
+      >
+        撤销
+      </button>
+      <button
+        type="button"
+        class="preview-toggle"
+        :disabled="!canRedo"
+        title="重做（Ctrl/Cmd+Shift+Z）"
+        @click="redo"
+      >
+        重做
+      </button>
       <button type="button" class="preview-toggle" @click="preview = !preview">{{ preview ? '隐藏预览' : '显示预览' }}</button>
     </div>
 
@@ -253,9 +363,10 @@ async function aiAnalyze() {
         @paste="onPaste"
         @drop="onDrop"
         @dragover="onDragOver"
+        @keydown="onEditorKeydown"
       ></textarea>
       <div v-if="preview" class="editor-preview">
-        <MarkdownView :source="form.content" />
+        <MarkdownView :source="previewSource" />
       </div>
     </div>
 
