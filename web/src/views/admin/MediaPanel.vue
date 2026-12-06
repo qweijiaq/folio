@@ -4,6 +4,7 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { formatBytes, shortDate } from '../../utils/format'
+import { auth } from '../../stores/auth'
 import { ASSET_TYPE_ORDER, MEDIA_TYPES, mediaTypeConfig } from '../../utils/media'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
@@ -18,6 +19,13 @@ import { LIST_PAGE_SIZE, reloadAfterRemove } from './shared'
 const emit = defineEmits(['loaded'])
 
 const { run: guardedRun } = useGuardedAsync()
+
+// 能力判断：能改别人资源的只有超管（后端 MediaUpdate/Delete 同口径）。
+// 非超管看到的别人资源不渲染编辑/隐藏/删除按钮，而不是点了才吃 403。
+const isSuper = computed(() => auth.user?.role === 'super_admin')
+function canManage(item) {
+  return isSuper.value || item.authorID === auth.user?.id
+}
 
 const loading = ref(true)
 const items = ref([])
@@ -290,15 +298,18 @@ onMounted(() => load(1))
 
         <div class="content-row-actions">
           <a class="btn btn-ghost btn-sm" :href="`/media/${item.assetType}`" target="_blank" rel="noopener">前台</a>
-          <button class="btn btn-ghost btn-sm" type="button" @click="startEdit(item)">
-            {{ editingId === item.id ? '收起' : '编辑' }}
-          </button>
-          <button class="btn btn-ghost btn-sm" type="button" @click="toggleStatus(item)">
-            {{ item.status === 'published' ? '隐藏' : '公开' }}
-          </button>
-          <button class="icon-btn danger" type="button" aria-label="删除资源" @click="removeItem(item)">
-            <Icon name="trash" :size="17" />
-          </button>
+          <template v-if="canManage(item)">
+            <button class="btn btn-ghost btn-sm" type="button" @click="startEdit(item)">
+              {{ editingId === item.id ? '收起' : '编辑' }}
+            </button>
+            <button class="btn btn-ghost btn-sm" type="button" @click="toggleStatus(item)">
+              {{ item.status === 'published' ? '隐藏' : '公开' }}
+            </button>
+            <button class="icon-btn danger" type="button" aria-label="删除资源" @click="removeItem(item)">
+              <Icon name="trash" :size="17" />
+            </button>
+          </template>
+          <span v-else class="hint">只读</span>
         </div>
       </article>
     </div>
