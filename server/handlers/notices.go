@@ -58,7 +58,14 @@ func (a *API) unreadNoticeCount(userID uint) int64 {
 func (a *API) Notices(c *gin.Context) {
 	me := currentUser(c)
 	items, unread := a.noticesFor(me.ID, 20)
-	c.JSON(http.StatusOK, gin.H{"items": items, "unread": unread})
+	// total 是全部公告数：列表只展示最近 20 条，若只给 unread 角标、不给总数，
+	// 用户看到「5 条未读」却不知道还有没有更早的公告。
+	var total int64
+	if err := a.DB.Model(&models.GlobalNotice{}).Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取公告失败")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items, "unread": unread, "total": total})
 }
 
 func (a *API) NoticesRead(c *gin.Context) {

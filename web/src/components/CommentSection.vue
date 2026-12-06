@@ -315,6 +315,12 @@ onMounted(load)
             <button v-if="canDelete(comment)" type="button" class="danger" @click="remove(comment)">删除</button>
           </div>
 
+          <p
+            v-if="comment.replyTotal > (comment.replies?.length || 0)"
+            class="comment-replies-more"
+          >
+            共 {{ comment.replyTotal }} 条回复，这里展示前 {{ comment.replies.length }} 条。
+          </p>
           <div v-if="comment.replies?.length" class="comment-replies">
             <article v-for="reply in comment.replies" :key="reply.id" class="comment comment--reply">
               <UserAvatar :username="reply.user.username" :nickname="reply.user.nickname" :size="30" />

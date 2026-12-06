@@ -43,6 +43,9 @@ type commentOut struct {
 	Anchor      string       `json:"anchor,omitempty"`
 	Quote       string       `json:"quote,omitempty"`
 	Replies     []commentOut `json:"replies"`
+	// ReplyTotal 是这条根评论下的全部回复数（Replies 只含前 50 条），
+	// 前端据此提示"还有 N 条未展示"。
+	ReplyTotal int64 `json:"replyTotal"`
 }
 
 // normalizeAnchor / normalizeQuote 服务端校验选区评论：anchor 截断到 120、quote 到 200，
@@ -114,6 +117,7 @@ func (a *API) CommentList(c *gin.Context) {
 	// 回复整页一次取数后逐根分桶截断：每根最多 commentReplyPerRoot 条，
 	// 取数总量受 commentReplyLimit 兜底，前排热根不再吃掉全部返回额度。
 	repliesByRoot := map[uint][]models.Comment{}
+	replyTotals := map[uint]int64{}
 	allIDs := append([]uint{}, rootIDs...)
 	if len(rootIDs) > 0 {
 		fetchLimit := commentReplyPerRoot * len(rootIDs)
@@ -130,6 +134,22 @@ func (a *API) CommentList(c *gin.Context) {
 			}
 			repliesByRoot[*r.ParentID] = append(repliesByRoot[*r.ParentID], r)
 			allIDs = append(allIDs, r.ID)
+		}
+		// 回复总数单独聚合：每根只回前 50 条，若不告诉前端真实总数，
+		// 热帖下方就只会显示 50 条且看不出还有没展开的，读者以为讨论到此为止。
+		var groups []struct {
+			ParentID uint
+			Total    int64
+		}
+		if err := a.DB.Model(&models.Comment{}).
+			Select("parent_id, COUNT(*) AS total").
+			Where("parent_id IN ?", rootIDs).
+			Group("parent_id").Scan(&groups).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "读取评论失败")
+			return
+		}
+		for _, g := range groups {
+			replyTotals[g.ParentID] = g.Total
 		}
 	}
 
@@ -154,6 +174,7 @@ func (a *API) CommentList(c *gin.Context) {
 			Anchor:      cm.Anchor,
 			Quote:       cm.Quote,
 			Replies:     []commentOut{},
+			ReplyTotal:  replyTotals[cm.ID],
 		}
 		return out
 	}

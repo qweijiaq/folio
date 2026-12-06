@@ -2645,3 +2645,11 @@
   padding-left: 8px;
   margin-left: -8px;
 }
+
+/* 回复只回前 50 条：显式说明总数，避免读者以为讨论就到这 50 条为止。 */
+.comment-replies-more {
+  margin: 6px 0 0 0;
+  padding-left: 48px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
