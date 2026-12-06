@@ -4,7 +4,7 @@ import { apiLogin, authHeader, loginHeadersWithIP } from './helpers'
 // 关于页是「人」的页面而不是产品说明书：首屏是站主，功能目录只留在折叠区里，
 // 且只能出现公开条目 —— 后台管理与部署运维不该被访客看到。
 test.describe('关于页（个人介绍）', () => {
-  test('首屏给出身份、时间线与联系方式，不泄露后台条目', async ({ page, request }) => {
+  test('首屏给出身份与联系方式，不泄露后台条目', async ({ page, request }) => {
     // 联系方式默认未配置，先写上邮箱与 GitHub 再断言链接存在；结束后清回空，避免污染其它 spec。
     const token = await apiLogin(request, 'weijia', loginHeadersWithIP('10.9.5.2'))
     const current = await (await request.get('/api/admin/settings', { headers: authHeader(token) })).json()
@@ -31,10 +31,10 @@ test.describe('关于页（个人介绍）', () => {
       await expect(page.locator('.about-status')).toContainText('在做的事')
       await expect(page.locator('.about-talk')).toContainText('可以找我聊')
 
-      // ② 三块并排 + ③ 代表作；时间线用后台填写的 2021 起始年。
-      await expect(page.locator('.about-orgs .about-org')).toHaveCount(3)
-      await expect(page.locator('.about-timeline')).toContainText('2021')
-      await expect(page.locator('.about-timeline')).toContainText('至今')
+      // ② 擅长领域 + 联系方式两栏（时间线已按产品决定移除），首屏仍显示起始年。
+      await expect(page.locator('.about-orgs .about-org')).toHaveCount(2)
+      await expect(page.locator('.about-facts')).toContainText('自 2021 年起')
+      await expect(page.locator('.about-timeline')).toHaveCount(0)
       // 擅长领域每条都带站内可点证据。
       await expect(page.locator('.about-strength-list a').first()).toHaveAttribute('href', /^\/(articles|docs|projects|timeline)/)
 

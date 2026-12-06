@@ -2,25 +2,19 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api/client'
 import { loadHome, site } from '../stores/site'
-import { auth } from '../stores/auth'
 import Icon from '../components/Icon.vue'
 import SketchLink from '../components/SketchLink.vue'
 import { shortDate, formatNumber } from '../utils/format'
 import { aboutDescription as aboutDescriptionOf } from '../utils/meta'
 import { usePageMeta } from '../composables/usePageMeta'
 import { contentItems, engineeringItems, siteMetrics } from '../data/siteMetrics'
-import ContributionHeatmap from '../components/ContributionHeatmap.vue'
 import SystemStatus from '../components/SystemStatus.vue'
 import ImplDrawer from '../components/ImplDrawer.vue'
 import '../styles/pages/ask.css'
-import '../styles/pages/heatmap.css'
 
 // 关于页是「人」的页面，不是产品说明书：首屏回答这是谁，其次才是做过什么、
 // 怎么联系、代表作。功能目录只留作折叠区的开发者视角，默认收起。
 const owner = computed(() => site.owner || {})
-// 与 App.vue 同一口径（super_admin / admin）：折叠区里的「代码考古 / 构建地图」
-// 两个入口的路由都有 staff 守卫，访客看到就是死链。
-const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 const ownerName = computed(() => (owner.value.name || '').trim() || site.name)
 const ownerBio = computed(() => (owner.value.bio || '').trim())
 const avatarSeed = computed(() => ownerName.value || 'owner')
@@ -44,9 +38,6 @@ const introParagraphs = computed(() =>
 const qaItems = computed(() =>
   (about.value.qa || []).filter((item) => (item?.question || '').trim() || (item?.answer || '').trim())
 )
-const manualMilestones = computed(() =>
-  (about.value.milestones || []).filter((item) => (item?.at || '').trim() || (item?.title || '').trim())
-)
 const nowItems = computed(() => (about.value.now?.items || []).filter((item) => String(item || '').trim()))
 const nowUpdated = computed(() => (about.value.now?.updated || '').trim())
 
@@ -55,6 +46,13 @@ const articles = ref([])
 const projects = ref([])
 const catalog = ref(null)
 const loading = ref(true)
+
+// 首屏「自 X 年起」：优先作者填写的开始年份，其次最早内容的年份。
+const sinceYear = computed(() => {
+  const since = Number(owner.value.since) || 0
+  if (since > 0) return since
+  return Number(stats.value.startYear) || 0
+})
 
 // 性能卡：内容侧取本次 /site 的 stats（数字为 0 时不写），工程侧取实测常量。
 // 放在 stats 声明之后，避免「先引用后声明」的阅读顺序问题。
@@ -81,30 +79,6 @@ usePageMeta(() => ({
   }
 }))
 
-// 时间线只由三处事实拼出：站主填写的开始年份、最早内容的年份、最近更新时间。
-// 数据撑不起的节点宁可不写，也不编年份。
-const sinceYear = computed(() => {
-  const since = Number(owner.value.since) || 0
-  if (since > 0) return since
-  return Number(stats.value.startYear) || 0
-})
-const timeline = computed(() => {
-  const nodes = []
-  if (sinceYear.value) nodes.push({ at: `${sinceYear.value}`, title: '站点上线', note: '把零散的笔记收进一个自己的站点。' })
-  if (stats.value.startYear && stats.value.startYear !== sinceYear.value) {
-    nodes.push({ at: `${stats.value.startYear}`, title: '第一篇文章', note: '第一份被公开写下来的东西。' })
-  }
-  if (stats.value.lastUpdated) {
-    nodes.push({ at: shortDate(stats.value.lastUpdated), title: '最近更新', note: '还在继续写，也还在继续改。' })
-  }
-  return nodes
-})
-
-// 时间线渲染口径：作者手填的里程碑一旦存在就以它为准（人工节点比自动推断的
-// 「站点上线 / 第一篇文章」更准确），自动节点整组让位；里程碑清空时回退自动。
-// 「至今」尾节点不在这两个数组里——模板里只要节点非空就追加，表示故事还在继续。
-const timelineNodes = computed(() => (manualMilestones.value.length ? manualMilestones.value : timeline.value))
-
 // 擅长领域是人工文案：每条都留一个站内可点的证据，访客不需要相信形容词。
 const popular = computed(() => articles.value.slice(0, 3))
 const strengths = computed(() => {
@@ -118,7 +92,7 @@ const strengths = computed(() => {
       label: first ? '读一篇' : '看项目'
     },
     { title: '自托管与部署', note: 'Docker、备份、对象存储这些「不上线就不算数」的活。', href: '/docs', label: '翻知识库' },
-    { title: '写作与知识整理', note: '文章、文档与双向链接长期积累，不追热点。', href: '/timeline', label: '看时间线' }
+    { title: '写作与知识整理', note: '文章、文档与双向链接长期积累，不追热点。', href: '/docs', label: '翻知识库' }
   ]
 })
 
@@ -282,24 +256,6 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
         </ul>
       </article>
 
-      <article class="about-org">
-        <h2>时间线</h2>
-        <!-- timelineNodes：作者填了里程碑就用里程碑，没填回退自动推断的节点。
-             「至今」是尾节点而不是数据：只要前面有节点就表示故事还在继续。 -->
-        <ol class="about-timeline about-milestones">
-          <li v-for="node in timelineNodes" :key="node.title + node.at">
-            <span class="about-timeline-at">{{ node.at }}</span>
-            <strong>{{ node.title }}</strong>
-            <p v-if="node.note">{{ node.note }}</p>
-          </li>
-          <li v-if="timelineNodes.length" class="about-timeline-now">
-            <span class="about-timeline-at">至今</span>
-            <strong>一直在写</strong>
-          </li>
-        </ol>
-        <p v-if="!timelineNodes.length" class="muted">时间线还没有可写的节点。</p>
-      </article>
-
       <article class="about-org about-contact">
         <h2>联系方式</h2>
         <ul class="about-contact-list">
@@ -399,11 +355,6 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
       </div>
     </section>
 
-    <!-- 提交节奏：构建期从 git log 生成，运行时只读 JSON；镜像无 .git 时整块降级。 -->
-    <section class="about-heatmap container">
-      <ContributionHeatmap />
-    </section>
-
     <section class="about-stack container">
       <details ref="stackEl" class="about-stack-details">
         <summary>
@@ -434,16 +385,6 @@ onUnmounted(() => window.removeEventListener('hashchange', openStackForHash))
             </li>
           </ul>
         </div>
-        <!-- 两个入口都只有 staff 能进（守卫会把人弹回），访客点进去等于撞墙：
-             这里按身份条件渲染，而不是渲染出来再写一句「仅管理员可见」。 -->
-        <p v-if="staff" class="about-stack-deeper">
-          看实现细节：
-          <RouterLink to="/code-history" class="text-link">代码考古</RouterLink>
-          ·
-          <RouterLink to="/build-map" class="text-link">构建地图</RouterLink>
-          <span class="muted">（仅管理员可见）</span>
-        </p>
-
         <!-- 系统自检：服务/数据库/缓存/存储四项，只读公开聚合状态。 -->
         <div class="about-status-panel">
           <h3>系统自检</h3>
