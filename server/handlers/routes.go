@@ -44,6 +44,10 @@ func (a *API) Routes(r *gin.Engine) {
 	g := r.Group("/api")
 
 	g.GET("/health", a.Health)
+	// 会话探活：未登录返回 200 + user:null，而不是 401。
+	// 公开站每个访客首屏都会探活，401 会让控制台与监控里充满"错误"，
+	// 真正的未授权访问反而被噪音淹没。
+	g.GET("/session", a.OptionalAuth(), a.Session)
 	g.GET("/ws", a.WebSocket)
 
 	// 生成式视觉资源

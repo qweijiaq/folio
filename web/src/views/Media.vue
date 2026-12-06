@@ -195,8 +195,14 @@ watch(() => [activeType.value, page.value], load, { immediate: true })
           v-if="!displayedItems.length"
           icon="image"
           :title="activeConfig ? `${activeConfig.label}还在整理` : '资源库还在整理'"
-          description="图片、摄影、视频与可下载资料会陆续收到这里，稍后再来看看。"
-        />
+          description="图片、摄影、视频与可下载资料会陆续收到这里。想看什么，或者想让我先补哪一类？"
+        >
+          <!-- 空页不是死胡同：给访客一条「现在能去哪」和一条「能说上话」的路。 -->
+          <div class="media-empty-actions">
+            <RouterLink to="/articles" class="btn btn-primary btn-sm">先去读文章</RouterLink>
+            <RouterLink to="/shouts" class="btn btn-ghost btn-sm">留言告诉我想看什么</RouterLink>
+          </div>
+        </EmptyState>
         <template v-else>
           <MediaGallery :items="displayedItems" :type="activeType" @open="openLightbox" />
           <Pagination :page="page" :total="total" :page-size="pageSize" @change="changePage" />

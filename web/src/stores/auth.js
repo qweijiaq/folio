@@ -27,11 +27,18 @@ export function refreshMe() {
 
 async function loadMe() {
   try {
-    const data = await api.get('/me')
-    auth.user = data.user
-    await refreshInbox()
+    // 用 /session 而不是 /me 探活：未登录时它返回 200 + user:null。
+    // 公开站每个访客首屏都探活，用 /me 会在控制台与监控里留下一条 401，
+    // 真正的未授权访问被噪音淹没。
+    const data = await api.get('/session')
+    auth.user = data.user || null
+    // 只有这次探活明确"未登录"才清角标；顺带在已登录时刷新未读数。
+    if (auth.user) {
+      await refreshInbox()
+    } else {
+      auth.unread = { messages: 0, notifications: 0, notices: 0 }
+    }
   } catch (err) {
-    // 只有「服务端明确说这个会话无效」（401/403）才清用户态。
     // 网络抖动、超时、503（数据库瞬断）都不该把人踢下线：那只是这一次探活失败，
     // 会话本身没被吊销，清掉用户态会连带触发登出流程、清草稿与未读角标。
     if (err?.status === 401 || err?.status === 403) {

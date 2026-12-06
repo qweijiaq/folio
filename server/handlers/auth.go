@@ -317,6 +317,17 @@ func (a *API) Me(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"user": a.mePayload(currentUser(c))})
 }
 
+// Session 是前端首屏探活用的可选鉴权接口：未登录返回 200 + user:null。
+// 和 /me 的区别只在于不 401——/me 保留给"必须已登录"的语义。
+func (a *API) Session(c *gin.Context) {
+	u := currentUser(c)
+	if u == nil {
+		c.JSON(http.StatusOK, gin.H{"user": nil})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": a.mePayload(u)})
+}
+
 func (a *API) MeUpdate(c *gin.Context) {
 	u := currentUser(c)
 	var in struct {

@@ -19,15 +19,17 @@ const data = ref(null)
 const loading = ref(true)
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 
-// 身份层：首屏第一眼要回答「这是谁」。owner 来自 T4 的 site.owner 对象，
-// bio 是这行的成立条件——只配置了站主名（页脚已有署名）不足以构成身份行，
-// 没有 bio 就整行隐藏，不硬造身份。社交链接逐个按是否配置显示。
+// 身份层：首屏第一眼要回答「这是谁」。owner 来自 site.owner 对象。
+// 旧版把 bio 当整行的成立条件，没写 bio 就整块消失——首访看到的只是口号，
+// 不知道作者是谁。现在只要配了站主名就显示身份行，bio 作为可选补充；
+// 名字与 bio 都空（极少见）才整行隐藏，不硬造身份。
 const owner = computed(() => site.owner || {})
 const identityText = computed(() => {
   const name = (owner.value.name || '').trim()
   const bio = (owner.value.bio || '').trim()
-  if (!bio) return ''
-  return name ? `${name} · ${bio}` : bio
+  if (name && bio) return `${name} · ${bio}`
+  if (name) return name
+  return bio
 })
 const identityLinks = computed(() => {
   const links = []
@@ -35,6 +37,12 @@ const identityLinks = computed(() => {
   if (owner.value.email) links.push({ href: `mailto:${owner.value.email}`, label: '邮箱', icon: 'message', external: false })
   return links
 })
+// 首页标签墙只放计数前 12 个：全量几十个标签里大量只有 1 篇，
+// 铺满侧栏既占位置又几乎没有导航价值，更多的去搜索页看。
+const homeTags = computed(() =>
+  [...(data.value?.tags || [])].sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 12)
+)
+
 // 阅读时长由 homeData 在装载时算好（runeLen/400），列表页的 DocCard 没有正文可用。
 const featureMinutes = computed(() => data.value?.featured?.readingMinutes || 0)
 
@@ -306,8 +314,11 @@ onMounted(async () => {
           <div class="aside-card">
             <h3>标签</h3>
             <div class="tag-cloud">
-              <TagPill v-for="tag in data?.tags || []" :key="tag.name" :name="tag.name" :count="tag.count" />
+              <TagPill v-for="tag in homeTags" :key="tag.name" :name="tag.name" :count="tag.count" />
             </div>
+            <RouterLink v-if="(data?.tags || []).length > homeTags.length" to="/search" class="text-link home-tags-more">
+              全部 {{ data.tags.length }} 个标签
+            </RouterLink>
           </div>
         </aside>
       </section>

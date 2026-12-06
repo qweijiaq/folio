@@ -175,7 +175,21 @@ watch(
   { immediate: true }
 )
 
-onMounted(() => loadTags())
+// 空搜索页的「最近更新」：第一次来的人不知道搜什么，直接给可点的内容比只给标签有用。
+const recentDocs = ref([])
+async function loadRecent() {
+  try {
+    const data = await api.get('/site')
+    recentDocs.value = (data.recent || []).slice(0, 4)
+  } catch {
+    recentDocs.value = []
+  }
+}
+
+onMounted(() => {
+  loadTags()
+  loadRecent()
+})
 </script>
 
 <template>
@@ -261,6 +275,15 @@ onMounted(() => loadTags())
             </button>
           </div>
           <p v-if="!popularTags.length" class="hint">还没有可以探索的标签。</p>
+        </div>
+
+        <div v-if="recentDocs.length" class="search-discovery-block">
+          <header>
+            <span class="eyebrow">最近更新</span>
+          </header>
+          <div class="doc-grid">
+            <DocCard v-for="doc in recentDocs" :key="doc.id" :doc="doc" />
+          </div>
         </div>
 
         <div class="search-hint">

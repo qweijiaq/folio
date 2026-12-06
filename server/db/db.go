@@ -202,6 +202,9 @@ func EnsureSiteSetting(gdb *gorm.DB, cfg config.Config) error {
 		AboutSeeded:   true,
 	}
 	setting.OwnerIntro, setting.OwnerStatus, setting.AboutQA = aboutDraft()
+	// 首页首屏的身份行只读 owner.bio；首次建库不写这一句，新站首页就会缺掉
+	// 「这是谁的花园」，关于页有自述也带不过来。这里给一句可改的默认自述。
+	setting.OwnerBio = ownerBioDraft()
 	return gdb.Create(&setting).Error
 }
 
@@ -217,8 +220,21 @@ func ensureAboutDraft(gdb *gorm.DB) error {
 		}
 		return err
 	}
+	// owner_bio 不属于「关于我草稿」那套一次性标记：它是首页身份行的成立条件，
+	// 老库哪怕已经补过关于草稿，也可能从没写过 bio。这里单独在空值时补一次，
+	// 作者填过就永不覆盖。
+	bioColumns := []string{}
+	bioPatch := models.SiteSetting{}
+	if strings.TrimSpace(setting.OwnerBio) == "" {
+		bioPatch.OwnerBio = ownerBioDraft()
+		bioColumns = append(bioColumns, "owner_bio")
+	}
 	if setting.AboutSeeded {
-		return nil
+		if len(bioColumns) == 0 {
+			return nil
+		}
+		return gdb.Model(&models.SiteSetting{}).Where("id = ?", setting.ID).
+			Select(bioColumns).Updates(&bioPatch).Error
 	}
 	intro, status, qa := aboutDraft()
 	patch := models.SiteSetting{AboutSeeded: true}
@@ -235,6 +251,10 @@ func ensureAboutDraft(gdb *gorm.DB) error {
 		patch.AboutQA = qa
 		columns = append(columns, "about_qa")
 	}
+	if len(bioColumns) > 0 {
+		patch.OwnerBio = bioPatch.OwnerBio
+		columns = append(columns, "owner_bio")
+	}
 	// Select + 结构体 Updates（而不是 map）：切片列要走 serializer:json，
 	// map 里的 Go 切片会被原样塞进 SQL；只勾选这几列，其余字段一概不动。
 	return gdb.Model(&models.SiteSetting{}).Where("id = ?", setting.ID).
@@ -243,6 +263,11 @@ func ensureAboutDraft(gdb *gorm.DB) error {
 
 // aboutDraft 是「关于我」的初始草稿：问答六条 + 三段介绍 + 一句状态。
 // 里程碑与本刻在做故意留空——那两处必须由作者自己填真实内容，编不出来。
+// ownerBioDraft 是首页身份行的一句话自述：作者可在后台「关于我」里改写。
+func ownerBioDraft() string {
+	return "独立开发者，用 Go 和 Vue 做自托管的小工具；这里是一个人的知识花园。"
+}
+
 func aboutDraft() (string, string, []models.AboutQAItem) {
 	intro := strings.Join([]string{
 		"我做这个站，是因为想有一个完全由自己决定的角落：写下来的东西不会因为平台调整而消失，页面长什么样、打开有多快也由我自己负责。",

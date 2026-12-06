@@ -2653,3 +2653,21 @@
   color: var(--ink-faint);
   font-size: 12px;
 }
+
+/* 文章底部：返回列表 + 订阅，并排放在正文末尾 */
+.article-back-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.article-subscribe {
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+.article-subscribe:hover {
+  color: var(--accent);
+}

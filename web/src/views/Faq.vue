@@ -11,6 +11,7 @@ import { createAnswerRenderer } from '../utils/asyncView'
 import { resourceCrumbs } from '../data/siteMenu'
 import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import { faqAnchor } from '../utils/citations'
+import { auth } from '../stores/auth'
 import '../styles/pages/resources.css'
 
 // Markdown 渲染器含 markdown-it + highlight.js，整包 188K raw / 75K gz：
@@ -129,6 +130,14 @@ async function openFromHash() {
           <p class="page-lede">这个站的常见问题与回答，也会作为站内 AI 问答的语料。</p>
         </div>
         <span class="page-count">{{ total }} 问</span>
+      </div>
+      <!-- 没有就带一句「没找到？直接问 AI」：这里是常见问题，读者的问题常不在此列。 -->
+      <div class="faq-ask-bar">
+        <span>这里没有你想问的？</span>
+        <RouterLink :to="auth.user ? '/ask' : { path: '/login', query: { redirect: '/ask' } }" class="btn btn-ghost btn-sm">
+          <Icon name="spark" :size="14" />
+          {{ auth.user ? '直接问 AI' : '登录后问 AI' }}
+        </RouterLink>
       </div>
     </header>
 

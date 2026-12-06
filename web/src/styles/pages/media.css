@@ -564,3 +564,12 @@
     transition: none;
   }
 }
+
+/* 资源库空态的两个出口：文章 / 留言，避免空页成为死胡同 */
+.media-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 14px;
+}

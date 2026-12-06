@@ -7173,3 +7173,26 @@ func TestAboutDraftNotReseededAfterClear(t *testing.T) {
 		t.Fatalf("AboutSeeded 应保持 true，不得被清空操作重置")
 	}
 }
+
+// 探活接口 /api/session：未登录返回 200 + user:null（不让公开站每个访客
+// 首屏都在控制台留一条 401），登录后返回与 /me 相同的用户结构。
+func TestSessionProbeNever401(t *testing.T) {
+	s := newTestAPI(t)
+	status, data := s.do(t, "GET", "/api/session", "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("未登录探活应 200，实际 %d", status)
+	}
+	if data["user"] != nil {
+		t.Fatalf("未登录探活 user 应为 null，实际 %v", data["user"])
+	}
+
+	token, _ := s.register(t, "sessionprobe")
+	status, data = s.do(t, "GET", "/api/session", token, nil)
+	if status != http.StatusOK {
+		t.Fatalf("已登录探活应 200，实际 %d", status)
+	}
+	user, _ := data["user"].(map[string]any)
+	if user == nil || user["username"] != "sessionprobe" {
+		t.Fatalf("已登录探活应返回用户信息，实际 %v", data)
+	}
+}

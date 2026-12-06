@@ -251,3 +251,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 问答页顶部：常见问题没覆盖到的，引导去问 AI */
+.faq-ask-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: var(--line-width) dashed var(--line);
+  border-radius: var(--radius-sm, 8px);
+  color: var(--ink-soft);
+  font-size: 13px;
+}

@@ -351,9 +351,15 @@ watch(
 
           <!-- 正文很长时滚到底部就只剩评论区：这里补一条回列表的路，
                读者不用再滚回页首或点导航。 -->
-          <RouterLink to="/articles" class="text-link article-back">
-            <Icon name="arrowLeft" :size="14" /> 返回文章列表
-          </RouterLink>
+          <div class="article-back-row">
+            <RouterLink to="/articles" class="text-link article-back">
+              <Icon name="arrowLeft" :size="14" /> 返回文章列表
+            </RouterLink>
+            <!-- 读完一篇的人最可能想「继续追更」：把订阅入口放到这个位置。 -->
+            <a class="text-link article-subscribe" href="/feed.xml">
+              <Icon name="cloud" :size="14" /> 订阅 RSS，追更不再丢
+            </a>
+          </div>
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" @anchors="commentAnchors = $event" />
         </div>

@@ -98,6 +98,20 @@ describe('refreshMe 只对 401/403 清用户态', () => {
     }
   }
 
+  it('未登录探活返回 200 + user:null 时静默置空，不报错', async () => {
+    auth.user = null
+    auth.ready = false
+    await withMockGet(
+      async (path) => {
+        expect(path).toBe('/session')
+        return { user: null }
+      },
+      () => refreshMe()
+    )
+    expect(auth.user).toBeNull()
+    expect(auth.ready).toBe(true)
+  })
+
   it('网络错误（status 0）保持登录态', async () => {
     auth.user = { id: 7, username: 'jia' }
     auth.ready = false
