@@ -478,9 +478,9 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 	index := map[string]int{}
 	totalChars := 0
 	for _, chunk := range selected {
-		excerpt := truncateRunes(plainText(chunk.Text), 900)
+		excerpt := plainText(chunk.Text, 900)
 		if excerpt == "" {
-			excerpt = truncateRunes(plainText(chunk.Abstract), 900)
+			excerpt = plainText(chunk.Abstract, 900)
 		}
 		if idx, ok := index[chunk.Ref]; ok {
 			remaining := 7200 - totalChars

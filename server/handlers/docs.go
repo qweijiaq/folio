@@ -96,7 +96,7 @@ func (a *API) mergeDedupePayload(doc *models.Document, in docInput) (bool, error
 	}
 	abstract := trim(in.Abstract)
 	if abstract == "" {
-		abstract = plainText(newContent)
+		abstract = plainText(newContent, plainTextLimit)
 	}
 	// 摘要列是 varchar(500)：超长在 MySQL 严格模式下会直接写入失败，这里按字符截断。
 	if runeLen(abstract) > 500 {
@@ -154,7 +154,15 @@ var (
 	reSpaces = regexp.MustCompile(`\s+`)
 )
 
-func plainText(md string) string {
+// plainTextLimit 是摘要/元描述类调用所用的默认截断长度。
+const plainTextLimit = 120
+
+// plainText 把 Markdown 转成纯文本，并按 max 截断。
+//
+// 这里刻意不内置 120 字硬截断：AI 检索按段落打分，命中的句子常在 120 字之后，
+// 若在 plainText 里就砍掉，排第一的证据会变成一段被"腰斩"的残句，模型只好回答
+// "资料里没提到"。调用方显式传自己的长度（摘要 120、RAG 证据 900）。
+func plainText(md string, max int) string {
 	s := reFence.ReplaceAllString(md, " ")
 	s = reImage.ReplaceAllString(s, " ")
 	s = reLink.ReplaceAllString(s, "$1")
@@ -162,8 +170,8 @@ func plainText(md string) string {
 	s = reMarks.ReplaceAllString(s, " ")
 	s = reSpaces.ReplaceAllString(s, " ")
 	s = strings.TrimSpace(s)
-	if utf8.RuneCountInString(s) > 120 {
-		s = string([]rune(s)[:120]) + "…"
+	if max > 0 && utf8.RuneCountInString(s) > max {
+		s = string([]rune(s)[:max]) + "…"
 	}
 	return s
 }
@@ -596,7 +604,7 @@ func (a *API) DocCreate(c *gin.Context) {
 	}
 	abstract := trim(in.Abstract)
 	if abstract == "" {
-		abstract = plainText(in.Content)
+		abstract = plainText(in.Content, plainTextLimit)
 	}
 	// 摘要列是 varchar(500)：超长在 MySQL 严格模式下会直接写入失败，这里按字符截断。
 	if runeLen(abstract) > 500 {
@@ -736,7 +744,7 @@ func (a *API) DocUpdate(c *gin.Context) {
 	}
 	abstract := trim(in.Abstract)
 	if abstract == "" {
-		abstract = plainText(in.Content)
+		abstract = plainText(in.Content, plainTextLimit)
 	}
 	// 摘要列是 varchar(500)：超长在 MySQL 严格模式下会直接写入失败，这里按字符截断。
 	if runeLen(abstract) > 500 {

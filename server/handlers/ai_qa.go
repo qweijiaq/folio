@@ -509,7 +509,7 @@ func (a *API) prepareQA(c *gin.Context, in qaAskInput) (qaPrepared, int, string)
 			Ref: ref, ID: focus.ID, Kind: focus.Kind, Title: focus.Title,
 			URL:     fmt.Sprintf("/%s/%d", section, focus.ID),
 			Tags:    focus.Tags,
-			Excerpt: truncateRunes(plainText(focus.Content), 900),
+			Excerpt: plainText(focus.Content, 900),
 			Context: truncateRunes(focus.Content, 6000),
 		}
 		filtered := make([]qaSource, 0, len(sources)+1)

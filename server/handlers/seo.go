@@ -699,7 +699,7 @@ func (a *API) fillDocumentMeta(meta *pageMeta, base string, doc *models.Document
 	meta.Title = doc.Title
 	meta.Description = doc.Abstract
 	if strings.TrimSpace(meta.Description) == "" {
-		meta.Description = plainText(doc.Content)
+		meta.Description = plainText(doc.Content, plainTextLimit)
 	}
 	meta.Description = clipText(meta.Description, 160)
 	section := "articles"

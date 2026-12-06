@@ -155,7 +155,7 @@ func (a *API) RevisionList(c *gin.Context) {
 			"editorID":   revision.EditorID,
 			"editorName": revision.EditorName,
 			"createdAt":  revision.CreatedAt,
-			"excerpt":    clipText(plainText(revision.Content), 120),
+			"excerpt":    plainText(revision.Content, 120),
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
