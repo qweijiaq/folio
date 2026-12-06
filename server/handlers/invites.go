@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	"log"
 	"errors"
+	"log"
 	"net/http"
 	"time"
 
@@ -48,8 +48,36 @@ func (a *API) AdminInvites(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "读取邀请码失败")
 		return
 	}
+	// 批量补齐使用者昵称：usedBy 只是 user id，前端直接显示会暴露数字，
+	// 也可能被误读成"创建者"。按 id 一次性查回用户名/昵称。
+	usedIDs := make([]uint, 0, len(invites))
+	for _, invite := range invites {
+		if invite.UsedBy != nil && *invite.UsedBy > 0 {
+			usedIDs = append(usedIDs, *invite.UsedBy)
+		}
+	}
+	users := map[uint]models.User{}
+	if len(usedIDs) > 0 {
+		var rows []models.User
+		if err := a.DB.Select("id", "username", "nickname").Where("id IN ?", usedIDs).Find(&rows).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "读取邀请码失败")
+			return
+		}
+		for _, row := range rows {
+			users[row.ID] = row
+		}
+	}
 	items := make([]gin.H, 0, len(invites))
 	for _, invite := range invites {
+		usedByName := ""
+		if invite.UsedBy != nil {
+			if u, ok := users[*invite.UsedBy]; ok {
+				usedByName = u.Nickname
+				if usedByName == "" {
+					usedByName = u.Username
+				}
+			}
+		}
 		items = append(items, gin.H{
 			"id":            invite.ID,
 			"code":          invite.Code,
@@ -58,6 +86,7 @@ func (a *API) AdminInvites(c *gin.Context) {
 			"createdByName": invite.CreatedByName,
 			"expiresAt":     invite.ExpiresAt,
 			"usedBy":        invite.UsedBy,
+			"usedByName":    usedByName,
 			"usedAt":        invite.UsedAt,
 			"status":        inviteStatus(invite),
 			"createdAt":     invite.CreatedAt,

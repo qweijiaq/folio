@@ -6,6 +6,7 @@ import { dateTimeShort } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Pagination from '../../components/Pagination.vue'
+import SelectBox from '../../components/SelectBox.vue'
 
 const emit = defineEmits(['loaded'])
 
@@ -16,6 +17,10 @@ const logs = ref([])
 const logTotal = ref(0)
 const logPage = ref(1)
 const logQuery = ref('')
+// 动作筛选：后端 /admin/logs 已支持 action 参数，这里给一个常用动作下拉，
+// 不必只靠关键词猜动作名。''选项在筛选发生前保持为空，加载时按当前页数据聚合补齐。
+const logAction = ref('')
+const actionOptions = ref([{ value: '', label: '全部动作' }])
 const logPageSize = 30
 
 async function loadLogs(page = logPage.value) {
@@ -26,7 +31,8 @@ async function loadLogs(page = logPage.value) {
       {
         page,
         pageSize: logPageSize,
-        q: logQuery.value.trim() || undefined
+        q: logQuery.value.trim() || undefined,
+        action: logAction.value || undefined
       },
       { signal }
     )
@@ -37,6 +43,14 @@ async function loadLogs(page = logPage.value) {
   } else {
     logs.value = value.items
     logTotal.value = value.total
+    // 动作下拉的选项按当前数据补齐（不额外打接口）：出现过的动作都可选。
+    const seen = new Map(actionOptions.value.map((opt) => [opt.value, opt]))
+    for (const entry of value.items) {
+      if (entry.action && !seen.has(entry.action)) {
+        seen.set(entry.action, { value: entry.action, label: entry.action })
+      }
+    }
+    if (seen.size > 1) actionOptions.value = [...seen.values()]
   }
   loading.value = false
   emit('loaded')
@@ -47,12 +61,20 @@ function searchLogs() {
   loadLogs(1)
 }
 
+function setAction(value) {
+  logAction.value = value
+  searchLogs()
+}
+
 function logPages() {
   return Math.max(1, Math.ceil(logTotal.value / logPageSize))
 }
 
 function targetLabel(type) {
-  return { article: '文章', doc: '文档', user: '用户', category: '分类', image: '图片', site: '站点' }[type] || type
+  return {
+    article: '文章', doc: '文档', user: '用户', category: '分类', image: '图片', site: '站点',
+    series: '合集', project: '项目', moderation: '审核', media: '媒体', invite: '邀请'
+  }[type] || type
 }
 
 function logTime(value) {
@@ -69,10 +91,19 @@ onMounted(() => loadLogs(1))
         <h2>操作日志</h2>
         <p>记录登录、内容、分类、图片、角色与站点设置等关键动作，按时间倒序排列。</p>
       </div>
-      <form class="admin-search" @submit.prevent="searchLogs">
-        <input v-model="logQuery" type="search" placeholder="搜索用户、动作或详情" />
-        <button class="btn btn-ghost btn-sm" type="submit">搜索</button>
-      </form>
+      <div class="admin-log-filters">
+        <SelectBox
+          id="log-action"
+          :model-value="logAction"
+          :options="actionOptions"
+          class="log-action-filter"
+          @update:model-value="setAction"
+        />
+        <form class="admin-search" @submit.prevent="searchLogs">
+          <input v-model="logQuery" type="search" placeholder="搜索用户、动作或详情" />
+          <button class="btn btn-ghost btn-sm" type="submit">搜索</button>
+        </form>
+      </div>
     </header>
 
     <p v-if="loading" class="muted loading-line">正在加载…</p>

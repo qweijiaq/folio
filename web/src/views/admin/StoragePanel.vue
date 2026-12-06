@@ -239,6 +239,13 @@ onMounted(loadStorage)
           <strong>本地磁盘</strong>
           <span>新图片保存到 <code>{{ storageInfo.localUploadDir || 'FOLIO_UPLOAD_DIR' }}</code>，通过 <code>/uploads/*</code> 访问。</span>
         </div>
+        <!-- 本地存储的代价要提前说清楚：容器重建 / 换机时 uploads 卷若没挂好，图片就没了。
+             过去这里只写「保存到本地」，用户以为和对象存储等价。 -->
+        <p class="storage-warning" role="note">
+          本地磁盘不会自动异地备份：容器重建或换机时若没有挂载
+          <code>uploads</code> 卷，图片会一并丢失。正式站建议切换到对象存储，并按
+          <code>docs/BACKUP.md</code> 定期备份。
+        </p>
       </template>
 
       <div class="form-actions">

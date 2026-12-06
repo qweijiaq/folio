@@ -1474,3 +1474,25 @@
   border-radius: var(--radius-sm, 8px);
   margin: 10px 0;
 }
+
+/* 存储面板：本地磁盘的不备份代价显式提示（第 33 条） */
+.storage-warning {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--danger, #b4452e);
+  background: rgba(180, 69, 46, 0.06);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.admin-log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-action-filter {
+  min-width: 132px;
+}

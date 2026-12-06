@@ -178,8 +178,10 @@ onMounted(loadAll)
             <span class="invite-main">
               <strong>{{ invite.note || '邀请注册' }}</strong>
               <small v-if="invite.status === 'active'">{{ inviteLink(invite.code) }}</small>
-              <small v-else-if="invite.status === 'used'">{{ shortDate(invite.usedAt) }} 已使用 · 由 {{ invite.createdByName }}</small>
-              <small v-else>{{ shortDate(invite.expiresAt) }} 过期 · 由 {{ invite.createdByName }}</small>
+              <small v-else-if="invite.status === 'used'">
+                {{ shortDate(invite.usedAt) }} 已使用 · 使用者 {{ invite.usedByName || '（未知）' }} · 由 {{ invite.createdByName }} 创建
+              </small>
+              <small v-else>{{ shortDate(invite.expiresAt) }} 过期 · 由 {{ invite.createdByName }} 创建</small>
             </span>
             <template v-if="invite.status === 'active'">
               <button class="text-link" type="button" @click="copyInvite(invite)">复制链接</button>
