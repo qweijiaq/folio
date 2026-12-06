@@ -20,13 +20,84 @@ export function parseTags(value) {
   return items
 }
 
+// stripBOM 去掉 UTF-8 BOM：Windows / 部分编辑器导出的 .md 会带 \uFEFF，
+// 不去掉时首行的 `---` 被当成 "\uFEFF---"，frontmatter 解析失败、`---` 直接进正文。
+export function stripBOM(text) {
+  return String(text || '').replace(/^\uFEFF/, '')
+}
+
+// splitFrontmatterValue 拆 frontmatter 里的数组/标量：
+//   tags: [a, b]        → ['a','b']
+//   tags: a, b          → ['a','b']
+//   tags:\n  - a\n  - b → ['a','b']
+//   title: "x"          → 'x'
+function splitFrontmatterValue(raw) {
+  const value = String(raw || '').trim()
+  if (!value) return ''
+  if (value.startsWith('[') && value.endsWith(']')) {
+    return value
+      .slice(1, -1)
+      .split(',')
+      .map((part) => part.trim().replace(/^["']|["']$/g, ''))
+      .filter(Boolean)
+  }
+  return value.replace(/^["']|["']$/g, '')
+}
+
+function parseFrontmatterBlock(block) {
+  const lines = block.split(/\r?\n/)
+  const meta = {}
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    const kv = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/)
+    if (!kv) continue
+    const key = kv[1].toLowerCase()
+    const rest = kv[2]
+    // 块状数组：key: 换行 + 若干 "  - item"。
+    if (!rest.trim()) {
+      const items = []
+      let j = i + 1
+      while (j < lines.length) {
+        const item = lines[j].match(/^\s*-\s+(.*)$/)
+        if (!item) break
+        const cleaned = splitFrontmatterValue(item[1])
+        if (cleaned) items.push(cleaned)
+        j += 1
+      }
+      if (items.length) {
+        meta[key] = items
+        i = j - 1
+        continue
+      }
+    }
+    meta[key] = splitFrontmatterValue(rest)
+  }
+  return meta
+}
+
 export function extractFrontmatter(text) {
-  const match = String(text || '').match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
-  if (!match) return { title: '', content: text }
-  const titleMatch = match[1].match(/^title:\s*["']?(.*?)["']?\s*$/m)
+  const source = stripBOM(text)
+  const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
+  if (!match) return { title: '', content: source, tags: [], summary: '', date: '' }
+  const meta = parseFrontmatterBlock(match[1])
+  const asList = (value) => {
+    if (Array.isArray(value)) return value
+    // Hexo/Obsidian 常见写法是 "tags: go, 笔记"，标量也要按逗号/顿号拆开。
+    if (typeof value === 'string' && value) {
+      return value.split(/[,，、;；]/).map((part) => part.trim()).filter(Boolean)
+    }
+    return []
+  }
+  const tags = asList(meta.tags)
+    .slice(0, 6)
+    .map((t) => String(t).replace(/^#+/, '').trim())
+    .filter(Boolean)
   return {
-    title: titleMatch?.[1]?.trim() || '',
-    content: String(text).slice(match[0].length)
+    title: String(meta.title || '').trim(),
+    tags,
+    summary: String(meta.summary || meta.description || meta.abstract || '').trim(),
+    date: String(meta.date || '').trim(),
+    content: source.slice(match[0].length)
   }
 }
 

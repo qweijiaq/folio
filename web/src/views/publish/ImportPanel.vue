@@ -18,6 +18,9 @@ function loadMarkdown(text, fallbackTitle) {
   const parsed = extractFrontmatter(text)
   model.rawMarkdown = parsed.content || text
   model.title = parsed.title || guessTitle(text, fallbackTitle) || model.title
+  // frontmatter 里的 tags / summary 以前被整体丢弃，从 Obsidian/Hexo 导入的内容要重填一遍。
+  if (parsed.tags?.length) model.tagsText = parsed.tags.join(', ')
+  if (parsed.summary && !model.abstract?.trim()) model.abstract = parsed.summary
   model.revisedMarkdown = ''
   model.issues = []
   model.edits = []
