@@ -211,3 +211,64 @@
   margin-top: 22px;
   color: var(--ink-faint);
 }
+
+/* API 令牌管理（账号安全面板） */
+.api-tokens {
+  margin: 22px 0;
+}
+
+.api-tokens header h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.api-token-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.api-token-create input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.api-token-fresh {
+  margin: 12px 0;
+  padding: 12px;
+  border: var(--line-width) solid var(--accent-soft, var(--line));
+  border-radius: var(--radius-sm, 8px);
+  background: var(--accent-wash, rgba(0, 0, 0, 0.03));
+}
+
+.api-token-value {
+  display: block;
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(0, 0, 0, 0.05));
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.api-token-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.api-token-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: var(--line-width) dashed var(--line);
+}
+
+.api-token-row .session-meta {
+  display: block;
+  margin-top: 2px;
+}

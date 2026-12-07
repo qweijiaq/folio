@@ -104,6 +104,11 @@ type UserSession struct {
 	LastSeenAt time.Time  `json:"lastSeenAt"`
 	ExpiresAt  time.Time  `gorm:"index" json:"expiresAt"`
 	RevokedAt  *time.Time `json:"revokedAt"`
+	// Kind 区分「网页登录会话」与「长期 API 令牌」：API 令牌给脚本/外部工具
+	// （如 illustrated-book）用 Bearer 调用，在设备列表里单独标识并展示名字。
+	Kind string `gorm:"size:16;not null;default:web" json:"kind"`
+	// Label 是 API 令牌的人读名字（如「illustrated-book」）；网页会话为空。
+	Label string `gorm:"size:64" json:"label"`
 }
 
 // Attachment 是随文章/文档一起保存的附件，可以是一个上传文件，也可以是一个外部链接。

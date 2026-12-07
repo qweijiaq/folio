@@ -27,6 +27,64 @@ const sessions = ref([])
 const sessionsLoading = ref(false)
 const sessionBusy = ref(0)
 
+// 长期 API 令牌：给脚本/外部工具（illustrated-book 等）用。明文只在创建时出现一次。
+const apiTokens = ref([])
+const apiTokensLoading = ref(false)
+const apiTokenBusy = ref(false)
+const newTokenLabel = ref('')
+const newTokenExpires = ref(365)
+const freshToken = ref('') // 刚创建的明文 token，仅展示一次
+
+async function loadApiTokens() {
+  apiTokensLoading.value = true
+  try {
+    const data = await api.get('/me/api-tokens')
+    apiTokens.value = data.items || []
+  } catch (err) {
+    toastError(err)
+  } finally {
+    apiTokensLoading.value = false
+  }
+}
+
+async function createApiToken() {
+  apiTokenBusy.value = true
+  try {
+    const data = await api.post('/me/api-tokens', {
+      label: newTokenLabel.value.trim() || 'API 令牌',
+      expiresInDays: Number(newTokenExpires.value) || 365
+    })
+    freshToken.value = data.token
+    newTokenLabel.value = ''
+    await loadApiTokens()
+  } catch (err) {
+    toastError(err)
+  } finally {
+    apiTokenBusy.value = false
+  }
+}
+
+async function revokeApiToken(token) {
+  if (!(await confirmDialog({ title: '吊销令牌', message: `吊销「${token.label}」？用它调用的脚本会立即失效。`, confirmText: '吊销', danger: true }))) return
+  try {
+    await api.del(`/me/api-tokens/${token.id}`)
+    toast('已吊销')
+    await loadApiTokens()
+    await loadSessions()
+  } catch (err) {
+    toastError(err)
+  }
+}
+
+async function copyFreshToken() {
+  try {
+    await navigator.clipboard.writeText(freshToken.value)
+    toast('已复制到剪贴板')
+  } catch {
+    toast('复制失败，请手动选择文本', 'error')
+  }
+}
+
 const otherSessions = computed(() => sessions.value.filter((session) => !session.current).length)
 
 async function loadLoginRecords() {
@@ -152,7 +210,7 @@ async function revokeAllSessions() {
 
 // 原 loadTab 的 security 分支：两个列表并发拉取，全部结束（含失败）才揭开遮罩。
 onMounted(async () => {
-  await Promise.all([loadLoginRecords(), loadSessions()])
+  await Promise.all([loadLoginRecords(), loadSessions(), loadApiTokens()])
   emit('loaded')
 })
 </script>
@@ -214,6 +272,46 @@ onMounted(async () => {
       <p v-else class="hint">站点未配置邮件服务，暂时不能绑定或验证邮箱。</p>
     </section>
 
+    <section class="api-tokens">
+      <header>
+        <h3>API 令牌</h3>
+        <p>给脚本或外部工具用（例如把图解长文自动登记到作品墙）。令牌等同这把账号的权限，只应填在可信的工具里。</p>
+      </header>
+
+      <div v-if="freshToken" class="api-token-fresh">
+        <p><strong>新令牌只显示这一次，请立即复制保存：</strong></p>
+        <code class="api-token-value">{{ freshToken }}</code>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-sm" type="button" @click="copyFreshToken">复制</button>
+          <button class="btn btn-ghost btn-sm" type="button" @click="freshToken = ''">我已保存</button>
+        </div>
+      </div>
+
+      <div class="api-token-create">
+        <input v-model="newTokenLabel" maxlength="64" placeholder="令牌名称，例如 illustrated-book" aria-label="令牌名称" />
+        <select v-model.number="newTokenExpires" aria-label="有效期">
+          <option :value="90">90 天</option>
+          <option :value="365">1 年</option>
+          <option :value="730">2 年</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="button" :disabled="apiTokenBusy" @click="createApiToken">
+          {{ apiTokenBusy ? '生成中…' : '生成令牌' }}
+        </button>
+      </div>
+
+      <p v-if="apiTokensLoading" class="muted loading-line">正在加载令牌…</p>
+      <p v-else-if="!apiTokens.length" class="muted">还没有 API 令牌。</p>
+      <ul v-else class="api-token-list">
+        <li v-for="token in apiTokens" :key="token.id" class="api-token-row">
+          <div>
+            <strong>{{ token.label }}</strong>
+            <span class="session-meta">创建于 {{ timeAgo(token.createdAt) }} · 到期 {{ new Date(token.expiresAt).toLocaleDateString('zh-CN') }}</span>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" @click="revokeApiToken(token)">吊销</button>
+        </li>
+      </ul>
+    </section>
+
     <section class="session-manager">
       <header>
         <h3>登录设备</h3>
@@ -225,7 +323,8 @@ onMounted(async () => {
         <li v-for="session in sessions" :key="session.id" class="session-row">
           <div class="session-main">
             <div class="session-device">
-              <strong>{{ session.device || '未知设备' }}</strong>
+              <strong>{{ session.kind === 'api' ? session.label || 'API 令牌' : (session.device || '未知设备') }}</strong>
+              <span v-if="session.kind === 'api'" class="badge">API 令牌</span>
               <span v-if="session.current" class="badge badge-live">当前设备</span>
             </div>
             <span class="session-meta">{{ session.ip || '未知 IP' }} · 最近活跃 {{ timeAgo(session.lastSeenAt) }}</span>

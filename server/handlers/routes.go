@@ -193,6 +193,10 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.POST("/ai/feedback", a.AIFeedback)
 	authed.GET("/inbox", a.Inbox)
 	authed.GET("/me/sessions", a.MySessions)
+	// 长期 API 令牌：给脚本/外部工具（illustrated-book 等）用 Bearer 调用。
+	authed.GET("/me/api-tokens", a.APITokenList)
+	authed.POST("/me/api-tokens", a.APITokenCreate)
+	authed.DELETE("/me/api-tokens/:id", a.APITokenRevoke)
 	authed.DELETE("/me/sessions/:id", a.SessionRevoke)
 	authed.POST("/me/sessions/revoke-others", a.SessionsRevokeOthers)
 	authed.POST("/me/sessions/revoke-all", a.SessionsRevokeAll)

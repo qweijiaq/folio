@@ -103,6 +103,8 @@ func sessionPayload(session models.UserSession, currentTokenID string) gin.H {
 		"ip":         session.IP,
 		"userAgent":  session.UserAgent,
 		"device":     session.Device,
+		"kind":       session.Kind,
+		"label":      session.Label,
 		"current":    session.TokenID == currentTokenID,
 		"lastSeenAt": session.LastSeenAt,
 		"createdAt":  session.CreatedAt,

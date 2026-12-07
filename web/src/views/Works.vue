@@ -54,6 +54,19 @@ usePageMeta(() => ({
 
 const items = ref([])
 const loading = ref(true)
+// 标签筛选：从返回结果里聚合出现过的标签，点选后只留带有该标签的作品。
+const activeTag = ref('')
+const allTags = computed(() => {
+  const counts = new Map()
+  for (const w of items.value) {
+    for (const t of w.tags || []) counts.set(t, (counts.get(t) || 0) + 1)
+  }
+  return [...counts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
+})
+const visibleItems = computed(() => {
+  if (!activeTag.value) return items.value
+  return items.value.filter((w) => (w.tags || []).includes(activeTag.value))
+})
 
 function shortDate(value) {
   if (!value) return ''
@@ -92,6 +105,19 @@ onMounted(load)
     </header>
 
     <div class="container">
+      <div v-if="allTags.length" class="works-tag-bar">
+        <button type="button" class="tag" :class="{ 'tag--active': !activeTag }" @click="activeTag = ''">全部</button>
+        <button
+          v-for="t in allTags"
+          :key="t.name"
+          type="button"
+          class="tag"
+          :class="{ 'tag--active': activeTag === t.name }"
+          @click="activeTag = activeTag === t.name ? '' : t.name"
+        >
+          {{ t.name }} <span class="tag-count">{{ t.count }}</span>
+        </button>
+      </div>
       <p v-if="loading" class="muted loading-line">正在整理…</p>
       <EmptyState
         v-else-if="!items.length"
@@ -104,7 +130,7 @@ onMounted(load)
 
       <div v-else class="project-grid works-grid">
         <a
-          v-for="(work, index) in items"
+          v-for="(work, index) in visibleItems"
           :key="work.id"
           class="project-card work-card"
           :href="work.sourceURL"
@@ -132,6 +158,10 @@ onMounted(load)
             </header>
 
             <p v-if="work.summary" class="work-summary">{{ work.summary }}</p>
+
+            <div v-if="work.tags?.length" class="work-tags">
+              <span v-for="tag in work.tags" :key="tag">#{{ tag }}</span>
+            </div>
 
             <footer class="project-links">
               <span v-if="work.origin" class="work-origin">{{ work.origin }}</span>

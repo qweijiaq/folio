@@ -148,8 +148,14 @@ func (a *API) clearAuthCookie(c *gin.Context) {
 }
 
 func (a *API) issueToken(c *gin.Context, u *models.User) (string, error) {
+	return a.issueSessionToken(c, u, 30*24*time.Hour, "", "")
+}
+
+// issueSessionToken 是会话/令牌签发的统一实现：网页登录与长期 API 令牌都走这里，
+// 区别只在有效期、Kind 与 Label。返回的明文 token 只应交给调用方返回一次。
+func (a *API) issueSessionToken(c *gin.Context, u *models.User, ttl time.Duration, kind, label string) (string, error) {
 	now := time.Now()
-	expiresAt := now.Add(30 * 24 * time.Hour)
+	expiresAt := now.Add(ttl)
 	tokenID, err := randomTokenID()
 	if err != nil {
 		return "", err
@@ -171,14 +177,23 @@ func (a *API) issueToken(c *gin.Context, u *models.User) (string, error) {
 		return "", err
 	}
 	ua := c.GetHeader("User-Agent")
+	if kind == "" {
+		kind = sessionKindWeb
+	}
+	device := clipText(deviceLabel(ua), 64)
+	if kind == sessionKindAPI {
+		device = "API 令牌"
+	}
 	session := models.UserSession{
 		UserID:     u.ID,
 		TokenID:    claims.ID,
 		IP:         clipText(c.ClientIP(), 64),
 		UserAgent:  clipText(ua, 255),
-		Device:     clipText(deviceLabel(ua), 64),
+		Device:     device,
 		LastSeenAt: now,
 		ExpiresAt:  expiresAt,
+		Kind:       kind,
+		Label:      clipText(label, apiTokenLabelMax),
 	}
 	if err := a.DB.Create(&session).Error; err != nil {
 		return "", err
