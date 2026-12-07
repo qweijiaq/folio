@@ -13,7 +13,7 @@ const { run: guardedRun } = useGuardedAsync()
 
 const loading = ref(true)
 const seriesList = ref([])
-const seriesForm = reactive({ title: '', description: '' })
+const seriesForm = reactive({ title: '', description: '', tagsText: '' })
 const editingSeries = ref(0)
 const savingSeries = ref(false)
 
@@ -30,12 +30,14 @@ function resetSeriesForm() {
   editingSeries.value = 0
   seriesForm.title = ''
   seriesForm.description = ''
+  seriesForm.tagsText = ''
 }
 
 function editSeries(item) {
   editingSeries.value = item.id
   seriesForm.title = item.title || ''
   seriesForm.description = item.description || ''
+  seriesForm.tagsText = (item.tags || []).join('、')
 }
 
 async function saveSeries() {
@@ -46,11 +48,12 @@ async function saveSeries() {
   }
   savingSeries.value = true
   try {
+    const tags = seriesForm.tagsText.split(/[、,，;；\s]+/).map((t) => t.trim().replace(/^#+/, '')).filter(Boolean).slice(0, 6)
     if (editingSeries.value) {
-      await api.put(`/series/${editingSeries.value}`, { title, description: seriesForm.description.trim() })
+      await api.put(`/series/${editingSeries.value}`, { title, description: seriesForm.description.trim(), tags })
       toast('合集已更新')
     } else {
-      await api.post('/series', { title, description: seriesForm.description.trim() })
+      await api.post('/series', { title, description: seriesForm.description.trim(), tags })
       toast('合集已创建')
     }
     resetSeriesForm()
@@ -100,6 +103,10 @@ onMounted(loadSeriesAdmin)
       <div class="field">
         <label for="series-desc">合集介绍 <span class="hint">可选</span></label>
         <textarea id="series-desc" v-model="seriesForm.description" rows="2" maxlength="500" placeholder="这批文章大概在讲什么？"></textarea>
+      </div>
+      <div class="field">
+        <label for="series-tags">标签 <span class="hint">用、或逗号分隔，最多 6 个</span></label>
+        <input id="series-tags" v-model="seriesForm.tagsText" placeholder="例如：设计、前端、连载" />
       </div>
     </form>
 

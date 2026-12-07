@@ -63,6 +63,8 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/projects", a.ProjectList)
 	// 外链作品：卡片指向站外（图解长文 / 精读报告），公开只读。
 	g.GET("/works", a.WorkList)
+	// 全站聚合搜索：按资源类型分组，覆盖文章/媒体/项目/合集/策展/外链作品。
+	g.GET("/search/all", a.GlobalSearch)
 	g.GET("/tags", a.Tags)
 	g.GET("/categories", a.CategoryList)
 	g.GET("/doc-tree", a.OptionalAuth(), a.DocTree)

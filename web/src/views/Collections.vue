@@ -30,7 +30,7 @@ const canCreate = computed(() => Boolean(auth.user))
 const formOpen = ref(false)
 const submitting = ref(false)
 const justSubmitted = ref(null)
-const form = ref({ title: '', description: '', visibility: 'public' })
+const form = ref({ title: '', description: '', visibility: 'public', tagsText: '' })
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const crumbs = resourceCrumbs('/collections')
@@ -74,7 +74,7 @@ function toggleForm() {
     return
   }
   formOpen.value = !formOpen.value
-  if (formOpen.value) form.value = { title: '', description: '', visibility: 'public' }
+  if (formOpen.value) form.value = { title: '', description: '', visibility: 'public', tagsText: '' }
 }
 
 async function submit() {
@@ -85,10 +85,12 @@ async function submit() {
   }
   await guardBusy(submitting, async () => {
     try {
+      const tags = (form.value.tagsText || '').split(/[、,，;；\s]+/).map((t) => t.trim().replace(/^#+/, '')).filter(Boolean).slice(0, 6)
       const data = await api.post('/collections', {
         title,
         description: form.value.description.trim(),
         visibility: form.value.visibility,
+        tags,
         items: []
       })
       const col = data.collection
@@ -150,6 +152,10 @@ onMounted(load)
         <label class="collection-create-field">
           <span>说明（可选）</span>
           <textarea id="collection-description" v-model="form.description" rows="2" maxlength="1000" placeholder="这个策展想带人看什么？" :disabled="submitting"></textarea>
+        </label>
+        <label class="collection-create-field">
+          <span>标签（可选，用、或逗号分隔）</span>
+          <input id="collection-tags" v-model="form.tagsText" maxlength="120" placeholder="例如：阅读、设计、成长" :disabled="submitting" />
         </label>
         <div class="collection-create-actions">
           <span class="collection-create-hint">

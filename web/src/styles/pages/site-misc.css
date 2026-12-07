@@ -1684,3 +1684,88 @@
 .work-date {
   font-variant-numeric: tabular-nums;
 }
+
+/* 全站分组搜索：命中哪些资源类型一目了然，每类前几条 + 查看全部 */
+.search-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 8px 0 24px;
+}
+
+.search-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: var(--line-width) dashed var(--line);
+}
+
+.search-group-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.search-group-count {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.search-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.search-group-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.search-group-row:hover {
+  background: var(--accent-wash, rgba(0, 0, 0, 0.04));
+}
+
+.search-group-badge {
+  flex-shrink: 0;
+  min-width: 52px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2, rgba(0, 0, 0, 0.05));
+  color: var(--ink-soft);
+  font-size: 11px;
+  text-align: center;
+}
+
+.search-group-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.search-group-main strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.search-group-main span {
+  color: var(--ink-faint);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-group-more {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+}

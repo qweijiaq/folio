@@ -11,8 +11,9 @@ import (
 )
 
 type seriesInput struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Tags        []string `json:"tags"`
 }
 
 func (a *API) seriesPayload(series models.Series, count int64) gin.H {
@@ -22,6 +23,7 @@ func (a *API) seriesPayload(series models.Series, count int64) gin.H {
 		"description": series.Description,
 		"authorID":    series.AuthorID,
 		"author":      toBrief(series.Author),
+		"tags":        series.Tags,
 		"count":       count,
 		"createdAt":   series.CreatedAt,
 		"updatedAt":   series.UpdatedAt,
@@ -167,6 +169,7 @@ func (a *API) SeriesCreate(c *gin.Context) {
 		Title:       in.Title,
 		Description: in.Description,
 		AuthorID:    me.ID,
+		Tags:        normalizeTags(in.Tags),
 	}
 	if err := a.DB.Create(&series).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "创建合集失败")
@@ -199,10 +202,15 @@ func (a *API) SeriesUpdate(c *gin.Context) {
 		return
 	}
 	// 只写用户可改的两列：Save 会整行覆盖，把并发修改的字段一起写回去。
-	if err := a.DB.Model(&series).Updates(map[string]any{
+	updates := map[string]any{
 		"title":       in.Title,
 		"description": in.Description,
-	}).Error; err != nil {
+	}
+	// tags 只在本次带了才改，避免只改简介时清空已有标签。
+	if in.Tags != nil {
+		updates["tags"] = normalizeTags(in.Tags)
+	}
+	if err := a.DB.Model(&series).Updates(updates).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "保存合集失败")
 		return
 	}

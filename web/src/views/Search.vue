@@ -38,6 +38,9 @@ const counts = reactive({ all: 0, article: 0, doc: 0, faq: 0, reading: 0, report
 const SEARCH_TABS = WRITABLE_KINDS.map((kind) => ({ key: kind, label: kindLabel(kind) }))
 const visibleTabs = computed(() => SEARCH_TABS.filter((item) => (counts[item.key] || 0) > 0))
 const relatedTags = ref([])
+// 全站分组结果：文章/资源/项目/合集/策展/外链作品各成一组，一眼看清命中哪些类型。
+const groups = ref([])
+const groupTotal = ref(0)
 // 热门标签走 taxonomy store 的全量桶，仅在本页截前 14 个。
 const popularTags = computed(() => allTags.value.slice(0, 14))
 const history = ref(readHistory())
@@ -86,6 +89,11 @@ async function run() {
   }
   loading.value = true
   searched.value = true
+  // 聚合搜索（分组）与文章评分列表并行：前者给「命中哪些资源类型」的全景，
+  // 后者给文章类内部的排序与分页。两者口径独立，互不阻塞。
+  const groupRun = keyword.value
+    ? api.get('/search/all', { q: keyword.value })
+    : Promise.resolve({ groups: [], total: 0 })
   const { stale, value, error } = await guardedRun(({ signal }) =>
     api.get(
       '/search',
@@ -106,6 +114,15 @@ async function run() {
   total.value = value.total || 0
   Object.assign(counts, { all: 0, article: 0, doc: 0, faq: 0, reading: 0, report: 0 }, value.counts || {})
   relatedTags.value = value.tags || []
+  groupRun
+    .then((data) => {
+      groups.value = data.groups || []
+      groupTotal.value = data.total || 0
+    })
+    .catch(() => {
+      groups.value = []
+      groupTotal.value = 0
+    })
   if (keyword.value) {
     rememberSearch(keyword.value)
   }
@@ -186,6 +203,23 @@ async function loadRecent() {
   }
 }
 
+// 「查看更多」跳到对应资源的完整列表页。work 区分轨迹/观止：看首条外链属于哪边，
+// 更稳的做法是看命中类型——这里用首条 URL 是否含 /watch 判断（与频道命名一致）。
+const MORE_PATHS = {
+  document: '/articles',
+  media: '/media',
+  project: '/projects',
+  series: '/series',
+  collection: '/collections'
+}
+function morePath(key, group) {
+  if (key === 'work') {
+    const first = group?.items?.[0]
+    return first?.url?.includes('/watch') ? '/watch' : '/trajectory'
+  }
+  return MORE_PATHS[key] || ''
+}
+
 onMounted(() => {
   loadTags()
   loadRecent()
@@ -236,6 +270,41 @@ onMounted(() => {
         </button>
       </div>
 
+      <!-- 全站分组结果：命中哪些资源类型一目了然，每类前几条 + 查看全部。 -->
+      <section v-if="searched && !loading && groups.length" class="search-groups">
+        <div v-for="group in groups" :key="group.key" class="search-group">
+          <header class="search-group-head">
+            <h2>{{ group.label }}</h2>
+            <span class="search-group-count">{{ group.total }} 条</span>
+          </header>
+          <div class="search-group-list">
+            <component
+              :is="item.external ? 'a' : 'RouterLink'"
+              v-for="item in group.items"
+              :key="`${group.key}-${item.id}`"
+              class="search-group-row"
+              :to="item.external ? undefined : item.url"
+              :href="item.external ? item.url : undefined"
+              :target="item.external ? '_blank' : undefined"
+              :rel="item.external ? 'noopener noreferrer' : undefined"
+            >
+              <span class="search-group-badge">{{ item.badge }}</span>
+              <span class="search-group-main">
+                <strong>{{ item.title }}</strong>
+                <span v-if="item.summary">{{ item.summary }}</span>
+              </span>
+            </component>
+          </div>
+          <RouterLink
+            v-if="group.total > group.items.length && morePath(group.key)"
+            :to="morePath(group.key, group)"
+            class="text-link search-group-more"
+          >
+            查看更多 {{ group.total }} 条
+          </RouterLink>
+        </div>
+      </section>
+
       <section class="search-results">
         <div v-if="loading" class="doc-grid">
           <DocCardSkeleton v-for="i in 4" :key="i" />
@@ -248,7 +317,7 @@ onMounted(() => {
         >
           <button class="btn btn-ghost btn-sm" type="button" @click="clearSearch">重新搜索</button>
         </EmptyState>
-        <div v-else-if="searched" class="doc-grid">
+        <div v-else-if="searched && (!groups.length || tab !== 'all')" class="doc-grid">
           <DocCard v-for="doc in items" :key="`${doc.kind}-${doc.id}`" :doc="doc" :highlight="keyword" />
         </div>
         <Pagination v-if="searched && total > pageSize" :page="page" :total="total" :page-size="pageSize" @change="changePage" />

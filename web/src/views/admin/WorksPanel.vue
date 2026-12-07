@@ -35,7 +35,8 @@ const form = reactive({
   coverURL: '',
   origin: '',
   sort: 0,
-  visible: true
+  visible: true,
+  tagsText: ''
 })
 
 function resetForm() {
@@ -48,7 +49,8 @@ function resetForm() {
     coverURL: '',
     origin: '',
     sort: 0,
-    visible: true
+    visible: true,
+    tagsText: ''
   })
 }
 
@@ -78,7 +80,8 @@ function startEdit(work) {
     coverURL: work.coverURL || '',
     origin: work.origin || '',
     sort: work.sort || 0,
-    visible: work.visible !== false
+    visible: work.visible !== false,
+    tagsText: (work.tags || []).join('、')
   })
 }
 
@@ -96,7 +99,9 @@ async function save() {
     coverURL: form.coverURL.trim(),
     origin: form.origin.trim(),
     sort: Number(form.sort) || 0,
-    visible: form.visible
+    visible: form.visible,
+    // 标签用顿号/逗号分隔，与项目面板同口径。
+    tags: form.tagsText.split(/[、,，;；\s]+/).map((t) => t.trim().replace(/^#+/, '')).filter(Boolean).slice(0, 6)
   }
   try {
     if (editingId.value) await api.put(`/admin/works/${editingId.value}`, payload)
@@ -175,6 +180,10 @@ onMounted(loadWorks)
       <div class="field">
         <label for="work-cover">封面地址 <span class="hint">可选，留空用占位卡</span></label>
         <input id="work-cover" v-model="form.coverURL" maxlength="1000" placeholder="https://cdn.example.com/trajectory/1/og.png" />
+      </div>
+      <div class="field">
+        <label for="work-tags">标签 <span class="hint">用、或逗号分隔，最多 6 个</span></label>
+        <input id="work-tags" v-model="form.tagsText" placeholder="例如：影音、访谈、成长" />
       </div>
       <div class="form-row">
         <div class="field">

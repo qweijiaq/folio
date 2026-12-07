@@ -65,6 +65,7 @@ func collectionPayload(c models.Collection) gin.H {
 		"official":    c.Official,
 		"visibility":  c.Visibility,
 		"status":      c.Status,
+		"tags":        c.Tags,
 		// 审核结果对作者可见：被驳回时要能看到理由，知道改了什么才能重投。
 		"reason":    c.Reason,
 		"handledAt": c.HandledAt,
@@ -201,6 +202,7 @@ type collectionInput struct {
 	Official    *bool                   `json:"official"`
 	Visibility  string                  `json:"visibility"`
 	Items       []models.CollectionItem `json:"items"`
+	Tags        []string                `json:"tags"`
 }
 
 // CollectionCreate 创建合集：普通用户只能建私有/公开的个人合集，official 仅 StaffOnly 可设。
@@ -249,6 +251,7 @@ func (a *API) CollectionCreate(c *gin.Context) {
 		Visibility:  visibility,
 		Status:      status,
 		Items:       cleanCollectionItems(in.Items),
+		Tags:        normalizeTags(in.Tags),
 	}
 	if err := a.DB.Create(&col).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "保存合集失败")
@@ -301,6 +304,10 @@ func (a *API) CollectionUpdate(c *gin.Context) {
 		"description": clipRunesStr(trim(in.Description), 1000),
 		"official":    official,
 		"visibility":  visibility,
+	}
+	// tags 只在本次带了才改：编辑时不传 tags 不应把已有标签清空。
+	if in.Tags != nil {
+		updates["tags"] = normalizeTags(in.Tags)
 	}
 	// 状态跟可见面一致：改成官方或私有就没有「读者投稿」这一层了，直接视为过审；
 	// 读者把私有合集改成公开则重新回到待审，避免用「先存私有再改公开」绕过审核。

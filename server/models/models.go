@@ -170,10 +170,11 @@ type Document struct {
 // Series 是文章的合集/系列，按 SeriesOrder 排序。
 type Series struct {
 	Base
-	Title       string `gorm:"size:120;not null" json:"title"`
-	Description string `gorm:"size:500" json:"description"`
-	AuthorID    uint   `gorm:"index" json:"authorID"`
-	Author      User   `gorm:"foreignKey:AuthorID" json:"author"`
+	Title       string   `gorm:"size:120;not null" json:"title"`
+	Description string   `gorm:"size:500" json:"description"`
+	AuthorID    uint     `gorm:"index" json:"authorID"`
+	Author      User     `gorm:"foreignKey:AuthorID" json:"author"`
+	Tags        []string `gorm:"type:text;serializer:json" json:"tags"`
 }
 
 func (Series) TableName() string { return "series" }
@@ -232,12 +233,13 @@ func IsWorkChannel(channel string) bool {
 // Origin 记录原始出处（例如「B站 · 某某访谈」），用于卡片上的来源标注。
 type ExternalWork struct {
 	Base
-	Channel   string `gorm:"size:16;index;not null" json:"channel"`
-	Title     string `gorm:"size:200;not null" json:"title"`
-	Summary   string `gorm:"size:500" json:"summary"`
-	SourceURL string `gorm:"size:1000;not null" json:"sourceURL"`
-	CoverURL  string `gorm:"size:1000" json:"coverURL"`
-	Origin    string `gorm:"size:200" json:"origin"`
+	Channel   string   `gorm:"size:16;index;not null" json:"channel"`
+	Title     string   `gorm:"size:200;not null" json:"title"`
+	Summary   string   `gorm:"size:500" json:"summary"`
+	SourceURL string   `gorm:"size:1000;not null" json:"sourceURL"`
+	CoverURL  string   `gorm:"size:1000" json:"coverURL"`
+	Origin    string   `gorm:"size:200" json:"origin"`
+	Tags      []string `gorm:"type:text;serializer:json" json:"tags"`
 	// DedupeKey 由推送方（illustrated-book）带上的稳定键，重复推送同一作品只更新元数据。
 	DedupeKey   string     `gorm:"size:128;index" json:"-"`
 	Visible     bool       `gorm:"not null;default:true" json:"visible"`
@@ -336,6 +338,7 @@ type Collection struct {
 	Visibility  string           `gorm:"size:16;default:public" json:"visibility"`
 	Status      string           `gorm:"size:16;index;default:approved" json:"status"`
 	Items       []CollectionItem `gorm:"type:text;serializer:json" json:"items"`
+	Tags        []string         `gorm:"type:text;serializer:json" json:"tags"`
 	HandledBy   uint             `gorm:"index" json:"handledBy"`
 	HandledAt   *time.Time       `json:"handledAt"`
 	Reason      string           `gorm:"size:200" json:"reason"`

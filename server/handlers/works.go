@@ -15,13 +15,14 @@ import (
 // 「在别处发布的作品」而不是「我做的项目」。
 
 type workInput struct {
-	Channel   string `json:"channel"`
-	Title     string `json:"title"`
-	Summary   string `json:"summary"`
-	SourceURL string `json:"sourceURL"`
-	CoverURL  string `json:"coverURL"`
-	Origin    string `json:"origin"`
-	DedupeKey string `json:"dedupeKey"`
+	Channel   string   `json:"channel"`
+	Title     string   `json:"title"`
+	Summary   string   `json:"summary"`
+	SourceURL string   `json:"sourceURL"`
+	CoverURL  string   `json:"coverURL"`
+	Origin    string   `json:"origin"`
+	Tags      []string `json:"tags"`
+	DedupeKey string   `json:"dedupeKey"`
 	// 指针字段：nil 表示本次没提，不改。
 	Visible     *bool  `json:"visible"`
 	Sort        *int   `json:"sort"`
@@ -48,6 +49,7 @@ func normalizeWorkInput(in *workInput) error {
 	in.Origin = clipRunesStr(trim(in.Origin), workOriginLimit)
 	// 外链与封面只接受 http/https 绝对地址；cleanLink 对其它协议返回空串。
 	in.SourceURL = cleanLink(in.SourceURL)
+	in.Tags = normalizeTags(in.Tags)
 	if in.SourceURL == "" {
 		return errBadInput("请填写有效的作品外链（http/https）")
 	}
@@ -70,6 +72,9 @@ func (a *API) WorkList(c *gin.Context) {
 			return
 		}
 		q = q.Where("channel = ?", channel)
+	}
+	if tag := trim(c.Query("tag")); tag != "" {
+		q = q.Where(`tags LIKE ? ESCAPE '!'`, tagPattern(tag))
 	}
 	var items []models.ExternalWork
 	if err := q.Order("sort ASC, COALESCE(published_at, created_at) DESC, id DESC").Find(&items).Error; err != nil {
@@ -115,6 +120,7 @@ func (a *API) WorkCreate(c *gin.Context) {
 		SourceURL: in.SourceURL,
 		CoverURL:  in.CoverURL,
 		Origin:    in.Origin,
+		Tags:      in.Tags,
 		DedupeKey: sanitizeWorkKey(in.DedupeKey),
 		Visible:   true,
 	}
@@ -169,6 +175,7 @@ func (a *API) WorkUpdate(c *gin.Context) {
 		"source_url": in.SourceURL,
 		"cover_url":  in.CoverURL,
 		"origin":     in.Origin,
+		"tags":       in.Tags,
 	}
 	if in.Visible != nil {
 		updates["visible"] = *in.Visible
@@ -232,6 +239,7 @@ func (a *API) WorkPublish(c *gin.Context) {
 			"source_url": in.SourceURL,
 			"cover_url":  in.CoverURL,
 			"origin":     in.Origin,
+			"tags":       in.Tags,
 		}
 		if t := parseWorkTime(in.PublishedAt); t != nil {
 			updates["published_at"] = t
@@ -251,6 +259,7 @@ func (a *API) WorkPublish(c *gin.Context) {
 		SourceURL:   in.SourceURL,
 		CoverURL:    in.CoverURL,
 		Origin:      in.Origin,
+		Tags:        in.Tags,
 		DedupeKey:   key,
 		Visible:     in.Visible == nil || *in.Visible,
 		PublishedAt: parseWorkTime(in.PublishedAt),
