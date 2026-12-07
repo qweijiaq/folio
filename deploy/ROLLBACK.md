@@ -28,30 +28,51 @@ cd /opt/folio
 它跳过 `git pull`，直接在当前工作区构建。工作区可以用 `git bundle` 同步，
 见 `DEPLOY.md` 10.10。
 
-## 小内存服务器：不要在本机编译
+## 小内存服务器：交叉编译 + 组装，不要在本机编译也不要用 QEMU
 
-这台 1.6GB 的共享机跑 `docker build` 时，`go build` 会被内存 + swap 拖到几十分钟
-甚至像卡死。改在本地（或 CI）构建 amd64 镜像再传上来：
+这台 1.6GB / 2 核的共享机跑 `docker build` 时 `go build` 会被内存拖到几十分钟；
+在 Apple Silicon 上用 buildx 模拟 amd64 跑 Go 编译（QEMU）同样极慢（实测卡 30 分钟）。
+
+正确做法是让 Go 原生交叉编译（不经过 QEMU），前端本机构建，再把产物传到服务器用 alpine
+组装运行时镜像。`scripts/deploy.sh` 默认已封装这条路径：
+
+```bash
+FOLIO_DEPLOY_HOST=root@SERVER ./scripts/deploy.sh
+```
+
+手工等价步骤：
 
 ```bash
 SHA=$(git rev-parse --short HEAD)
-docker buildx build --platform linux/amd64 \
-  --build-arg "FOLIO_SHA=$SHA" \
-  --build-arg "GOPROXY=https://goproxy.cn,direct" \
-  --build-arg "NPM_REGISTRY=https://registry.npmmirror.com" \
-  --tag folio-app:latest --tag "folio:$SHA" --load .
-docker save folio-app:latest "folio:$SHA" | gzip > /tmp/folio-$SHA.tar.gz
-scp /tmp/folio-$SHA.tar.gz root@SERVER:/tmp/
-ssh root@SERVER 'gunzip -c /tmp/folio-$SHA.tar.gz | docker load && docker tag folio-app:latest folio:latest'
-ssh root@SERVER 'cd /opt/folio && docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --force-recreate --no-deps app'
+# 1) 本机交叉编译（约 30s），不经过 QEMU
+( cd server && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /tmp/folio . )
+# 2) 本机构建前端
+( cd web && npm run build )
+# 3) 传服务器，用 alpine 组装
+mkdir -p /tmp/rt/web && cp /tmp/folio /tmp/rt/folio && cp -R web/dist /tmp/rt/web/dist
+cat > /tmp/rt/Dockerfile <<'DOCKER'
+FROM alpine:3.22
+ARG FOLIO_SHA=dev
+LABEL folio.sha="${FOLIO_SHA}"
+RUN apk add --no-cache ca-certificates tzdata
+WORKDIR /app
+COPY folio /app/folio
+COPY web/dist /app/web/dist
+RUN mkdir -p /app/data/uploads
+ENV FOLIO_ADDR=:8080 FOLIO_WEB=/app/web/dist FOLIO_DB=/app/data/folio.db FOLIO_UPLOAD_DIR=/app/data/uploads TZ=Asia/Shanghai
+EXPOSE 8080
+CMD ["/app/folio"]
+DOCKER
+tar -czf /tmp/rt.tar.gz -C /tmp/rt . && scp /tmp/rt.tar.gz root@SERVER:/tmp/rt.tar.gz
+ssh root@SERVER 'rm -rf /tmp/rt && mkdir /tmp/rt && tar -xzf /tmp/rt.tar.gz -C /tmp/rt && cd /tmp/rt && docker build --build-arg FOLIO_SHA='"$SHA"' -t folio:'"$SHA"' -t folio:latest -t folio-app:latest .'
+ssh root@SERVER 'cd /opt/folio && FOLIO_IMAGE=folio:'"$SHA"' docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --force-recreate --no-deps app'
 ```
 
 要点：
 
-- 必须 `--platform linux/amd64`（Apple Silicon 默认出 arm64，x86 服务器起不来）。
-- 必须显式 `GOPROXY=https://goproxy.cn,direct`（服务器直连 proxy.golang.org 超时）。
-- `docker tag folio-app:latest folio:latest` 不能省：compose 默认引用 `folio:latest`，
-  否则 `up -d` 认为镜像没变、不重启。
+- 交叉编译用 `GOOS=linux GOARCH=amd64`，不需要 `--platform`、不需要 Docker Desktop 的 QEMU。
+- 必须同时打 `folio:latest` 与 `folio-app:latest`（compose 默认引用前者）。
+- 服务器直连 proxy.golang.org 超时，但交叉编译在本机做，不受影响。
 
 ## Caddy 配置在卷里，不在仓库
 

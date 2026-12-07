@@ -787,49 +787,43 @@ cd /opt/folio
 
 如果服务器访问 GitHub 超时，稍后重试，或者用 `git bundle` 手动同步。
 
-### 9.4 小内存服务器：本地构建镜像再上传
+### 9.4 发布：交叉编译 + 服务器组装（默认）
 
-这台生产机是 1.6GB 内存的共享机，同时跑着多个项目。在上面跑 `docker build` 时，
-`go build` 会因为内存紧张 + swap 把编译拖到几十分钟甚至看起来"卡死"（实测超 40 分钟未完成），
-`docker load` 与 `git pull` 的 SSH 也会频繁超时。这种情况别在服务器上编，改成本地构建再传：
+这台生产机是 1.6GB / 2 核的共享机，同时跑着多个项目。在上面 `docker build` 时 `go build`
+会被内存拖到几十分钟（实测超 40 分钟未完成）；在本机用 buildx 模拟 amd64 跑 Go 编译
+（QEMU）同样极慢（实测卡 30 分钟未完成）。**别让 Go 经过 QEMU，也别在小机上编。**
+
+Go 原生支持交叉编译，不经过 QEMU：本机 `GOOS=linux GOARCH=amd64 go build` 约 30 秒出
+静态二进制；前端本机 `vite build` 约 2 秒；再把二进制 + dist 传到服务器，用 alpine 基础
+镜像秒级组装运行时镜像。`scripts/deploy.sh` 默认就走这条路径：
 
 ```bash
-# 1) 本地（Mac/Linux，Docker Desktop 可用）构建 linux/amd64 镜像
-SHA=$(git rev-parse --short HEAD)
-docker buildx build --platform linux/amd64 \
-  --build-arg "FOLIO_SHA=$SHA" \
-  --build-arg "GOPROXY=https://goproxy.cn,direct" \
-  --build-arg "NPM_REGISTRY=https://registry.npmmirror.com" \
-  --tag folio-app:latest --tag "folio:$SHA" --load .
+# 在本机（需要有 go、node，且能 ssh 到服务器）发布
+FOLIO_DEPLOY_HOST=root@114.215.193.207 ./scripts/deploy.sh
 
-# 2) 导出并压缩（约 40MB → 16MB）
-docker save folio-app:latest "folio:$SHA" -o /tmp/folio-$SHA.tar
-gzip -c /tmp/folio-$SHA.tar > /tmp/folio-$SHA.tar.gz
+# 跳过 git pull，直接发当前工作区
+FOLIO_DEPLOY_HOST=root@114.215.193.207 ./scripts/deploy.sh --no-pull
+```
 
-# 3) 传到服务器并加载（先校验 md5 一致）
-scp /tmp/folio-$SHA.tar.gz root@SERVER:/tmp/
-ssh root@SERVER 'md5sum /tmp/folio-$SHA.tar.gz'   # 与本地 md5 比对
-ssh root@SERVER 'gunzip -c /tmp/folio-$SHA.tar.gz | docker load'
+脚本会：本机交叉编译 Go（linux/amd64）→ 本机构建前端 dist → 打包 scp 到服务器 →
+服务器用 alpine 组装镜像（只 COPY 二进制和 dist）→ 远端 `compose up` → 健康检查
+失败自动回滚上一版 sha 镜像。全程通常 1 分钟内。
 
-# 4) 切换（compose 默认引用 folio:latest，必须给它打上新镜像的标签）
-ssh root@SERVER 'docker tag folio-app:latest folio:latest'
-ssh root@SERVER 'cd /opt/folio && docker compose -f docker-compose.yml -f docker-compose.edge.yml up -d --force-recreate --no-deps app'
+**在服务器本机发布**（没有本机交叉编译环境时）用本地构建回退（慢）：
 
-# 5) 验证
-curl -fsS https://folio.weijia.asia/api/health
+```bash
+cd /opt/folio && RELEASE_MODE=docker ./scripts/deploy.sh
 ```
 
 几个容易踩的点：
 
-- **必须显式传 `GOPROXY=https://goproxy.cn,direct`**：服务器直连 `proxy.golang.org` 超时，
-  `.env` 里虽配了 goproxy.cn，但手动 `docker build` 不吃 `.env`，要走 build-arg。
-- **必须 `--platform linux/amd64`**：在 Apple Silicon 上不加会构建出 arm64 镜像，
-  传到 x86 服务器直接起不来。用 `docker buildx build ... --load` 才会落到本地镜像表。
-- **镜像名对齐**：compose 里是 `image: ${FOLIO_IMAGE:-folio:latest}`，而构建产物常被打成
-  `folio-app:latest`（compose 自动项目名 + 服务名）。要么给 `folio:latest` 补标签，要么
-  `FOLIO_IMAGE=folio-app:latest` 启动，否则 `up -d` 会认为镜像没变、不重启。
-- 切换后 `docker inspect folio-app-1 --format '{{.Image}}'` 应指向新镜像 ID；
-  再 `curl` 首页确认引用的是新构建的 `/assets/index-<hash>.js`。
+- **不要在服务器上编，也不要 buildx 模拟 amd64 编 Go**：前者内存不够、后者 QEMU 太慢。
+  交叉编译是 Go 原生能力，直接出 x86-64 静态二进制，不需要任何模拟。
+- **镜像名对齐**：compose 用 `image: ${FOLIO_IMAGE:-folio:latest}`，脚本组装时同时打
+  `folio:<sha>`、`folio:latest`、`folio-app:latest` 三个标签，并用 `FOLIO_IMAGE=<sha>`
+  启动，避免 `up -d` 认为镜像没变而不重启。
+- 切换后 `docker inspect folio-app-1 --format '{{index .Config.Labels "folio.sha"}}'`
+  应等于本次 sha；再 `curl` 首页确认引用的是新构建的 `/assets/index-<hash>.js`。
 
 ### 9.5 容器实际挂载的 Caddy 配置
 
