@@ -350,6 +350,93 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 		}
 	}
 
+	// 非 documents 表的资源：媒体、项目、合集、策展、外链作品。
+	// 早期问答只查 documents，用户问「有没有某个视频/项目/策展」时 AI 答没有，
+	// 而这些实际都存在。这里各取标题+摘要做成轻量 chunk，回答只引用原文，不臆断。
+	// 用同一 terms 粗筛，避免把整表读进来。
+	// likeMatch 用变参列名，内部统一按 matchTerms（截断口径）拼条件，避免与 args 错位。
+	likeMatch := func(cols ...string) string {
+		parts := make([]string, 0, len(matchTerms))
+		for range matchTerms {
+			or := make([]string, 0, len(cols))
+			for _, col := range cols {
+				or = append(or, col+" LIKE ? ESCAPE '!'")
+			}
+			parts = append(parts, "("+strings.Join(or, " OR ")+")")
+		}
+		return "(" + strings.Join(parts, " OR ") + ")"
+	}
+
+	if len(matchTerms) > 0 {
+		var media []models.MediaAsset
+		a.DB.Where("status = ?", models.MediaStatusPublished).
+			Where(likeMatch("title", "description", "tags"), mediaArgs(matchTerms, 3)...).
+			Limit(120).Find(&media)
+		for _, m := range media {
+			chunks = append(chunks, qaChunk{
+				Ref: "media-" + itoaUint(m.ID), ID: m.ID, Kind: "media",
+				Title: m.Title, URL: "/media/" + m.AssetType,
+				Tags: m.Tags, Abstract: clipRunesStr(m.Description, 200),
+				Text: m.Description,
+			})
+		}
+
+		var projects []models.Project
+		a.DB.Where("visible = ?", true).
+			Where(likeMatch("title", "summary", "outcome", "tags"), mediaArgs(matchTerms, 4)...).
+			Limit(80).Find(&projects)
+		for _, pr := range projects {
+			url := pr.URL
+			if url == "" {
+				url = "/projects"
+			}
+			chunks = append(chunks, qaChunk{
+				Ref: "project-" + itoaUint(pr.ID), ID: pr.ID, Kind: "project",
+				Title: pr.Title, URL: url, Tags: pr.Tags,
+				Abstract: clipRunesStr(pr.Summary, 200), Text: pr.Summary + " " + pr.Outcome,
+			})
+		}
+
+		var seriesList []models.Series
+		a.DB.Where(likeMatch("title", "description", "tags"), mediaArgs(matchTerms, 3)...).
+			Limit(80).Find(&seriesList)
+		for _, se := range seriesList {
+			chunks = append(chunks, qaChunk{
+				Ref: "series-" + itoaUint(se.ID), ID: se.ID, Kind: "series",
+				Title: se.Title, URL: "/series/" + itoaUint(se.ID), Tags: se.Tags,
+				Abstract: clipRunesStr(se.Description, 200), Text: se.Description,
+			})
+		}
+
+		var cols []models.Collection
+		a.DB.Where("visibility = ? AND status = ?", "public", models.ModerationApproved).
+			Where(likeMatch("title", "description", "tags"), mediaArgs(matchTerms, 3)...).
+			Limit(80).Find(&cols)
+		for _, col := range cols {
+			chunks = append(chunks, qaChunk{
+				Ref: "collection-" + itoaUint(col.ID), ID: col.ID, Kind: "collection",
+				Title: col.Title, URL: "/collections/" + itoaUint(col.ID), Tags: col.Tags,
+				Abstract: clipRunesStr(col.Description, 200), Text: col.Description,
+			})
+		}
+
+		var works []models.ExternalWork
+		a.DB.Where("visible = ?", true).
+			Where(likeMatch("title", "summary", "tags"), mediaArgs(matchTerms, 3)...).
+			Limit(80).Find(&works)
+		for _, w := range works {
+			label := "人生轨迹"
+			if w.Channel == models.WorkChannelWatch {
+				label = "影音观止"
+			}
+			chunks = append(chunks, qaChunk{
+				Ref: "work-" + itoaUint(w.ID), ID: w.ID, Kind: "work",
+				Title: w.Title, URL: w.SourceURL, Tags: w.Tags,
+				Abstract: clipRunesStr(w.Summary, 200), Text: w.Summary + " " + label + " " + w.Origin,
+			})
+		}
+	}
+
 	for _, entry := range siteHelpEntries(staff) {
 		feature := entry.Feature
 		route := feature.Route
@@ -514,4 +601,16 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 		}
 	}
 	return sources, nil
+}
+
+// mediaArgs 把每个 term 重复 n 次（每列一个 like），顺序与 likeMatch 的列一致。
+func mediaArgs(terms []string, n int) []any {
+	out := make([]any, 0, len(terms)*n)
+	for _, term := range terms {
+		like := likePattern(term)
+		for i := 0; i < n; i++ {
+			out = append(out, like)
+		}
+	}
+	return out
 }

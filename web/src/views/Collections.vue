@@ -6,6 +6,7 @@ import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import { guardBusy } from '../composables/useRequest'
+import SelectBox from '../components/SelectBox.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
@@ -30,6 +31,10 @@ const canCreate = computed(() => Boolean(auth.user))
 const formOpen = ref(false)
 const submitting = ref(false)
 const justSubmitted = ref(null)
+const visibilityOptions = [
+  { value: 'public', label: '公开（需审核）' },
+  { value: 'private', label: '私密（仅自己）' }
+]
 const form = ref({ title: '', description: '', visibility: 'public', tagsText: '' })
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
@@ -143,10 +148,12 @@ onMounted(load)
           </label>
           <label class="collection-create-field collection-create-field--narrow">
             <span>可见性</span>
-            <select id="collection-visibility" v-model="form.visibility" :disabled="submitting">
-              <option value="public">公开（需审核）</option>
-              <option value="private">私密（仅自己）</option>
-            </select>
+            <SelectBox
+              id="collection-visibility"
+              v-model="form.visibility"
+              :options="visibilityOptions"
+              :disabled="submitting"
+            />
           </label>
         </div>
         <label class="collection-create-field">

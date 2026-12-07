@@ -5,6 +5,7 @@ import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
+import SelectBox from '../../components/SelectBox.vue'
 
 const emit = defineEmits(['loaded'])
 
@@ -27,6 +28,10 @@ const projectForm = reactive({
   status: 'active',
   sort: 0
 })
+const projectStatusOptions = [
+  { value: 'active', label: '在做（active）' },
+  { value: 'archived', label: '已归档（archived）' }
+]
 const editingProject = ref(0)
 const savingProject = ref(false)
 
@@ -210,10 +215,7 @@ onMounted(loadProjectsAdmin)
       <div class="form-row">
         <div class="field">
           <label for="project-status">状态</label>
-          <select id="project-status" v-model="projectForm.status">
-            <option value="active">在做（active）</option>
-            <option value="archived">已归档（archived）</option>
-          </select>
+          <SelectBox id="project-status" v-model="projectForm.status" :options="projectStatusOptions" />
         </div>
         <div class="field">
           <p class="field-caption">展示位置</p>

@@ -10,6 +10,7 @@ import { confirmDialog } from '../../stores/confirm'
 import { timeAgo } from '../../utils/format'
 import EmailCode from '../../components/EmailCode.vue'
 import PasswordInput from '../../components/PasswordInput.vue'
+import SelectBox from '../../components/SelectBox.vue'
 
 const props = defineProps({
   emailEnabled: { type: Boolean, default: false }
@@ -33,6 +34,11 @@ const apiTokensLoading = ref(false)
 const apiTokenBusy = ref(false)
 const newTokenLabel = ref('')
 const newTokenExpires = ref(365)
+const tokenExpireOptions = [
+  { value: 90, label: '90 天' },
+  { value: 365, label: '1 年' },
+  { value: 730, label: '2 年' }
+]
 const freshToken = ref('') // 刚创建的明文 token，仅展示一次
 
 async function loadApiTokens() {
@@ -289,11 +295,12 @@ onMounted(async () => {
 
       <div class="api-token-create">
         <input v-model="newTokenLabel" maxlength="64" placeholder="令牌名称，例如 illustrated-book" aria-label="令牌名称" />
-        <select v-model.number="newTokenExpires" aria-label="有效期">
-          <option :value="90">90 天</option>
-          <option :value="365">1 年</option>
-          <option :value="730">2 年</option>
-        </select>
+        <SelectBox
+          id="api-token-expires"
+          v-model="newTokenExpires"
+          :options="tokenExpireOptions"
+          aria-label="令牌有效期"
+        />
         <button class="btn btn-primary btn-sm" type="button" :disabled="apiTokenBusy" @click="createApiToken">
           {{ apiTokenBusy ? '生成中…' : '生成令牌' }}
         </button>
