@@ -17,6 +17,7 @@ import ContentsPanel from './admin/ContentsPanel.vue'
 import CategoriesPanel from './admin/CategoriesPanel.vue'
 import SeriesPanel from './admin/SeriesPanel.vue'
 import ProjectsPanel from './admin/ProjectsPanel.vue'
+import WorksPanel from './admin/WorksPanel.vue'
 import AiFeedbackPanel from './admin/AiFeedbackPanel.vue'
 import ImagesPanel from './admin/ImagesPanel.vue'
 import MediaPanel from './admin/MediaPanel.vue'
@@ -65,7 +66,7 @@ const clearingAISummary = ref(false)
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'ai-feedback', 'images', 'media', 'requests', 'notices', 'moderation', 'users', 'access', 'storage', 'settings', 'logs'])
+const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'works', 'ai-feedback', 'images', 'media', 'requests', 'notices', 'moderation', 'users', 'access', 'storage', 'settings', 'logs'])
 
 function onPanelLoaded() {
   loading.value = false
@@ -108,6 +109,7 @@ const tabs = computed(() => {
     { key: 'categories', label: '分类管理', icon: 'tag' },
     { key: 'series', label: '合集管理', icon: 'layers' },
     { key: 'projects', label: '项目管理', icon: 'star' },
+    { key: 'works', label: '外链作品', icon: 'layers' },
     { key: 'images', label: '图片管理', icon: 'image' },
     { key: 'media', label: '媒体管理', icon: 'layers' },
     { key: 'requests', label: '阅读申请', icon: 'lock' },
@@ -318,6 +320,7 @@ onMounted(async () => {
         <SeriesPanel v-else-if="tab === 'series'" @loaded="onPanelLoaded" />
 
         <ProjectsPanel v-else-if="tab === 'projects'" @loaded="onPanelLoaded" />
+        <WorksPanel v-else-if="tab === 'works'" @loaded="onPanelLoaded" />
 
         <ImagesPanel v-else-if="tab === 'images'" @loaded="onPanelLoaded" />
 

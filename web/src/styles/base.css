@@ -1099,8 +1099,16 @@ button.tag {
 .primary-nav {
   display: flex;
   align-items: center;
-  gap: 24px;
+  /* 主链从五项扩到七项（加了 轨迹 / 观止）：把间距从 24 收到 18，
+     让 901px 临界宽度仍能一行放下、不撞右侧搜索与主题按钮。 */
+  gap: 18px;
   margin-left: 6px;
+}
+
+@media (min-width: 901px) and (max-width: 1080px) {
+  .primary-nav {
+    gap: 14px;
+  }
 }
 
 .nav-link {

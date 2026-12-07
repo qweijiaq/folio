@@ -209,6 +209,44 @@ type Project struct {
 
 func (Project) TableName() string { return "projects" }
 
+// 外链作品频道：只做「卡片 + 外链跳转」，内容托管在别的域名（图解页在七牛）。
+// 与 media_assets 的区别是这里没有文件、没有上传、没有 MIME 白名单；
+// 与 Project 的区别是语义为「在别处发布的作品」，不是「我做的项目」。
+const (
+	WorkChannelTrajectory = "trajectory" // 人生轨迹
+	WorkChannelWatch      = "watch"      // 影音观止
+)
+
+// WorkChannels 返回全部合法频道，供列表校验。
+func WorkChannels() []string {
+	return []string{WorkChannelTrajectory, WorkChannelWatch}
+}
+
+// IsWorkChannel 判断频道是否合法。
+func IsWorkChannel(channel string) bool {
+	return channel == WorkChannelTrajectory || channel == WorkChannelWatch
+}
+
+// ExternalWork 是一张指向站外的作品卡：标题、封面与一句摘要留在本库，
+// 正文本身在 SourceURL（如七牛托管的图解长文 / 精读报告）。
+// Origin 记录原始出处（例如「B站 · 某某访谈」），用于卡片上的来源标注。
+type ExternalWork struct {
+	Base
+	Channel   string `gorm:"size:16;index;not null" json:"channel"`
+	Title     string `gorm:"size:200;not null" json:"title"`
+	Summary   string `gorm:"size:500" json:"summary"`
+	SourceURL string `gorm:"size:1000;not null" json:"sourceURL"`
+	CoverURL  string `gorm:"size:1000" json:"coverURL"`
+	Origin    string `gorm:"size:200" json:"origin"`
+	// DedupeKey 由推送方（illustrated-book）带上的稳定键，重复推送同一作品只更新元数据。
+	DedupeKey   string     `gorm:"size:128;index" json:"-"`
+	Visible     bool       `gorm:"not null;default:true" json:"visible"`
+	Sort        int        `json:"sort"`
+	PublishedAt *time.Time `json:"publishedAt"`
+}
+
+func (ExternalWork) TableName() string { return "external_works" }
+
 // UGC 审核状态（留言墙/提问箱共用三态；勘误用 open/fixed/rejected）。
 const (
 	ModerationPending  = "pending"

@@ -8,6 +8,9 @@ const routes = [
   { path: '/articles/:id', name: 'article', component: () => import('../views/ArticleDetail.vue'), meta: { title: '文章' } },
   { path: '/timeline', name: 'timeline', component: () => import('../views/Timeline.vue'), meta: { title: '时间线' } },
   { path: '/projects', name: 'projects', component: () => import('../views/Projects.vue'), meta: { title: '项目' } },
+  // 外链作品墙：两张入口卡，点开跳到七牛托管的图解长文 / 精读报告。
+  { path: '/trajectory', name: 'trajectory', component: () => import('../views/Works.vue'), meta: { title: '人生轨迹' } },
+  { path: '/watch', name: 'watch', component: () => import('../views/Works.vue'), meta: { title: '影音观止' } },
   { path: '/series', name: 'series', component: () => import('../views/SeriesList.vue'), meta: { title: '合集' } },
   { path: '/series/:id', name: 'series-detail', component: () => import('../views/SeriesDetail.vue'), meta: { title: '合集' } },
   { path: '/docs', name: 'docs', component: () => import('../views/Docs.vue'), meta: { title: '知识库' } },

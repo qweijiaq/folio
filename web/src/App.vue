@@ -60,6 +60,8 @@ const primaryNav = [
   { label: '知识库', to: '/docs' },
   { label: '项目', to: '/projects' },
   { label: '时间线', to: '/timeline' },
+  { label: '轨迹', to: '/trajectory' },
+  { label: '观止', to: '/watch' },
   { label: '关于', to: '/about' },
   // 第五项不是跳转而是「资源」下拉：原先堆在 footer 的十几个资源入口全收在这里。
   { label: '资源', menu: true }

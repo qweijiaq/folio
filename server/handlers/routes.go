@@ -61,6 +61,8 @@ func (a *API) Routes(r *gin.Engine) {
 	g.GET("/site/features", a.SiteFeatures)
 	g.GET("/timeline", a.Timeline)
 	g.GET("/projects", a.ProjectList)
+	// 外链作品：卡片指向站外（图解长文 / 精读报告），公开只读。
+	g.GET("/works", a.WorkList)
 	g.GET("/tags", a.Tags)
 	g.GET("/categories", a.CategoryList)
 	g.GET("/doc-tree", a.OptionalAuth(), a.DocTree)
@@ -256,6 +258,13 @@ func (a *API) Routes(r *gin.Engine) {
 	admin.POST("/projects", a.StaffOnly(), a.ProjectCreate)
 	admin.PUT("/projects/:id", a.StaffOnly(), a.ProjectUpdate)
 	admin.DELETE("/projects/:id", a.StaffOnly(), a.ProjectDelete)
+	// 外链作品管理：后台增删改 + 给 illustrated-book 的幂等推送入口。
+	admin.GET("/works", a.StaffOnly(), a.AdminWorkList)
+	admin.POST("/works", a.StaffOnly(), a.WorkCreate)
+	admin.PUT("/works/:id", a.StaffOnly(), a.WorkUpdate)
+	admin.DELETE("/works/:id", a.StaffOnly(), a.WorkDelete)
+	// 推送入口用独立前缀，避免与 /works/:id 的动态段在某些路由实现里冲突。
+	admin.POST("/works-publish", a.StaffOnly(), a.WorkPublish)
 	admin.GET("/users", a.SuperAdminOnly(), a.AdminUsers)
 	admin.POST("/users", a.SuperAdminOnly(), a.AdminCreateUser)
 	admin.GET("/invites", a.SuperAdminOnly(), a.AdminInvites)

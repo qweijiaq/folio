@@ -1646,3 +1646,41 @@
   font-size: 12px;
   white-space: nowrap;
 }
+
+/* 外链作品墙：卡片整体是 <a>，点开直接跳七牛托管的图解页 */
+.work-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+}
+
+.work-summary {
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.7;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.work-origin {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-open {
+  flex-shrink: 0;
+  pointer-events: none; /* 整卡可点，按钮只做视觉提示 */
+}
+
+.work-date {
+  font-variant-numeric: tabular-nums;
+}

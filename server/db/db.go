@@ -41,6 +41,7 @@ func migrate(gdb *gorm.DB) error {
 		&models.DocReference{},
 		&models.Series{},
 		&models.Project{},
+		&models.ExternalWork{},
 		&models.Like{},
 		&models.FavoriteFolder{},
 		&models.Favorite{},

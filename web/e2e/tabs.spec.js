@@ -89,19 +89,19 @@ test('the publish assistant renders import and settings panels after load', asyn
 
 // T6 导航收敛：移动菜单与桌面共用一份五项数组，且补上了「搜索」入口。
 // 手机上没有桌面的搜索图标旁位，菜单就是唯一的常驻入口，必须能打开搜索浮层。
-test('the mobile menu lists the five nav items, search, and highlights the current page', async ({ page }) => {
+test('the mobile menu lists the main nav items, search, and highlights the current page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/docs')
   await page.locator('.mobile-toggle').click()
   const nav = page.locator('.mobile-nav')
   await expect(nav).toBeVisible()
 
-  // 五项定案（顺序即信息架构）：合集不再是主导航项。
+  // 主链顺序即信息架构：文章/知识库/项目/时间线/轨迹/观止/关于。
   // 只取主项（排除资源分组的 .mobile-link--sub）：合集 / 资源库这类长尾入口
-  // 现在归在分组子标题下，主栏仍然只有五项。
+  // 归在分组子标题下，不算主项。
   const labels = await nav.locator('.mobile-link:not(.mobile-link--sub)').allTextContents()
   const trimmed = labels.map((label) => label.trim())
-  expect(trimmed.slice(0, 6)).toEqual(['搜索', '文章', '知识库', '项目', '时间线', '关于'])
+  expect(trimmed.slice(0, 8)).toEqual(['搜索', '文章', '知识库', '项目', '时间线', '轨迹', '观止', '关于'])
   expect(trimmed).not.toContain('合集')
   expect(trimmed).not.toContain('文档')
 

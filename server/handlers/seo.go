@@ -577,6 +577,15 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Title = "报告"
 		meta.Description = "以月或年为单位，把站点的成长摊开来讲，数字都来自真实统计。"
 		meta.Image = base + "/api/art/cover.png?seed=site-reports&kind=site"
+	// 外链作品墙：卡片指向七牛托管的图解长文 / 精读报告，两页文案与各自视图一致。
+	case path == "/trajectory":
+		meta.Title = "人生轨迹"
+		meta.Description = "把一段人生摊在时间轴上：重要的选择、转折与之后的回声，画成可以慢慢读的图解长文。"
+		meta.Image = base + "/api/art/cover.png?seed=site-trajectory&kind=site"
+	case path == "/watch":
+		meta.Title = "影音观止"
+		meta.Description = "一段访谈、一部纪录片、一期播客，被拆成可扫读的精读报告：观点、脉络、值得停下来的地方。"
+		meta.Image = base + "/api/art/cover.png?seed=site-watch&kind=site"
 	case strings.HasSuffix(path, "/edit"):
 		meta.Title = "编辑"
 		meta.NoIndex = true
