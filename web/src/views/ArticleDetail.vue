@@ -12,6 +12,7 @@ import CommentSection from '../components/CommentSection.vue'
 import Backlinks from '../components/Backlinks.vue'
 import DocTimeline from '../components/DocTimeline.vue'
 import ReadingTools from '../components/ReadingTools.vue'
+import ArticleAnnotations from '../components/ArticleAnnotations.vue'
 import ArticleSkeleton from '../components/ArticleSkeleton.vue'
 import TagPill from '../components/TagPill.vue'
 import AttachmentList from '../components/AttachmentList.vue'
@@ -44,6 +45,9 @@ const following = ref(false)
 const pendingFollow = ref(false)
 const toc = ref([])
 const commentAnchors = ref([])
+// 作者页边批注（来自正文 ^^[…] 语法），渲染到右侧栏。
+const annotations = ref([])
+const proseRef = ref(null)
 const related = ref([])
 const prevArticle = ref(null)
 const nextArticle = ref(null)
@@ -254,14 +258,19 @@ watch(
         <span v-if="doc.seriesOrder">第 {{ doc.seriesOrder }} 篇</span>
       </div>
 
-      <div class="article-layout" :class="{ 'right-collapsed': rightCollapsed }">
+      <div class="article-layout" :class="{ 'right-collapsed': rightCollapsed, 'has-annotations': annotations.length }">
         <div class="article-body">
           <ReadingTools
             show-right
             :right-collapsed="rightCollapsed"
             @toggle="toggleSide($event.side)"
           />
-          <TranslateToggle :source="doc.content" :comment-anchors="commentAnchors" @toc="toc = $event" />
+          <TranslateToggle
+            :source="doc.content"
+            :comment-anchors="commentAnchors"
+            @toc="toc = $event"
+            @annotations="annotations = $event"
+          />
 
           <div v-if="doc.tags?.length" class="article-tags">
             <Icon name="tag" :size="15" />
@@ -363,6 +372,8 @@ watch(
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" @anchors="commentAnchors = $event" />
         </div>
+
+        <ArticleAnnotations v-if="!rightCollapsed" :notes="annotations" />
 
         <aside class="article-aside">
           <DocActions

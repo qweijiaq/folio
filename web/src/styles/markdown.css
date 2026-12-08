@@ -2,16 +2,16 @@
    知微 · 正文排版与代码高亮
    ============================================================ */
 
-/* 正文行宽 44rem：17.5px 字号下约 40 字/行，中文长句的回扫成本可控。
-   阅读工具的三档宽度（窄/标准/宽）以 44rem 为「标准」，与这里同值。 */
+/* 正文行宽标准档从 44rem 放宽到 46rem：17.5px 字号下约 42 字/行，仍是可回扫的
+   范围，但桌面 1440 屏不再只剩一条细柱。阅读工具的三档宽度以这里为基准同步。 */
 .article-body .prose,
 .docs-article .prose {
-  max-width: var(--reading-width, 44rem);
+  max-width: var(--reading-width, 46rem);
   font-size: var(--reading-font-size, 17.5px);
 }
 
 .prose {
-  max-width: 44rem;
+  max-width: 46rem;
   color: var(--ink);
   font-family: var(--serif);
   font-size: 17.5px;
@@ -20,6 +20,9 @@
   line-break: strict;
   text-rendering: optimizeLegibility;
   overflow-wrap: break-word;
+  /* 正文一列时通栏略微左对齐向上，标题与段落共享同一条左基准线；老实现里
+     标题文案常因 h2 自带内边距比段落右移半格，这里统一对齐。 */
+  text-align: left;
 }
 
 .prose > :first-child {
@@ -28,6 +31,14 @@
 
 .prose > * + * {
   margin-top: 1.5em;
+}
+
+/* 段落之间保持与块间距一致（1.5em），标题下方略收紧一档：让标题更像「领起下一段」，
+   而不是和上一块糊在一起。 */
+.prose > h2 + *,
+.prose > h3 + *,
+.prose > h4 + * {
+  margin-top: 0.9em;
 }
 
 .prose h1,
@@ -83,9 +94,10 @@
 }
 
 .prose h2 {
-  margin-top: 2.5em;
+  margin-top: 2.6em;
   padding-bottom: 0.5em;
-  border-bottom: var(--line-width) solid var(--line);
+  /* 虚线下划线比实线更像手绘的分节记号，和站点的铅笔线语气一致。 */
+  border-bottom: var(--line-width) dashed var(--line-strong);
   font-size: 1.6rem;
 }
 
@@ -963,3 +975,79 @@ body.reading-focus .docs-article {
 .code-runner-frame {
   display: none;
 }
+
+/* ============================================================
+   作者页边批注：右侧一栏，用大括号括住被注段落，旁边红字说明
+   ============================================================ */
+
+/* 被批注的正文块：左侧一条极细的红线提示「这里有一处旁注」。
+   不用整块底色，避免和「选中」「评论高亮」撞色。 */
+.prose [data-annotated] {
+  position: relative;
+}
+
+.prose [data-annotated]::before {
+  content: "";
+  position: absolute;
+  top: 0.15em;
+  bottom: 0.15em;
+  left: -0.9em;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--annotation, #c0392b);
+  opacity: 0.55;
+}
+
+.article-annotations {
+  /* 作为 grid 的独立列：与正文列同起点，内部按量出的段落偏移绝对定位。
+     不设宽度——由 .article-layout 的列宽决定（见 global.css 的三列规则）。 */
+  position: relative;
+  align-self: start;
+  /* 栏本身不拦截点击：批注只读，避免挡住正文交互。 */
+  pointer-events: none;
+  font-family: var(--sans);
+}
+
+/* 窄屏放不下三列时整栏由布局隐藏（见 global.css），这里不再重复做静态降级。 */
+
+.annotation {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  /* 高度由 JS 量出的被注段落决定（绝对定位，top/height 内联）。 */
+}
+
+.annotation-brace {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 100%;
+  overflow: visible;
+}
+
+.annotation-brace path {
+  fill: none;
+  stroke: var(--annotation, #c0392b);
+  stroke-width: 2;
+  /* 手绘感：非等比拉伸 + 圆头，括号随块高伸缩也不失真。 */
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.annotation-text {
+  margin: 0;
+  color: var(--annotation, #c0392b);
+  font-size: 13px;
+  line-height: 1.6;
+  /* 红字比正文略收紧字距，像铅笔旁注写在纸边。 */
+  letter-spacing: 0.01em;
+}
+
+/* 批注色：沿用站点「单一强调色」的习惯之外，单独开一个记号笔红。
+   深色/终端主题下提亮一点，保证红字可读。 */
+:root { --annotation: #c0392b; }
+html[data-theme="dark"] { --annotation: #e08173; }
+html[data-theme="terminal"] { --annotation: #f0968a; }
+html[data-theme="paper"] { --annotation: #a63a24; }

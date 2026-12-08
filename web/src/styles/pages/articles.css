@@ -46,7 +46,9 @@
 /* ---------- 文章详情 ---------- */
 
 .article-container {
-  max-width: 1080px;
+  /* 有批注时三列：正文 46rem(736) + 批注 200 + 目录 220 + 两个 gap(44×2) ≈ 1248。
+     容器放宽到 1320，桌面利用更充分，左右仍留呼吸。 */
+  max-width: 1320px;
 }
 
 .article-head {
@@ -79,6 +81,7 @@
 }
 
 .article-body {
+  position: relative;
   min-width: 0;
 }
 

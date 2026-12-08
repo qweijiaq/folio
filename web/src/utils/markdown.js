@@ -147,8 +147,31 @@ export function renderMarkdown(source, linkMap = {}) {
     return `<h${level} id="${id}">${inner}<a class="heading-anchor" href="#${id}" aria-label="复制本节链接" title="复制本节链接">#</a></h${level}>`
   })
   html = html.replace(/<img /g, '<img loading="lazy" tabindex="0" ')
+  // 作者页边批注：^^[批注文字] 紧跟在被批注的块之后，渲染时把两者合并成
+  // 「带 data-annotated 的块」，批注正文收进 annotations，由 ArticleAnnotations
+  // 量出块位置、在右栏画大括号并放红字。放在标题注入之后，才能匹配到带 id 属性的标题。
+  const annotations = []
+  html = html.replace(
+    /<(p|h[1-6]|ul|ol|blockquote|table|pre)((?: [^>]*)?)>([\s\S]*?)<\/\1>\s*<p>\s*\^\^\[([\s\S]*?)\]\s*<\/p>/g,
+    (match, tag, attrs, inner, raw) => {
+      const text = decodeEntities(String(raw).replace(/<[^>]+>/g, '')).trim()
+      if (!text) return match
+      const id = `note-${annotations.length + 1}`
+      annotations.push({ id, text })
+      return `<${tag}${attrs} data-annotated="${id}">${inner}</${tag}>`
+    }
+  )
   // 手绘印章：正文里的 [[stamp:id]] 在渲染后变成可点按钮；未知 id 原样保留。
   // 放在最后一步，避免标记被 wiki_link/link 规则先行吞掉或转义。
   const stamped = applyStamps(html)
-  return { html: stamped.html, toc }
+  return { html: stamped.html, toc, annotations }
+}
+
+function decodeEntities(value) {
+  return String(value)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
 }

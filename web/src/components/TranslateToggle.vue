@@ -12,7 +12,7 @@ const props = defineProps({
   // 段落评论锚点：透传给正文渲染器做高亮（译文态不参与，锚点是原文内容哈希）。
   commentAnchors: { type: Array, default: () => [] }
 })
-const emit = defineEmits(['toc'])
+const emit = defineEmits(['toc', 'annotations'])
 
 const langs = [
   { key: 'en', label: 'EN' },
@@ -90,6 +90,11 @@ onBeforeUnmount(() => controller?.abort())
     </div>
     <p v-if="error" class="translate-error" role="status">{{ error }}</p>
     <p v-if="active" class="translate-notice">以下为 AI 生成译文，仅供参考。</p>
-    <MarkdownView :source="displayed" :comment-anchors="active ? [] : commentAnchors" @toc="emit('toc', $event)" />
+    <MarkdownView
+      :source="displayed"
+      :comment-anchors="active ? [] : commentAnchors"
+      @toc="emit('toc', $event)"
+      @annotations="emit('annotations', $event)"
+    />
   </div>
 </template>

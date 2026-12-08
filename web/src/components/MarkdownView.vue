@@ -18,7 +18,7 @@ const props = defineProps({
   // 段落评论的 anchor 列表：有值时给对应段落/标题打高亮标记（B4）。
   commentAnchors: { type: Array, default: () => [] }
 })
-const emit = defineEmits(['toc'])
+const emit = defineEmits(['toc', 'annotations'])
 
 const { linkMap, loadDocLinks } = useDocLinks()
 const lightbox = ref(null)
@@ -127,6 +127,12 @@ watch(
 watch(
   () => rendered.value.toc,
   (toc) => emit('toc', toc),
+  { immediate: true }
+)
+// 作者页边批注：正文渲染出的 annotations 上抛给详情页，由它放到右侧栏。
+watch(
+  () => rendered.value.annotations,
+  (notes) => emit('annotations', notes || []),
   { immediate: true }
 )
 

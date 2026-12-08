@@ -342,9 +342,42 @@
   aspect-ratio: 16 / 8;
 }
 
+/* 正文主列 46rem + 目录 220px。有作者批注时（.has-annotations）多出一列批注栏，
+   放在正文与目录之间——这样大括号贴在正文右侧，而不会压到目录。 */
 .article-layout {
-  grid-template-columns: minmax(0, 760px) 220px;
-  gap: 70px;
+  grid-template-columns: minmax(0, 46rem) 220px;
+  gap: 56px;
+  justify-content: center;
+}
+
+.article-layout.has-annotations {
+  grid-template-columns: minmax(0, 46rem) 200px 220px;
+  gap: 28px 44px;
+}
+
+/* 三列只在足够宽的屏上启用；1280 以下改回两列（正文+目录），隐藏批注列，
+   免得正文被三列挤到只剩 700 出头。 */
+@media (max-width: 1240px) {
+  .article-layout.has-annotations {
+    grid-template-columns: minmax(0, 46rem) 220px;
+  }
+
+  .article-layout.has-annotations > .article-annotations {
+    display: none;
+  }
+}
+
+/* 窄屏排不下三列：隐藏独立的批注列（手机上没有「页边」，正文里的红色竖线提示
+   仍在，读者也能看到被注段落的标记）。断点与下方「正文单列」的 1100 对齐，
+   否则 has-annotations 的两列模板会覆盖 1100 的单列，正文被挤成窄条。 */
+@media (max-width: 1100px) {
+  .article-layout.has-annotations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .article-layout.has-annotations > .article-annotations {
+    display: none;
+  }
 }
 
 /* .action-btn / .action-count 基础盒型：DocActions 组件被 ArticleDetail 与 DocDetail

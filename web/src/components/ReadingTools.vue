@@ -13,12 +13,13 @@ const SIZE_KEY = 'folio.reading.fontSize'
 const WIDTH_KEY = 'folio.reading.width'
 const FOCUS_KEY = 'folio.reading.focus'
 const sizes = [15, 17, 19, 21]
-/* 三档与 markdown.css 的正文行宽同一把尺：标准 = 44rem（CSS 默认值），
-   窄/宽各退进一档，改口径时两边一起改。 */
+/* 三档与 markdown.css 的正文行宽同一把尺：标准 = 46rem（CSS 默认值），
+   窄/宽各退进一档，改口径时两边一起改。整体比旧版上移 2rem，
+   桌面不再只剩中间一条窄柱。 */
 const widths = [
-  { value: '38rem', label: '窄' },
-  { value: '44rem', label: '标准' },
-  { value: '52rem', label: '宽' }
+  { value: '40rem', label: '窄' },
+  { value: '46rem', label: '标准' },
+  { value: '54rem', label: '宽' }
 ]
 
 function readNumber(key, fallback) {
@@ -39,8 +40,9 @@ function readString(key, fallback) {
 }
 
 const fontSize = ref(readNumber(SIZE_KEY, 17))
-const savedWidth = readString(WIDTH_KEY, '44rem')
-const width = ref(widths.some((item) => item.value === savedWidth) ? savedWidth : '44rem')
+const savedWidth = readString(WIDTH_KEY, '46rem')
+// 老版本存过 44rem：它在新的三档里已不是合法档，回落到标准档 46rem。
+const width = ref(widths.some((item) => item.value === savedWidth) ? savedWidth : '46rem')
 const focus = ref(readString(FOCUS_KEY, '0') === '1')
 
 function apply() {

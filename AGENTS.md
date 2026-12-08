@@ -20,6 +20,11 @@
   1. `server/handlers/search_global.go` 的分组搜索；
   2. 若适合做问答语料的，`models.AskKinds()` / `ai_retrieval.go`。
 - 外链型资源（内容托管在站外）用 `ExternalWork`，不要塞进 `media_assets`。
+- **作者页边批注**：在 Markdown 里，把 `^^[批注文字]` 作为**独立一段、紧跟**在被批注的
+  段落/标题/列表/引用/表格之后即可。渲染时该块会带 `data-annotated` 标记，右侧批注栏
+  （`components/ArticleAnnotations.vue`）量出位置画大括号 + 红字；≤1240px 屏自动隐藏批注列。
+  语法解析在 `utils/markdown.js` 的 `renderMarkdown`（返回 `annotations`），改协议时同步改
+  `utils/markdownAnnotation.test.js`。
 
 ## 后端
 
