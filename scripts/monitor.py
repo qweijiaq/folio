@@ -112,13 +112,28 @@ def check_memory():
     return True, f"可用内存 {available_mb:.0f}MB"
 
 
+def service_failed_hint(service):
+    """上次 systemd 运行是否失败；失败时附带失败时刻，帮助定位「备份为什么旧」。
+    只读 systemctl，任何异常都吞掉——这层是「解释性附注」，不能让监控本身报错。"""
+    try:
+        res = run(["systemctl", "is-failed", service], timeout=10)
+        if res.stdout.strip() != "failed":
+            return ""
+        since = run(
+            ["systemctl", "show", service, "-p", "StateChangeTimestamp", "--value"], timeout=10
+        ).stdout.strip()
+        return f"（{service} 上次运行失败" + (f"，{since}" if since else "") + "，详见 journalctl -u " + service + "）"
+    except Exception:
+        return ""
+
+
 def check_backup():
     files = sorted(glob.glob(str(ROOT / "backups" / "folio-*.tar.gz")), key=os.path.getmtime)
     if not files:
-        return False, "没有找到备份文件"
+        return False, "没有找到备份文件" + service_failed_hint("folio-backup.service")
     age_hours = (time.time() - os.path.getmtime(files[-1])) / 3600
     if age_hours > 36:
-        return False, f"最近备份在 {age_hours:.1f} 小时前"
+        return False, f"最近备份在 {age_hours:.1f} 小时前" + service_failed_hint("folio-backup.service")
     return True, f"最近备份在 {age_hours:.1f} 小时前"
 
 
@@ -135,7 +150,9 @@ def check_offsite():
         timestamp = marker.stat().st_mtime
     age_hours = (time.time() - timestamp) / 3600
     if age_hours > 36:
-        return False, f"最近异地备份在 {age_hours:.1f} 小时前"
+        return False, f"最近异地备份在 {age_hours:.1f} 小时前" + service_failed_hint(
+            "folio-offsite-backup.service"
+        )
     return True, f"最近异地备份在 {age_hours:.1f} 小时前"
 
 

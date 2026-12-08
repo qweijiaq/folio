@@ -16,8 +16,9 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+# grep 无匹配会返回 1，在 set -euo pipefail 下会让脚本静默退出；显式兜住。
 get_env() {
-  grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r'
+  grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r' || true
 }
 
 OSS_BUCKET="$(get_env OSS_BUCKET)"

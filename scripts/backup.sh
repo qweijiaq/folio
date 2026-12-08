@@ -11,6 +11,10 @@
 # 恢复方法见 docs/BACKUP.md。
 set -euo pipefail
 
+# 出错时打印出错的行号与命令：旧版在 set -e 下静默退出，systemd 日志只剩
+# 「媒体条目：28」最后一行，完全看不出死在哪。ERR trap 让失败可定位。
+trap 'code=$?; echo "备份失败：第 ${LINENO} 行（退出码 $code）" >&2' ERR
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
@@ -48,19 +52,39 @@ SQL
 MEDIA_TOTAL="$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))))' "$TMP/media_manifest.json" 2>/dev/null || echo 0)"
 echo "媒体条目：$MEDIA_TOTAL"
 
-# 七牛条目逐个下载。域名从 .env 读（只读，不改动）。
+# 取配置的两条来源：
+#   1) .env —— 部署级覆盖（FOLIO_QINIU_DOMAIN 可显式钉住对外域名）；
+#   2) storage_settings 表 —— 后台「存储设置」里真正生效的七牛配置。
+# 旧实现只读 .env：但这个站点的七牛域名是在后台填进数据库的，.env 里没有该键，
+# 加上 get_env 用 grep 取值、grep 无匹配返回 1，在 set -euo pipefail 下整段脚本
+# 直接静默退出——备份连续多日「看起来跑过、实则每次都在媒体清单后失败」。
+# 这里 get_env 显式 `|| true` 兜住返回码；域名再多一层数据库兜底。
 get_env() {
-  if [ -f .env ]; then grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r'; fi
+  if [ -f .env ]; then
+    grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r' || true
+  fi
+}
+
+# 从数据库读当前启用的七牛域名（后台设置的真实来源）。读不到返回空串，不致命。
+db_qiniu_domain() {
+  docker compose exec -T db sh -c \
+    'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" --batch --raw --skip-column-names "$MYSQL_DATABASE"' 2>/dev/null <<'SQL' || true
+SELECT COALESCE(NULLIF(qiniu_domain, ''), '') FROM storage_settings WHERE provider = 'qiniu' ORDER BY id DESC LIMIT 1;
+SQL
 }
 
 REMOTE_DOMAIN="$(get_env FOLIO_QINIU_DOMAIN)"
+if [ -z "$REMOTE_DOMAIN" ]; then
+  REMOTE_DOMAIN="$(db_qiniu_domain | tr -d '\r' | head -n 1)"
+fi
 REMOTE_DOMAIN="${REMOTE_DOMAIN%/}"
 MISSING=0
 
 if [ "$MEDIA_TOTAL" -gt 0 ]; then
   mkdir -p "$TMP/qiniu-media"
   if [ -z "$REMOTE_DOMAIN" ]; then
-    echo "警告：有 $MEDIA_TOTAL 条媒体，但未配置 FOLIO_QINIU_DOMAIN，无法下载二进制。" >&2
+    echo "警告：有 $MEDIA_TOTAL 条媒体，但 .env 与 storage_settings 都没读到七牛域名，无法下载二进制。" >&2
+    echo "      请在后台「存储设置」填写七牛绑定域名，或在本环境 .env 设置 FOLIO_QINIU_DOMAIN。" >&2
     MISSING="$MEDIA_TOTAL"
   else
     echo "下载对象存储媒体（$REMOTE_DOMAIN）…"
