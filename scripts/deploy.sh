@@ -150,7 +150,8 @@ build_assemble() {
 FROM alpine:3.22
 ARG FOLIO_SHA=dev
 LABEL folio.sha="${FOLIO_SHA}"
-RUN apk add --no-cache ca-certificates tzdata
+# 不再 apk add：CA 证书 alpine 基础镜像已带，时区数据由 Go 的 time/tzdata 嵌进二进制。
+# 这一步原本要去 alpine CDN 拉包，弱 VPS 上会把部署卡住十几分钟。
 WORKDIR /app
 COPY folio /app/folio
 COPY web/dist /app/web/dist

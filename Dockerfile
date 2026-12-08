@@ -26,7 +26,7 @@ FROM alpine:3.22
 # 版本标签：发布脚本用 --build-arg FOLIO_SHA 注入提交号，回滚时据此认镜像。
 ARG FOLIO_SHA=dev
 LABEL folio.sha="${FOLIO_SHA}"
-RUN apk add --no-cache ca-certificates tzdata
+# 不再 apk add：CA 证书基础镜像已带，时区数据由 Go 的 time/tzdata 嵌进二进制。
 WORKDIR /app
 COPY --from=server /out/folio /app/folio
 COPY --from=web /app/web/dist /app/web/dist

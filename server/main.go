@@ -17,12 +17,20 @@ import (
 	"folio/server/db"
 	"folio/server/handlers"
 	"folio/server/seed"
+	// 把 IANA 时区库嵌进二进制：运行镜像就不必再 apk add tzdata，
+	// 部署不依赖弱机对外网的访问（曾因拉 apk 包把服务器构建卡死十几分钟）。
+	_ "time/tzdata"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
 func main() {
+	// 时区显式用东八区：镜像不再带 /usr/share/zoneinfo，time.Local 会退回 UTC。
+	// 嵌入的 time/tzdata 保证即便容器里没有时区文件也能解析 Asia/Shanghai。
+	if loc, err := time.LoadLocation("Asia/Shanghai"); err == nil {
+		time.Local = loc
+	}
 	cfg := config.Load()
 	if err := cfg.Validate(); err != nil {
 		log.Fatalf("配置不安全，已拒绝启动: %v", err)
