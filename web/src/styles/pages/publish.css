@@ -49,7 +49,7 @@
 
 .publish-panel h3 {
   margin: 18px 0 8px;
-  font-size: 0.95rem;
+  font-size: 15px;
 }
 
 .publish-panel .field + .field,
@@ -82,7 +82,7 @@
 .publish-images p {
   margin: 0;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .publish-warn {
@@ -139,7 +139,7 @@
 .doc-suggest-item small {
   flex: 0 0 auto;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .publish-file-input {
@@ -201,7 +201,7 @@
 
 .publish-file-text small {
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .publish-file-action {

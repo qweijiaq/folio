@@ -15,7 +15,7 @@
   color: var(--ink);
   font-family: var(--serif);
   font-size: 17.5px;
-  line-height: 2.05;
+  line-height: 2;
   letter-spacing: 0.01em;
   line-break: strict;
   text-rendering: optimizeLegibility;
@@ -156,13 +156,17 @@
   font-weight: 650;
 }
 
+/* 列表保持正常的 block 流：display:flex 会让 Safari 丢掉 ::marker 与 <ol> 序号
+   （只在 Chromium 里正常，读者用 Safari 就看到没有圆点的列表）。项间距用
+   li + li 表达，效果与 flex gap 相同，且不破坏标记。 */
 .prose ul,
 .prose ol {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55em;
   margin: 1.3em 0;
   padding-left: 1.6em;
+}
+
+.prose li + li {
+  margin-top: 0.55em;
 }
 
 .prose li > p {
@@ -201,7 +205,7 @@
 .prose code {
   padding: 0.14em 0.42em;
   border: var(--line-width) solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--surface-2);
   color: var(--accent);
   font-family: var(--mono);
@@ -229,7 +233,7 @@
   margin-top: 0;
   margin-bottom: 2.4em;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
   letter-spacing: 0.02em;
   text-align: center;
@@ -250,6 +254,29 @@
   border-collapse: collapse;
   font-size: 13.5px;
   line-height: 1.7;
+  /* 全站隐藏了滚动条：宽表在窄屏上可横向拖动但没有任何视觉提示，读者会以为被裁掉。
+     用 sticky 的首列 + 右缘渐隐暗示「还能往右滑」。纯装饰，不影响表格结构。 */
+  background-image: linear-gradient(to left, var(--paper) 30%, transparent);
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 22px 100%;
+}
+
+.prose pre {
+  margin: 0;
+  padding: 18px 20px;
+  overflow-x: auto;
+  border-radius: 0;
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-size: 13px;
+  line-height: 1.75;
+  /* 同上：代码块横向溢出时给右缘一点渐隐，提示还有内容。 */
+  background-image: linear-gradient(to left, var(--code-bg) 40%, transparent);
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 28px 100%;
+  background-attachment: local;
 }
 
 .prose th,
@@ -292,7 +319,7 @@
   border-bottom: var(--line-width) solid var(--code-border);
   background: var(--code-head-bg);
   color: var(--code-head-text);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .code-lang {
@@ -309,7 +336,7 @@
   background: transparent;
   color: var(--code-button-text);
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -317,17 +344,6 @@
 .code-toggle:hover {
   border-color: var(--code-button-hover);
   color: var(--code-button-hover);
-}
-
-.prose pre {
-  margin: 0;
-  padding: 18px 20px;
-  overflow-x: auto;
-  border-radius: 0;
-  background: var(--code-bg);
-  color: var(--code-text);
-  font-size: 13px;
-  line-height: 1.75;
 }
 
 .prose pre code {
@@ -423,7 +439,7 @@
 
   .prose pre {
     padding: 14px 16px;
-    font-size: 12.5px;
+    font-size: 13px;
   }
 
   .code-head {
@@ -596,7 +612,7 @@ html[data-theme="paper"] {
 .image-lightbox-figure figcaption {
   max-width: 760px;
   color: rgba(244, 243, 238, 0.78);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
   text-align: center;
 }
@@ -645,7 +661,7 @@ html[data-theme="paper"] {
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .reading-tools-label {
@@ -657,7 +673,7 @@ html[data-theme="paper"] {
   min-width: 18px;
   text-align: center;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -667,7 +683,7 @@ html[data-theme="paper"] {
   border-radius: 999px;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .reading-tools button:hover:not(:disabled) {
@@ -766,7 +782,7 @@ body.reading-focus .docs-article {
   margin: 0;
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 
@@ -913,7 +929,7 @@ body.reading-focus .docs-article {
   width: 100%;
   padding: 14px;
   font-family: var(--mono);
-  font-size: 0.85rem;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--ink);
   background: var(--paper);
@@ -926,7 +942,7 @@ body.reading-focus .docs-article {
   padding: 10px 14px;
   overflow: auto;
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: 13px;
   color: var(--success);
   background: var(--surface-2);
 }

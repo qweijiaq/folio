@@ -28,7 +28,7 @@
 }
 
 .crumb-sep {
-  color: var(--line-strong);
+  color: var(--ghost);
 }
 
 .crumb-current {
@@ -40,7 +40,7 @@
   gap: 7px;
   padding: 7px 13px;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -142,7 +142,7 @@
 
 .docs-side-empty {
   margin-top: 16px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .docs-content,
@@ -268,7 +268,7 @@
 
 .doc-minimap-depth {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .doc-minimap-list {
@@ -308,7 +308,7 @@
 .doc-minimap-hint {
   margin: 6px 0 0;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 @media (max-width: 1024px) {

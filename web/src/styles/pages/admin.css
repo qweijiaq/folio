@@ -35,7 +35,7 @@
 .auth-aux {
   margin: -4px 0 2px;
   text-align: right;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .email-code {
@@ -64,7 +64,7 @@
 .email-code-debug {
   margin: 0;
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.02em;
 }
 
@@ -101,7 +101,7 @@
 .email-bind header p {
   margin: 0;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -219,7 +219,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .storage-current .hint {
@@ -236,7 +236,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .storage-local-note strong {
@@ -316,14 +316,14 @@
 .log-user {
   overflow: hidden;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .log-detail {
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
@@ -331,13 +331,13 @@
 .log-target {
   margin-left: 6px;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
 .log-ip {
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -396,7 +396,7 @@
     margin-bottom: 2px;
     color: var(--ink-faint);
     font-family: var(--sans);
-    font-size: 11px;
+    font-size: 12px;
     letter-spacing: 0.02em;
   }
 
@@ -439,7 +439,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -456,7 +456,7 @@
 .compose-status {
   margin-left: auto;
   color: var(--ink-faint);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
 }
 
@@ -556,7 +556,7 @@
 .session-manager header p {
   margin: 0;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -599,13 +599,13 @@
 
 .session-device .badge {
   padding: 1px 7px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .session-meta,
 .session-ua {
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -640,7 +640,7 @@
 .login-records header p {
   margin: 0;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -660,7 +660,7 @@
   padding: 9px 0;
   border-bottom: var(--line-width) dashed var(--line);
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .login-record-action {
@@ -682,7 +682,7 @@
 
 .login-records time {
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   text-align: right;
 }
 
@@ -708,7 +708,7 @@
   gap: 12px;
   margin: 20px 0 14px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .auth-divider::before,
@@ -777,7 +777,7 @@
 .notice-head time {
   margin-left: auto;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .notice-tag {
@@ -785,7 +785,7 @@
   border: var(--line-width) solid var(--accent);
   border-radius: 99px;
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
 }
 
@@ -803,7 +803,7 @@
   justify-content: space-between;
   gap: 12px;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .notice-form {
@@ -844,7 +844,7 @@
 
 .notice-admin-item span {
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .editor-status.dirty {
@@ -883,7 +883,7 @@
 .dashboard-stat-grid strong small {
   color: var(--ink-faint);
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -918,7 +918,7 @@
 .dashboard-card-head p {
   margin-top: 2px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .dashboard-columns {
@@ -987,14 +987,14 @@
 .dashboard-rank-main small {
   overflow: hidden;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .dashboard-rank-count {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1004,7 +1004,7 @@
   gap: 8px;
   padding: 9px 2px;
   border-bottom: var(--line-width) dashed var(--line);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .dashboard-activity-main {
@@ -1031,7 +1031,7 @@
 .dashboard-activity time {
   flex: none;
   color: var(--ink-faint);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .dashboard-system {
@@ -1042,7 +1042,7 @@
   padding-top: 16px;
   border-top: var(--line-width) dashed var(--line);
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 @media (max-width: 1100px) { /* 断点收敛：原 1000 */
@@ -1106,7 +1106,7 @@
 .admin-tool-head p {
   margin-top: 3px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -1139,7 +1139,7 @@
   align-items: center;
   padding: 8px 0;
   border-top: var(--line-width) dashed var(--line);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .invite-main {
@@ -1159,13 +1159,13 @@
 .invite-main small {
   overflow: hidden;
   color: var(--ink-faint);
-  font-size: 10.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .invite-row .text-link {
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1482,7 +1482,7 @@
   border-left: 3px solid var(--danger, #b4452e);
   background: rgba(180, 69, 46, 0.06);
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -1538,5 +1538,5 @@
   display: block;
   height: 100%;
   background: var(--accent);
-  transition: width 0.3s ease;
+  transition: width var(--dur-slow) var(--ease-in-out);
 }

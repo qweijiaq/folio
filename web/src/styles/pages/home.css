@@ -45,7 +45,7 @@
 
 .hero-stats dt {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
 }
 
@@ -171,7 +171,7 @@
   align-items: center;
   gap: 4px;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   text-decoration: underline;
   text-decoration-style: dotted;
   text-underline-offset: 3px;
@@ -239,7 +239,7 @@
 .curated-reason {
   margin-top: 6px;
   color: var(--ink-soft);
-  font-size: 13.6px;
+  font-size: 13.5px;
   line-height: 1.72;
 }
 
@@ -297,7 +297,7 @@
 
 .home-project-card p {
   color: var(--ink-soft);
-  font-size: 13.4px;
+  font-size: 13.5px;
   line-height: 1.7;
 }
 
@@ -310,7 +310,7 @@
 
 .home-project-tags span {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .home-project-meta {
@@ -328,7 +328,7 @@
   border: var(--line-width) dashed var(--line);
   border-radius: 999px;
   color: var(--ink-faint);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 /* ---------- CTA 收尾 ---------- */
@@ -351,7 +351,7 @@
   display: block;
   margin-top: 16px;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .home-cta-links {

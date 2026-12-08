@@ -211,7 +211,7 @@ watch(
         <div class="article-kicker">
           <RouterLink to="/articles" class="kicker-link">文章</RouterLink>
           <template v-if="doc.category">
-            <span class="kicker-sep">/</span>
+            <span class="kicker-sep" aria-hidden="true">/</span>
             <RouterLink
               :to="{ name: 'articles', query: { category: String(doc.category.id) } }"
               class="kicker-category"
@@ -219,7 +219,7 @@ watch(
               {{ doc.category.name }}
             </RouterLink>
           </template>
-          <span class="kicker-sep">/</span>
+          <span class="kicker-sep" aria-hidden="true">/</span>
           <span>{{ shortDate(doc.publishedAt || doc.createdAt) }}</span>
         </div>
         <h1>{{ doc.title }}</h1>

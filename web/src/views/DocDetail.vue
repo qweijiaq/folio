@@ -311,7 +311,7 @@ watch(
         <nav class="breadcrumb" aria-label="面包屑">
           <RouterLink to="/docs">知识库</RouterLink>
           <template v-for="crumb in breadcrumbs" :key="crumb.id">
-            <span class="crumb-sep">/</span>
+            <span class="crumb-sep" aria-hidden="true">/</span>
             <RouterLink v-if="crumb.id !== doc.id" :to="`/docs/${crumb.id}`">{{ crumb.title }}</RouterLink>
             <span v-else class="crumb-current">{{ crumb.title }}</span>
           </template>
@@ -342,7 +342,7 @@ watch(
           <header class="docs-article-head">
             <div class="article-kicker">
               <span class="kicker-link">文档</span>
-              <span class="kicker-sep">/</span>
+              <span class="kicker-sep" aria-hidden="true">/</span>
               <span>{{ formatDate(doc.updatedAt) }} 更新</span>
               <span v-if="docPrivate" class="private-kicker"><Icon name="lock" :size="12" /> 私密</span>
             </div>

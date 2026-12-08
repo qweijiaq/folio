@@ -41,7 +41,7 @@
 .editor-status {
   padding: 3px 10px;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .editor-status.published {
@@ -75,7 +75,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .editor-fields-toggle:hover {
@@ -100,7 +100,7 @@
 
 .field-label-row .text-link {
   flex-shrink: 0;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .inline-create {
@@ -114,7 +114,7 @@
   min-width: 0;
   flex: 1;
   padding: 7px 10px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .inline-create .btn {
@@ -180,7 +180,7 @@
 
 .tag-suggest-count {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .tag-editor .tag {
@@ -325,5 +325,5 @@
   gap: 12px;
   padding: 10px 4px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }

@@ -80,7 +80,7 @@
   border: var(--line-width-strong) solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 
 /* 卡片 hover 全站一套：抬 1px + 描边转强调色 + 阴影加深。 */
@@ -168,7 +168,10 @@
 .collection-index {
   font-family: var(--mono);
   font-size: var(--fs-subtitle);
-  color: var(--line-strong);
+  /* 序号承载「第几项」的信息，--line-strong 当文字色只有 1.9:1，几乎读不出；
+     用 --ghost 提到 ~3.3:1，仍是弱于正文的层级。 */
+  color: var(--ghost);
+  font-variant-numeric: tabular-nums;
 }
 
 .collection-item-body {

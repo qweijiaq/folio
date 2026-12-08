@@ -36,6 +36,24 @@
   transform: scale(1.02);
 }
 
+/* 触屏没有 hover：不让卡片在点完后保持 -1px 浮起与全量阴影。 */
+@media (hover: none) {
+  .doc-card:hover {
+    transform: none;
+    box-shadow: var(--shadow-sm);
+    border-color: var(--line-strong);
+  }
+
+  .doc-card:hover .cover-img {
+    transform: none;
+  }
+}
+
+.doc-card:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
 /* 卡片圆角只从三组令牌里轮换：奇数卡 --radius、偶数卡 --radius-sm。
    原先两档 nth-child 各自写死一套不对称半径（8/17/6/18 与 18/8/16/6），
    hover 时再加旋转，卡片组的"手绘随机感"反而成了四种互不相干的形状。 */
@@ -124,7 +142,7 @@
   gap: 8px;
   margin-top: 2px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .doc-card-meta .author {
@@ -134,7 +152,7 @@
 
 .doc-category {
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .doc-card--row {
@@ -207,7 +225,7 @@
   overflow: hidden;
   margin-top: 3px;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.65;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -215,7 +233,7 @@
 
 .compact-meta {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -270,13 +288,13 @@
 }
 
 .people-text strong {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .people-text span {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ---------- 目录 ---------- */
@@ -285,7 +303,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .toc a {
@@ -359,7 +377,7 @@
 
 .comment-form-main:focus-within {
   border-color: var(--accent);
-  box-shadow: 2px 2px 0 var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .comment-form-main textarea {
@@ -460,12 +478,12 @@
 
 .comment-time {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .reply-to {
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .mention-link {
@@ -499,7 +517,7 @@
   background: none;
   color: var(--ink-faint);
   font-family: var(--sans);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -665,7 +683,7 @@
 
 .people-table-count {
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -782,11 +800,11 @@
   height: 19px;
   padding: 0 4px;
   border: var(--line-width) dashed var(--line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-2);
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1;
 }
 
@@ -843,7 +861,7 @@
 .command-text small {
   overflow: hidden;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -862,7 +880,7 @@
   padding: 9px 16px;
   border-top: var(--line-width) dashed var(--line);
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* 浮层底部的「完整搜索」出口：浮层只做快速跳转（5 条），完整结果在 /search。
@@ -973,7 +991,7 @@
   display: block;
   background: linear-gradient(100deg, var(--surface-2) 18%, var(--surface-3) 38%, var(--surface-2) 58%);
   background-size: 220% 100%;
-  animation: skeleton-sheen 1.7s var(--ease-in-out) infinite;
+  animation: skeleton-sheen var(--dur-loop) var(--ease-in-out) infinite;
   border-radius: var(--radius-sm);
 }
 
@@ -1217,7 +1235,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.65;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1225,7 +1243,7 @@
 
 .share-card-copy span {
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .share-card-actions {
@@ -1244,7 +1262,7 @@
   border-radius: var(--radius-sm);
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1293,7 +1311,7 @@
 .trend-axis text {
   fill: var(--ink-faint);
   font-family: var(--sans);
-  font-size: 10.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1323,7 +1341,7 @@
   display: grid;
   place-items: center;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: center;
   pointer-events: none;
 }
@@ -1415,14 +1433,14 @@
 
 .revision-item span {
   color: var(--ink-faint);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .revision-item small {
   display: -webkit-box;
   overflow: hidden;
   color: var(--ink-faint);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1453,7 +1471,7 @@
 
 .revision-preview-head p {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .revision-preview-actions {
@@ -1479,7 +1497,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .revision-view-tabs button:hover:not(:disabled) {
@@ -1499,7 +1517,7 @@
 .revision-diff-stats {
   margin-left: 4px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .revision-diff {
@@ -1510,7 +1528,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.65;
 }
 
@@ -1853,11 +1871,11 @@
   height: 20px;
   padding: 0 5px;
   border: var(--line-width) dashed var(--line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-2);
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
 }
 
@@ -1895,7 +1913,7 @@
 .shortcut-entry-hint {
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .shortcuts-note {
@@ -2144,7 +2162,7 @@
   margin: 8px 0 2px;
   padding: 0 4px;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
 }
 
@@ -2510,7 +2528,7 @@
   border: var(--line-width) dashed var(--line-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .media-chip:hover {
@@ -2553,7 +2571,7 @@
 }
 
 .page-crumb-sep {
-  color: var(--line-strong);
+  color: var(--ghost);
 }
 
 /* 当前页名可能比前两级长（窄屏 320px）：
@@ -2617,7 +2635,7 @@
   border: var(--line-width) solid var(--accent-soft, var(--line));
   background: transparent;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 7px;
   border-radius: 999px;
   cursor: pointer;

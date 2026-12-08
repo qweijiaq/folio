@@ -44,7 +44,7 @@
 .faq-caret {
   flex: none;
   color: var(--accent);
-  transition: transform 0.16s ease;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .faq-item[open] .faq-caret {

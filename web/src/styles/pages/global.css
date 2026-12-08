@@ -36,7 +36,7 @@
 }
 
 .kicker-sep {
-  color: var(--line-strong);
+  color: var(--ghost);
 }
 
 .article-abstract {
@@ -85,7 +85,7 @@
   align-items: center;
   gap: 16px;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .byline-meta > span {
@@ -143,7 +143,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
 }
 
@@ -170,7 +170,7 @@
 
 .search-form:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .search-form input {
@@ -272,7 +272,7 @@
 .me-nav-count {
   margin-left: auto;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .me-main {
@@ -383,7 +383,7 @@
 }
 
 .action-count {
-  font-size: 11.5px;
+  font-size: 12px;
   opacity: 0.75;
 }
 
@@ -1059,7 +1059,7 @@
 }
 
 .hero-stats dt {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.02em;
 }
 
@@ -1250,7 +1250,7 @@
 .related-main span {
   overflow: hidden;
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1440,7 +1440,7 @@
 
 .search-form:focus-within {
   border-color: var(--accent);
-  box-shadow: 2px 2px 0 var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .search-hint kbd {
@@ -1545,7 +1545,7 @@
 }
 
 .auth-back {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .editor-head {
@@ -1648,12 +1648,12 @@
   flex-direction: column;
   gap: 2px;
   padding: 10px 12px 2px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .image-info strong {
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1661,7 +1661,7 @@
 
 .image-info span {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .image-actions {
@@ -1846,7 +1846,7 @@
 
 /* 行字号随 me.css 的 admin 表迁移：head 由下方手绘段接管（13px），row 留 12.5px */
 .admin-table-row {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .admin-table-head {
@@ -2110,7 +2110,7 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  animation: lost-animal-sway 2s var(--ease-in-out) 1;
+  animation: lost-animal-sway var(--dur-loop) var(--ease-in-out) 1;
 }
 
 .notfound-page .lost-animal.is-still > svg {

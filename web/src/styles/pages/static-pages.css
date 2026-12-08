@@ -12,6 +12,14 @@
   background: var(--surface);
   border: var(--line-width) dashed var(--line-strong);
   border-radius: var(--radius-sm);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+/* 输入框本身抹掉了 outline，键盘聚焦时靠容器的环来提示，否则这个搜索框
+   Tab 进去完全看不出焦点在哪。 */
+.links-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .links-search input {
@@ -51,7 +59,7 @@
   background: var(--surface);
   border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
-  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 /* 卡片 hover 全站一套：抬 1px + 描边转强调色 + 阴影加深。 */

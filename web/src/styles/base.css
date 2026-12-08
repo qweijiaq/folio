@@ -16,6 +16,15 @@
   --ink-faint: #5f5d51;
   --line: #d7d4c9;
   --line-strong: #b6b2a4;
+  /* 表单控件的边框要能被认出来是「可输入」，对 surface 实测 ≥3:1（WCAG 1.4.11）。
+     卡片等装饰性铅笔线仍用 --line-strong，保持手绘的轻。 */
+  --line-input: #8f8b7d;
+  /* 分隔符专用灰：面包屑「/」、日期点这类结构性小字。
+     旧写法用 --line-strong 当文字色，实测只有 1.9:1、几乎看不见；这档 ~3.3:1 可见又不抢。 */
+  --ghost: #8a8676;
+  /* 选中态色带：--accent-soft 对纸面只有 1.1:1，选中一整段几乎看不出边界。
+     单独给一档明显更深的色带（对纸面 ≥1.6:1），同时保证 ink 落在上面仍 ≥ 8:1。 */
+  --selection: #bac5e4;
   --accent: #2f4f9e;
   --accent-strong: #223d80;
   --accent-soft: #e1e6f3;
@@ -26,11 +35,13 @@
   --tint-3: #ecebe4;
   --shadow-sm: 2px 2px 0 rgba(30, 30, 26, 0.09);
   --shadow-md: 4px 4px 0 rgba(30, 30, 26, 0.11);
-  /* sketch 半径只有三组：--radius 常规卡、--radius-sm 小卡/徽标、--radius-lg 大块。
-     所有不对称圆角都从这三组取；原先逐处写 8px 17px 6px 18px / … 的写法已清除。 */
+  /* sketch 半径只有四档：--radius 常规卡、--radius-sm 小卡/徽标、--radius-lg 大块、
+     --radius-xs 行内代码 / kbd / 角标这类「贴字」的小方块。所有不对称圆角都从这四组取；
+     原先逐处写 8px 17px 6px 18px / … 的写法已清除。 */
   --radius: 16px 6px 14px 7px / 7px 14px 6px 16px;
   --radius-sm: 9px 4px 8px 5px / 5px 8px 4px 9px;
   --radius-lg: 20px 8px 18px 9px / 9px 18px 8px 20px;
+  --radius-xs: 4px 2px 3px 2px / 2px 3px 2px 4px;
   /* 铅笔线只有三档，按「设备像素行数」定标而不是按 CSS 像素定标：
      1px 是分隔（默认，一律虚线），2px 是卡片主框，3px 是 hero / 页尾这类区块边。
      1x 屏上分别落成 1 / 2 / 3 行实色。之前 strong=1.3px、heavy=1.5px 在 1x 上
@@ -96,6 +107,9 @@
   --dur-fast: 160ms;
   --dur-base: 200ms;
   --dur-slow: 320ms;
+  /* 循环态动效（骨架扫光、空状态小兽轻摆）不套交互三档：它们的节奏要慢到
+     不抢注意力，单列一档，避免又散成 1.7s / 2s 的裸值。 */
+  --dur-loop: 1.8s;
   --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   /* 卡片 hover 的统一旋转角：doc-card 曾写 -0.35deg、hero 卡写 -0.3deg，
@@ -112,9 +126,13 @@ html[data-theme="dark"] {
   --surface-3: #34322c;
   --ink: #ebe8de;
   --ink-soft: #b5b1a5;
-  --ink-faint: #979287;
+  /* 原 #979287 在 --surface-3 上 4.14，压住小号注脚；提到 #a09b8f 后最低 4.63。 */
+  --ink-faint: #a09b8f;
   --line: #3a3832;
   --line-strong: #514d44;
+  --line-input: #7d7668;
+  --ghost: #827b6c;
+  --selection: #4a5680;
   --accent: #8fa8e0;
   --accent-strong: #a9bdec;
   --accent-soft: #252d40;
@@ -128,8 +146,10 @@ html[data-theme="dark"] {
 }
 
 /* ---------- 终端主题：等宽字体 + 命令行风。只覆盖颜色/线宽/圆角/字体，不改布局尺寸。
-   对比度（对 --paper #14161a 实测）：ink 13.6:1、accent 9.9:1、ink-soft 6.9:1、
-   ink-faint 5.2:1、danger 8.1:1，均 ≥ 4.5:1。---------- */
+   对比度对 --paper #14161a 实测：ink 13.6:1、accent 9.9:1、ink-soft 6.9:1、
+   ink-faint 6.1:1、danger 8.1:1。ink-faint 原为 #7f8d86，在 --surface-2 / --surface-3
+   上只有 4.38 / 3.83，About 页整块小字注脚踩线；提到 #8a9992 后最低 4.46（对
+   --surface-3）、其余表面 5.1–6.1。---------- */
 html[data-theme="terminal"] {
   color-scheme: dark;
   --paper: #14161a;
@@ -138,10 +158,13 @@ html[data-theme="terminal"] {
   --surface-2: #22262d;
   --surface-3: #2b3038;
   --ink: #d7e2d8;
-  --ink-soft: #93a39a;
-  --ink-faint: #7f8d86;
+  --ink-soft: #a4b3aa;
+  --ink-faint: #8a9992;
   --line: #3a424b;
   --line-strong: #4f5964;
+  --line-input: #6b7684;
+  --ghost: #78848f;
+  --selection: #2a5443;
   --accent: #7fd1a0;
   --accent-strong: #a3e6bd;
   --accent-soft: #1d3028;
@@ -162,9 +185,10 @@ html[data-theme="terminal"] {
 }
 
 /* ---------- 纸张主题：宣纸暖底 + 衬线字体，久读更舒适。
-   对比度（对 --paper #f3ece0 实测）：ink 11.2:1、accent 6.1:1、ink-soft 5.6:1、
-   ink-faint 5.3:1、danger 5.5:1，均 ≥ 4.5:1。纹理只用最简 gradient，透明度 ≤ 0.04，
-   禁用 background-attachment: fixed，避免低端设备掉帧。---------- */
+   对比度（对 --paper #f3ece0 实测）：ink 11.2:1、accent 6.1:1、ink-soft 6.3:1、
+   ink-faint 5.4:1、danger 5.5:1，均 ≥ 4.5:1，且对 --surface-2/--surface-3 仍 ≥ 4.5。
+   纹理只用最简 gradient，透明度 ≤ 0.04，禁用 background-attachment: fixed，
+   避免低端设备掉帧。---------- */
 html[data-theme="paper"] {
   color-scheme: light;
   --paper: #f3ece0;
@@ -173,10 +197,14 @@ html[data-theme="paper"] {
   --surface-2: #efe6d8;
   --surface-3: #e6dac8;
   --ink: #3a2e24;
-  --ink-soft: #6b5a4c;
-  --ink-faint: #73614f;
+  --ink-soft: #64523f;
+  /* 原 #73614f 在 --surface-3 上仅 4.29；提到 #6f5d4b 后最低 4.55。 */
+  --ink-faint: #6f5d4b;
   --line: #d8cbb6;
   --line-strong: #b7a58c;
+  --line-input: #98866e;
+  --ghost: #94846d;
+  --selection: #dbb9a4;
   --accent: #9c3520;
   --accent-strong: #7f2a19;
   --accent-soft: #f0ddd3;
@@ -244,41 +272,46 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  /* 触屏点按不要浏览器默认的高亮蓝块：全站的按压反馈都由 :active 自绘。 */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 中英混排的断行：标题用 balance 避免末行孤字（「可重/访」这种），
+   正文段落在支持的浏览器上走 pretty，避免最后一行只剩标点。 */
+h1,
+h2,
+h3,
+.doc-card-title,
+.hero-title {
+  text-wrap: balance;
+}
+
+p,
+.prose p,
+.article-abstract,
+.doc-card-abstract {
+  text-wrap: pretty;
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: var(--selection);
   color: var(--ink);
 }
 
-::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  border: 2px solid var(--paper);
-  border-radius: 999px;
-  background: var(--line-strong);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-faint);
-}
-
+/* 键盘焦点：虚线环是站点的「铅笔」签名。offset 从 3 收到 2，避免紧贴容器裁切；
+   输入类控件不用 outline，改用 3px 半透明 accent 环 + 实边，聚焦前后都够醒目
+   （旧写法只有 2px 2px 0 accent-soft，对纸面 ≈1.1:1，等于没有焦点提示）。 */
 :focus-visible {
   outline: 2px dashed var(--accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
   outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 /* 手写体只属于「题头」：页标题（h1/h2）、eyebrow、站名。
@@ -362,9 +395,11 @@ kbd {
 /* 预留整屏高度：路由 chunk 未到达时 <main> 是空的，footer 会被顶进首屏；
    hero 数据随后到达又把 footer 推到页尾，就是一次 0.23 的 CLS。
    主内容区至少占满「视口减掉吸顶导航」，footer 首帧就落在折线以下。
-   高度取自 --header-h（与 .header-inner 共用同一令牌），避免写死魔数。 */
+   高度取自 --header-h（与 .header-inner 共用同一令牌），避免写死魔数。
+   减的必须是「header 实际占位」= 高度 + 下边框：只减 --header-h 会让每一页
+   都多出 1px 可滚动高度（页尾恒有 1px 滚动条）。 */
 .site-main {
-  min-height: calc(100vh - var(--header-h));
+  min-height: calc(100vh - var(--header-h) - var(--line-width));
 }
 
 .page {
@@ -487,6 +522,11 @@ kbd {
   text-decoration-color: var(--accent);
 }
 
+.text-link:active {
+  color: var(--accent-strong);
+  text-decoration-thickness: 2px;
+}
+
 .meta-dot {
   display: none;
 }
@@ -528,8 +568,16 @@ kbd {
 }
 
 .btn:active {
-  transform: translate(0, 0);
+  transform: translate(1px, 1px);
   box-shadow: none;
+}
+
+/* 触屏没有 hover：不要让鼠标的悬停位移卡在按钮上（移动端 sticky hover 会让
+   刚点过的按钮一直「浮着」）。按压反馈由 :active 的位移承担。 */
+@media (hover: none) {
+  .btn:hover {
+    transform: none;
+  }
 }
 
 .btn:disabled {
@@ -567,7 +615,7 @@ kbd {
 .btn-sm {
   height: 30px;
   padding: 0 12px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .btn-block {
@@ -624,7 +672,7 @@ textarea,
 select {
   width: 100%;
   padding: 10px 13px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width-strong) solid var(--line-input);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
@@ -644,7 +692,7 @@ input:focus,
 textarea:focus,
 select:focus {
   border-color: var(--accent);
-  box-shadow: 2px 2px 0 var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 input:disabled {
@@ -653,9 +701,40 @@ input:disabled {
   cursor: not-allowed;
 }
 
+/* iOS Safari 在输入框字号 <16px 时会于聚焦时强制放大页面，且放不回去。
+   桌面保持 14.5px 的紧凑排布，触屏（粗指针）一律抬到 16px，避免一点输入就
+   整页缩放、退出后布局错位。 */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 textarea {
   resize: vertical;
   line-height: 1.75;
+}
+
+/* Chrome 自动填充会强制刷成浅黄底 + 黑字，深色/终端/纸张主题下割裂得像另一个页面。
+   用 inset 阴影把底色换回当前 surface；-webkit-text-fill-color 才能改文字色。
+   聚焦态要把「盖黄底」与「焦点环」两个阴影一起写，否则后写的这条会吃掉 focus 环。 */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: 0 0 0 100px var(--surface) inset;
+  caret-color: var(--ink);
+}
+
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow:
+    0 0 0 100px var(--surface) inset,
+    0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  caret-color: var(--ink);
 }
 
 select {
@@ -713,7 +792,7 @@ select {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -760,9 +839,23 @@ button.tag {
   cursor: pointer;
 }
 
+/* 触屏上标签是主要筛选入口，上下各多给 3px 内边距，命中区从 26 抬到 32。 */
+@media (pointer: coarse) {
+  button.tag {
+    padding-block: 6px;
+  }
+}
+
 .tag:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* 标签是高频点按控件：hover 只换色太轻，按下时给 1px 内缩，手感才对得上按钮。 */
+.tag:active {
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
 }
 
 .tag--active {
@@ -779,7 +872,7 @@ button.tag {
 
 .tag-count {
   color: var(--ink-faint);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 /* ---------- 头像与封面 ---------- */
@@ -880,7 +973,7 @@ button.tag {
   border-radius: var(--radius-sm);
   color: var(--ink-faint);
   font-family: var(--sans);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -1116,7 +1209,8 @@ button.tag {
   padding: 5px 0;
   color: var(--ink-soft);
   font-family: var(--sans);
-  font-size: 16.5px;
+  /* 与同排的 .nav-login 统一 16px：先前 16.5 与 16 在一条线上差半像素基线。 */
+  font-size: 16px;
 }
 
 .nav-link::after {
@@ -1139,6 +1233,46 @@ button.tag {
 
 .nav-link.is-active {
   color: var(--accent);
+}
+
+/* 触屏没有 hover：保留当前页的墨线下划线，但不让鼠标悬停把别项也画上线（点完粘住）。 */
+@media (hover: none) {
+  .nav-link:hover::after {
+    right: 100%;
+  }
+}
+
+/* 全站可点卡片（文章卡 / 项目卡 / 合集 / 媒体 / 资源…）共 11 个类，各自在页面 CSS
+   里写了 hover 抬升与封面缩放。触屏上这些悬停态会在点完后一直粘着：卡片保持抬起、
+   封面保持放大，看起来像没点中。这里用「html body」把特异性提到页面规则之上，
+   一次性关掉位移与缩放，按压反馈交给各自的 :active。 */
+@media (hover: none) {
+  html body [class*="-card"]:hover,
+  html body .doc-card:hover {
+    transform: none;
+    box-shadow: var(--shadow-sm);
+  }
+
+  html body .doc-card:hover .cover-img,
+  html body .project-card:hover .project-cover img,
+  html body .image-card:hover .image-thumb img {
+    transform: none;
+  }
+}
+
+/* 触屏命中区：目录折叠箭头 21×21、图标按钮 34×34、小标签 26 高，手指都很难点准。
+   只对粗指针把「纯图标/极小控件」撑到 36–40 的可点范围，不影响桌面排版密度。
+   用透明内边距扩热区而不是放大可见元素，避免视觉变重。 */
+@media (pointer: coarse) {
+  .tree-toggle,
+  .tree-dot {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .doc-tree-row {
+    min-height: 44px;
+  }
 }
 
 /* ---------- 头部「资源」下拉 ---------- */
@@ -1264,18 +1398,20 @@ button.tag {
 
 .nav-badge {
   position: absolute;
-  top: 0;
-  right: -2px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
+  top: -2px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border: var(--line-width) solid var(--paper);
   border-radius: 999px;
   background: var(--accent);
   color: var(--paper);
-  font-size: 9.5px;
+  /* 数字角标不能再压到 10px 这种不可读档：把圆点撑到 18px、字号留 12px，
+     既读得清又不会撑破角标。 */
+  font-size: 12px;
   font-weight: 600;
-  line-height: 15px;
+  line-height: 16px;
   text-align: center;
 }
 
@@ -1365,7 +1501,7 @@ button.tag {
   border: var(--line-width) dashed var(--accent);
   border-radius: var(--radius-sm);
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .header-search {
@@ -1572,7 +1708,7 @@ button.tag {
 }
 
 .footer-quiet .brand {
-  font-size: 0.95rem;
+  font-size: 15px;
 }
 
 .footer-quiet-links {
@@ -1874,7 +2010,7 @@ kbd {
   align-items: center;
   padding: 1px 5px;
   border: var(--line-width) dashed var(--line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-2);
   color: var(--ink-faint);
   font-size: 0.86em;
@@ -1896,7 +2032,7 @@ kbd {
   width: 100%;
   min-height: 44px;
   padding: 10px 13px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width-strong) solid var(--line-input);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
@@ -1915,7 +2051,7 @@ kbd {
 .select-box-trigger:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 2px 2px 0 var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .select-box-trigger:disabled {
@@ -2004,7 +2140,7 @@ kbd {
 
 .select-box-option small {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .select-box.category-select,
