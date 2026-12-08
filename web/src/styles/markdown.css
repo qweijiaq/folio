@@ -15,30 +15,80 @@
   color: var(--ink);
   font-family: var(--serif);
   font-size: 17.5px;
-  line-height: 2;
+  /* 行高 1.85：中文长文比 2.0 略紧一档更显精致，又不至于压抑；配合下方段间距回扫舒适。 */
+  line-height: 1.85;
   letter-spacing: 0.01em;
   line-break: strict;
   text-rendering: optimizeLegibility;
   overflow-wrap: break-word;
-  /* 正文一列时通栏略微左对齐向上，标题与段落共享同一条左基准线；老实现里
-     标题文案常因 h2 自带内边距比段落右移半格，这里统一对齐。 */
   text-align: left;
 }
 
+/* 垂直节奏：用一条「相邻兄弟」规则统一撑开块间距，再对标题单独加权。
+   旧实现把这条写成 `.prose > * + *`（特异性 0,1,0），却被 `.prose p { margin: 0 }`
+   （0,1,1）盖掉——段落之间恒为 0 间距、全挤成一坨。这里把段落自身也纳入同一套
+   margin-top 规则，且不再单独清零，特异性和后者对齐。 */
 .prose > :first-child {
   margin-top: 0;
 }
 
+/* 段与段、段与块的基准间距：1.4em ≈ 24px，约三分之二行高，段落分明又不松散。 */
 .prose > * + * {
-  margin-top: 1.5em;
+  margin-top: 1.4em;
 }
 
-/* 段落之间保持与块间距一致（1.5em），标题下方略收紧一档：让标题更像「领起下一段」，
-   而不是和上一块糊在一起。 */
+/* 相邻段落之间与基准一致，读起来不粘。 */
+.prose > p + p {
+  margin-top: 1.4em;
+}
+
+/* 标题：上方留大空、下方留小空，让标题「领起」下面那段而不是悬在两块中间。
+   h2 既带下划线，又要和上文明显分开，给最大的一档；h3/h4 递减。 */
+.prose > h2 {
+  margin-top: 2.7em;
+}
+
+.prose > h3 {
+  margin-top: 2.2em;
+}
+
+.prose > h4 {
+  margin-top: 1.8em;
+}
+
+.prose > h1,
+.prose > h2,
+.prose > h3,
+.prose > h4 {
+  margin-bottom: 0;
+}
+
+/* 标题到正文的间距：比段落间距更小，形成「标题领起」的紧凑感。 */
+.prose > h1 + *,
 .prose > h2 + *,
 .prose > h3 + *,
 .prose > h4 + * {
-  margin-top: 0.9em;
+  margin-top: 0.7em;
+}
+
+/* 列表、引用、代码块、表格这类「块」：上下都留出比段落更大的空隙，
+   把它们从正文里衬托出来。 */
+.prose > ul,
+.prose > ol,
+.prose > blockquote,
+.prose > table,
+.prose > .code-block,
+.prose > pre {
+  margin-top: 1.7em;
+}
+
+.prose > *:has(+ ul),
+.prose > *:has(+ ol),
+.prose > *:has(+ blockquote),
+.prose > *:has(+ table),
+.prose > *:has(+ .code-block),
+.prose > *:has(+ pre) {
+  margin-bottom: 0;
 }
 
 .prose h1,
@@ -88,13 +138,12 @@
   letter-spacing: -0.015em;
 }
 
+/* 字号归这里；上下间距统一由上方 `> h1..h4` 的邻接规则控制，避免两处 margin-top 打架。 */
 .prose h1 {
-  margin-top: 2.4em;
   font-size: 2.05rem;
 }
 
 .prose h2 {
-  margin-top: 2.6em;
   padding-bottom: 0.5em;
   /* 虚线下划线比实线更像手绘的分节记号，和站点的铅笔线语气一致。 */
   border-bottom: var(--line-width) dashed var(--line-strong);
@@ -102,17 +151,11 @@
 }
 
 .prose h3 {
-  margin-top: 2em;
   font-size: var(--fs-subtitle);
 }
 
 .prose h4 {
-  margin-top: 1.7em;
   font-size: var(--fs-body);
-}
-
-.prose p {
-  margin: 0;
 }
 
 .prose a {
@@ -173,8 +216,8 @@
    li + li 表达，效果与 flex gap 相同，且不破坏标记。 */
 .prose ul,
 .prose ol {
-  margin: 1.3em 0;
-  padding-left: 1.6em;
+  /* 垂直间距交给上方 `> ul/ol` 邻接规则；这里只管左右不缩进到正文外。 */
+  padding-left: 1.4em;
 }
 
 .prose li + li {
@@ -195,15 +238,15 @@
 }
 
 .prose blockquote {
-  margin: 1.9em 0;
-  padding: 17px 22px;
-  border-left: 3px solid var(--accent);
-  border-radius: 0 10px 10px 0;
-  background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 55%, transparent));
+  /* 垂直间距由 `> blockquote` 邻接规则管；这里只做盒型与配色。 */
+  padding: 14px 20px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
   color: var(--ink-soft);
   font-family: var(--serif);
-  font-size: 1.03em;
-  line-height: 1.9;
+  font-size: 1.01em;
+  line-height: 1.8;
 }
 
 .prose blockquote p {
@@ -261,7 +304,6 @@
 .prose table {
   display: block;
   max-width: 100%;
-  margin: 1.9em 0;
   overflow-x: auto;
   border-collapse: collapse;
   font-size: 13.5px;
@@ -291,22 +333,33 @@
   background-attachment: local;
 }
 
+/* 表格：去掉所有竖线，只保留表头底线与行间横线（更接近排版书刊的简洁感），
+   内边距放宽一档，表头加一点字距把它和正文区分开。 */
 .prose th,
 .prose td {
-  padding: 10px 14px;
-  border: var(--line-width) solid var(--line);
+  padding: 11px 16px;
+  border: 0;
+  border-bottom: var(--line-width) solid var(--line);
   text-align: left;
   vertical-align: top;
   white-space: normal;
 }
 
 .prose th {
-  background: var(--surface-2);
+  border-bottom: var(--line-width-strong) solid var(--line-strong);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  color: var(--ink);
   font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.02em;
 }
 
-.prose tr:nth-child(even) td {
-  background: color-mix(in srgb, var(--surface-2) 50%, transparent);
+.prose tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.prose tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
 }
 
 .prose del {
@@ -316,10 +369,10 @@
 /* ---------- 代码块（配色统一走 --code-… 与 --hl-… 变量，见下方主题定义块） ---------- */
 
 .code-block {
-  margin: 1.7em 0;
+  /* 垂直间距交给 `> .code-block` 邻接规则；这里只做卡片盒型。 */
   overflow: hidden;
   border: var(--line-width) solid var(--code-border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--code-bg);
 }
 
@@ -462,8 +515,10 @@
 /* ---------- 代码块主题与折叠（--code-… 与 --hl-… 为代码区唯一色源，暗色值即原手写配色） ---------- */
 
 :root {
-  --code-bg: #ffffff;
-  --code-head-bg: #f6f4ed;
+  /* 代码块底色贴近纸面（--surface 暖白），不再用纯白压米色底造成突兀的「白纸贴纸」感；
+     代码头稍深一档，形成嵌板层次。 */
+  --code-bg: #fbfaf5;
+  --code-head-bg: #f1efe8;
   --code-border: #d7d4c9;
   --code-head-text: #6f6d62;
   --code-text: #1e1e1a;
