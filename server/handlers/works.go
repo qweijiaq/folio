@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // 外链作品：卡片指向站外（图解长文 / 精读报告托管在七牛），folio 只存元数据。
@@ -62,22 +64,112 @@ type badInputError string
 func (e badInputError) Error() string { return string(e) }
 func errBadInput(msg string) error    { return badInputError(msg) }
 
+// findWorks 统一读作品列表。参数是所有读接口共用的过滤条件：
+//   - visibleOnly：公开列表只回可见项；后台列表传 false。
+//   - channel：空串=全部频道。
+//   - tag：按标签粗筛，空串=不筛。
+//
+// 先走常规 Find；若因某行 tags 不是合法 JSON 而反序列化失败，就改用全新查询
+// （Table 显式解绑 ExternalWork 模型、tags 当字符串读）兜底：坏值降级成按空白/逗号
+// 切分，并顺手回写成合法 JSON。这样一行脏数据不会让整面作品墙 500。
+func (a *API) findWorks(visibleOnly bool, channel, tag, order string) ([]models.ExternalWork, error) {
+	build := func(db *gorm.DB) *gorm.DB {
+		q := db
+		if visibleOnly {
+			q = q.Where("visible = ?", true)
+		}
+		if channel != "" {
+			q = q.Where("channel = ?", channel)
+		}
+		if tag != "" {
+			q = q.Where(`tags LIKE ? ESCAPE '!'`, tagPattern(tag))
+		}
+		return q.Order(order)
+	}
+
+	var items []models.ExternalWork
+	if err := build(a.DB.Model(&models.ExternalWork{})).Find(&items).Error; err == nil {
+		return items, nil
+	}
+
+	type row struct {
+		ID          uint
+		Channel     string
+		Title       string
+		Summary     string
+		SourceURL   string
+		CoverURL    string
+		Origin      string
+		DedupeKey   string
+		TagsRaw     *string
+		Visible     bool
+		Sort        int
+		PublishedAt *time.Time
+		CreatedAt   time.Time
+	}
+	var rows []row
+	// 全新 Table 查询：没有 ExternalWork 模型绑定，Scan 到自定义 row 不走 serializer。
+	scan := build(a.DB.Table("external_works")).Select(
+		"id, channel, title, summary, source_url, cover_url, origin, dedupe_key, " +
+			"NULLIF(tags, '') AS tags_raw, visible, sort, published_at, created_at",
+	).Scan(&rows)
+	if scan.Error != nil {
+		return nil, scan.Error
+	}
+	items = make([]models.ExternalWork, 0, len(rows))
+	for _, r := range rows {
+		raw := ""
+		if r.TagsRaw != nil {
+			raw = *r.TagsRaw
+		}
+		tags := tolerantTags(raw)
+		items = append(items, models.ExternalWork{
+			Base:        models.Base{ID: r.ID, CreatedAt: r.CreatedAt},
+			Channel:     r.Channel,
+			Title:       r.Title,
+			Summary:     r.Summary,
+			SourceURL:   r.SourceURL,
+			CoverURL:    r.CoverURL,
+			Origin:      r.Origin,
+			Tags:        tags,
+			DedupeKey:   r.DedupeKey,
+			Visible:     r.Visible,
+			Sort:        r.Sort,
+			PublishedAt: r.PublishedAt,
+		})
+		if fixed, err := json.Marshal(tags); err == nil && string(fixed) != raw {
+			a.DB.Table("external_works").Where("id = ?", r.ID).UpdateColumn("tags", string(fixed))
+		}
+	}
+	return items, nil
+}
+
+// tolerantTags 把可能不是合法 JSON 数组的 tags 文本降级成 []string：
+// 合法数组直接解析；否则按空白/逗号切成标签；空值返回空切片。
+func tolerantTags(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "null" {
+		return []string{}
+	}
+	var arr []string
+	if json.Unmarshal([]byte(raw), &arr) == nil {
+		return normalizeTags(arr)
+	}
+	return normalizeTags(strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == '，' || r == ' ' || r == '\t'
+	}))
+}
+
 // WorkList 公开列表：按频道过滤，只回 visible，置顶排序（sort 小在前）与发布时间倒序。
 func (a *API) WorkList(c *gin.Context) {
 	channel := strings.ToLower(trim(c.Query("channel")))
-	q := a.DB.Model(&models.ExternalWork{}).Where("visible = ?", true)
-	if channel != "" {
-		if !models.IsWorkChannel(channel) {
-			bad(c, "未知的作品频道")
-			return
-		}
-		q = q.Where("channel = ?", channel)
+	if channel != "" && !models.IsWorkChannel(channel) {
+		bad(c, "未知的作品频道")
+		return
 	}
-	if tag := trim(c.Query("tag")); tag != "" {
-		q = q.Where(`tags LIKE ? ESCAPE '!'`, tagPattern(tag))
-	}
-	var items []models.ExternalWork
-	if err := q.Order("sort ASC, COALESCE(published_at, created_at) DESC, id DESC").Find(&items).Error; err != nil {
+	items, err := a.findWorks(true, channel, trim(c.Query("tag")),
+		"sort ASC, COALESCE(published_at, created_at) DESC, id DESC")
+	if err != nil {
 		fail(c, http.StatusInternalServerError, "读取作品失败")
 		return
 	}
@@ -87,16 +179,13 @@ func (a *API) WorkList(c *gin.Context) {
 // AdminWorkList 后台列表：含隐藏项，按频道可选过滤。
 func (a *API) AdminWorkList(c *gin.Context) {
 	channel := strings.ToLower(trim(c.Query("channel")))
-	q := a.DB.Model(&models.ExternalWork{})
-	if channel != "" {
-		if !models.IsWorkChannel(channel) {
-			bad(c, "未知的作品频道")
-			return
-		}
-		q = q.Where("channel = ?", channel)
+	if channel != "" && !models.IsWorkChannel(channel) {
+		bad(c, "未知的作品频道")
+		return
 	}
-	var items []models.ExternalWork
-	if err := q.Order("channel ASC, sort ASC, COALESCE(published_at, created_at) DESC, id DESC").Find(&items).Error; err != nil {
+	items, err := a.findWorks(false, channel, "",
+		"channel ASC, sort ASC, COALESCE(published_at, created_at) DESC, id DESC")
+	if err != nil {
 		fail(c, http.StatusInternalServerError, "读取作品失败")
 		return
 	}
@@ -232,6 +321,14 @@ func (a *API) WorkPublish(c *gin.Context) {
 	}
 	var existing models.ExternalWork
 	if err := a.DB.Where("dedupe_key = ?", key).First(&existing).Error; err == nil {
+		// tags 是 serializer:json 的 text 列：map 形式 Updates 不触发序列化器，
+		// 直接塞 []string 会把裸值（如「测试」）写进列，下次读取反序列化失败 → 整墙 500。
+		// 这里像 docs.go 处理 Collection.items 那样手动 marshal。空标签写成 "[]"，不写 NULL。
+		tagsPayload, err := json.Marshal(normalizeTags(in.Tags))
+		if err != nil {
+			fail(c, http.StatusInternalServerError, "保存作品失败")
+			return
+		}
 		updates := map[string]any{
 			"channel":    in.Channel,
 			"title":      in.Title,
@@ -239,7 +336,7 @@ func (a *API) WorkPublish(c *gin.Context) {
 			"source_url": in.SourceURL,
 			"cover_url":  in.CoverURL,
 			"origin":     in.Origin,
-			"tags":       in.Tags,
+			"tags":       string(tagsPayload),
 		}
 		if t := parseWorkTime(in.PublishedAt); t != nil {
 			updates["published_at"] = t

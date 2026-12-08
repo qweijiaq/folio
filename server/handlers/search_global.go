@@ -208,9 +208,11 @@ func (a *API) GlobalSearch(c *gin.Context) {
 		Where("(title LIKE ? ESCAPE '!' OR summary LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')", like, like, like)
 	var workCount int64
 	workQuery.Count(&workCount)
+	// 作品组读失败不该让整站搜索 500：退回该组为空，其它类型照常返回。
+	// 失败多半是某行 tags 不是合法 JSON（历史写入用 map 更新未走 serializer）。
 	if err := workQuery.Order("sort ASC, COALESCE(published_at, created_at) DESC, id DESC").Limit(globalGroupLimit).Find(&works).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "搜索失败")
-		return
+		works = nil
+		workCount = 0
 	}
 	workItems := make([]globalSearchResult, 0, len(works))
 	for _, w := range works {
