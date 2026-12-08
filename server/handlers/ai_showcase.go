@@ -40,6 +40,18 @@ func (a *API) resolveUserAI(user *models.User, providerID, model string) (qaProv
 		if err != nil {
 			return qaProviderDef{}, "", "", err
 		}
+		// 本地 provider 免 Key 只对「用户显式指定」成立；自动兜底遍历时跳过它们，
+		// 否则一个什么都没配的用户会被悄悄连到本机 localhost 的推理端口。
+		if def.Local {
+			if strings.EqualFold(strings.TrimSpace(providerID), def.ID) {
+				chosen := strings.TrimSpace(model)
+				if chosen == "" && len(def.Models) > 0 {
+					chosen = def.Models[0].ID
+				}
+				return def, "", chosen, nil
+			}
+			continue
+		}
 		if !ok || strings.TrimSpace(key) == "" {
 			continue
 		}
@@ -47,7 +59,7 @@ func (a *API) resolveUserAI(user *models.User, providerID, model string) (qaProv
 		if chosen == "" && len(def.Models) > 0 {
 			chosen = def.Models[0].ID
 		}
-		if !qaModelValid(chosen) {
+		if !qaModelValid(chosen) && len(def.Models) > 0 {
 			chosen = def.Models[0].ID
 		}
 		return def, key, chosen, nil

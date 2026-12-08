@@ -386,6 +386,13 @@ cd /opt/folio
 | `FOLIO_GLM_BASE_URL` | 空 | 可选，智谱 GLM 兼容网关地址；留空使用官方地址 |
 | `FOLIO_KIMI_BASE_URL` | 空 | 可选，Kimi 兼容网关地址；留空使用官方地址 |
 | `FOLIO_QWEN_BASE_URL` | 空 | 可选，通义千问兼容网关地址；留空使用官方地址 |
+| `FOLIO_OPENAI_BASE_URL` | 空 | 可选，OpenAI 兼容网关地址；留空使用官方地址 |
+| `FOLIO_OPENROUTER_BASE_URL` | 空 | 可选，OpenRouter 网关地址；留空使用官方地址 |
+| `FOLIO_OPENCODE_BASE_URL` | 空 | 可选，OpenCode Zen 网关地址；留空使用官方地址 |
+| `FOLIO_OPENCODE_GO_BASE_URL` | 空 | 可选，OpenCode Go 网关地址；留空使用官方地址 |
+| `FOLIO_OPENDESIGN_BASE_URL` | 空 | 可选，OpenDesign 网关地址；留空使用官方地址 |
+| `FOLIO_OLLAMA_BASE_URL` | 空 | 可选，本地 Ollama 地址；留空使用 `http://localhost:11434/v1` |
+| `FOLIO_LMSTUDIO_BASE_URL` | 空 | 可选，本地 LM Studio 地址；留空使用 `http://localhost:1234/v1` |
 | `FOLIO_SMTP_HOST` | 空 | SMTP 服务器；留空则关闭邮箱验证码 |
 | `FOLIO_SMTP_PORT` | `587` | SMTP 端口，`465` 时自动使用隐式 TLS |
 | `FOLIO_SMTP_USER` | 空 | SMTP 用户名，通常就是邮箱地址 |

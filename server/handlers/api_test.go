@@ -2970,8 +2970,8 @@ func TestAIAskOpenAICompatibleProviders(t *testing.T) {
 		t.Fatalf("读取服务商失败: %d %v", status, data)
 	}
 	providers := list(data, "providers")
-	if len(providers) != 5 {
-		t.Fatalf("应有 5 个服务商，实际 %d", len(providers))
+	if len(providers) < 12 {
+		t.Fatalf("服务商目录过少，实际 %d（应覆盖对齐 reading-notes 的多家）", len(providers))
 	}
 	ids := map[string]bool{}
 	for _, item := range providers {
@@ -2981,7 +2981,10 @@ func TestAIAskOpenAICompatibleProviders(t *testing.T) {
 			t.Fatalf("服务商信息不应暴露内部地址: %v", provider)
 		}
 	}
-	for _, id := range []string{"anthropic", "deepseek", "glm", "kimi", "qwen"} {
+	for _, id := range []string{
+		"anthropic", "deepseek", "glm", "kimi", "qwen",
+		"openai", "openrouter", "opencode", "opencode-go", "opendesign", "ollama", "lmstudio",
+	} {
 		if !ids[id] {
 			t.Fatalf("缺少服务商 %s", id)
 		}

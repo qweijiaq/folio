@@ -50,15 +50,24 @@ const examples = [
 ]
 
 const currentProvider = computed(() => providers.value.find((item) => item.id === providerId.value) || null)
+const isLocalProvider = computed(() => Boolean(currentProvider.value?.local))
 const selectedModel = computed(() => (model.value === CUSTOM_MODEL ? customModel.value.trim() : model.value))
 const providerOptions = computed(() => providers.value.map((provider) => ({ value: provider.id, label: provider.name })))
-const modelSelectOptions = computed(() => [
-  ...(currentProvider.value?.models || []).map((item) => ({
-    value: item.id,
-    label: item.note ? `${item.name}（${item.note}）` : item.name
-  })),
-  { value: CUSTOM_MODEL, label: '其他模型（手动输入）' }
-])
+// 拉取到的实时模型列表（按 provider 缓存）；为空时回退到内置建议列表。
+const fetchedModels = ref({})
+const fetchingModels = ref(false)
+const fetchError = ref('')
+const fetchNote = ref('')
+const modelSelectOptions = computed(() => {
+  const fetched = fetchedModels.value[providerId.value]
+  const list = fetched && fetched.length
+    ? fetched.map((id) => ({ value: id, label: id }))
+    : (currentProvider.value?.models || []).map((item) => ({
+        value: item.id,
+        label: item.note ? `${item.name}（${item.note}）` : item.name
+      }))
+  return [...list, { value: CUSTOM_MODEL, label: '其他模型（手动输入）' }]
+})
 const knowledge = computed(() => aiMeta.value?.knowledge || {})
 const hasSavedKey = computed(() => Boolean(savedKeys.value[providerId.value]))
 
@@ -139,11 +148,46 @@ function resetForProvider(id) {
   const provider = providers.value.find((item) => item.id === id)
   providerId.value = id
   apiKey.value = readKey(id)
-  model.value = provider?.models?.[0]?.id || ''
+  // 已拉取过的模型列表优先，避免切回该服务商时又跳回「第一个内置项」。
+  const cached = fetchedModels.value[id]
+  model.value = (cached && cached.length ? cached[0] : provider?.models?.[0]?.id) || CUSTOM_MODEL
   customModel.value = ''
+  fetchError.value = ''
+  fetchNote.value = ''
   // 本站已存该服务商的 Key 时默认勾选「记住 Key」，与「已保存」横幅保持一致。
   rememberKey.value = Boolean(savedKeys.value[id])
   saveProviderPref(id)
+}
+
+async function fetchModels() {
+  if (!currentProvider.value || fetchingModels.value) return
+  fetchingModels.value = true
+  fetchError.value = ''
+  fetchNote.value = ''
+  try {
+    const id = providerId.value
+    // 只带用户当前输入框里的 Key；留空时后端会回落到已加密保存的 Key。
+    const data = await api.get('/ai/models', { provider: id, apiKey: apiKey.value.trim() })
+    if (data.error) {
+      fetchError.value = data.error
+      return
+    }
+    const models = Array.isArray(data.models) ? data.models : []
+    if (!models.length) {
+      fetchError.value = '服务没有返回可用的模型'
+      return
+    }
+    fetchedModels.value = { ...fetchedModels.value, [id]: models }
+    fetchNote.value = data.note || `已拉取 ${models.length} 个模型`
+    // 当前选中的模型不在新列表里时，切到第一个，避免提交一个不存在的模型。
+    if (model.value !== CUSTOM_MODEL && !models.includes(model.value)) {
+      model.value = models[0]
+    }
+  } catch (err) {
+    fetchError.value = err.message || '拉取模型列表失败'
+  } finally {
+    fetchingModels.value = false
+  }
 }
 
 function onProviderChange(id) {
@@ -338,7 +382,8 @@ async function ask() {
     error.value = providersError.value || 'AI 服务商还没有加载完成'
     return
   }
-  if (!key && !hasSavedKey.value) {
+  // 本地推理服务（Ollama / LM Studio）不需要 Key，跳过这项校验。
+  if (!isLocalProvider.value && !key && !hasSavedKey.value) {
     error.value = `请先填写你自己的 ${name} API Key；勾选「记住 Key」可加密保存到本站，之后留空即可提问`
     return
   }
@@ -523,7 +568,7 @@ onBeforeUnmount(() => {
             <span v-else class="hint">本站不提供 Key。请选择你有账号的服务商，费用由你的账号承担。</span>
           </div>
 
-          <div class="field">
+          <div v-if="!isLocalProvider" class="field">
             <label for="ask-key">{{ currentProvider?.name || '' }} API Key</label>
             <div class="ask-key-row">
               <PasswordInput
@@ -549,9 +594,26 @@ onBeforeUnmount(() => {
             </label>
           </div>
 
+          <div v-else class="field">
+            <span class="ask-field-label">本地推理</span>
+            <p class="hint">本地服务不需要 API Key，请求会发往服务器本机的推理端口。请确认该服务已在服务器上运行。</p>
+          </div>
+
           <div class="field">
             <label for="ask-model">模型</label>
-            <SelectBox id="ask-model" v-model="model" :options="modelSelectOptions" :disabled="!currentProvider" />
+            <div class="ask-model-row">
+              <SelectBox id="ask-model" v-model="model" :options="modelSelectOptions" :disabled="!currentProvider" />
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm ask-fetch-models"
+                :disabled="fetchingModels || !currentProvider"
+                @click="fetchModels"
+              >
+                {{ fetchingModels ? '拉取中…' : '拉取模型列表' }}
+              </button>
+            </div>
+            <span v-if="fetchError" class="form-error">{{ fetchError }}</span>
+            <span v-else-if="fetchNote" class="hint">{{ fetchNote }}</span>
             <input
               v-if="model === CUSTOM_MODEL"
               v-model="customModel"

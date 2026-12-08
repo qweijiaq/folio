@@ -21,12 +21,20 @@ import (
 )
 
 const (
-	qaAnthropicEndpoint = "https://api.anthropic.com"
-	qaDeepSeekEndpoint  = "https://api.deepseek.com/v1"
-	qaGLMEndpoint       = "https://open.bigmodel.cn/api/paas/v4"
-	qaKimiEndpoint      = "https://api.moonshot.cn/v1"
-	qaQwenEndpoint      = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-	qaTimeout           = 120 * time.Second
+	qaAnthropicEndpoint  = "https://api.anthropic.com"
+	qaDeepSeekEndpoint   = "https://api.deepseek.com/v1"
+	qaGLMEndpoint        = "https://open.bigmodel.cn/api/paas/v4"
+	qaKimiEndpoint       = "https://api.moonshot.cn/v1"
+	qaQwenEndpoint       = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+	qaOpenAIEndpoint     = "https://api.openai.com/v1"
+	qaOpenRouterEndpoint = "https://openrouter.ai/api/v1"
+	qaOpenCodeEndpoint   = "https://opencode.ai/inference/openai/v1"
+	qaOpenCodeGoEndpoint = "https://opencode.ai/inference/go/openai/v1"
+	qaOpenDesignEndpoint = "https://amr-link.open-design.ai/v1"
+	// 本地推理服务默认端口；留空才回落到这里，用户可在 env 覆盖。
+	qaOllamaEndpoint   = "http://localhost:11434/v1"
+	qaLMStudioEndpoint = "http://localhost:1234/v1"
+	qaTimeout          = 120 * time.Second
 )
 
 var errAIOutputTruncated = errors.New("AI 输出被截断")
@@ -46,7 +54,10 @@ type qaProviderDef struct {
 	ConsoleURL string
 	BaseURL    string
 	APIStyle   string
-	Models     []qaModelInfo
+	// Local 为真表示本地推理服务（Ollama / LM Studio），不填 API Key 也合法；
+	// Key 保存与提问校验据此放行空 Key。
+	Local  bool
+	Models []qaModelInfo
 }
 
 type qaProviderInfo struct {
@@ -54,6 +65,7 @@ type qaProviderInfo struct {
 	Name       string        `json:"name"`
 	KeyHint    string        `json:"keyHint"`
 	ConsoleURL string        `json:"consoleURL"`
+	Local      bool          `json:"local"`
 	Models     []qaModelInfo `json:"models"`
 }
 
@@ -129,6 +141,91 @@ func (a *API) aiProviders() []qaProviderDef {
 				{ID: "qwen-turbo", Name: "Qwen Turbo", Note: "更快"},
 			},
 		},
+		{
+			ID:         "openai",
+			Name:       "OpenAI",
+			KeyHint:    "sk-...",
+			ConsoleURL: "https://platform.openai.com/api-keys",
+			BaseURL:    base(a.Cfg.OpenAIBaseURL, qaOpenAIEndpoint),
+			APIStyle:   "openai",
+			Models: []qaModelInfo{
+				{ID: "gpt-4o-mini", Name: "GPT-4o mini", Note: "轻量、便宜"},
+				{ID: "gpt-4o", Name: "GPT-4o", Note: "通用"},
+			},
+		},
+		{
+			ID:         "openrouter",
+			Name:       "OpenRouter",
+			KeyHint:    "sk-or-...",
+			ConsoleURL: "https://openrouter.ai/keys",
+			BaseURL:    base(a.Cfg.OpenRouterBaseURL, qaOpenRouterEndpoint),
+			APIStyle:   "openai",
+			Models: []qaModelInfo{
+				{ID: "anthropic/claude-sonnet-5", Name: "Claude Sonnet 5", Note: "经 OpenRouter"},
+				{ID: "deepseek/deepseek-chat", Name: "DeepSeek Chat", Note: "经 OpenRouter"},
+				{ID: "openai/gpt-4o", Name: "GPT-4o", Note: "经 OpenRouter"},
+			},
+		},
+		{
+			ID:         "opencode",
+			Name:       "OpenCode Zen",
+			KeyHint:    "sk-...",
+			ConsoleURL: "https://opencode.ai/auth",
+			BaseURL:    base(a.Cfg.OpenCodeBaseURL, qaOpenCodeEndpoint),
+			APIStyle:   "openai",
+			Models: []qaModelInfo{
+				{ID: "qwen3.8-flash", Name: "Qwen3.8 Flash", Note: "快"},
+				{ID: "deepseek-v4.1-flash", Name: "DeepSeek V4.1 Flash", Note: "快"},
+			},
+		},
+		{
+			ID:         "opencode-go",
+			Name:       "OpenCode Go",
+			KeyHint:    "sk-...",
+			ConsoleURL: "https://opencode.ai/console/go",
+			BaseURL:    base(a.Cfg.OpenCodeGoBaseURL, qaOpenCodeGoEndpoint),
+			APIStyle:   "openai",
+			Models: []qaModelInfo{
+				{ID: "gpt-6-luna", Name: "GPT-6 Luna"},
+				{ID: "grok-4.7", Name: "Grok 4.7"},
+			},
+		},
+		{
+			ID:         "opendesign",
+			Name:       "OpenDesign",
+			KeyHint:    "sk-...",
+			ConsoleURL: "https://open-design.ai/cloud/dashboard",
+			BaseURL:    base(a.Cfg.OpenDesignBaseURL, qaOpenDesignEndpoint),
+			APIStyle:   "openai",
+			Models: []qaModelInfo{
+				{ID: "deepseek-v4-flash", Name: "DeepSeek V4 Flash", Note: "快"},
+				{ID: "deepseek-v4-pro", Name: "DeepSeek V4 Pro", Note: "强"},
+				{ID: "glm-5.3-flash", Name: "GLM-5.3 Flash"},
+			},
+		},
+		{
+			ID:         "ollama",
+			Name:       "本地 Ollama",
+			KeyHint:    "",
+			ConsoleURL: "",
+			BaseURL:    base(a.Cfg.OllamaBaseURL, qaOllamaEndpoint),
+			APIStyle:   "openai",
+			Local:      true,
+			Models: []qaModelInfo{
+				{ID: "qwen3:8b", Name: "Qwen3 8B", Note: "本地推理"},
+				{ID: "llama3.1", Name: "Llama 3.1", Note: "本地推理"},
+			},
+		},
+		{
+			ID:         "lmstudio",
+			Name:       "本地 LM Studio",
+			KeyHint:    "",
+			ConsoleURL: "",
+			BaseURL:    base(a.Cfg.LMStudioBaseURL, qaLMStudioEndpoint),
+			APIStyle:   "openai",
+			Local:      true,
+			Models:     []qaModelInfo{},
+		},
 	}
 }
 
@@ -154,6 +251,7 @@ func (a *API) aiProviderInfos() []qaProviderInfo {
 			Name:       provider.Name,
 			KeyHint:    provider.KeyHint,
 			ConsoleURL: provider.ConsoleURL,
+			Local:      provider.Local,
 			Models:     provider.Models,
 		})
 	}
@@ -353,7 +451,11 @@ func (a *API) callOpenAICompatQAMax(ctx context.Context, provider qaProviderDef,
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Authorization", "Bearer "+apiKey)
+	// 本地推理服务可不填 Key：此时不发送畸形头 `Authorization: Bearer `（开了鉴权的
+	// 本地网关会直接 401）。云端 provider 的 Key 已在上层校验为非空。
+	if apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	}
 	req.Header.Set("User-Agent", "folio-ai-qa/1.0")
 	resp, err := qaHTTPClient.Do(req)
 	if err != nil {
@@ -482,7 +584,10 @@ func (a *API) prepareQA(c *gin.Context, in qaAskInput) (qaPrepared, int, string)
 		}
 	}
 	if len(in.APIKey) < 10 || len(in.APIKey) > 512 {
-		return qaPrepared{}, http.StatusBadRequest, fmt.Sprintf("请填写你自己的 %s API Key，或在问答页勾选「记住 Key」后保存", provider.Name)
+		// 本地推理服务（Ollama / LM Studio）不需要 Key；localKey 用它构造的空串占位通过。
+		if !provider.Local {
+			return qaPrepared{}, http.StatusBadRequest, fmt.Sprintf("请填写你自己的 %s API Key，或在问答页勾选「记住 Key」后保存", provider.Name)
+		}
 	}
 	history := normalizeQAHistory(in.History)
 	sources, err := a.retrieveQAContext(qaSearchQuestion(in.Question, history), user, isStaff(user))

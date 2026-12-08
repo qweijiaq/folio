@@ -181,6 +181,7 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.GET("/ai/status", a.StaffOnly(), a.AIStatus)
 	authed.POST("/ai/analyze", a.StaffOnly(), a.AIAnalyze)
 	authed.GET("/ai/providers", a.AIProviders)
+	authed.GET("/ai/models", a.AIListModels)
 	authed.GET("/ai/meta", a.AIMeta)
 	authed.GET("/ai/keys", a.AIKeys)
 	authed.PUT("/ai/keys", a.AISaveKey)

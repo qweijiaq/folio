@@ -49,10 +49,17 @@ type Config struct {
 	AIBaseURL string
 
 	// 问答服务商地址覆盖（可选，留空使用官方地址；代理部署时可改写）
-	DeepSeekBaseURL string
-	GLMBaseURL      string
-	KimiBaseURL     string
-	QwenBaseURL     string
+	DeepSeekBaseURL   string
+	GLMBaseURL        string
+	KimiBaseURL       string
+	QwenBaseURL       string
+	OpenAIBaseURL     string
+	OpenRouterBaseURL string
+	OpenCodeBaseURL   string
+	OpenCodeGoBaseURL string
+	OpenDesignBaseURL string
+	OllamaBaseURL     string
+	LMStudioBaseURL   string
 
 	// DemoBootSeconds 是 ./scripts/dev-mock.sh 实测的「命令到 health 通过」耗时，
 	// 由脚本写入环境变量；仅演示模式透出，正式部署恒为 0。
@@ -291,10 +298,17 @@ func Load() Config {
 		AIModel:   getenv("FOLIO_AI_MODEL", "claude-opus-5-5"),
 		AIBaseURL: getenv("FOLIO_AI_BASE_URL", ""),
 
-		DeepSeekBaseURL: getenv("FOLIO_DEEPSEEK_BASE_URL", ""),
-		GLMBaseURL:      getenv("FOLIO_GLM_BASE_URL", ""),
-		KimiBaseURL:     getenv("FOLIO_KIMI_BASE_URL", ""),
-		QwenBaseURL:     getenv("FOLIO_QWEN_BASE_URL", ""),
+		DeepSeekBaseURL:   getenv("FOLIO_DEEPSEEK_BASE_URL", ""),
+		GLMBaseURL:        getenv("FOLIO_GLM_BASE_URL", ""),
+		KimiBaseURL:       getenv("FOLIO_KIMI_BASE_URL", ""),
+		QwenBaseURL:       getenv("FOLIO_QWEN_BASE_URL", ""),
+		OpenAIBaseURL:     getenv("FOLIO_OPENAI_BASE_URL", ""),
+		OpenRouterBaseURL: getenv("FOLIO_OPENROUTER_BASE_URL", ""),
+		OpenCodeBaseURL:   getenv("FOLIO_OPENCODE_BASE_URL", ""),
+		OpenCodeGoBaseURL: getenv("FOLIO_OPENCODE_GO_BASE_URL", ""),
+		OpenDesignBaseURL: getenv("FOLIO_OPENDESIGN_BASE_URL", ""),
+		OllamaBaseURL:     getenv("FOLIO_OLLAMA_BASE_URL", ""),
+		LMStudioBaseURL:   getenv("FOLIO_LMSTUDIO_BASE_URL", ""),
 
 		SMTPHost:     getenv("FOLIO_SMTP_HOST", ""),
 		SMTPPort:     smtpPort,

@@ -68,7 +68,7 @@
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .ask-context a {
@@ -86,7 +86,7 @@
   gap: 7px;
   margin-top: 12px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .ask-feedback button {
@@ -95,7 +95,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .ask-feedback button:hover:not(:disabled) {
@@ -131,6 +131,33 @@
   min-width: 0;
 }
 
+/* 模型行：下拉占满剩余宽度，「拉取模型列表」按钮固定在右，窄屏自动换行。 */
+.ask-model-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ask-model-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ask-fetch-models {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .ask-model-row {
+    flex-wrap: wrap;
+  }
+
+  .ask-fetch-models {
+    width: 100%;
+  }
+}
+
 .ask-custom-model {
   margin-top: 2px;
 }
@@ -141,7 +168,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .ask-examples .tag {
@@ -183,7 +210,7 @@
   padding: 9px 2px;
   border-bottom: var(--line-width) dashed var(--line);
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .ask-source:hover {
@@ -284,7 +311,7 @@
   margin-top: 18px;
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .about-note {
@@ -404,7 +431,7 @@
 .about-strength-list p {
   margin: 5px 0 6px;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -445,7 +472,7 @@
   display: block;
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.02em;
 }
 
@@ -460,7 +487,7 @@
 .about-timeline p {
   margin-top: 3px;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -487,7 +514,7 @@
   padding: 9px 10px;
   border-radius: var(--radius-sm);
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
@@ -506,7 +533,7 @@
   flex: 1 1 100%;
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   word-break: break-all;
 }
 
@@ -533,7 +560,7 @@
 .about-section-note {
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -573,7 +600,7 @@
 .about-qa-item dd .text-link {
   margin-top: 7px;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
   word-break: break-all;
 }
 
@@ -648,7 +675,7 @@
 .about-metrics-stamp {
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -662,7 +689,7 @@
 .about-metric dt {
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.02em;
 }
 
@@ -678,7 +705,7 @@
 .about-metric-note {
   margin-top: 4px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -692,7 +719,7 @@
   border-top: var(--line-width) dashed var(--line);
   color: var(--ink-soft);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .about-metrics-content-label {
@@ -702,7 +729,7 @@
 .about-metrics-foot {
   margin-top: 14px;
   color: var(--ink-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
 }
 
@@ -772,7 +799,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.7;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -782,7 +809,7 @@
   margin-top: auto;
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .about-subhead {
@@ -869,13 +896,13 @@
   margin-left: auto;
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .about-stack-intro {
   padding: 0 20px 16px;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.75;
 }
 
@@ -1026,7 +1053,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1073,7 +1100,7 @@
 .ask-mode button small {
   color: var(--ink-faint);
   font-family: var(--sans);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -1142,7 +1169,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .ask-answer-meta .badge {
@@ -1177,7 +1204,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   list-style: none;
 }
@@ -1203,7 +1230,7 @@
 
 .ask-source-category {
   color: var(--ink-faint);
-  font-size: 10.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1213,13 +1240,13 @@
   border-left: 2px solid var(--accent);
   background: var(--surface-2);
   color: var(--ink-soft);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
   white-space: pre-wrap;
 }
 
 .ask-source-item .text-link {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 @media (max-width: 900px) {
@@ -1331,7 +1358,7 @@
 .system-status-card p {
   margin: 0;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .system-status-dot {
@@ -1386,5 +1413,5 @@
   border-left: 3px solid var(--accent-soft, var(--line));
   background: var(--accent-wash, rgba(0, 0, 0, 0.03));
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
 }

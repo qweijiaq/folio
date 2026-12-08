@@ -65,8 +65,11 @@ func (a *API) AISaveKey(c *gin.Context) {
 	}
 	in.Provider = def.ID
 	if len(in.APIKey) < 10 || len(in.APIKey) > 512 {
-		bad(c, "API Key 长度不正确")
-		return
+		// 本地推理服务不需要 Key；空 Key 也允许「保存」（清除不等于不可用）。
+		if !def.Local || strings.TrimSpace(in.APIKey) != "" {
+			bad(c, "API Key 长度不正确")
+			return
+		}
 	}
 	sealed, err := secure.Encrypt(a.Cfg.Secret, in.APIKey)
 	if err != nil {

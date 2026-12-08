@@ -55,6 +55,11 @@ function positionMenu() {
     maxHeight = Math.min(280, above - 12)
     top = rect.top - maxHeight - 6
   }
+  // 兜底：菜单不得越过视口底部。旧写法只按「下方剩余」算，但内容高度若超过该值，
+  // 最后几项会贴到视口外被裁切、也滚不到（720 高的屏上 provider 下拉就点不到末项）。
+  if (top + maxHeight > window.innerHeight - 8) {
+    top = Math.max(8, window.innerHeight - 8 - maxHeight)
+  }
   menuStyle.value = {
     position: 'fixed',
     left: `${left}px`,
