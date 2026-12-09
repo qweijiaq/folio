@@ -534,7 +534,7 @@ onBeforeUnmount(() => {
             <h2>对话</h2>
             <button v-if="thread.length" class="text-link" type="button" @click="clearThread">清空对话</button>
           </div>
-          <p>未勾选「记住 Key」时，API Key 只保存在当前浏览器标签页，提交时仅用于本次调用所选服务商，不会保存在服务器；勾选后，Key 会加密保存在站点服务端，下次登录后留空即可直接使用，可随时清除。</p>
+          <p>API Key 默认只存当前标签页；勾选「记住 Key」则加密保存到服务端，之后可留空直接提问、随时清除。</p>
         </header>
 
         <div v-if="aiMeta" class="ask-coverage">

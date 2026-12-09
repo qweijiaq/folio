@@ -23,7 +23,6 @@ import PerfHud from './components/PerfHud.vue'
 import ShortcutPanel from './components/ShortcutPanel.vue'
 import DeveloperCard from './components/DeveloperCard.vue'
 import RouteTransition from './components/RouteTransition.vue'
-import FestivalDecor from './components/FestivalDecor.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -578,7 +577,6 @@ onBeforeUnmount(() => {
       </button>
     </Transition>
     <ToastHost />
-    <FestivalDecor :enabled="ui.festivalDecor" />
     <PerfHud />
     <ShortcutPanel v-model:open="shortcutOpen" />
     <DeveloperCard v-model:open="konamiOpen" />

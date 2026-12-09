@@ -1,5 +1,4 @@
-import rough from 'roughjs'
-import { HAND_FONT_STACK } from './fonts'
+import { SANS_FONT_STACK } from './fonts'
 
 // 封面的画布尺寸只跟「CSS 宽 × DPR（封顶 2）」走：
 // 以前固定 1200×600 在 352px 卡上是 3.4 倍过采样，纯属喂给显存的垃圾。
@@ -148,7 +147,8 @@ function truncateCanvasText(ctx, text, maxWidth) {
   return chars.join('') + '…'
 }
 
-const coverHandFont = HAND_FONT_STACK
+// 封面/头像用规整无衬线，与去掉手绘后的全站调性保持一致。
+const coverHandFont = SANS_FONT_STACK
 
 // 行高/间距常量：绘制与版面计算共用一份，测试里也按同一套校准。
 export const COVER_TITLE_LINE_RATIO = 1.2
@@ -355,16 +355,13 @@ export function drawCover(canvas, {
   ctx.fill()
   ctx.restore()
 
-  // 卡框交给 rough：手绘抖动是这套视觉的签名，以前只有一个 roundRect 描边。
-  // seed 由文档 id 派生，同一篇每次重绘的抖动一致，不会一刷新就变一张脸。
-  const rc = rough.canvas(canvas)
-  rc.rectangle(cardX, cardY, cardW, cardH, {
-    stroke: colors.line,
-    strokeWidth: Math.max(1, 1.2 * scale),
-    roughness: 1.2,
-    bowing: 0.8,
-    seed: (h % 90000) + 11
-  })
+  // 卡框：规整圆角描边（去掉手绘抖动），干净利落。
+  ctx.save()
+  ctx.strokeStyle = colors.line
+  ctx.lineWidth = Math.max(1, 1.2 * scale)
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, Math.round(width * 0.015))
+  ctx.stroke()
+  ctx.restore()
 
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
@@ -432,19 +429,9 @@ export function drawAvatar(canvas, { seed = 'folio', label = '' } = {}) {
   const h = hashSeed(seed || label || 'folio')
 
   ctx.clearRect(0, 0, size, size)
+  // 规整头像：整块柔和底色 + 第一字母，无手绘圆环。
   ctx.fillStyle = colors.tints[h % colors.tints.length]
   ctx.fillRect(0, 0, size, size)
-
-  const rc = rough.canvas(canvas)
-  const scale = displayScale(canvas)
-  const ringWidth = Math.min(18, Math.max(2.4, 1.25 * scale))
-  rc.circle(size / 2, size / 2, size * 0.82, {
-    stroke: colors.ink,
-    strokeWidth: ringWidth,
-    roughness: 1.5,
-    bowing: 0.8,
-    seed: (h % 90000) + 3
-  })
 
   ctx.fillStyle = h % 4 === 0 ? colors.accent : colors.ink
   ctx.font = `500 ${Math.round(size * 0.44)}px ${coverHandFont}`
@@ -453,111 +440,116 @@ export function drawAvatar(canvas, { seed = 'folio', label = '' } = {}) {
   ctx.fillText(firstGlyph(label || seed), size / 2, size * 0.53)
 }
 
+function svgPath(svg, d, { stroke, strokeWidth = 2, fill = 'none' } = {}) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', d)
+  path.setAttribute('fill', fill)
+  path.setAttribute('stroke', stroke)
+  path.setAttribute('stroke-width', String(strokeWidth))
+  path.setAttribute('stroke-linecap', 'round')
+  path.setAttribute('stroke-linejoin', 'round')
+  return path
+}
+
+// 标题下的强调线：改为规整的平滑下划线（不再用手绘抖动），
+// 与全站「干净、克制」的调性一致。circle/squiggle/arrow 也换成几何版本。
 export function drawAccent(svg, variant = 'underline', tone = 'accent') {
   if (!svg) return
   svg.innerHTML = ''
   const colors = cssColors(svg)
   const stroke = tone === 'ink' ? colors.ink : colors.accent
-  const rc = rough.svg(svg)
-  const opts = { stroke, strokeWidth: 1.8, roughness: 2, bowing: 1.4, seed: 17 }
 
   if (variant === 'circle') {
-    svg.appendChild(rc.ellipse(100, 40, 168, 60, opts))
+    const ellipse = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse')
+    ellipse.setAttribute('cx', '100')
+    ellipse.setAttribute('cy', '40')
+    ellipse.setAttribute('rx', '84')
+    ellipse.setAttribute('ry', '30')
+    ellipse.setAttribute('fill', 'none')
+    ellipse.setAttribute('stroke', stroke)
+    ellipse.setAttribute('stroke-width', '2')
+    svg.appendChild(ellipse)
     return
   }
   if (variant === 'squiggle') {
-    svg.appendChild(
-      rc.curve(
-        [
-          [4, 17],
-          [32, 5],
-          [64, 18],
-          [96, 5],
-          [128, 18],
-          [160, 5],
-          [196, 15]
-        ],
-        opts
-      )
-    )
+    // 平滑波浪：一条干净的起伏曲线，而非粗糙折线。
+    svg.appendChild(svgPath(svg, 'M4 16 C 40 6, 72 24, 108 12 S 176 4, 196 12', { stroke, strokeWidth: 2 }))
     return
   }
   if (variant === 'arrow') {
-    svg.appendChild(rc.line(6, 15, 174, 9, opts))
-    svg.appendChild(rc.line(174, 9, 156, 3, opts))
-    svg.appendChild(rc.line(174, 9, 158, 17, opts))
+    svg.appendChild(svgPath(svg, 'M6 13 H 176', { stroke, strokeWidth: 2 }))
+    svg.appendChild(svgPath(svg, 'M162 4 L 176 13 L 162 22', { stroke, strokeWidth: 2 }))
     return
   }
-  svg.appendChild(rc.line(4, 12, 196, 7, opts))
+  // 默认下划线：与基线平行的直线，末端略收，稳定利落。
+  svg.appendChild(svgPath(svg, 'M4 11 H 196', { stroke, strokeWidth: 2 }))
 }
 
 export function drawBrandMark(svg) {
   if (!svg) return
   svg.innerHTML = ''
   const colors = cssColors(svg)
-  const rc = rough.svg(svg)
-  const base = { stroke: colors.ink, strokeWidth: 1.8, roughness: 1.6, bowing: 0.8, seed: 7 }
-  svg.appendChild(rc.circle(20, 20, 26, base))
-  svg.appendChild(rc.line(14, 27, 27, 12, { ...base, stroke: colors.accent, seed: 13 }))
+  // 规整站标：细圆环 + 一道斜线（不再是手绘颤抖的双圈）。
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+  ring.setAttribute('cx', '20')
+  ring.setAttribute('cy', '20')
+  ring.setAttribute('r', '14')
+  ring.setAttribute('fill', 'none')
+  ring.setAttribute('stroke', colors.ink)
+  ring.setAttribute('stroke-width', '1.8')
+  svg.appendChild(ring)
+  svg.appendChild(svgPath(svg, 'M12 28 L28 12', { stroke: colors.accent, strokeWidth: 1.8 }))
 }
 
 // 404 迷路动物：一只歪歪的小猫 + 头顶问号气泡。viewBox 0 0 120 120。
 // 线条取 --ink / --accent，与全站手绘语言一致；无 SVG 时直接返回不抛错。
+function svgEllipse(svg, cx, cy, rx, ry, { stroke, strokeWidth = 1.6, fill = 'none' } = {}) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse')
+  e.setAttribute('cx', String(cx))
+  e.setAttribute('cy', String(cy))
+  e.setAttribute('rx', String(rx))
+  e.setAttribute('ry', String(ry))
+  e.setAttribute('fill', fill)
+  e.setAttribute('stroke', stroke)
+  e.setAttribute('stroke-width', String(strokeWidth))
+  e.setAttribute('stroke-linecap', 'round')
+  return e
+}
+
+function svgLine(svg, x1, y1, x2, y2, { stroke, strokeWidth = 1.6 } = {}) {
+  const l = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+  l.setAttribute('x1', String(x1)); l.setAttribute('y1', String(y1))
+  l.setAttribute('x2', String(x2)); l.setAttribute('y2', String(y2))
+  l.setAttribute('stroke', stroke)
+  l.setAttribute('stroke-width', String(strokeWidth))
+  l.setAttribute('stroke-linecap', 'round')
+  return l
+}
+
+// 404 空态图：规整线描的小猫（干净几何，不再手绘抖动），克制、安静。
 export function drawLostAnimal(svg) {
   if (!svg) return
   svg.innerHTML = ''
   const colors = cssColors(svg)
-  const rc = rough.svg(svg)
-  const ink = { stroke: colors.ink, strokeWidth: 1.6, roughness: 1.8, bowing: 1.2, seed: 24 }
-  const accent = { ...ink, stroke: colors.accent, seed: 41 }
-  // 身体 + 圆脑袋
-  svg.appendChild(rc.ellipse(60, 80, 58, 44, ink))
-  svg.appendChild(rc.circle(58, 52, 40, ink))
-  // 两只耳朵（三角形，故意不对称）
-  svg.appendChild(rc.linearPath(
-    [
-      [42, 38],
-      [38, 20],
-      [54, 32]
-    ],
-    accent
-  ))
-  svg.appendChild(rc.linearPath(
-    [
-      [70, 33],
-      [86, 20],
-      [82, 40]
-    ],
-    accent
-  ))
-  // 眼睛 + 胡须
-  svg.appendChild(rc.circle(50, 52, 4, { ...ink, seed: 3 }))
-  svg.appendChild(rc.circle(66, 52, 4, { ...ink, seed: 5 }))
-  svg.appendChild(rc.line(60, 60, 58, 64, { ...ink, seed: 9 }))
-  svg.appendChild(rc.line(44, 60, 34, 58, { ...ink, seed: 11 }))
-  svg.appendChild(rc.line(44, 63, 34, 65, { ...ink, seed: 13 }))
-  svg.appendChild(rc.line(72, 60, 82, 58, { ...ink, seed: 15 }))
-  svg.appendChild(rc.line(72, 63, 82, 65, { ...ink, seed: 17 }))
+  const ink = { stroke: colors.ink, strokeWidth: 1.6 }
+  const accent = { stroke: colors.accent, strokeWidth: 1.6 }
+  // 身体 + 头
+  svg.appendChild(svgEllipse(svg, 60, 82, 30, 22, ink))
+  svg.appendChild(svgEllipse(svg, 58, 52, 20, 20, ink))
+  // 耳朵（规整三角）
+  svg.appendChild(svgPath(svg, 'M44 38 L40 22 L56 34', accent))
+  svg.appendChild(svgPath(svg, 'M72 34 L88 22 L84 40', accent))
+  // 眼睛 + 鼻 + 胡须
+  svg.appendChild(svgEllipse(svg, 50, 52, 1.6, 2.4, { ...ink, fill: colors.ink }))
+  svg.appendChild(svgEllipse(svg, 66, 52, 1.6, 2.4, { ...ink, fill: colors.ink }))
+  svg.appendChild(svgLine(svg, 58, 62, 56, 66, ink))
+  svg.appendChild(svgLine(svg, 44, 60, 34, 58, ink))
+  svg.appendChild(svgLine(svg, 44, 63, 34, 65, ink))
+  svg.appendChild(svgLine(svg, 72, 60, 82, 58, ink))
+  svg.appendChild(svgLine(svg, 72, 63, 82, 65, ink))
   // 尾巴
-  svg.appendChild(rc.curve(
-    [
-      [88, 86],
-      [104, 82],
-      [100, 98]
-    ],
-    ink
-  ))
-  // 头顶问号气泡
-  svg.appendChild(rc.circle(96, 26, 26, { ...accent, seed: 31 }))
-  svg.appendChild(rc.linearPath(
-    [
-      [90, 20],
-      [96, 16],
-      [102, 20],
-      [96, 25],
-      [96, 30]
-    ],
-    { ...accent, strokeWidth: 2, seed: 33 }
-  ))
+  svg.appendChild(svgPath(svg, 'M88 88 C 104 84, 100 100, 92 100', ink))
+  // 问号
+  svg.appendChild(svgPath(svg, 'M90 22 A 6 6 0 1 1 99 27 L 96 31 M96 35 V 36', accent))
 }
 

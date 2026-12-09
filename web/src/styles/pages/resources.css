@@ -15,7 +15,7 @@
 
 .faq-item {
   background: var(--surface);
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
@@ -97,7 +97,7 @@
   font-size: var(--fs-meta);
   color: var(--ink-soft);
   background: var(--surface);
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -191,7 +191,7 @@
   left: 132px;
   top: 8px;
   bottom: 0;
-  border-left: var(--line-width) dashed var(--line-strong);
+  border-left: var(--line-width) solid var(--line-strong);
 }
 
 .report-period {
@@ -260,7 +260,7 @@
   gap: 10px;
   margin-top: 14px;
   padding: 10px 12px;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm, 8px);
   color: var(--ink-soft);
   font-size: 13px;

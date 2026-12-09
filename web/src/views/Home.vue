@@ -138,7 +138,6 @@ onMounted(async () => {
             <Icon name="arrowRight" :size="16" />
           </RouterLink>
           <RouterLink to="/docs" class="btn btn-ghost">探索知识库</RouterLink>
-          <RouterLink to="/projects" class="btn btn-ghost">项目</RouterLink>
         </div>
         <dl class="hero-stats">
           <div>
@@ -222,7 +221,6 @@ onMounted(async () => {
       <section v-if="data?.curated?.length" class="section container reveal">
         <header class="section-head">
           <div>
-            <span class="eyebrow">从这里开始</span>
             <h2>推荐先读</h2>
           </div>
           <RouterLink to="/articles" class="text-link">全部文章 <Icon name="arrowRight" :size="15" /></RouterLink>
@@ -252,7 +250,6 @@ onMounted(async () => {
       <section v-if="homeProjects.length" class="section container home-projects reveal">
         <header class="section-head">
           <div>
-            <span class="eyebrow">在做的事</span>
             <h2>项目</h2>
           </div>
           <RouterLink to="/projects" class="text-link">全部项目 <Icon name="arrowRight" :size="15" /></RouterLink>
@@ -278,7 +275,6 @@ onMounted(async () => {
       <section v-if="recentDocs.length" class="section container reveal">
         <header class="section-head">
           <div>
-            <span class="eyebrow">最近</span>
             <h2>最近文章</h2>
           </div>
           <RouterLink to="/articles" class="text-link">全部文章 <Icon name="arrowRight" :size="15" /></RouterLink>
@@ -292,7 +288,6 @@ onMounted(async () => {
         <div>
           <header class="section-head">
             <div>
-              <span class="eyebrow">知识库</span>
               <h2>可以查阅的文档</h2>
             </div>
             <RouterLink to="/docs" class="text-link">进入知识库 <Icon name="arrowRight" :size="15" /></RouterLink>
@@ -321,24 +316,6 @@ onMounted(async () => {
             </RouterLink>
           </div>
         </aside>
-      </section>
-
-      <!-- CTA 收尾：把「想进一步了解我」的三个出口放在一屏之内。 -->
-      <section v-if="!loading" class="container home-cta reveal">
-        <RoughAccent variant="squiggle" class="quote-squiggle" />
-        <blockquote>统一不是让所有东西长得一样，而是让所有东西看起来像来自同一个地方。</blockquote>
-        <span>— 摘自《一张好的封面，为什么不需要设计》</span>
-        <div class="home-cta-links">
-          <RouterLink to="/about" class="btn btn-ghost">关于这个站</RouterLink>
-          <a v-if="owner.email" class="btn btn-ghost" :href="`mailto:${owner.email}`">
-            <Icon name="message" :size="15" />
-            写封邮件
-          </a>
-          <a class="btn btn-ghost" href="/feed.xml">
-            <Icon name="send" :size="15" />
-            订阅 RSS
-          </a>
-        </div>
       </section>
     </template>
   </div>

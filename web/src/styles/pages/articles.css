@@ -149,7 +149,7 @@
 .doc-timeline {
   margin-top: var(--space-6);
   padding-top: var(--space-4);
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .doc-timeline-list {
@@ -159,7 +159,7 @@
 }
 
 .doc-timeline-item {
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .doc-timeline-row {

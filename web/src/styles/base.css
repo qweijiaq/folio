@@ -38,10 +38,11 @@
   /* sketch 半径只有四档：--radius 常规卡、--radius-sm 小卡/徽标、--radius-lg 大块、
      --radius-xs 行内代码 / kbd / 角标这类「贴字」的小方块。所有不对称圆角都从这四组取；
      原先逐处写 8px 17px 6px 18px / … 的写法已清除。 */
-  --radius: 16px 6px 14px 7px / 7px 14px 6px 16px;
-  --radius-sm: 9px 4px 8px 5px / 5px 8px 4px 9px;
-  --radius-lg: 20px 8px 18px 9px / 9px 18px 8px 20px;
-  --radius-xs: 4px 2px 3px 2px / 2px 3px 2px 4px;
+  /* 统一规整圆角，替代原先不对称的「手绘」圆角，视觉更干净。 */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 16px;
+  --radius-xs: 5px;
   /* 铅笔线只有三档，按「设备像素行数」定标而不是按 CSS 像素定标：
      1px 是分隔（默认，一律虚线），2px 是卡片主框，3px 是 hero / 页尾这类区块边。
      1x 屏上分别落成 1 / 2 / 3 行实色。之前 strong=1.3px、heavy=1.5px 在 1x 上
@@ -215,9 +216,9 @@ html[data-theme="paper"] {
   --tint-3: #e9ddc8;
   --shadow-sm: 2px 2px 0 rgba(58, 46, 36, 0.1);
   --shadow-md: 4px 4px 0 rgba(58, 46, 36, 0.12);
-  --radius: 18px 8px 16px 9px / 9px 16px 8px 18px;
-  --radius-sm: 10px 5px 9px 6px / 6px 9px 5px 10px;
-  --radius-lg: 22px 10px 20px 11px / 11px 20px 10px 22px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 16px;
   --hand: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
 }
@@ -302,7 +303,7 @@ p,
    输入类控件不用 outline，改用 3px 半透明 accent 环 + 实边，聚焦前后都够醒目
    （旧写法只有 2px 2px 0 accent-soft，对纸面 ≈1.1:1，等于没有焦点提示）。 */
 :focus-visible {
-  outline: 2px dashed var(--accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -448,7 +449,8 @@ kbd {
   gap: 20px;
   margin-bottom: 26px;
   padding-bottom: 14px;
-  border-bottom: var(--line-width-heavy) dashed var(--line-strong);
+  /* 小节分割：细实线比 3px 粗虚线干净得多，减少手绘噪点。 */
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .section-head h2 {
@@ -488,20 +490,23 @@ kbd {
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   color: var(--accent);
-  font-family: var(--hand);
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0;
+  /* 小标改规整无衬线 + 字距，去手写体与「~」前缀，干净克制。 */
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: none;
 }
 
 .eyebrow::before {
-  content: "~";
-  color: var(--accent);
-  font-family: var(--hand);
-  opacity: 0.75;
+  content: "";
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.5;
 }
 
 .text-link {
@@ -629,7 +634,7 @@ kbd {
   width: 34px;
   height: 34px;
   padding: 0;
-  border: var(--line-width) dashed transparent;
+  border: var(--line-width) solid transparent;
   border-radius: 50%;
   background: transparent;
   color: var(--ink-soft);
@@ -756,7 +761,7 @@ select {
 
 .form-error {
   padding: 9px 12px;
-  border: var(--line-width) dashed var(--danger);
+  border: var(--line-width) solid var(--danger);
   border-radius: var(--radius-sm);
   color: var(--danger);
   font-size: 13px;
@@ -781,7 +786,7 @@ select {
   display: inline-flex;
   width: fit-content;
   padding: 2px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
@@ -825,7 +830,7 @@ select {
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-soft);
@@ -901,7 +906,7 @@ button.tag {
   display: inline-flex;
   align-items: center;
   padding: 1px 8px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-soft);
@@ -937,7 +942,7 @@ button.tag {
   display: flex;
   gap: 4px;
   margin-bottom: 28px;
-  border-bottom: var(--line-width-heavy) dashed var(--line-strong);
+  border-bottom: var(--line-width) solid var(--line-strong);
   overflow-x: auto;
 }
 
@@ -969,7 +974,7 @@ button.tag {
 
 .tabs button > span {
   padding: 0 6px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   color: var(--ink-faint);
   font-family: var(--sans);
@@ -991,7 +996,7 @@ button.tag {
   align-items: center;
   gap: 10px;
   padding: 64px 24px;
-  border: var(--line-width-strong) dashed var(--line-strong);
+  border: var(--line-width-strong) solid var(--line-strong);
   border-radius: var(--radius);
   background: transparent;
   text-align: center;
@@ -1002,7 +1007,7 @@ button.tag {
   place-items: center;
   width: 52px;
   height: 52px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: 50%;
   color: var(--accent);
 }
@@ -1042,7 +1047,7 @@ button.tag {
   min-width: 33px;
   height: 33px;
   padding: 0;
-  border: var(--line-width) dashed transparent;
+  border: var(--line-width) solid transparent;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--ink-soft);
@@ -1152,7 +1157,7 @@ button.tag {
   position: sticky;
   top: 0;
   z-index: var(--z-header);
-  border-bottom: var(--line-width) dashed var(--line-strong);
+  border-bottom: var(--line-width) solid var(--line-strong);
   background: var(--paper);
 }
 
@@ -1338,7 +1343,7 @@ button.tag {
 .resource-group h3 {
   margin-bottom: 6px;
   padding-bottom: 5px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-faint);
   font-family: var(--hand);
   font-size: 13px;
@@ -1427,7 +1432,7 @@ button.tag {
 .avatar-button {
   display: flex;
   padding: 0;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: 50%;
   background: none;
   cursor: pointer;
@@ -1452,7 +1457,7 @@ button.tag {
   gap: 2px;
   margin-bottom: 5px;
   padding: 9px 11px 11px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .dropdown-head strong {
@@ -1490,7 +1495,7 @@ button.tag {
 .dropdown-item--danger {
   margin-top: 4px;
   padding-top: 11px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   color: var(--danger);
 }
@@ -1498,14 +1503,14 @@ button.tag {
 .inline-badge {
   margin-left: auto;
   padding: 0 6px;
-  border: var(--line-width) dashed var(--accent);
+  border: var(--line-width) solid var(--accent);
   border-radius: var(--radius-sm);
   color: var(--accent);
   font-size: 12px;
 }
 
 .header-search {
-  border-top: var(--line-width) dashed var(--line-strong);
+  border-top: var(--line-width) solid var(--line-strong);
   background: var(--surface);
 }
 
@@ -1533,7 +1538,7 @@ button.tag {
 .mobile-nav {
   display: none;
   padding: 10px 0 16px;
-  border-top: var(--line-width) dashed var(--line-strong);
+  border-top: var(--line-width) solid var(--line-strong);
   background: var(--paper);
   /* 菜单条目在 390px 宽下总高 1062px（匿名）/ 1304px（staff），远超一屏：
      不设上限时「工具」「参与」两组整组落到视口外，且 header 因为自身比视口
@@ -1549,7 +1554,7 @@ button.tag {
 .mobile-link {
   display: block;
   padding: 10px 0;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-soft);
   font-family: var(--sans);
   font-size: 17px;
@@ -1567,7 +1572,7 @@ button.tag {
   gap: 8px;
   width: 100%;
   border: 0;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   background: transparent;
   color: var(--ink-soft);
   font-family: var(--sans);
@@ -1587,7 +1592,7 @@ button.tag {
 /* 分组子标题：手写字体 + 缩进，与主导航项区分开——它是标题不是入口。 */
 .mobile-group {
   padding: 12px 0 4px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .mobile-group:last-child {
@@ -1616,7 +1621,7 @@ button.tag {
 .site-footer {
   margin-top: var(--space-12);
   padding: 48px 0 26px;
-  border-top: var(--line-width-heavy) dashed var(--line-strong);
+  border-top: var(--line-width) solid var(--line-strong);
   background: transparent;
 }
 
@@ -1625,7 +1630,7 @@ button.tag {
   justify-content: space-between;
   gap: 60px;
   padding-bottom: 36px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .footer-brand {
@@ -2009,7 +2014,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   padding: 1px 5px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-xs);
   background: var(--surface-2);
   color: var(--ink-faint);

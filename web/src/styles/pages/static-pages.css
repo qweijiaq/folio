@@ -10,7 +10,7 @@
   padding: 8px 14px;
   color: var(--ink-faint);
   background: var(--surface);
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
@@ -98,7 +98,7 @@
   list-style: none;
   margin: 0;
   padding: 0 0 0 18px;
-  border-left: var(--line-width) dashed var(--line-strong);
+  border-left: var(--line-width) solid var(--line-strong);
 }
 
 .changelog-node {

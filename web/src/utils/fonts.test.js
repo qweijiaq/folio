@@ -60,10 +60,11 @@ describe('手写体栈的平台回退次序', () => {
   })
 })
 
-describe('canvas 侧不再硬编码手写体栈', () => {
+describe('canvas 侧不硬编码字体栈', () => {
   it('sketch.js 只从 fonts.js 取栈', () => {
     const sketch = readFileSync(fileURLToPath(new URL('./sketch.js', import.meta.url)), 'utf8')
-    expect(sketch).toContain("import { HAND_FONT_STACK } from './fonts'")
+    // 封面/头像改用规整无衬线（去手绘），栈仍统一从 fonts.js 取，不在本文件硬编码字体名。
+    expect(sketch).toContain("import { SANS_FONT_STACK } from './fonts'")
     expect(sketch).not.toContain('Hannotate SC')
   })
 })

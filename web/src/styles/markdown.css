@@ -146,7 +146,7 @@
 .prose h2 {
   padding-bottom: 0.5em;
   /* 虚线下划线比实线更像手绘的分节记号，和站点的铅笔线语气一致。 */
-  border-bottom: var(--line-width) dashed var(--line-strong);
+  border-bottom: var(--line-width) solid var(--line-strong);
   font-size: 1.6rem;
 }
 
@@ -172,13 +172,13 @@
 
 .prose a.wiki-link {
   color: var(--accent);
-  text-decoration-style: dashed;
+  text-decoration-style: solid;
   text-underline-offset: 3px;
 }
 
 .prose .wiki-link--missing {
   color: var(--ink-faint);
-  border-bottom: var(--line-width) dashed var(--line-strong);
+  border-bottom: var(--line-width) solid var(--line-strong);
   text-decoration: none;
 }
 
@@ -724,7 +724,7 @@ html[data-theme="paper"] {
   gap: 4px;
   margin: 0 0 20px;
   padding: 7px 9px;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   color: var(--ink-faint);
@@ -811,7 +811,7 @@ body.reading-focus .docs-article {
   gap: 4px;
   margin: 0 2px;
   padding: 1px 6px 1px 4px;
-  border: var(--line-width) dashed var(--accent);
+  border: var(--line-width) solid var(--accent);
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent-strong);
@@ -927,7 +927,7 @@ body.reading-focus .docs-article {
   gap: 10px;
   align-items: start;
   padding: 6px 0;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   font-size: 12px;
 }
 
@@ -965,7 +965,7 @@ body.reading-focus .docs-article {
 /* 可运行代码块 */
 .code-runner {
   margin: 20px 0;
-  border: var(--line-width-strong) dashed var(--line-strong);
+  border: var(--line-width-strong) solid var(--line-strong);
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--surface);
@@ -977,7 +977,7 @@ body.reading-focus .docs-article {
   justify-content: space-between;
   padding: 8px 14px;
   background: var(--surface-2);
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .code-runner-lang {
@@ -1001,7 +1001,7 @@ body.reading-focus .docs-article {
   color: var(--ink);
   background: var(--paper);
   border: 0;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   resize: vertical;
 }
 

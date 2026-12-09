@@ -64,7 +64,7 @@ test('mobile menu groups the resources and hides staff-only entries', async ({ p
   const nav = page.locator('.mobile-nav')
   await expect(nav).toBeVisible()
   await expect(nav.getByRole('heading', { name: '读', exact: true })).toBeVisible()
-  await expect(nav.getByRole('link', { name: '知识图谱' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: '资源库' })).toBeVisible()
   // 未登录时「参与」组整组为空：staff 项与需登录项都不渲染。
   await expect(nav.getByRole('link', { name: '写文章' })).toHaveCount(0)
   await expect(nav.getByRole('heading', { name: '参与', exact: true })).toHaveCount(0)

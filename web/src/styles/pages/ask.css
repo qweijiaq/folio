@@ -7,7 +7,7 @@
   gap: 10px;
   margin-top: 20px;
   padding: 11px 15px;
-  border: var(--line-width) dashed var(--accent);
+  border: var(--line-width) solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
@@ -64,7 +64,7 @@
   gap: 8px;
   margin: 0 0 18px;
   padding: 9px 12px;
-  border: var(--line-width) dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  border: var(--line-width) solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
   color: var(--ink-soft);
@@ -194,7 +194,7 @@
 .ask-sources {
   margin-top: 28px;
   padding-top: 18px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .ask-sources h3 {
@@ -208,7 +208,7 @@
   align-items: center;
   gap: 9px;
   padding: 9px 2px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-soft);
   font-size: 13px;
 }
@@ -317,7 +317,7 @@
 .about-note {
   position: relative;
   padding: 22px 22px 18px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface-2);
   font-family: var(--serif);
@@ -370,7 +370,7 @@
 .about-talk-foot {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
   color: var(--ink-faint);
   font-size: 12px;
 }
@@ -394,7 +394,7 @@
   gap: 26px;
   padding-top: 34px;
   padding-bottom: 52px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 /* 三块并排的小标题与「精选代表作」是同一层（都是页内 h2），走 heading 档。
@@ -414,7 +414,7 @@
 
 .about-strength-list li {
   padding-bottom: 14px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .about-strength-list li:last-child {
@@ -448,7 +448,7 @@
   gap: 14px;
   margin-top: 16px;
   padding-left: 14px;
-  border-left: var(--line-width-strong) dashed var(--line-strong);
+  border-left: var(--line-width-strong) solid var(--line-strong);
 }
 
 .about-timeline li {
@@ -580,7 +580,7 @@
 
 .about-qa-item {
   padding: 16px 0 18px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .about-qa-item dt {
@@ -651,7 +651,7 @@
 
 .about-metrics-card {
   padding: var(--space-3) var(--space-4) var(--space-4);
-  border: var(--line-width-strong) dashed var(--line-strong);
+  border: var(--line-width-strong) solid var(--line-strong);
   border-radius: var(--radius-lg);
   background: var(--surface-2);
 }
@@ -663,7 +663,7 @@
   justify-content: space-between;
   gap: 10px 20px;
   padding-bottom: 14px;
-  border-bottom: var(--line-width) dashed var(--line-strong);
+  border-bottom: var(--line-width) solid var(--line-strong);
 }
 
 .about-metrics-head h2 {
@@ -716,7 +716,7 @@
   gap: 6px 14px;
   margin-top: 20px;
   padding-top: 14px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
   color: var(--ink-soft);
   font-family: var(--mono);
   font-size: 12px;
@@ -746,7 +746,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 14px;
-  border-bottom: var(--line-width) dashed var(--line-strong);
+  border-bottom: var(--line-width) solid var(--line-strong);
 }
 
 /* 与 docs / 时间线的小节标题同层，走 heading 档（固定 1.5rem 在 375 档贴住 h1）。 */
@@ -815,7 +815,7 @@
 .about-subhead {
   margin-top: 40px;
   padding-bottom: 12px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   font-family: var(--serif);
   font-size: var(--fs-body);
   font-weight: 500;
@@ -834,7 +834,7 @@
   gap: 5px;
   height: 100%;
   padding: 14px 16px;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
@@ -908,7 +908,7 @@
 
 .about-stack-group {
   padding: 14px 20px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .about-stack-group h3 {
@@ -1049,7 +1049,7 @@
   gap: 8px;
   margin-top: 16px;
   padding: 10px 13px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
@@ -1183,7 +1183,7 @@
 }
 
 .ask-source-item {
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   padding: 8px 0;
 }
 
@@ -1290,7 +1290,7 @@
 .about-stack-deeper {
   margin: var(--space-3) 0 0;
   padding-top: var(--space-2);
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
   font-size: var(--fs-meta);
 }
 
@@ -1318,7 +1318,7 @@
 .about-status-panel {
   margin-top: var(--space-4);
   padding-top: var(--space-3);
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .about-status-panel h3 {
@@ -1339,7 +1339,7 @@
   display: flex;
   gap: 8px;
   padding: 10px 12px;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }

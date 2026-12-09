@@ -76,7 +76,7 @@
   gap: 12px;
   margin-top: 14px;
   padding-top: 14px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .publish-images p {
@@ -159,7 +159,7 @@
   gap: 14px;
   width: 100%;
   padding: 18px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
   cursor: pointer;
@@ -238,7 +238,7 @@
 
 .publish-edit {
   padding: 12px 0;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .publish-edit p {
@@ -258,7 +258,7 @@
 .publish-suggest {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .publish-suggest p {

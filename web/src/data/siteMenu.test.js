@@ -155,32 +155,28 @@ describe('siteMenu 结构', () => {
     expect(media.needsAuth).toBeFalsy()
   })
 
-  it('原有 footer 的 16 条公开链一条都不少', () => {
-    // 迁移自 footer 第一列（16 条 RouterLink + RSS），写死以便整组被删时报警。
-    // /search 已从清单移除：它由搜索图标、浮层与 /search 页自身承载，
-    // 资源下拉里不再重复一条；知识地图页已删除，因此这里剩 16 条。
+  it('清单里的公开入口一条不少', () => {
+    // 精简后只保留高频入口：知识图谱 / 报告 / 变更日志 / 提问箱 已从菜单移除
+    // （路由页面仍在，只是不再占用导航位）。写死以便整组被删时报警。
     const footerPublicLinks = [
       '/articles',
       '/docs',
       '/media',
       '/faq',
       '/reading',
-      '/reports',
       '/shouts',
-      '/questions',
       '/collections',
       '/timeline',
       '/projects',
       '/series',
       '/links',
-      '/changelog',
       '/about',
       '/feed.xml'
     ]
-    expect(footerPublicLinks.length).toBe(16)
+    expect(footerPublicLinks.length).toBe(13)
     const allTo = new Set(siteMenu.flatMap((group) => group.items.map((item) => item.to)))
     const missing = footerPublicLinks.filter((to) => !allTo.has(to))
-    expect(missing, `siteMenu 丢失了 footer 公开链：\n${missing.join('\n')}`).toEqual([])
+    expect(missing, `siteMenu 丢失了公开入口：\n${missing.join('\n')}`).toEqual([])
   })
 
   it('/search 不在清单里：搜索图标与浮层是唯一常驻入口', () => {
@@ -238,23 +234,22 @@ describe('menuLabelOf', () => {
 // ③ 账号与创作入口（staffOnly / needsAuth）不是内容浏览，不亮；④ 前缀相同的邻居路径不亮。
 describe('isResourceRoute', () => {
   it('资源入口都算资源', () => {
+    // 精简后菜单里保留的公开资源页；知识图谱/报告/变更日志/提问箱已隐藏，不再算资源入口。
     const resourcePages = [
       '/media',
       '/reading',
       '/faq',
       '/shouts',
-      '/questions',
       '/collections',
-      '/graph',
-      '/links',
-      '/changelog',
-      '/reports'
+      '/links'
     ]
     for (const to of resourcePages) {
       expect(isResourceRoute(to), `${to} 没有点亮「资源」`).toBe(true)
     }
-    // 清单里筛出来的资源路径应当恰好覆盖这九个（/series 归知识库，
-    // /search 不在清单里）。
+    // 隐藏的旧入口不再点亮「资源」归属（页面仍在，只是脱离导航语义）。
+    for (const to of ['/graph', '/reports', '/changelog', '/questions']) {
+      expect(isResourceRoute(to), `${to} 不应再算资源入口`).toBe(false)
+    }
     expect(resourcePaths.slice().sort()).toEqual(resourcePages.slice().sort())
   })
 
@@ -304,7 +299,6 @@ describe('resourceCrumbs', () => {
       { label: '资源' },
       { label: '问答' }
     ])
-    expect(resourceCrumbs('/graph').at(-1)).toEqual({ label: '知识图谱' })
   })
 
   it('子路径回落到入口名', () => {

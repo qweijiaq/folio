@@ -71,7 +71,7 @@
   justify-content: center;
   gap: 6px;
   padding: 7px 10px;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-faint);
@@ -130,7 +130,7 @@
   display: flex;
   gap: 9px;
   padding: 12px 14px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   color: var(--ink-faint);
   font-size: 12px;
   line-height: 1.65;
@@ -235,7 +235,7 @@
   display: flex;
   justify-content: space-between;
   padding: 10px 14px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-faint);
 }
 

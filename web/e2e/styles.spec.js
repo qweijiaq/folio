@@ -42,7 +42,7 @@ test.describe('冷启动直接进文章详情，四件套样式完整', () => {
   test('正文翻译与勘误条不是裸样式', async ({ page, request }) => {
     await page.goto(await firstArticlePath(request))
 
-    // TranslateToggle：语言按钮带虚线框与圆角，字号取 --fs-meta（13px），
+    // TranslateToggle：语言按钮带描边框与圆角，字号取 --fs-meta（13px），
     // 不是浏览器给 <button> 的 13.3333px 默认值。
     const lang = page.locator('.translate-lang').first()
     await expect(lang).toBeVisible()
@@ -57,7 +57,7 @@ test.describe('冷启动直接进文章详情，四件套样式完整', () => {
       }
     })
     expect(langStyle.fontSize, '翻译按钮字号落回浏览器默认值，说明 translate 样式没跟着首屏加载').toBe('13px')
-    expect(langStyle.borderStyle).toBe('dashed')
+    expect(langStyle.borderStyle).toBe('solid')
     expect(langStyle.borderWidth).not.toBe('0px')
     expect(langStyle.borderRadius).not.toBe('0px')
 
@@ -69,14 +69,14 @@ test.describe('冷启动直接进文章详情，四件套样式完整', () => {
     expect(bar.gap).toBe('8px')
     expect(bar.marginBottom).toBe('14px')
 
-    // ErrataNotice：「报告错误」是虚线描边按钮，默认 <button> 没有边框。
+    // ErrataNotice：「报告错误」是描边按钮，默认 <button> 没有边框。
     const report = page.locator('.errata-report')
     await expect(report).toBeVisible()
     const reportStyle = await report.evaluate((el) => {
       const cs = getComputedStyle(el)
       return { borderStyle: cs.borderTopStyle, borderWidth: cs.borderTopWidth, borderRadius: cs.borderTopLeftRadius }
     })
-    expect(reportStyle.borderStyle, '勘误按钮没有边框，说明 errata 样式没跟着首屏加载').toBe('dashed')
+    expect(reportStyle.borderStyle, '勘误按钮没有边框，说明 errata 样式没跟着首屏加载').toBe('solid')
     expect(reportStyle.borderWidth).not.toBe('0px')
     expect(reportStyle.borderRadius).not.toBe('0px')
   })

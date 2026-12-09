@@ -8,7 +8,7 @@ import { auth, refreshMe } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import UserAvatar from '../../components/UserAvatar.vue'
 import { applySketchCursor, setSketchCursor, sketchCursor } from '../../composables/useSketchCursor'
-import { setDynamicCover, setFestivalDecor, ui } from '../../stores/ui'
+import { setDynamicCover, ui } from '../../stores/ui'
 import { clearOfflineCaches } from '../../composables/useServiceWorker'
 
 async function clearOffline() {
@@ -181,15 +181,6 @@ onMounted(async () => {
         />
         <span>动态封面（按时段配色）</span>
         <span class="hint">封面底色随早晚微调，文字不变。默认关闭，保持「同一篇永远同一张封面」。</span>
-      </label>
-      <label class="switch-row">
-        <input
-          type="checkbox"
-          :checked="ui.festivalDecor"
-          @change="setFestivalDecor($event.target.checked)"
-        />
-        <span>节日装饰</span>
-        <span class="hint">开启后，命中节日的日期会在页面角落显示一枚小装饰。默认关闭。</span>
       </label>
       <div class="switch-row">
         <button type="button" class="btn btn-ghost btn-sm" @click="clearOffline">清理离线缓存</button>

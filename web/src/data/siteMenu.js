@@ -24,17 +24,13 @@ export const siteMenu = [
   {
     group: '玩',
     items: [
-      { label: '留言墙', to: '/shouts' },
-      { label: '提问箱', to: '/questions' },
-      { label: '知识图谱', to: '/graph' },
-      { label: '报告', to: '/reports' }
+      { label: '留言墙', to: '/shouts' }
     ]
   },
   {
     group: '工具',
     items: [
       { label: '链接导航', to: '/links' },
-      { label: '变更日志', to: '/changelog' },
       { label: '关于本站', to: '/about' },
       { label: 'RSS 订阅', to: '/feed.xml', external: true }
     ]

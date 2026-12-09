@@ -6,7 +6,7 @@
   gap: 4px;
   margin-bottom: 20px;
   padding: 4px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--paper-soft, transparent);
 }
@@ -76,7 +76,7 @@
 
 .empty-note {
   padding: 16px 18px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   color: var(--ink-soft);
   font-size: 13px;
@@ -89,7 +89,7 @@
   gap: 14px;
   margin-top: 30px;
   padding-top: 26px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .email-bind header h3 {
@@ -158,7 +158,7 @@
   height: 44px;
   padding: 0;
   overflow: hidden;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-faint);
@@ -215,7 +215,7 @@
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
@@ -232,7 +232,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
@@ -248,7 +248,7 @@
 
 .storage-test-result {
   padding: 10px 14px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   font-size: 13px;
   line-height: 1.6;
@@ -271,7 +271,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 13px 16px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -385,7 +385,7 @@
     min-width: 0;
     margin-bottom: 12px;
     padding: 14px 16px;
-    border: var(--line-width) dashed var(--line-strong);
+    border: var(--line-width) solid var(--line-strong);
     border-radius: var(--radius-sm);
   }
 
@@ -435,7 +435,7 @@
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  border: var(--line-width) dashed transparent;
+  border: var(--line-width) solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-faint);
@@ -474,7 +474,7 @@
   gap: 2px;
   width: 296px;
   padding: 8px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
@@ -544,7 +544,7 @@
   gap: 12px;
   margin-top: 30px;
   padding-top: 26px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .session-manager header h3 {
@@ -574,7 +574,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 0;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .session-main {
@@ -628,7 +628,7 @@
   gap: 12px;
   margin-top: 30px;
   padding-top: 26px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .login-records header h3 {
@@ -658,7 +658,7 @@
   gap: 12px;
   align-items: center;
   padding: 9px 0;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-soft);
   font-size: 13px;
 }
@@ -715,7 +715,7 @@
 .auth-divider::after {
   flex: 1;
   height: 0;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
   content: "";
 }
 
@@ -751,7 +751,7 @@
   flex-direction: column;
   gap: 7px;
   padding: 14px 16px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
@@ -809,7 +809,7 @@
 .notice-form {
   margin-bottom: 30px;
   padding-bottom: 26px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .notice-admin-list {
@@ -824,7 +824,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px 16px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
 }
 
@@ -859,7 +859,7 @@
   display: inline-flex;
   gap: 3px;
   padding: 3px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
@@ -940,7 +940,7 @@
   gap: 10px;
   align-items: center;
   padding: 10px 2px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .dashboard-rank:last-child,
@@ -961,7 +961,7 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: 50%;
   color: var(--accent);
   font-family: var(--sans);
@@ -1003,7 +1003,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 9px 2px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   font-size: 12px;
 }
 
@@ -1040,7 +1040,7 @@
   gap: 8px 18px;
   margin-top: 20px;
   padding-top: 16px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
   color: var(--ink-faint);
   font-size: 12px;
 }
@@ -1138,7 +1138,7 @@
   gap: 8px;
   align-items: center;
   padding: 8px 0;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
   font-size: 12px;
 }
 
@@ -1217,7 +1217,7 @@
   font-size: var(--fs-meta);
   color: var(--ink-soft);
   background: var(--surface);
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -1238,7 +1238,7 @@
 .moderation-item {
   padding: 14px 16px;
   background: var(--surface);
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
 }
 
@@ -1296,7 +1296,7 @@
 .moderation-reply {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .moderation-reply textarea {
@@ -1333,7 +1333,7 @@
   width: 64px;
   height: 48px;
   overflow: hidden;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-faint);
@@ -1351,7 +1351,7 @@
   gap: 12px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .media-admin-edit .form-actions {
@@ -1382,7 +1382,7 @@
   gap: 10px;
   margin: 8px 0;
   padding: 10px 12px;
-  border: var(--line-width) dashed var(--accent-soft, var(--line));
+  border: var(--line-width) solid var(--accent-soft, var(--line));
   border-radius: var(--radius-sm, 8px);
   font-size: 13px;
 }
@@ -1470,7 +1470,7 @@
 
 .settings-subcard {
   padding: 12px;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm, 8px);
   margin: 10px 0;
 }

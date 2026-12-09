@@ -82,7 +82,7 @@
   gap: 4px;
   margin-left: 4px;
   padding: 1px 7px;
-  border: var(--line-width) dashed var(--accent);
+  border: var(--line-width) solid var(--accent);
   border-radius: var(--radius-sm);
   color: var(--accent);
   font-family: var(--sans);
@@ -103,7 +103,7 @@
   max-width: 560px;
   margin: 0 auto;
   padding: 34px 32px 30px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-md);
@@ -141,7 +141,7 @@
   gap: 4px;
   width: 100%;
   padding: 12px 14px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
@@ -190,7 +190,7 @@
 .access-request-list {
   display: flex;
   flex-direction: column;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .access-request-row {
@@ -198,7 +198,7 @@
   align-items: center;
   gap: 13px;
   padding: 14px 4px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .access-request-main {
@@ -310,7 +310,7 @@
   height: 100%;
   padding: 22px 20px calc(24px + env(safe-area-inset-bottom));
   overflow-y: auto;
-  border-left: var(--line-width) dashed var(--line);
+  border-left: var(--line-width) solid var(--line);
   background: var(--surface);
   box-shadow: -8px 0 30px rgba(20, 19, 16, 0.12);
   outline: none;
@@ -321,7 +321,7 @@
   align-items: center;
   justify-content: space-between;
   padding-bottom: 12px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-soft);
   font-family: var(--sans);
   font-size: 15px;
@@ -421,7 +421,7 @@
   flex-direction: column;
   gap: 10px;
   padding-top: 16px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .search-discovery-block header {
@@ -509,7 +509,7 @@
 .series-hero {
   padding-top: var(--space-8);
   padding-bottom: var(--space-10);
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .series-hero h1 {
@@ -552,7 +552,7 @@
   align-items: flex-start;
   gap: 18px;
   padding: 22px 4px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink);
 }
 
@@ -649,7 +649,7 @@
 .series-admin-list {
   display: flex;
   flex-direction: column;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .series-admin-row {
@@ -657,7 +657,7 @@
   align-items: center;
   gap: 16px;
   padding: 14px 4px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .series-admin-main {
@@ -751,7 +751,7 @@
   align-items: baseline;
   gap: 14px;
   padding-bottom: 10px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 /* 年份是本页的小节标题（页标题是 .page-hero h1），跟随 heading 档。
@@ -828,7 +828,7 @@
 .timeline-body {
   min-width: 0;
   padding-bottom: 20px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .timeline-meta {
@@ -842,7 +842,7 @@
 
 .timeline-kind {
   padding: 1px 8px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   font-family: var(--sans);
   font-size: 12px;
@@ -913,7 +913,7 @@
 .project-section + .project-section {
   margin-top: 44px;
   padding-top: 34px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .project-section-head {
@@ -975,7 +975,7 @@
   position: relative;
   aspect-ratio: 16 / 8;
   overflow: hidden;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   background: var(--tint-1);
 }
 
@@ -1120,7 +1120,7 @@
 
 .project-badge {
   padding: 1px 8px;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 999px;
   color: var(--ink-faint);
   font-size: 12px;
@@ -1269,7 +1269,7 @@
 .attachment-section {
   margin-top: 48px;
   padding-top: 26px;
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .attachment-head h2 {
@@ -1457,7 +1457,7 @@
   gap: 6px;
   margin-top: 8px;
   padding: 10px;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: 8px;
   background: var(--surface-2);
 }
@@ -1490,7 +1490,7 @@
   gap: 4px;
   margin: var(--space-2) 0;
   padding: 3px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: 999px;
 }
 
@@ -1523,7 +1523,7 @@
   width: 22px;
   height: 22px;
   margin-right: 8px;
-  border: var(--line-width-strong) dashed var(--accent);
+  border: var(--line-width-strong) solid var(--accent);
   border-radius: 50%;
   color: var(--accent);
   font-family: var(--mono);
@@ -1563,7 +1563,7 @@
   gap: 4px;
   margin-top: var(--space-2);
   padding: 3px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: 999px;
 }
 
@@ -1700,7 +1700,7 @@
   gap: 10px;
   margin-bottom: 8px;
   padding-bottom: 6px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .search-group-head h2 {

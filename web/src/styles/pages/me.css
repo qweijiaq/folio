@@ -46,7 +46,7 @@
   justify-content: space-between;
   gap: 18px;
   padding: 16px 0;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .content-row:last-child {
@@ -105,7 +105,7 @@
   align-items: center;
   min-width: 680px;
   padding: 12px 8px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-soft);
 }
 
@@ -146,7 +146,7 @@
 .profile-experimental {
   margin-top: var(--space-4);
   padding-top: var(--space-3);
-  border-top: var(--line-width) dashed var(--line);
+  border-top: var(--line-width) solid var(--line);
 }
 
 .profile-experimental h3 {

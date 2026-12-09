@@ -48,7 +48,7 @@
 
 .heatmap-cell.level--1 {
   background: transparent;
-  border: var(--line-width) dashed var(--line);
+  border: var(--line-width) solid var(--line);
 }
 
 .heatmap-legend {

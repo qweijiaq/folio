@@ -129,7 +129,7 @@
   justify-content: space-between;
   margin-bottom: 14px;
   padding-bottom: 12px;
-  border-bottom: var(--line-width) dashed var(--line);
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-faint);
   font-weight: 600;
   /* 内容是中文「目录」：uppercase 对汉字无效，0.16em 只会把两个字推散。 */
@@ -233,7 +233,7 @@
   align-items: center;
   gap: 5px;
   padding: 6px 10px;
-  border: var(--line-width) dashed var(--line-strong);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink-soft);

@@ -184,8 +184,8 @@ test.describe('项目墙', () => {
       await page.goto('/')
       const block = page.locator('.home-projects')
       await expect(block).toBeVisible()
-      await expect(block).toContainText('在做的事')
-      await expect(block).toContainText('项目')
+      // 首页精简后 section 不再挂 eyebrow 小标，靠 h2「项目」识别。
+      await expect(block.locator('h2', { hasText: '项目' })).toBeVisible()
       // 后端只取前 4 条：代表作 + 3 个在做，第 4 个在做被挤出首页。
       const cards = block.locator('.home-project-card')
       // 首页最多 4 张（演示库已有项目时同样成立）；新建代表作 sort=5，演示库同名 sort=1 仍在其前，

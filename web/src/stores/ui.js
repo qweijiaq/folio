@@ -13,15 +13,9 @@ export const ui = reactive({
   navOpen: false,
   searchOpen: false,
   // 动态封面：默认关闭。开启后同一篇在不同时段底色略有不同，文字仍不变。
-  dynamicCover: localStorage.getItem(DYNAMIC_COVER_KEY) === '1',
-  // 节日装饰：默认关闭。开启后命中节日日期才显示角落装饰。
-  festivalDecor: localStorage.getItem('folio.festivalDecor') === '1'
+  dynamicCover: localStorage.getItem(DYNAMIC_COVER_KEY) === '1'
 })
 
-export function setFestivalDecor(enabled) {
-  ui.festivalDecor = Boolean(enabled)
-  localStorage.setItem('folio.festivalDecor', ui.festivalDecor ? '1' : '0')
-}
 
 export function setDynamicCover(enabled) {
   ui.dynamicCover = Boolean(enabled)

@@ -109,9 +109,7 @@ test.describe('首页分层叙事（JS）', () => {
     await expect(page.locator('.people-list')).toHaveCount(0)
     await expect(page.locator('.aside-card', { hasText: '最近加入' })).toHaveCount(0)
 
-    // CTA 收尾：关于 / RSS 常驻，联系入口取决于 owner.email 是否配置。
-    const cta = page.locator('.home-cta-links')
-    await expect(cta.locator('a[href="/feed.xml"]')).toHaveCount(1)
-    await expect(cta.locator('a[href="/about"]')).toHaveCount(1)
+    // 首页精简：感性引语 CTA 收尾已移除（关于/RSS 仍在页脚常驻）。
+    await expect(page.locator('.home-cta-links')).toHaveCount(0)
   })
 })

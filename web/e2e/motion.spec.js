@@ -12,7 +12,7 @@ test.describe('首页模块入场', () => {
   test('滚动后模块点亮并落到终态', async ({ page }) => {
     await page.goto('/')
     // 入场只加在数据渲染出的分层 section 上（骨架期没有 reveal）。
-    const cta = page.locator('.home-cta.reveal')
+    const cta = page.locator('.section.reveal').last()
     await expect(cta).toHaveCount(1)
     await expect(page.locator('html')).toHaveClass(/js-ready/)
 
@@ -49,7 +49,7 @@ test.describe('SPA 回访首页', () => {
     // 仍是同一个文档：确认这是 client-side 导航，没有经过二次 boot。
     expect(await page.evaluate(() => window.__spaMarker)).toBe('kept')
 
-    const cta = page.locator('.home-cta.reveal')
+    const cta = page.locator('.section.reveal').last()
     const split = page.locator('.home-split.reveal')
     // 骨架期没有 .reveal，只有数据到齐后才出现这几个 section。
     await expect(cta).toHaveCount(1)
@@ -74,7 +74,7 @@ test.describe('减少动效', () => {
 
   test('未滚动到的模块也直接可见', async ({ page }) => {
     await page.goto('/')
-    const cta = page.locator('.home-cta.reveal')
+    const cta = page.locator('.section.reveal').last()
     await expect(cta).toHaveCount(1)
 
     const state = await cta.evaluate((el) => {
