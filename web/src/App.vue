@@ -3,9 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/auth'
 import { createRealtimeLoginSync } from './composables/useRealtime'
-import { markJsReady } from './composables/useReveal'
 import { loadSite, site } from './stores/site'
-import { coreFooter, isResourceRoute, menuLabelOf, siteMenu } from './data/siteMenu'
+import { isResourceRoute, siteMenu } from './data/siteMenu'
 import { applyTheme, currentThemeLabel, setTheme, toggleTheme, ui } from './stores/ui'
 import { applySketchCursor } from './composables/useSketchCursor'
 import { lockBodyScroll, unlockBodyScroll } from './composables/useModal'
@@ -19,7 +18,6 @@ import ToastHost from './components/ToastHost.vue'
 import './styles/pages/global.css'
 import CommandPalette from './components/CommandPalette.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
-import PerfHud from './components/PerfHud.vue'
 import ShortcutPanel from './components/ShortcutPanel.vue'
 import DeveloperCard from './components/DeveloperCard.vue'
 import RouteTransition from './components/RouteTransition.vue'
@@ -61,7 +59,6 @@ const primaryNav = [
   { label: '时间线', to: '/timeline' },
   { label: '轨迹', to: '/trajectory' },
   { label: '观止', to: '/watch' },
-  { label: '关于', to: '/about' },
   // 第五项不是跳转而是「资源」下拉：原先堆在 footer 的十几个资源入口全收在这里。
   { label: '资源', menu: true }
 ]
@@ -82,11 +79,6 @@ const menuGroups = computed(() =>
     .map((group) => ({ group: group.group, items: group.items.filter(canSee) }))
     .filter((group) => group.items.length > 0)
 )
-
-// footer 第一列只留核心五链（label 从 siteMenu 反查），RSS 单独补在末尾。
-// 「参与」组不再单独占一列：头部资源下拉与移动菜单已经承载同一份清单，
-// 页尾再列一遍是重复链接（staff / 登录项在 dropdown 里同样可达）。
-const footerLinks = coreFooter.map((to) => ({ to, label: menuLabelOf(to) }))
 
 // 主栏五项（文章 / 知识库 / 项目 / 时间线 / 关于）已经在主导航里各占一个坑，
 // 分组里再出现同一入口就是重复链接；这里按 primaryNav 的 to 把它们从分组里
@@ -318,9 +310,6 @@ function onWideViewport(event) {
 }
 
 onMounted(() => {
-  // 给 <html> 打上 js-ready：首页 .reveal 的隐藏态只在这个类下生效，
-  // 所以 SSR 壳与禁 JS 访问始终可见（见 styles/base.css 的首页模块入场段）。
-  markJsReady()
   applyTheme()
   applySketchCursor()
   loadSite()
@@ -551,23 +540,17 @@ onBeforeUnmount(() => {
       <RouteTransition />
     </main>
 
+    <!-- 页脚收成一行落款：链接入口全部归头部导航，页尾不再重复倾倒。 -->
     <footer class="site-footer">
       <div class="container footer-quiet">
-        <RouterLink to="/" class="brand">
-          <span class="brand-mark"><BrandMark /></span>
-          <span class="brand-name">{{ site.name }}</span>
-        </RouterLink>
+        <span class="footer-quiet-meta">© {{ today }} {{ site.name }}</span>
         <nav class="footer-quiet-links" aria-label="页脚链接">
-          <RouterLink v-for="entry in footerLinks" :key="entry.to" :to="entry.to">{{ entry.label }}</RouterLink>
           <a href="/feed.xml">RSS</a>
-        </nav>
-        <div class="footer-quiet-meta">
-          <span>© {{ today }} {{ site.name }} · 由 {{ site.owner.name }} 维护</span>
           <span v-if="site.icpBeian" class="footer-filings">
             <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.icpBeian }}</a>
             <a v-if="site.policeBeian" href="https://beian.mps.gov.cn/" target="_blank" rel="noopener noreferrer">{{ site.policeBeian }}</a>
           </span>
-        </div>
+        </nav>
       </div>
     </footer>
 
@@ -577,7 +560,6 @@ onBeforeUnmount(() => {
       </button>
     </Transition>
     <ToastHost />
-    <PerfHud />
     <ShortcutPanel v-model:open="shortcutOpen" />
     <DeveloperCard v-model:open="konamiOpen" />
     <CommandPalette />

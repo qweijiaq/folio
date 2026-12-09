@@ -2,12 +2,33 @@
    知微 · 正文排版与代码高亮
    ============================================================ */
 
-/* 正文行宽标准档从 44rem 放宽到 46rem：17.5px 字号下约 42 字/行，仍是可回扫的
-   范围，但桌面 1440 屏不再只剩一条细柱。阅读工具的三档宽度以这里为基准同步。 */
+/* 正文行宽标准档放宽到 54rem：17.5px 字号下约 49 字/行，接近中文长文的舒适上限；
+   正文是博客的核心，列宽必须一眼占大头。阅读工具的三档宽度以这里为基准同步。 */
+/* 正文独立成「一张纸」：纸面包住正文与标签行（标签在纸内，省一条分隔线），
+   评论区/作者卡等页面模块留在纸上，视线自然聚焦纸内。
+   卡片内边距不计进行宽——max-width 为文字宽 + 纸边。 */
+.article-body .prose-sheet,
+.docs-article .prose-sheet {
+  max-width: calc(var(--reading-width, 54rem) + 72px);
+  padding: 40px 36px 36px;
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  /* 轻微投影把「纸」从桌面底色上抬起来——纸比底色亮一档 + 阴影才分得开。 */
+  box-shadow: var(--shadow-sm);
+}
+
 .article-body .prose,
 .docs-article .prose {
-  max-width: var(--reading-width, 46rem);
+  max-width: var(--reading-width, 54rem);
   font-size: var(--reading-font-size, 17.5px);
+}
+
+/* 纸内的标签行：与正文只靠间距分层，不再画线。 */
+.prose-sheet .article-tags {
+  margin-top: 36px;
+  padding-top: 0;
+  border-top: none;
 }
 
 .prose {
@@ -494,6 +515,13 @@
     line-height: 1.95;
   }
 
+  /* 手机上纸卡贴边：内边距收窄，纸感保留。 */
+  .article-body .prose-sheet,
+  .docs-article .prose-sheet {
+    padding: 24px 18px 24px;
+    border-radius: var(--radius);
+  }
+
   .prose h2 {
     font-size: 1.35rem;
   }
@@ -722,11 +750,8 @@ html[data-theme="paper"] {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  margin: 0 0 20px;
-  padding: 7px 9px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  margin: 0 0 14px;
+  padding: 0 2px;
   color: var(--ink-faint);
   font-size: 12px;
 }
@@ -762,47 +787,7 @@ html[data-theme="paper"] {
   opacity: 0.35;
 }
 
-.reading-tools button.active {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
-}
 
-body.reading-focus .site-header,
-body.reading-focus .site-footer,
-body.reading-focus .article-aside,
-body.reading-focus .docs-side,
-body.reading-focus .docs-toc,
-body.reading-focus .comment-section,
-body.reading-focus .article-cover,
-body.reading-focus .docs-cover,
-body.reading-focus .back-to-top,
-body.reading-focus .reading-bar,
-body.reading-focus .doc-actions,
-body.reading-focus .article-tags,
-body.reading-focus .author-card,
-body.reading-focus .docs-pager,
-body.reading-focus .article-pager,
-body.reading-focus .related-section,
-body.reading-focus .backlinks-section,
-body.reading-focus .toc-fab,
-body.reading-focus .toc-drawer-overlay {
-  display: none !important;
-}
-
-body.reading-focus .article-layout,
-body.reading-focus .docs-layout {
-  display: block;
-  max-width: 1000px;
-  margin: 0 auto;
-}
-
-body.reading-focus .article-body,
-body.reading-focus .docs-article {
-  max-width: var(--reading-width, 44rem);
-  margin: 0 auto;
-  padding: 0 24px;
-}
 
 /* ---------- 手绘印章彩蛋 ---------- */
 .stamp {
@@ -1106,3 +1091,29 @@ body.reading-focus .docs-article {
 html[data-theme="dark"] { --annotation: #e08173; }
 html[data-theme="terminal"] { --annotation: #f0968a; }
 html[data-theme="paper"] { --annotation: #a63a24; }
+
+/* ---------- 纸卡内的工具行与动作行 ---------- */
+
+/* 阅读工具收进纸卡顶部：右对齐一行小字，不再单独占一条页面级横带。 */
+.prose-sheet .reading-tools {
+  justify-content: flex-end;
+  margin: 0 0 22px;
+}
+
+/* 点赞/收藏/分享收进纸卡底部：与正文只隔一条细线，是正文的落款而不是新模块。 */
+.prose-sheet .sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 34px;
+  padding-top: 18px;
+  border-top: var(--line-width) solid var(--line);
+}
+
+/* 触屏上阅读工具是主要操作：命中区抬到 36px+。 */
+@media (pointer: coarse) {
+  .reading-tools button {
+    padding-block: 8px;
+  }
+}

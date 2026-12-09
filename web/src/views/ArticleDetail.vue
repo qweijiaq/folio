@@ -4,13 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
-import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
-import TranslateToggle from '../components/TranslateToggle.vue'
+import MarkdownView from '../components/MarkdownView.vue'
 import LiveDocAsk from '../components/LiveDocAsk.vue'
 import CommentSection from '../components/CommentSection.vue'
-import Backlinks from '../components/Backlinks.vue'
-import DocTimeline from '../components/DocTimeline.vue'
 import ReadingTools from '../components/ReadingTools.vue'
 import ArticleAnnotations from '../components/ArticleAnnotations.vue'
 import ArticleSkeleton from '../components/ArticleSkeleton.vue'
@@ -23,15 +20,13 @@ import { usePresence, presenceLabel } from '../composables/usePresence'
 import TocDrawer from '../components/TocDrawer.vue'
 import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
-import ErrataNotice from '../components/ErrataNotice.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
-import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
 import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
 import { guardBusy } from '../composables/useRequest'
-import { formatDate, formatNumber, readingTime, shortDate } from '../utils/format'
+import { formatNumber, readingTime, shortDate } from '../utils/format'
 import { kindDetailPath } from '../utils/kinds'
 import '../styles/pages/articles.css'
 import '../styles/pages/site-misc.css'
@@ -48,7 +43,6 @@ const commentAnchors = ref([])
 // 作者页边批注（来自正文 ^^[…] 语法），渲染到右侧栏。
 const annotations = ref([])
 const proseRef = ref(null)
-const related = ref([])
 const prevArticle = ref(null)
 const nextArticle = ref(null)
 const loading = ref(true)
@@ -56,7 +50,6 @@ const notFound = ref(false)
 const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
 const { level: temperatureLevel } = useReadingTemperature(progress)
-const { rightCollapsed, toggleSide } = useReadingLayout()
 
 const canEdit = computed(() => {
   if (!doc.value || !auth.user) return false
@@ -108,7 +101,6 @@ const presenceText = computed(() => (doc.value ? presenceLabel(presence.count.va
 async function load() {
   loading.value = true
   notFound.value = false
-  related.value = []
   prevArticle.value = null
   nextArticle.value = null
   try {
@@ -124,7 +116,6 @@ async function load() {
     recentViews.value = data.recentViews || 0
     setInteractions(data)
     following.value = data.followingAuthor
-    loadRelated(data.doc.id)
     loadNeighbors(data.doc.id)
   } catch (err) {
     if (err.status === 404) notFound.value = true
@@ -132,15 +123,6 @@ async function load() {
   } finally {
     loading.value = false
     nextTick(refreshReading)
-  }
-}
-
-async function loadRelated(id) {
-  try {
-    const data = await api.get(`/docs/${id}/related`)
-    related.value = data.items
-  } catch {
-    related.value = []
   }
 }
 
@@ -211,6 +193,8 @@ watch(
         这是草稿，只有你能看到。发布后才会计入文章列表。
       </div>
 
+
+
       <header class="article-head">
         <div class="article-kicker">
           <RouterLink to="/articles" class="kicker-link">文章</RouterLink>
@@ -231,10 +215,10 @@ watch(
 
         <div class="article-byline">
           <RouterLink :to="`/u/${doc.author.username}`" class="byline-author">
-            <UserAvatar :username="doc.author.username" :nickname="doc.author.nickname" :size="40" />
+            <UserAvatar :username="doc.author.username" :nickname="doc.author.nickname" :size="32" />
             <span class="byline-text">
               <strong>{{ doc.author.nickname }}</strong>
-              <span>{{ formatDate(doc.publishedAt || doc.createdAt) }}</span>
+              <span>{{ shortDate(doc.publishedAt || doc.createdAt) }}</span>
             </span>
           </RouterLink>
           <div class="byline-meta">
@@ -247,10 +231,6 @@ watch(
         </div>
       </header>
 
-      <figure class="article-cover">
-        <CoverImage :doc="doc" />
-      </figure>
-
       <div v-if="doc.series" class="article-series-note">
         <Icon name="layers" :size="15" />
         <span>收录于合集</span>
@@ -258,40 +238,39 @@ watch(
         <span v-if="doc.seriesOrder">第 {{ doc.seriesOrder }} 篇</span>
       </div>
 
-      <div class="article-layout" :class="{ 'right-collapsed': rightCollapsed, 'has-annotations': annotations.length }">
+      <div class="article-layout" :class="{ 'has-annotations': annotations.length }">
         <div class="article-body">
-          <ReadingTools
-            show-right
-            :right-collapsed="rightCollapsed"
-            @toggle="toggleSide($event.side)"
-          />
-          <TranslateToggle
-            :source="doc.content"
-            :comment-anchors="commentAnchors"
-            @toc="toc = $event"
-            @annotations="annotations = $event"
-          />
+          <div class="prose-sheet">
+            <ReadingTools class="sheet-tools" />
 
-          <div v-if="doc.tags?.length" class="article-tags">
-            <Icon name="tag" :size="15" />
-            <TagPill v-for="tag in doc.tags" :key="tag" :name="tag" />
+            <MarkdownView
+              :source="doc.content"
+              :comment-anchors="commentAnchors"
+              @toc="toc = $event"
+              @annotations="annotations = $event"
+            />
+
+            <div v-if="doc.tags?.length" class="article-tags">
+              <Icon name="tag" :size="15" />
+              <TagPill v-for="tag in doc.tags" :key="tag" :name="tag" />
+            </div>
+
+            <AttachmentList :attachments="doc.attachments || []" />
+
+            <DocActions
+              class="sheet-actions"
+              :doc="doc"
+              :liked="liked"
+              :favorited="favorited"
+              :pending-like="pendingLike"
+              :pending-fav="pendingFav"
+              layout="inline"
+              show-message
+              @like="toggleLike"
+              @favorite="toggleFavorite"
+              @share="share"
+            />
           </div>
-
-          <AttachmentList :attachments="doc.attachments || []" />
-
-          <DocActions
-            class="doc-actions--mobile"
-            :doc="doc"
-            :liked="liked"
-            :favorited="favorited"
-            :pending-like="pendingLike"
-            :pending-fav="pendingFav"
-            layout="inline"
-            show-message
-            @like="toggleLike"
-            @favorite="toggleFavorite"
-            @share="share"
-          />
 
           <div class="author-card">
             <RouterLink :to="`/u/${doc.author.username}`">
@@ -334,29 +313,6 @@ watch(
             </RouterLink>
           </nav>
 
-          <section v-if="related.length" class="related-section">
-            <header class="section-head section-head--tight">
-              <div>
-                <span class="eyebrow">继续阅读</span>
-                <h2>相关文章</h2>
-              </div>
-            </header>
-            <div class="related-list">
-              <RouterLink v-for="item in related" :key="item.id" :to="`/articles/${item.id}`" class="related-row">
-                <span class="related-kind">文章</span>
-                <span class="related-main">
-                  <strong>{{ item.title }}</strong>
-                  <span>{{ item.abstract }}</span>
-                </span>
-                <Icon name="arrowRight" :size="16" />
-              </RouterLink>
-            </div>
-          </section>
-
-          <DocTimeline :doc-id="doc.id" :can-edit="canEdit" />
-          <Backlinks :doc-id="doc.id" />
-
-          <ErrataNotice :doc-id="doc.id" />
 
           <!-- 正文很长时滚到底部就只剩评论区：这里补一条回列表的路，
                读者不用再滚回页首或点导航。 -->
@@ -366,28 +322,16 @@ watch(
             </RouterLink>
             <!-- 读完一篇的人最可能想「继续追更」：把订阅入口放到这个位置。 -->
             <a class="text-link article-subscribe" href="/feed.xml">
-              <Icon name="cloud" :size="14" /> 订阅 RSS，追更不再丢
+              <Icon name="cloud" :size="14" /> 订阅 RSS
             </a>
           </div>
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" @anchors="commentAnchors = $event" />
         </div>
 
-        <ArticleAnnotations v-if="!rightCollapsed" :notes="annotations" />
+        <ArticleAnnotations :notes="annotations" />
 
         <aside class="article-aside">
-          <DocActions
-            :doc="doc"
-            :liked="liked"
-            :favorited="favorited"
-            :pending-like="pendingLike"
-            :pending-fav="pendingFav"
-            layout="aside"
-            show-message
-            @like="toggleLike"
-            @favorite="toggleFavorite"
-            @share="share"
-          />
           <div v-if="articleToc.length" class="aside-toc">
             <h4>目录</h4>
             <nav class="toc">

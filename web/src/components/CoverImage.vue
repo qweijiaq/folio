@@ -11,7 +11,9 @@ const props = defineProps({
   tags: { type: Array, default: () => [] },
   category: { type: String, default: '' },
   kind: { type: String, default: 'article' },
-  alt: { type: String, default: '' }
+  alt: { type: String, default: '' },
+  // 卡片下方已有同一段文字时传 true：封面只留图案，不再把标题/摘要/标签画第二遍。
+  textless: { type: Boolean, default: false }
 })
 
 const canvas = ref(null)
@@ -69,6 +71,7 @@ function render() {
     abstract: abstractText.value,
     tags: coverTags.value,
     category: categoryName.value,
+    textless: props.textless,
     // 动态封面开启时按当前时段微调底色；关闭时为 0，行为与原来一致。
     tintOffset: coverTintOffset()
   })
@@ -154,7 +157,7 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => [seed.value, kind.value, label.value, abstractText.value, coverTags.value.join('|'), categoryName.value, ui.theme],
+  () => [seed.value, kind.value, label.value, abstractText.value, coverTags.value.join('|'), categoryName.value, props.textless, ui.theme],
   () => nextTick(render)
 )
 </script>

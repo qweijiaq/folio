@@ -33,9 +33,7 @@ onMounted(async () => {
 <template>
   <div class="page series-page">
     <header class="page-hero container">
-      <span class="eyebrow">按主题串读</span>
       <h1>合集</h1>
-      <p class="page-lede">把同一主题的文章整理成合集，按顺序阅读，也可以随时从其中一篇开始。</p>
     </header>
 
     <div class="container">

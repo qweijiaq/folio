@@ -9,8 +9,7 @@ import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import { shortDate } from '../utils/format'
 import { prefixedTag } from '../utils/media'
-import { resourceCrumbs } from '../data/siteMenu'
-import PageBreadcrumb from '../components/PageBreadcrumb.vue'
+
 import '../styles/pages/resources.css'
 
 // 月度/年度报告：时间轴布局（仿 Timeline.vue），每份报告一张卡片。
@@ -25,7 +24,6 @@ const total = ref(0)
 const loading = ref(true)
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
-const crumbs = resourceCrumbs('/reports')
 
 usePageMeta(() => ({
   title: '报告',
@@ -76,12 +74,9 @@ onMounted(load)
 <template>
   <div class="page list-page resources-page">
     <header class="page-hero container">
-      <PageBreadcrumb :items="crumbs" />
-      <span class="eyebrow">回顾</span>
       <div class="page-hero-row">
         <div>
           <h1>报告</h1>
-          <p class="page-lede">以月或年为单位，把站点的成长摊开来讲，数字都来自真实统计。</p>
         </div>
         <span class="page-count">{{ total }} 份</span>
       </div>

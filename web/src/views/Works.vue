@@ -7,7 +7,6 @@ import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
-import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import '../styles/pages/site-misc.css'
 
@@ -93,12 +92,9 @@ onMounted(load)
 <template>
   <div class="page works-page">
     <header class="page-hero container">
-      <PageBreadcrumb :items="[{ label: '首页', to: '/' }, { label: config.crumb }]" />
-      <span class="eyebrow">{{ config.eyebrow }}</span>
       <div class="page-hero-row">
         <div>
           <h1>{{ config.label }}</h1>
-          <p class="page-lede">{{ config.lede }}</p>
         </div>
         <span class="page-count">{{ items.length }} 篇</span>
       </div>

@@ -106,7 +106,6 @@ onMounted(async () => {
 <template>
   <div class="page me-page">
     <header class="page-hero container">
-      <span class="eyebrow">个人</span>
       <h1>我的空间</h1>
       <p class="page-lede">{{ staff ? '管理资料、内容与收藏。' : '管理资料与收藏。' }}这里只属于你。</p>
     </header>

@@ -2,13 +2,11 @@
 import { computed, ref } from 'vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { changelog } from '../data/changelog'
-import { resourceCrumbs } from '../data/siteMenu'
-import PageBreadcrumb from '../components/PageBreadcrumb.vue'
+
 import '../styles/pages/static-pages.css'
 
 // 变更日志：时间轴布局 + tag 筛选。数据来自真实 Git 提交，不编造版本。
 const tagFilter = ref('')
-const crumbs = resourceCrumbs('/changelog')
 const tags = [
   { key: '', label: '全部' },
   { key: 'feature', label: '新功能' },
@@ -39,12 +37,10 @@ function tagLabel(tag) {
 <template>
   <div class="page list-page static-page">
     <header class="page-hero container">
-      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">演进</span>
       <div class="page-hero-row">
         <div>
           <h1>变更日志</h1>
-          <p class="page-lede">站点功能更新记录，按版本与日期归档。</p>
           <p class="hint">条目按里程碑人工归档，不是自动生成的全部提交。</p>
         </div>
       </div>

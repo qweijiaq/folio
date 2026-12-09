@@ -169,7 +169,6 @@ function fillDemo() {
 
       <section class="auth-panel">
         <div class="auth-card">
-          <span class="eyebrow">登录</span>
           <h1>继续阅读</h1>
           <p class="auth-sub">
             {{ mode === 'email' ? '用邮箱验证码登录，不用记密码。' : '用用户名和密码登录你的账号。' }}

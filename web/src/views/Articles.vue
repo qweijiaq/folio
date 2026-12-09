@@ -143,11 +143,9 @@ onMounted(() => {
 <template>
   <div class="page list-page">
     <header class="page-hero container">
-      <span class="eyebrow">写作</span>
       <div class="page-hero-row">
         <div>
           <h1>文章</h1>
-          <p class="page-lede">较长的思考、读书笔记，以及一些还没想清楚的问题。</p>
         </div>
         <div class="page-hero-actions">
           <span class="page-count">{{ total }} 篇</span>

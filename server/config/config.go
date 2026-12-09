@@ -20,7 +20,9 @@ type Config struct {
 	SiteName  string
 	SiteDesc  string
 	SiteOwner string
-	SiteURL   string
+	// SiteGithub 是首页 GitHub 导流按钮与身份链接的初始值；后台「站点设置」可改。
+	SiteGithub string
+	SiteURL    string
 
 	// 数据库：sqlite（默认）| mysql | memory（进程内 SQLite，重启即清空）
 	DBDriver string
@@ -273,8 +275,9 @@ func Load() Config {
 		WebDist:   getenv("FOLIO_WEB", "../web/dist"),
 		Demo:      demo,
 		SiteName:  getenv("FOLIO_SITE_NAME", "知微"),
-		SiteDesc:  getenv("FOLIO_SITE_DESC", "一个人的知识花园，存放文章、手册与零散的思考。"),
+		SiteDesc:  getenv("FOLIO_SITE_DESC", "在上海做前端，业余写桌面端与本地优先的 AI 工具：数据留在本机，结论要能被验证。这里存放做这些工具的过程与思考。"),
 		SiteOwner: getenv("FOLIO_SITE_OWNER", "weijia"),
+		SiteGithub: getenv("FOLIO_SITE_GITHUB", ""),
 		SiteURL:   strings.TrimRight(getenv("FOLIO_SITE_URL", ""), "/"),
 
 		DBDriver: driver,

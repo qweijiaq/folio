@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"html/template"
 	"log"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -51,129 +50,39 @@ func stringOf(v any) string {
 	return s
 }
 
-// renderHomeShell 输出与 web/src/views/Home.vue hero 段同构的标记。
-// 只渲染 hero（身份行、文案、统计、置顶卡）；精选/最近文章/知识库/标签/CTA 仍由 JS 渲染。
-// 所有来自数据库的文本走 html/template 自动转义，避免置顶标题里的标签逃逸。
+// renderHomeShell 输出与 web/src/views/Home.vue 同构的单屏门面：
+// 标语、「可重访的路径」插画（与 HomePathArt.vue 同一份标记）与三个出口。
+// 作者介绍不再上首页；入口由按钮与顶部导航承担，爬虫沿导航与 sitemap 收录内页。
+// 所有来自数据库的文本走 html/template 自动转义。
 func renderHomeShell(payload gin.H) template.HTML {
 	var b bytes.Buffer
 	site := asMap(payload["site"])
-	description := stringOf(site["description"])
 	owner := asMap(site["owner"])
-	ownerName := stringOf(owner["name"])
-	ownerBio := stringOf(owner["bio"])
 
-	stats := asMap(payload["stats"])
-	articles := numberFrom(stats["articles"])
-	docs := numberFrom(stats["docs"])
-	views := numberFrom(stats["views"])
-	startYear := int(numberFrom(stats["startYear"]))
-	if startYear == 0 {
-		startYear = time.Now().Year()
-	}
-
-	featured := asMap(payload["featured"])
-
-	b.WriteString(`<div class="page home-page"><section class="hero container">`)
-	b.WriteString(`<div class="hero-copy">`)
-	b.WriteString(`<p class="eyebrow">一个人的知识花园</p>`)
-	// 身份行必须与前端 hero 同步直出：首屏要立刻回答「这是谁」，
-	// 禁用 JS 的爬虫与首帧用户不该只看到一句 slogan。
-	b.WriteString(renderOwnerLine(owner, ownerName, ownerBio))
-	b.WriteString(`<h1>把零散的思考<br />整理成<span class="hero-accent">可重访<span class="rough-accent rough-accent--underline hero-underline" aria-hidden="true"></span></span>的路径。</h1>`)
-	b.WriteString(`<p class="hero-lede">`)
-	b.WriteString(template.HTMLEscapeString(description))
-	b.WriteString(`</p><div class="hero-actions">`)
+	b.WriteString(`<div class="page home-page"><section class="hero"><div class="hero-inner">`)
+	b.WriteString(`<h1>把零散的思考<br />整理成<span class="hero-accent">可重访</span>的路径。</h1>`)
+	b.WriteString(homeArtSVG)
+	b.WriteString(`<div class="hero-actions">`)
 	b.WriteString(`<a href="/articles" class="btn btn-primary">开始阅读<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>`)
-	b.WriteString(`<a href="/docs" class="btn btn-ghost">探索知识库</a>`)
-	b.WriteString(`<a href="/projects" class="btn btn-ghost">项目</a>`)
-	b.WriteString(`</div><dl class="hero-stats">`)
-	fmt.Fprintf(&b, `<div><dt>文章</dt><dd>%d</dd></div>`, articles)
-	fmt.Fprintf(&b, `<div><dt>文档</dt><dd>%d</dd></div>`, docs)
-	fmt.Fprintf(&b, `<div><dt>阅读</dt><dd>%s</dd></div>`, template.HTMLEscapeString(formatCount(views)))
-	fmt.Fprintf(&b, `<div><dt>开始于</dt><dd>%d</dd></div>`, startYear)
-	b.WriteString(`</dl>`)
-	// 「最近更新」也要直出：它和水印式 stats 一起构成可信度层，禁 JS 时不能只剩三个数字。
-	if updated := shellTimeAgo(stats["lastUpdated"]); updated != "" {
-		fmt.Fprintf(&b, `<p class="hero-updated">最近更新 %s</p>`, template.HTMLEscapeString(updated))
+	b.WriteString(`<a href="/docs" class="btn btn-ghost">查看文档</a>`)
+	if github := strings.TrimSpace(stringOf(owner["github"])); github != "" {
+		fmt.Fprintf(&b, `<a href="%s" class="btn btn-ghost" rel="noopener">GitHub</a>`, template.HTMLEscapeString(github))
 	}
-	b.WriteString(`</div>`)
-
-	if len(featured) > 0 {
-		b.WriteString(`<a href="/articles/`)
-		b.WriteString(strconv.FormatUint(uint64(numberFrom(featured["id"])), 10))
-		b.WriteString(`" class="hero-feature">`)
-		b.WriteString(`<div class="hero-feature-cover">`)
-		fmt.Fprintf(&b, `<img class="cover-img" src="/api/art/cover.svg?seed=%d&amp;kind=%s" alt="%s" loading="lazy" decoding="async" />`,
-			numberFrom(featured["id"]),
-			template.HTMLEscapeString(stringOf(featured["kind"])),
-			template.HTMLEscapeString(fmt.Sprintf("《%s》的手绘封面", stringOf(featured["title"]))))
-		b.WriteString(`</div><div class="hero-feature-body">`)
-		b.WriteString(`<span class="hero-feature-kicker">置顶文章</span>`)
-		b.WriteString(`<h2>`)
-		b.WriteString(template.HTMLEscapeString(stringOf(featured["title"])))
-		b.WriteString(`</h2><p>`)
-		b.WriteString(template.HTMLEscapeString(stringOf(featured["abstract"])))
-		b.WriteString(`</p><div class="hero-feature-meta">`)
-		author := asMap(featured["author"])
-		authorNameValue := stringOf(author["nickname"])
-		if authorNameValue == "" {
-			authorNameValue = stringOf(author["username"])
-		}
-		fmt.Fprintf(&b, `<img class="avatar" src="/api/art/avatar.svg?seed=%s" width="24" height="24" alt="%s" loading="lazy" decoding="async" />`,
-			template.HTMLEscapeString(url.QueryEscape(stringOf(author["username"]))),
-			template.HTMLEscapeString(fmt.Sprintf("%s的手绘头像", fallbackName(authorNameValue))))
-		fmt.Fprintf(&b, `<span>%s</span>`, template.HTMLEscapeString(fallbackName(authorNameValue)))
-		b.WriteString(`<span class="meta-dot">·</span><span>`)
-		b.WriteString(template.HTMLEscapeString(shellCardDate(featured)))
-		b.WriteString(`</span><span class="meta-dot">·</span><span>`)
-		b.WriteString(template.HTMLEscapeString(formatCount(numberFrom(featured["viewCount"]))))
-		b.WriteString(` 阅读</span>`)
-		if minutes := numberFrom(featured["readingMinutes"]); minutes > 0 {
-			b.WriteString(`<span class="meta-dot">·</span><span>`)
-			fmt.Fprintf(&b, `%d 分钟`, minutes)
-			b.WriteString(`</span>`)
-		}
-		b.WriteString(`</div></div></a>`)
-	} else {
-		b.WriteString(`<div class="hero-feature hero-feature--empty">`)
-		b.WriteString(`<p>还没有文章。文章会出现在这里。</p></div>`)
-	}
-	b.WriteString(`</section></div>`)
+	b.WriteString(`</div></div></section></div>`)
 	return template.HTML(b.String())
 }
 
-// renderOwnerLine 渲染 hero 里的身份行：站主名 · 一句话身份 + GitHub / 邮箱小链接。
-// bio 为空时整行不渲染（不硬造身份），链接未配置则逐个隐藏。
-// bio 必须先 TrimSpace 再判空：前端 Home.vue 的 identityText 就是这么判的，
-// 只填了空白的 bio 在壳里会渲染出一行「名字 · 」，正是要避免的噪音。
-// name 同样 trim：库里的历史值可能带首尾空白，不 trim 会渲染成「维嘉  · 身份」
-// 这种多一个空格的错位，且与前端对 name 做空串兜底再 trim 的口径不一致。
-func renderOwnerLine(owner map[string]any, name, bio string) string {
-	bio = strings.TrimSpace(bio)
-	name = strings.TrimSpace(name)
-	// 身份行的成立条件是「有一句话身份」：只有站主名不足以回答「这是谁」，
-	// 硬渲染会退化成重复页脚署名的一行噪音。
-	if bio == "" {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString(`<div class="hero-identity">`)
-	b.WriteString(`<span class="hero-identity-text">`)
-	if name != "" {
-		b.WriteString(template.HTMLEscapeString(name))
-		b.WriteString(` · `)
-	}
-	b.WriteString(template.HTMLEscapeString(bio))
-	b.WriteString(`</span>`)
-	if github := stringOf(owner["github"]); github != "" {
-		fmt.Fprintf(&b, `<a class="hero-identity-link" href="%s" rel="noopener">GitHub</a>`, template.HTMLEscapeString(github))
-	}
-	if email := stringOf(owner["email"]); email != "" {
-		fmt.Fprintf(&b, `<a class="hero-identity-link" href="mailto:%s">邮箱</a>`, template.HTMLEscapeString(email))
-	}
-	b.WriteString(`</div>`)
-	return b.String()
-}
+// homeArtSVG 是门面插画的静态标记：与 web/src/components/HomePathArt.vue 逐字同构，
+// 样式挂在 home.css 的 .home-art 系列全局类上；改图时两处一起改。
+const homeArtSVG = `<svg class="home-art" viewBox="0 0 760 260" role="img" aria-label="一条路径把几页纸串起来，通向一颗星" fill="none">
+<path class="art-road art-road--base" d="M30 208 C 150 208, 170 150, 268 148 S 420 152, 470 118 S 600 66, 700 62" stroke="var(--line-strong)" stroke-width="1.6" stroke-dasharray="1 7" stroke-linecap="round"/>
+<path class="art-road art-road--flow" d="M30 208 C 150 208, 170 150, 268 148 S 420 152, 470 118 S 600 66, 700 62" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="44 640" stroke-linecap="round" opacity="0.55"/>
+<g class="art-node art-node--1"><rect x="18" y="150" width="52" height="66" rx="6" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.4"/><line x1="30" y1="168" x2="58" y2="168" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/><line x1="30" y1="182" x2="54" y2="182" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/><line x1="30" y1="192" x2="58" y2="192" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/><line x1="30" y1="202" x2="46" y2="202" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/></g>
+<g class="art-node art-node--2"><rect x="228" y="98" width="80" height="46" rx="6" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.4"/><line x1="242" y1="114" x2="294" y2="114" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/><line x1="242" y1="124" x2="282" y2="124" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/><line x1="242" y1="134" x2="290" y2="134" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/></g>
+<g class="art-node art-node--3"><rect x="438" y="66" width="64" height="48" rx="6" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.4"/><line x1="450" y1="82" x2="490" y2="82" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/><line x1="450" y1="92" x2="482" y2="92" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/><line x1="450" y1="102" x2="488" y2="102" stroke="var(--line)" stroke-width="1.4" stroke-linecap="round"/></g>
+<g class="art-node art-node--end"><circle cx="706" cy="58" r="26" stroke="var(--accent)" stroke-width="1.4" opacity="0.35" class="art-halo"/><path d="M706 40 l4.6 12.4 12.4 4.6 -12.4 4.6 -4.6 12.4 -4.6 -12.4 -12.4 -4.6 12.4 -4.6 Z" fill="var(--accent)" opacity="0.9"/></g>
+</svg>`
+
 
 // shellTimeAgo 把 ISO 时间渲染成与前端 timeAgo 同口径的相对时间，
 // 保证「最近更新 X 天前」在禁 JS 首屏与水合之后是同一句话。
@@ -289,27 +198,16 @@ func injectBootData(document string, bootJSON []byte) string {
 	return document + script
 }
 
-// injectHomeFirstPaint 为首页拼出「hero 骨架 + 引导数据」。首页数据查询或渲染
-// 任何一步失败都记日志并返回原文档：首屏直出是增益，不是可用性前提。
+// injectHomeFirstPaint 为首页拼出「门面骨架 + 站点引导数据」。首页已静态化，
+// 只读 site_setting 一行，不再查询内容表。渲染失败记日志并返回原文档：
+// 首屏直出是增益，不是可用性前提。
 func (a *API) injectHomeFirstPaint(c *gin.Context, document string) string {
-	payload, err := a.homeData(nil)
-	if err != nil {
-		log.Printf("首页首屏直出失败，回落原始 index: %v", err)
-		return document
-	}
-	site := asMap(payload["site"])
-	home := gin.H{}
-	for key, value := range payload {
-		if key == "site" {
-			continue
-		}
-		home[key] = value
-	}
-	boot, err := json.Marshal(gin.H{"site": site, "home": home})
+	site := a.siteInfo()
+	boot, err := json.Marshal(gin.H{"site": site})
 	if err != nil {
 		log.Printf("首页引导数据序列化失败，回落原始 index: %v", err)
 		return document
 	}
-	page := injectHomeShell(document, renderHomeShell(payload))
+	page := injectHomeShell(document, renderHomeShell(gin.H{"site": site}))
 	return injectBootData(page, boot)
 }

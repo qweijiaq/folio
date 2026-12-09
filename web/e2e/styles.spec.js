@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-// 跨页样式归位的冷启动守卫：正文翻译 / 活文档 / 勘误这三组组件挂在文章详情上，
-// 但它们的样式一度住在只由资源页懒加载的 static-pages.css、ugc.css 里。
+// 跨页样式归位的冷启动守卫：活文档组件挂在文章详情上，
+// 但它的样式一度住在只由资源页懒加载的 ugc.css 里。
 // 只要没先访问过那些页，直接打开文章就是裸样式。这里每个用例都在全新的 context 里
 // 从一个「从未加载过资源页样式表」的状态直接进文章，断言计算样式不是浏览器默认值。
 //
@@ -39,48 +39,6 @@ async function probeStyle(page, className, tagName, props) {
 }
 
 test.describe('冷启动直接进文章详情，四件套样式完整', () => {
-  test('正文翻译与勘误条不是裸样式', async ({ page, request }) => {
-    await page.goto(await firstArticlePath(request))
-
-    // TranslateToggle：语言按钮带描边框与圆角，字号取 --fs-meta（13px），
-    // 不是浏览器给 <button> 的 13.3333px 默认值。
-    const lang = page.locator('.translate-lang').first()
-    await expect(lang).toBeVisible()
-    const langStyle = await lang.evaluate((el) => {
-      const cs = getComputedStyle(el)
-      return {
-        fontSize: cs.fontSize,
-        borderStyle: cs.borderTopStyle,
-        borderWidth: cs.borderTopWidth,
-        borderRadius: cs.borderTopLeftRadius,
-        padding: `${cs.paddingTop} ${cs.paddingRight}`
-      }
-    })
-    expect(langStyle.fontSize, '翻译按钮字号落回浏览器默认值，说明 translate 样式没跟着首屏加载').toBe('13px')
-    expect(langStyle.borderStyle).toBe('solid')
-    expect(langStyle.borderWidth).not.toBe('0px')
-    expect(langStyle.borderRadius).not.toBe('0px')
-
-    const bar = await page.locator('.translate-bar').evaluate((el) => {
-      const cs = getComputedStyle(el)
-      return { fontSize: cs.fontSize, gap: cs.rowGap, marginBottom: cs.marginBottom }
-    })
-    expect(bar.fontSize).toBe('13px')
-    expect(bar.gap).toBe('8px')
-    expect(bar.marginBottom).toBe('14px')
-
-    // ErrataNotice：「报告错误」是描边按钮，默认 <button> 没有边框。
-    const report = page.locator('.errata-report')
-    await expect(report).toBeVisible()
-    const reportStyle = await report.evaluate((el) => {
-      const cs = getComputedStyle(el)
-      return { borderStyle: cs.borderTopStyle, borderWidth: cs.borderTopWidth, borderRadius: cs.borderTopLeftRadius }
-    })
-    expect(reportStyle.borderStyle, '勘误按钮没有边框，说明 errata 样式没跟着首屏加载').toBe('solid')
-    expect(reportStyle.borderWidth).not.toBe('0px')
-    expect(reportStyle.borderRadius).not.toBe('0px')
-  })
-
   test('活文档面板不是裸样式', async ({ page, request }) => {
     await page.goto(await firstArticlePath(request))
 

@@ -6,10 +6,9 @@ import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { buildTree, flattenTree } from '../utils/tree'
-import { formatDate, formatNumber, readingTime } from '../utils/format'
+import { formatNumber, readingTime, shortDate } from '../utils/format'
 import DocTree from '../components/DocTree.vue'
 import DocMiniMap from '../components/DocMiniMap.vue'
-import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import CommentSection from '../components/CommentSection.vue'
@@ -28,7 +27,6 @@ import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
-import { useReadingLayout } from '../composables/useReadingLayout'
 import { usePageMeta } from '../composables/usePageMeta'
 import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
@@ -61,7 +59,6 @@ const sideOpen = ref(false)
 const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
 const { level: temperatureLevel } = useReadingTemperature(progress)
-const { leftCollapsed, rightCollapsed, toggleSide } = useReadingLayout()
 
 const canEdit = computed(() => {
   if (!doc.value || !auth.user) return false
@@ -260,7 +257,6 @@ watch(
     <div v-else-if="privateBlocked" class="container page-loading private-access-page">
       <section class="private-access-card">
         <span class="private-access-icon"><Icon name="lock" :size="24" /></span>
-        <p class="eyebrow">私密阅读</p>
         <h1>这篇文档仅作者可见</h1>
         <p class="private-access-owner" v-if="accessInfo?.owner">
           作者：<RouterLink :to="`/u/${accessInfo.owner.username}`">{{ accessInfo.owner.nickname }}</RouterLink>
@@ -320,7 +316,6 @@ watch(
 
       <div
         class="container docs-layout docs-layout--toc"
-        :class="{ 'left-collapsed': leftCollapsed, 'right-collapsed': rightCollapsed }"
       >
         <aside class="docs-side" :class="{ open: sideOpen }">
           <div class="docs-side-head">
@@ -343,7 +338,7 @@ watch(
             <div class="article-kicker">
               <span class="kicker-link">文档</span>
               <span class="kicker-sep" aria-hidden="true">/</span>
-              <span>{{ formatDate(doc.updatedAt) }} 更新</span>
+              <span>{{ shortDate(doc.updatedAt) }} 更新</span>
               <span v-if="docPrivate" class="private-kicker"><Icon name="lock" :size="12" /> 私密</span>
             </div>
             <h1>{{ doc.title }}</h1>
@@ -353,7 +348,7 @@ watch(
                 <UserAvatar :username="doc.author.username" :nickname="doc.author.nickname" :size="36" />
                 <span class="byline-text">
                   <strong>{{ doc.author.nickname }}</strong>
-                  <span>{{ formatDate(doc.createdAt) }} 创建</span>
+                  <span>{{ shortDate(doc.createdAt) }} 创建</span>
                 </span>
               </RouterLink>
               <div class="byline-meta">
@@ -366,39 +361,32 @@ watch(
             </div>
           </header>
 
-          <figure class="docs-cover">
-            <CoverImage :doc="doc" />
-          </figure>
+          <div class="prose-sheet">
+            <ReadingTools class="sheet-tools" />
 
-          <ReadingTools
-            show-left
-            show-right
-            :left-collapsed="leftCollapsed"
-            :right-collapsed="rightCollapsed"
-            @toggle="toggleSide($event.side)"
-          />
-          <MarkdownView :source="doc.content" :comment-anchors="commentAnchors" @toc="toc = $event" />
+            <MarkdownView :source="doc.content" :comment-anchors="commentAnchors" @toc="toc = $event" />
 
-          <div v-if="doc.tags?.length" class="article-tags">
-            <Icon name="tag" :size="15" />
-            <TagPill v-for="tag in doc.tags" :key="tag" :name="tag" />
+            <div v-if="doc.tags?.length" class="article-tags">
+              <Icon name="tag" :size="15" />
+              <TagPill v-for="tag in doc.tags" :key="tag" :name="tag" />
+            </div>
+
+            <AttachmentList :attachments="doc.attachments || []" />
+
+            <DocActions
+              class="sheet-actions"
+              :doc="doc"
+              :liked="liked"
+              :favorited="favorited"
+              :pending-like="pendingLike"
+              :pending-fav="pendingFav"
+              layout="inline"
+              show-message
+              @like="toggleLike"
+              @favorite="toggleFavorite"
+              @share="share"
+            />
           </div>
-
-          <AttachmentList :attachments="doc.attachments || []" />
-
-          <DocActions
-            class="doc-actions--mobile"
-            :doc="doc"
-            :liked="liked"
-            :favorited="favorited"
-            :pending-like="pendingLike"
-            :pending-fav="pendingFav"
-            layout="inline"
-            show-message
-            @like="toggleLike"
-            @favorite="toggleFavorite"
-            @share="share"
-          />
 
           <nav v-if="prevDoc || nextDoc" class="docs-pager">
             <button v-if="prevDoc" type="button" class="pager-link" @click="goDoc(prevDoc.id)">
@@ -419,34 +407,6 @@ watch(
           <DocMiniMap v-if="doc && !loading" :items="treeItems" :active-id="doc.id" />
         </article>
 
-        <aside class="docs-toc">
-          <DocActions
-            :doc="doc"
-            :liked="liked"
-            :favorited="favorited"
-            :pending-like="pendingLike"
-            :pending-fav="pendingFav"
-            layout="aside"
-            show-message
-            @like="toggleLike"
-            @favorite="toggleFavorite"
-            @share="share"
-          />
-          <div v-if="visibleToc.length" class="aside-toc">
-            <h4>本页目录</h4>
-            <nav class="toc">
-              <a
-                v-for="item in visibleToc"
-                :key="item.id"
-                :href="`#${item.id}`"
-                :class="[`toc-level-${item.level}`, { active: activeId === item.id }]"
-                :aria-current="activeId === item.id ? 'location' : undefined"
-              >
-                {{ item.text }}
-              </a>
-            </nav>
-          </div>
-        </aside>
       </div>
       <ShareCard v-if="shareOpen" :doc="doc" :url="shareUrl" @close="shareOpen = false" />
       <LiveDocAsk v-if="doc.liveDoc" :doc-id="doc.id" :doc-title="doc.title" />

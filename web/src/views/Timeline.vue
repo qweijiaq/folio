@@ -136,9 +136,7 @@ onMounted(() => load(true))
 <template>
   <div class="page timeline-page">
     <header class="page-hero container">
-      <span class="eyebrow">时间线 · 归档</span>
       <h1>文章和文档，按时间排在一起</h1>
-      <p class="page-lede">这里按发布时间倒序收拢所有公开内容。可以切换文章或文档，也可以顺着年份慢慢往回翻。</p>
     </header>
 
     <div class="container timeline-shell">

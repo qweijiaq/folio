@@ -19,7 +19,7 @@ describe('kind 路由映射', () => {
   })
 
   it('资源型 kind 回到列表页而不是 /articles/:id', () => {
-    expect(kindDetailPath('faq', 7)).toBe('/faq')
+    expect(kindDetailPath('faq', 7)).toBe('/search')
     expect(kindDetailPath('reading', 7)).toBe('/reading')
     expect(kindDetailPath('report', 7)).toBe('/reports')
     expect(kindDetailPath('article', 7)).toBe('/articles/7')

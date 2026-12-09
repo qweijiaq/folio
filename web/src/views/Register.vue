@@ -114,7 +114,6 @@ async function submit() {
 
       <section class="auth-panel">
         <div class="auth-card">
-          <span class="eyebrow">注册</span>
           <h1>创建账号</h1>
           <p class="auth-sub">
             {{

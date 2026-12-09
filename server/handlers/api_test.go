@@ -1865,7 +1865,7 @@ func TestSEOEndpoints(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("sitemap 状态异常: %d", status)
 	}
-	for _, want := range []string{"/articles", "/docs", "/about", fmt.Sprintf("/articles/%d", articleID), fmt.Sprintf("/docs/%d", docID), "/u/seoowner"} {
+	for _, want := range []string{"/articles", "/docs", fmt.Sprintf("/articles/%d", articleID), fmt.Sprintf("/docs/%d", docID), "/u/seoowner"} {
 		if !strings.Contains(sitemap, want) {
 			t.Fatalf("sitemap 缺少 %s: %s", want, sitemap)
 		}
@@ -1913,12 +1913,12 @@ func TestSEOEndpoints(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	ctx, _ = gin.CreateTestContext(rec)
-	ctx.Request = httptest.NewRequest("GET", "/about", nil)
+	ctx.Request = httptest.NewRequest("GET", "/projects", nil)
 	ctx.Request.Host = "example.com"
 	s.api.ServeIndex(ctx, dist)
-	aboutPage := rec.Body.String()
-	if rec.Code != http.StatusOK || !strings.Contains(aboutPage, "关于 · 测试站") || !strings.Contains(aboutPage, "AboutPage") {
-		t.Fatalf("关于页元信息不完整: %d %s", rec.Code, aboutPage)
+	projectsPage := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(projectsPage, "项目 · 测试站") {
+		t.Fatalf("项目页元信息不完整: %d %s", rec.Code, projectsPage)
 	}
 }
 
@@ -2033,74 +2033,6 @@ func TestSEOMetaForNewRoutes(t *testing.T) {
 	}
 }
 
-// TestAboutMetaDescriptionIsPersonal 验证关于页的服务端描述讲「人」而不是产品功能：
-// 爬虫与禁 JS 首屏看到的正是这句，客户端 DOM 断言覆盖不到。
-func TestAboutMetaDescriptionIsPersonal(t *testing.T) {
-	s := newTestAPI(t)
-	token, _ := s.register(t, "aboutmetaowner")
-	engine := seoTestEngine(t, s)
-	fetchAbout := func() string {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest("GET", "/about", nil)
-		req.Host = "example.com"
-		engine.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("/about 应返回 200，实际 %d", rec.Code)
-		}
-		return rec.Body.String()
-	}
-	assertNeutral := func(page, wantOwner string) {
-		t.Helper()
-		for _, banned := range []string{"系统了解", "管理与存储"} {
-			if strings.Contains(page, banned) {
-				t.Fatalf("关于页描述不应含产品说明书口径 %q: %s", banned, page)
-			}
-		}
-		want := fmt.Sprintf(`name="description" content="了解 %s：在做的事、擅长领域、精选作品与联系方式。"`, wantOwner)
-		if !strings.Contains(page, want) {
-			t.Fatalf("关于页描述应为中性个人口径 %q: %s", want, page)
-		}
-		if !strings.Contains(page, `property="og:description" content="了解 `+wantOwner) ||
-			!strings.Contains(page, `name="twitter:description" content="了解 `+wantOwner) {
-			t.Fatalf("og/twitter 描述应与 meta description 同口径: %s", page)
-		}
-	}
-
-	// 未写自述时回落中性文案，主语取站主名（Cfg.SiteOwner 默认 tester）。
-	assertNeutral(fetchAbout(), "tester")
-
-	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
-		"siteName": "测试站", "siteOwner": "维嘉",
-		"ownerBio": "独立开发者，用 Go 和 Vue 做自托管的小工具。",
-	})
-	if status != http.StatusOK {
-		t.Fatalf("保存站主自述失败: %d %v", status, updated)
-	}
-	withBio := fetchAbout()
-	if !strings.Contains(withBio, "独立开发者，用 Go 和 Vue 做自托管的小工具。") {
-		t.Fatalf("写过自述后关于页描述应直接用 bio: %s", withBio)
-	}
-	if strings.Contains(withBio, "了解 维嘉：") {
-		t.Fatalf("有自述时不应再拼中性文案: %s", withBio)
-	}
-
-	// 自述可能带换行与超长文本：meta content 里必须是单行，且不无限膨胀。
-	longBio := "第一行\n第二行\t" + strings.Repeat("写", 200)
-	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
-		"siteName": "测试站", "siteOwner": "维嘉", "ownerBio": longBio,
-	})
-	if status != http.StatusOK {
-		t.Fatalf("保存长自述失败: %d %v", status, updated)
-	}
-	page := fetchAbout()
-	if !strings.Contains(page, `content="第一行 第二行 `) {
-		t.Fatalf("自述里的换行应压成空格: %s", page)
-	}
-	if strings.Contains(page, strings.Repeat("写", 121)) {
-		t.Fatalf("自述超过 120 字应截断: %s", page)
-	}
-}
-
 // TestSitemapIncludesSeriesAndProjects 验证 sitemap 收录合集列表与每个合集页。
 func TestSitemapIncludesSeriesAndProjects(t *testing.T) {
 	s := newTestAPI(t)
@@ -2153,7 +2085,6 @@ func TestSEOMetaForResourcePages(t *testing.T) {
 	}{
 		{path: "/media", title: "资源库", wantDesc: "图片、摄影、视频、音频、幻灯片与可下载资料，都收在这里。"},
 		{path: "/reading", title: "书单影音", wantDesc: "读过的书、看过的片、听过的播客，带评分与短评。"},
-		{path: "/faq", title: "问答", wantDesc: "这个站的常见问题与回答，也会作为站内 AI 问答的语料。"},
 		{path: "/shouts", title: "留言墙", wantDesc: "路过可以留一句话，审核后公开。"},
 		{path: "/questions", title: "提问箱", wantDesc: "有问题尽管问，站主会公开回答。"},
 		{path: "/collections", title: "策展", wantDesc: "按主题把文章、文档与媒体串起来，能一条路逛下去。"},
@@ -2218,7 +2149,7 @@ func TestSitemapIncludesResourcePages(t *testing.T) {
 		t.Fatalf("sitemap 状态异常: %d", status)
 	}
 	for _, path := range []string{
-		"/media", "/reading", "/faq", "/shouts", "/questions",
+		"/media", "/reading", "/shouts", "/questions",
 		"/collections", "/graph", "/links", "/changelog", "/reports",
 	} {
 		want := "http://example.com" + path + "<"
@@ -6226,8 +6157,8 @@ func TestHomeSSRShell(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("首页应返回 200，实际 %d", rec.Code)
 	}
-	if !strings.Contains(page, `class="hero-copy"`) {
-		t.Fatalf("首屏应包含 hero-copy 骨架: %s", page)
+	if !strings.Contains(page, `class="hero-inner"`) {
+		t.Fatalf("首屏应包含 hero-inner 骨架: %s", page)
 	}
 	if !strings.Contains(page, "测试站") {
 		t.Fatalf("首屏应包含站名: %s", page)
@@ -6255,23 +6186,18 @@ func TestHomeSSRShell(t *testing.T) {
 	if end < 0 {
 		t.Fatalf("boot 脚本缺少闭合标签")
 	}
+	// 门面改版：boot 只携带 site（首页不再消费内容数据）。
 	var boot struct {
 		Site map[string]any `json:"site"`
-		Home struct {
-			Stats struct {
-				Articles float64 `json:"articles"`
-			} `json:"stats"`
-			Featured map[string]any `json:"featured"`
-		} `json:"home"`
 	}
 	if err := json.Unmarshal([]byte(rest[:end]), &boot); err != nil {
 		t.Fatalf("boot JSON 不合法: %v (%s)", err, rest[:end])
 	}
-	if boot.Home.Stats.Articles != 2 {
-		t.Fatalf("boot 中文章数应为 2，实际 %v", boot.Home.Stats.Articles)
-	}
 	if boot.Site["name"] != "测试站" {
 		t.Fatalf("boot 中站名异常: %v", boot.Site["name"])
+	}
+	if _, hasHome := boot.Site["home"]; hasHome {
+		t.Fatalf("boot 不应再携带 home 数据")
 	}
 	if strings.Contains(rest[:end], "</script>") {
 		t.Fatalf("boot JSON 内部不应含裸 </script>")
@@ -6343,9 +6269,10 @@ func TestHomeConditionalRequestSkipsQueries(t *testing.T) {
 	if first.Code != http.StatusOK || etag == "" {
 		t.Fatalf("首次首页应 200 且带 ETag，实际 %d ETag=%q", first.Code, etag)
 	}
+	// 单屏门面改版：首页只读 site_setting，不再查询 documents。
 	warm := queries.Load()
-	if warm == 0 {
-		t.Fatal("首次首页应产生查询（确认计数器有效）")
+	if warm != 0 {
+		t.Fatalf("首页门面不应产生 documents 查询，实际 %d", warm)
 	}
 
 	second := fetch(etag)
@@ -6357,7 +6284,7 @@ func TestHomeConditionalRequestSkipsQueries(t *testing.T) {
 	}
 	// 数据仍然完整：304 只是省传输，页面内容由缓存渲染后比对 ETag。
 	third := fetch("")
-	if third.Code != http.StatusOK || !strings.Contains(third.Body.String(), "hero-copy") {
+	if third.Code != http.StatusOK || !strings.Contains(third.Body.String(), "hero-inner") {
 		t.Fatalf("缓存命中的首页仍应直出 hero 骨架: %d", third.Code)
 	}
 }
@@ -6601,18 +6528,11 @@ func TestHomeStartYearPrefersOwnerSince(t *testing.T) {
 	}
 }
 
-// TestHomeSSRShellIdentity 验证壳里的身份行与「最近更新」也直出：
-// 禁 JS 的首屏必须能回答「这是谁、最近还写不写」，而不是只有三组数字。
-// 身份行的成立条件是 bio：只配站主名不渲染整行（页脚已有署名）。
+// TestHomeSSRShellIdentity 门面改版：首页不再直出任何作者文本（身份行/简介已下线），
+// 只保留由 owner.github 驱动的 GitHub 导流按钮；URL 必须转义。
 func TestHomeSSRShellIdentity(t *testing.T) {
 	s := newTestAPI(t)
 	token, _ := s.register(t, "shellidentity")
-	status, created := s.do(t, "POST", "/api/docs", token, map[string]any{
-		"kind": "article", "title": "身份行测试文章", "abstract": "摘要", "content": "正文", "status": "published",
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("创建文章失败: %d %v", status, created)
-	}
 	engine := homeTestEngine(t, s)
 	render := func() string {
 		rec := httptest.NewRecorder()
@@ -6625,65 +6545,47 @@ func TestHomeSSRShellIdentity(t *testing.T) {
 		return rec.Body.String()
 	}
 
-	// 只有站主名（默认值）时不应渲染身份行。
 	if page := render(); strings.Contains(page, "hero-identity") {
-		t.Fatalf("未配置 bio 时不应渲染身份行: %s", page)
+		t.Fatalf("门面不应再渲染身份行: %s", page)
 	}
 
 	status, updated := s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
 		"siteName": "测试站", "siteOwner": "维嘉",
 		"ownerBio":    "独立开发者 · 做自托管的小工具。",
-		"ownerGithub": "https://github.com/qweijiaq", "ownerEmail": "hi@example.com",
-		"ownerSince": 2015,
+		"ownerGithub": "https://github.com/qweijiaq",
 	})
 	if status != http.StatusOK {
 		t.Fatalf("保存站主身份失败: %d %v", status, updated)
 	}
 
 	page := render()
-	if !strings.Contains(page, "维嘉 · 独立开发者 · 做自托管的小工具。") {
-		t.Fatalf("身份行应直出站主名与一句话身份: %s", page)
+	// 只看注入的壳 HTML：boot JSON 携带 owner.bio 是给站内组件用的，不算门面渲染。
+	shellHTML := page
+	if i := strings.Index(page, `id="folio-boot"`); i >= 0 {
+		shellHTML = page[:i]
+	}
+	if strings.Contains(shellHTML, "独立开发者") || strings.Contains(shellHTML, "做自托管的小工具") {
+		t.Fatalf("bio 不应出现在门面: %s", shellHTML)
 	}
 	if !strings.Contains(page, `href="https://github.com/qweijiaq"`) {
-		t.Fatalf("身份行应直出 GitHub 链接: %s", page)
+		t.Fatalf("配置 github 后应直出 GitHub 导流按钮: %s", page)
 	}
-	if !strings.Contains(page, `href="mailto:hi@example.com"`) {
-		t.Fatalf("身份行应直出邮箱链接: %s", page)
-	}
-	if !strings.Contains(page, "<dt>开始于</dt><dd>2015</dd>") {
-		t.Fatalf("「开始于」应采用 ownerSince: %s", page)
-	}
-	if !strings.Contains(page, `class="hero-updated"`) || !strings.Contains(page, "最近更新") {
-		t.Fatalf("首屏应直出「最近更新」: %s", page)
-	}
-	// 只填空白的 bio 等同于没填：壳必须与前端 Home.vue 的 trim 判空同口径，
-	// 否则会渲染出一行「维嘉 · 」的空身份噪音。走 DB 直写是因为保存接口已经
-	// 先 trim 了，这里要覆盖的是「库里的历史值带空白」——迁移来的老数据正是如此。
-	if err := s.api.DB.Model(&models.SiteSetting{}).Where("id = ?", 1).
-		Update("owner_bio", "   \n\t ").Error; err != nil {
-		t.Fatalf("写入空白 bio 失败: %v", err)
-	}
-	// 直写库绕过了保存接口的首页缓存失效，这里用一次"只改站点名"的保存把缓存刷掉
-	// （OwnerBio 不传即视为不关心，空白值原样保留）。
-	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
-		"siteName": "测试站", "siteOwner": "维嘉",
-	})
-	if status != http.StatusOK {
-		t.Fatalf("刷新首页缓存失败: %d %v", status, updated)
-	}
-	if page := render(); strings.Contains(page, "hero-identity") {
-		t.Fatalf("bio 只有空白时不应渲染身份行: %s", page)
+	for _, want := range []string{`href="/articles"`, `href="/docs"`, `class="home-art"`} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("门面应直出 %s: %s", want, page)
+		}
 	}
 
-	// 身份行的文本必须转义，不能把可执行标记带进首屏。
+	// GitHub URL 里的引号/标记必须被转义，不能逃逸成属性或脚本。
 	status, updated = s.do(t, "PUT", "/api/admin/settings", token, map[string]any{
-		"siteName": "测试站", "siteOwner": "维嘉", "ownerBio": `恶意<img src=x onerror=alert(1)>`,
+		"siteName": "测试站", "siteOwner": "维嘉",
+		"ownerGithub": `https://example.com/"><img src=x onerror=alert(1)>`,
 	})
 	if status != http.StatusOK {
 		t.Fatalf("保存身份文本失败: %d %v", status, updated)
 	}
 	if page := render(); strings.Contains(page, "<img src=x") {
-		t.Fatalf("身份行文本必须被转义: %s", page)
+		t.Fatalf("GitHub 链接必须被转义: %s", page)
 	}
 }
 

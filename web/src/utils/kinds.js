@@ -9,7 +9,7 @@
 export const KIND_META = {
   article: { label: '文章', listPath: '/articles', detail: true, hint: '文章按时间排列，出现在文章列表。' },
   doc: { label: '文档', listPath: '/docs', detail: true, hint: '文档可以设置上级，组成左侧目录树。' },
-  faq: { label: '问答', listPath: '/faq', detail: false, hint: '问答是问题加答案，出现在问答页，也会作为站内 AI 的语料。' },
+  faq: { label: '问答', listPath: '/search', detail: false, hint: '问答是问题加答案，可在搜索里检索，也会作为站内 AI 的语料。' },
   reading: { label: '书单', listPath: '/reading', detail: false, hint: '书单记录读过的书与看过的片，用 type:book 之类的标签分类。' },
   report: { label: '报告', listPath: '/reports', detail: false, hint: '报告按月或年整理，用 period:2026-12 之类的标签归档。' }
 }

@@ -2,64 +2,6 @@
    .resources-loading 已上提到 components.css：留言墙 / 提问箱 / 合集都用它，
    而它们并不加载本文件。 */
 
-/* FAQ 折叠面板 */
-.faq-tags {
-  margin-bottom: var(--space-5);
-}
-
-.faq-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.faq-item {
-  background: var(--surface);
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-}
-
-.faq-question {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 20px;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-  list-style: none;
-}
-
-.faq-question::-webkit-details-marker {
-  display: none;
-}
-
-.faq-question:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.faq-caret {
-  flex: none;
-  color: var(--accent);
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.faq-item[open] .faq-caret {
-  transform: rotate(90deg);
-}
-
-.faq-answer {
-  padding: 0 20px 20px 46px;
-  border-top: var(--line-width) dotted var(--line);
-}
-
-.faq-answer :deep(> :first-child) {
-  margin-top: 14px;
-}
-
 /* 按需加载 MarkdownView 时的占位：语义是「答案那一行在加载」，
    不能复用 .resources-loading（那是整页首屏的 64px 空块，会把答案区撑开）。 */
 .answer-loading {
@@ -252,16 +194,3 @@
   }
 }
 
-/* 问答页顶部：常见问题没覆盖到的，引导去问 AI */
-.faq-ask-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 14px;
-  padding: 10px 12px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-sm, 8px);
-  color: var(--ink-soft);
-  font-size: 13px;
-}

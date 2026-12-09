@@ -62,9 +62,7 @@ function go(node) {
 <template>
   <div class="page graph-page">
     <header class="page-hero container">
-      <span class="eyebrow">知识库 · 关系</span>
       <h1>知识图谱</h1>
-      <p class="page-lede">把文章和文档之间的双向链接画出来——同一个想法在哪儿被引用、从哪儿延伸出去。</p>
     </header>
 
     <div class="container">

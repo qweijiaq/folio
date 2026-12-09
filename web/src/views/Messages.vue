@@ -457,11 +457,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="page messages-page">
     <header class="page-hero container">
-      <span class="eyebrow">连接</span>
       <div class="page-hero-row">
         <div>
           <h1>消息</h1>
-          <p class="page-lede">私信与通知。没有已读回执，也没有“正在输入”。</p>
         </div>
       </div>
     </header>

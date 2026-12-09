@@ -68,9 +68,7 @@ async function loadMore() {
 <template>
   <div class="page docs-page">
     <header class="page-hero container">
-      <span class="eyebrow">手册 · 速查</span>
       <h1>知识库</h1>
-      <p class="page-lede">按主题整理的长期笔记：手册、速查、清单。它们会被反复修订，而不是随时间沉底。</p>
       <div class="hero-actions">
         <RouterLink to="/series" class="btn btn-ghost btn-sm">浏览合集 <Icon name="arrowRight" :size="14" /></RouterLink>
       </div>

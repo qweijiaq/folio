@@ -14,20 +14,16 @@ export function citeHref(n) {
   return `#${citeId(n)}`
 }
 
-// FAQ 没有单篇详情页，服务端给所有问答统一下发 /faq。
-// 前端按 source.id 补上条目锚点，引用才能落到具体那一问。
+// FAQ 没有单篇详情页，服务端给所有问答统一下发 /faq（历史值）。
+// 问答列表页已下线：引用改为跳搜索页并按标题定位那一问。
 export function sourceUrl(source) {
   if (!source) return ''
   const url = String(source.url || '')
-  if (source.kind === 'faq' && source.id && (!url || url === '/faq')) {
-    return `/faq#faq-${source.id}`
+  if (source.kind === 'faq' && (!url || url === '/faq')) {
+    const title = String(source.title || '').trim()
+    return title ? `/search?q=${encodeURIComponent(title)}` : '/search'
   }
   return url
-}
-
-// 问答页条目锚点 id。
-export function faqAnchor(id) {
-  return `faq-${id}`
 }
 
 // 从回答正文里收集被引用到的编号（去重、升序），用于给未引用的证据做弱化。

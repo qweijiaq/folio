@@ -9,8 +9,7 @@ import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { createAnswerRenderer } from '../utils/asyncView'
 import { ratingFromTags } from '../utils/media'
-import { resourceCrumbs } from '../data/siteMenu'
-import PageBreadcrumb from '../components/PageBreadcrumb.vue'
+
 import '../styles/pages/resources.css'
 
 // 短评才需要 Markdown 渲染器（188K raw / 75K gz，含 markdown-it + highlight.js）。
@@ -44,7 +43,6 @@ const activeCategory = computed(() => {
   return categories.some((x) => x.key === c) ? c : ''
 })
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
-const crumbs = resourceCrumbs('/reading')
 
 // 展开过短评的条目才挂 MarkdownView：收起状态下不下载渲染器。
 // 记录只增不减：首次展开后组件留在 <details> 里由浏览器隐藏，收起再展开是瞬时的；
@@ -112,12 +110,10 @@ onMounted(load)
 <template>
   <div class="page list-page resources-page">
     <header class="page-hero container">
-      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">消费</span>
       <div class="page-hero-row">
         <div>
           <h1>书单影音</h1>
-          <p class="page-lede">读过的书、看过的片、听过的播客，带评分与短评。</p>
         </div>
         <span class="page-count">{{ total }} 项</span>
       </div>

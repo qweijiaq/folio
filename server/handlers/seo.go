@@ -205,12 +205,10 @@ func (a *API) Sitemap(c *gin.Context) {
 		{Loc: base + "/timeline", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/projects", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/series", ChangeFreq: "weekly", Priority: "0.6"},
-		{Loc: base + "/about", ChangeFreq: "monthly", Priority: "0.6"},
 		// 静态资源页都只有一个入口页（/media 的 13 个分类不单列），
 		// 不写进来就只能靠站内链接被发现。
 		{Loc: base + "/media", ChangeFreq: "weekly", Priority: "0.7"},
 		{Loc: base + "/reading", ChangeFreq: "weekly", Priority: "0.6"},
-		{Loc: base + "/faq", ChangeFreq: "monthly", Priority: "0.6"},
 		{Loc: base + "/shouts", ChangeFreq: "daily", Priority: "0.5"},
 		{Loc: base + "/questions", ChangeFreq: "daily", Priority: "0.5"},
 		{Loc: base + "/collections", ChangeFreq: "weekly", Priority: "0.6"},
@@ -445,7 +443,7 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 	case path == "/projects":
 		meta.Title = "项目"
 		meta.Image = base + "/api/art/cover.png?seed=projects&kind=site"
-		meta.Description = "项目墙：做过的东西、正在做的事，以及还能继续访问的入口。"
+		meta.Description = "项目：做过的东西与正在做的事，每个都带着可访问的入口。"
 		// 摘要采样前三项标题：比一句通用文案更能说明这一页有什么。
 		// 排序跟项目墙列表共用 projectOrder，摘要里点名的就是访客第一眼看到的那三条。
 		var titles []string
@@ -491,19 +489,6 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 			meta.NotFound = true
 			meta.NoIndex = true
 		}
-	case path == "/about":
-		meta.Title = "关于"
-		// 关于页是「人」的页面：爬虫与禁 JS 首屏只看到这句描述，
-		// 所以优先用站主自述（与客户端 usePageMeta 同口径），没有自述才回落中性文案。
-		meta.Description = a.aboutDescription(name)
-		meta.Image = base + "/api/art/cover.png?seed=about&kind=site"
-		meta.JSONLD = map[string]any{
-			"@context":    "https://schema.org",
-			"@type":       "AboutPage",
-			"name":        "关于" + name,
-			"description": meta.Description,
-			"url":         base + "/about",
-		}
 	case path == "/search" || strings.HasPrefix(path, "/search/"):
 		meta.Title = "搜索"
 		meta.NoIndex = true
@@ -523,10 +508,6 @@ func (a *API) pageMetaFor(c *gin.Context, path string) pageMeta {
 		meta.Title = "书单影音"
 		meta.Description = "读过的书、看过的片、听过的播客，带评分与短评。"
 		meta.Image = base + "/api/art/cover.png?seed=site-reading&kind=site"
-	case path == "/faq":
-		meta.Title = "问答"
-		meta.Description = "这个站的常见问题与回答，也会作为站内 AI 问答的语料。"
-		meta.Image = base + "/api/art/cover.png?seed=site-faq&kind=site"
 	case path == "/shouts":
 		meta.Title = "留言墙"
 		meta.Description = "路过可以留一句话，审核后公开。"
@@ -833,7 +814,8 @@ func contentPath(kind string, id uint) string {
 	case models.KindDoc:
 		return "/docs/" + strconv.FormatUint(uint64(id), 10)
 	case models.KindFAQ:
-		return "/faq"
+		// 问答列表页已下线：规范地址指向搜索页。
+		return "/search"
 	case models.KindReading:
 		return "/reading"
 	case models.KindReport:

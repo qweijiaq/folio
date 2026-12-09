@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coreFooter, isResourceRoute, menuLabelOf, resourceCrumbs, resourcePaths, siteMenu } from './siteMenu.js'
+import { isResourceRoute, menuLabelOf, resourcePaths, siteMenu } from './siteMenu.js'
 
 // router/index.js 在导入时就会 createRouter + createWebHistory，
 // 需要一个最小 DOM 桩才能在本测试环境（node）里静态导入。
@@ -162,7 +162,6 @@ describe('siteMenu 结构', () => {
       '/articles',
       '/docs',
       '/media',
-      '/faq',
       '/reading',
       '/shouts',
       '/collections',
@@ -170,10 +169,9 @@ describe('siteMenu 结构', () => {
       '/projects',
       '/series',
       '/links',
-      '/about',
       '/feed.xml'
     ]
-    expect(footerPublicLinks.length).toBe(13)
+    expect(footerPublicLinks.length).toBe(11)
     const allTo = new Set(siteMenu.flatMap((group) => group.items.map((item) => item.to)))
     const missing = footerPublicLinks.filter((to) => !allTo.has(to))
     expect(missing, `siteMenu 丢失了公开入口：\n${missing.join('\n')}`).toEqual([])
@@ -199,12 +197,6 @@ describe('siteMenu 路由可达性', () => {
     expect(dead, `死链：\n${dead.join('\n')}`).toEqual([])
   })
 
-  it('coreFooter 每项都是站内可达路径且不重复', () => {
-    expect(coreFooter.length).toBeGreaterThan(0)
-    expect(new Set(coreFooter).size).toBe(coreFooter.length)
-    const dead = coreFooter.filter((to) => !to.startsWith('/') || !matchRoute(to))
-    expect(dead, `footer 死链：${dead.join(', ')}`).toEqual([])
-  })
 })
 
 describe('menuLabelOf', () => {
@@ -216,11 +208,6 @@ describe('menuLabelOf', () => {
     }
   })
 
-  it('coreFooter 的每一项都取得到名称', () => {
-    for (const to of coreFooter) {
-      expect(menuLabelOf(to), `${to} 缺少名称`).toBeTruthy()
-    }
-  })
 
   it('未知路径返回空串', () => {
     expect(menuLabelOf('/no-such-page')).toBe('')
@@ -238,7 +225,6 @@ describe('isResourceRoute', () => {
     const resourcePages = [
       '/media',
       '/reading',
-      '/faq',
       '/shouts',
       '/collections',
       '/links'
@@ -257,11 +243,11 @@ describe('isResourceRoute', () => {
     expect(isResourceRoute('/media/video')).toBe(true)
     expect(isResourceRoute('/media/image')).toBe(true)
     expect(isResourceRoute('/collections/7')).toBe(true)
-    expect(isResourceRoute('/faq/anything')).toBe(true)
+    expect(isResourceRoute('/links/anything')).toBe(true)
   })
 
   it('主导航五项与 /series 不算资源', () => {
-    for (const to of ['/articles', '/docs', '/projects', '/timeline', '/about', '/series', '/docs/12', '/series/3']) {
+    for (const to of ['/articles', '/docs', '/projects', '/timeline', '/series', '/docs/12', '/series/3']) {
       expect(isResourceRoute(to), `${to} 不该点亮「资源」`).toBe(false)
     }
   })
@@ -286,28 +272,9 @@ describe('isResourceRoute', () => {
   })
 
   it('带 query / hash / 尾斜杠也能认出来', () => {
-    expect(isResourceRoute('/faq?tag=deploy')).toBe(true)
+    expect(isResourceRoute('/links?tag=deploy')).toBe(true)
     expect(isResourceRoute('/media/#top')).toBe(true)
     expect(isResourceRoute('/media/')).toBe(true)
   })
 })
 
-describe('resourceCrumbs', () => {
-  it('首页 / 资源 / 当前页名，最后一级不带 to', () => {
-    expect(resourceCrumbs('/faq')).toEqual([
-      { label: '首页', to: '/' },
-      { label: '资源' },
-      { label: '问答' }
-    ])
-  })
-
-  it('子路径回落到入口名', () => {
-    expect(resourceCrumbs('/media/video').at(-1)).toEqual({ label: '资源库' })
-    expect(resourceCrumbs('/collections/7').at(-1)).toEqual({ label: '策展' })
-  })
-
-  it('非资源路径只有前两级，不渲染空末级', () => {
-    expect(resourceCrumbs('/articles').map((c) => c.label)).toEqual(['首页', '资源'])
-    expect(resourceCrumbs('').map((c) => c.label)).toEqual(['首页', '资源'])
-  })
-})

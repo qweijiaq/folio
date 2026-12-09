@@ -6,29 +6,6 @@
   gap: 10px;
 }
 
-.doc-actions--inline {
-  margin-top: 30px;
-}
-
-.doc-actions--mobile {
-  display: none;
-}
-
-.doc-actions--aside {
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 2px;
-}
-
-.doc-actions--aside .action-btn {
-  width: 100%;
-  justify-content: flex-start;
-}
-
-.doc-actions--aside .action-count {
-  margin-left: auto;
-}
-
 .aside-toc {
   flex: 1 1 auto;
   min-height: 0;
@@ -42,12 +19,6 @@
   color: var(--ink-faint);
   font-size: 15px;
   font-weight: 500;
-}
-
-@media (max-width: 1100px) {
-  .doc-actions--mobile {
-    display: flex;
-  }
 }
 
 /* .back-to-top 全套（含 hover / 640 断点 / reduced-motion）已随 App 壳移入 global.css，
@@ -609,7 +580,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 7px;
-  margin: -28px 0 32px;
+  margin: 20px 0 28px;
   color: var(--ink-faint);
   font-size: 12px;
 }
@@ -1788,4 +1759,9 @@
 .work-tags span {
   color: var(--ink-faint);
   font-size: 12px;
+}
+
+/* 项目导流行：行高给足呼吸，列表不靠分隔线挤在一起。 */
+.project-row {
+  padding-block: 20px;
 }

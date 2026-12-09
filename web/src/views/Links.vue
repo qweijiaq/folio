@@ -2,16 +2,14 @@
 import { computed, ref } from 'vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { CHECKED_AT, linkGroups } from '../data/linkGroups'
-import { resourceCrumbs } from '../data/siteMenu'
+
 import Icon from '../components/Icon.vue'
 import EmptyState from '../components/EmptyState.vue'
-import PageBreadcrumb from '../components/PageBreadcrumb.vue'
 import '../styles/pages/static-pages.css'
 
 // 外部导航：分类卡片 + 本地搜索过滤。外链统一 noopener noreferrer。
 const query = ref('')
 // 面包屑与头部「资源」高亮同一份清单反查，改 siteMenu 一处全站跟上。
-const crumbs = resourceCrumbs('/links')
 
 usePageMeta(() => ({
   title: '链接导航',
@@ -37,12 +35,10 @@ const filtered = computed(() => {
 <template>
   <div class="page list-page static-page">
     <header class="page-hero container">
-      <PageBreadcrumb :items="crumbs" />
       <span class="eyebrow">导航</span>
       <div class="page-hero-row">
         <div>
           <h1>导航</h1>
-          <p class="page-lede">友链、常用工具与学习资源。核验时间 {{ CHECKED_AT }}。</p>
         </div>
       </div>
     </header>

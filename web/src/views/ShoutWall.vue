@@ -11,8 +11,7 @@ import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { shortDate } from '../utils/format'
-import { resourceCrumbs } from '../data/siteMenu'
-import PageBreadcrumb from '../components/PageBreadcrumb.vue'
+
 import '../styles/pages/ugc.css'
 
 // 留言墙：公开时间流（只显示 approved）；发布后提示“等待审核”。
@@ -31,7 +30,6 @@ const justSubmitted = ref(false)
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const canPost = computed(() => Boolean(auth.user))
-const crumbs = resourceCrumbs('/shouts')
 
 usePageMeta(() => ({
   title: '留言墙',
@@ -91,12 +89,9 @@ onMounted(load)
 <template>
   <div class="page list-page ugc-page">
     <header class="page-hero container">
-      <PageBreadcrumb :items="crumbs" />
-      <span class="eyebrow">互动</span>
       <div class="page-hero-row">
         <div>
           <h1>留言墙</h1>
-          <p class="page-lede">路过可以留一句话，审核后公开。</p>
         </div>
         <span class="page-count">{{ total }} 条</span>
       </div>

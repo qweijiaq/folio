@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import { site } from '../stores/site'
 import { toast } from '../stores/toast'
 import { useModal } from '../composables/useModal'
-import CoverImage from './CoverImage.vue'
 import Icon from './Icon.vue'
 import { exportZip } from '../composables/useArticleExport'
 
@@ -40,15 +39,14 @@ async function nativeShare() {
 }
 
 const exporting = ref(false)
-const cover = ref(null)
 
 async function exportArticle() {
   if (exporting.value) return
   exporting.value = true
   try {
-    // 封面直接取预览画布，导出图与用户看到的一致；拿不到才由 useArticleExport 回退服务端封面。
-    await exportZip(props.doc, { coverSource: cover.value })
-    toast('已打包下载（Markdown + 封面 PNG）')
+    // 站内封面已下线：导出配图直接走服务端 cover.png（外链预览同款）。
+    await exportZip(props.doc, { coverSource: null })
+    toast('已打包下载（Markdown + 分享图）')
   } catch {
     toast('导出失败，请稍后再试', 'error')
   } finally {
@@ -74,13 +72,10 @@ function printArticle() {
             </button>
           </header>
 
-          <div class="share-card-preview">
-            <CoverImage ref="cover" :doc="doc" />
-          </div>
-          <div class="share-card-copy">
+          <div class="share-card-poster">
+            <span class="share-card-kicker">{{ site.name }}</span>
             <strong>{{ doc.title }}</strong>
-            <p>{{ doc.abstract }}</p>
-            <span>{{ site.name }} · {{ site.owner.name }}</span>
+            <p v-if="doc.abstract">{{ doc.abstract }}</p>
           </div>
 
           <div class="share-card-actions">
@@ -93,10 +88,10 @@ function printArticle() {
             <button
               class="btn btn-ghost btn-sm"
               type="button"
-              title="下载 Markdown 正文 + 与预览一致的封面 PNG（zip）"
+              title="下载 Markdown 正文 + 分享图 PNG（zip）"
               @click="exportArticle"
             >
-              <Icon name="cloud" :size="15" /> Markdown + 封面 PNG
+              <Icon name="cloud" :size="15" /> Markdown + 分享图
             </button>
             <button class="btn btn-ghost btn-sm" type="button" title="打印或另存为 PDF" @click="printArticle">
               <Icon name="book" :size="15" /> 打印

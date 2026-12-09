@@ -91,7 +91,7 @@ func (a *API) siteInfo() gin.H {
 		"owner": gin.H{
 			"name":    settingText(setting.SiteOwner, a.Cfg.SiteOwner),
 			"bio":     setting.OwnerBio,
-			"github":  setting.OwnerGithub,
+			"github":  settingText(setting.OwnerGithub, a.Cfg.SiteGithub),
 			"email":   setting.OwnerEmail,
 			"twitter": setting.OwnerTwitter,
 			"since":   setting.OwnerSince,

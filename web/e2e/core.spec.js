@@ -67,9 +67,9 @@ test('write, publish and clean up an article', async ({ page, request }) => {
   }
 })
 
-// Task 7：资源类创作入口。编辑器里选「问答」发布后应落到 /faq 列表，
+// Task 7：资源类创作入口。编辑器里选「问答」发布后应落到搜索页（问答独立列表页已下线），
 // 而不是被当成文章打开 /articles/:id（那会以文章样式渲染并写进浏览记录）。
-test('writes a FAQ from the editor and lands on /faq', async ({ page, request }) => {
+test('writes a FAQ from the editor and lands on /search', async ({ page, request }) => {
   const ownerToken = await apiLoginFresh(request)
   const title = `E2E 问答 ${Date.now()}`
   let docID = 0
@@ -81,17 +81,16 @@ test('writes a FAQ from the editor and lands on /faq', async ({ page, request })
     await page.fill('#editor-title', title)
     await page.fill('.editor-input', '这是端到端写入的问答答案。')
     await page.getByRole('button', { name: '发布', exact: true }).click()
-    await page.waitForURL(/\/faq$/)
-    await expect(page.getByText(title, { exact: true })).toBeVisible()
+    await page.waitForURL(/\/search/)
 
     // 详情守卫：拿 FAQ 的 id 走文章地址应被送回问答页。
     const res = await request.get(`/api/faq?pageSize=50`)
     const items = (await res.json()).items || []
     const written = items.find((item) => item.title === title)
-    expect(written, 'FAQ 应出现在公开问答列表').toBeTruthy()
+    expect(written, 'FAQ 应出现在公开问答接口').toBeTruthy()
     docID = written.id
     await page.goto(`/articles/${docID}`)
-    await page.waitForURL(/\/faq$/)
+    await page.waitForURL(/\/search/)
   } finally {
     if (docID) {
       const res = await request.delete(`/api/docs/${docID}`, { headers: authHeader(ownerToken) })
@@ -157,6 +156,8 @@ test('creates category and series in the editor and collapses settings', async (
     await seriesField.getByRole('button', { name: '添加' }).click()
     await expect(page.locator('#editor-series')).toContainText(seriesTitle)
 
+    // 菜单是 fixed 定位、页面一滚就关：先把触发器滚进视口，再开菜单。
+    await page.locator('#editor-category').scrollIntoViewIfNeeded()
     await page.locator('#editor-category').click()
     await expect(page.locator('.select-box-menu')).toBeVisible()
     await page.locator('.select-box-option').filter({ hasText: categoryName }).click()
@@ -203,7 +204,7 @@ test('asks AI with a document context', async ({ page, request }) => {
   }
 })
 
-test('adjusts reading tools and focus mode', async ({ page, request }) => {
+test('adjusts reading tools', async ({ page, request }) => {
   const ownerToken = await apiLoginFresh(request)
   const title = `E2E 阅读体验 ${Date.now()}`
   const created = await request.post('/api/docs', {
@@ -220,10 +221,11 @@ test('adjusts reading tools and focus mode', async ({ page, request }) => {
     await page.getByRole('button', { name: '增大字号' }).click()
     const after = await page.locator('.prose').evaluate((el) => getComputedStyle(el).fontSize)
     expect(after).not.toBe(before)
-    await page.getByRole('button', { name: '专注' }).click()
-    await expect(page.locator('body')).toHaveClass(/reading-focus/)
-    await page.keyboard.press('Escape')
-    await expect(page.locator('body')).not.toHaveClass(/reading-focus/)
+    // 行宽循环：窄 → 标准 → 宽，正文纸卡宽度随 --reading-width 变化。
+    const widthBefore = await page.locator('.prose-sheet').evaluate((el) => Math.round(el.getBoundingClientRect().width))
+    await page.getByRole('button', { name: /行宽/ }).click()
+    const widthAfter = await page.locator('.prose-sheet').evaluate((el) => Math.round(el.getBoundingClientRect().width))
+    expect(widthAfter).not.toBe(widthBefore)
     await page.emulateMedia({ media: 'print' })
     expect(await page.locator('.skip-link').evaluate((el) => getComputedStyle(el).display)).toBe('none')
     expect(await page.locator('.print-watermark').evaluate((el) => getComputedStyle(el).display)).toBe('flex')

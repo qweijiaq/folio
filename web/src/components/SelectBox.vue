@@ -171,7 +171,10 @@ function onDocumentMouseDown(event) {
 
 function onWindowScroll(event) {
   if (menu.value && (event.target === menu.value || menu.value.contains(event.target))) return
-  closeMenu()
+  // 菜单是 fixed 定位：滚动时跟随重定位，不关闭。
+  // 旧行为「任何滚动即关」会让侧栏里的一次轻滚就把刚打开的下拉吞掉
+  // （编辑器自动保存引起的布局滚动同样中招），键盘导航与自动化也更稳。
+  positionMenu()
 }
 
 watch(

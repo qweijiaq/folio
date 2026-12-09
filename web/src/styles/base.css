@@ -825,19 +825,26 @@ select {
 
 /* ---------- 标签 ---------- */
 
+/* 标签扁平化：药丸墙是典型 AI 味——一排排描边胶囊既无层级又抢正文。
+   未选中态就是纯文字 #标签，hover/选中才出现底色。 */
 .tag {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border: var(--line-width) solid var(--line-strong);
+  gap: 4px;
+  padding: 2px 7px;
+  border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-soft);
   font-family: var(--sans);
-  font-size: 12px;
-  line-height: 1.5;
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+  font-size: 12.5px;
+  line-height: 1.6;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.tag::before {
+  content: '#';
+  color: var(--ink-faint);
 }
 
 button.tag {
@@ -852,25 +859,25 @@ button.tag {
 }
 
 .tag:hover {
-  border-color: var(--accent);
   color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
 }
 
-/* 标签是高频点按控件：hover 只换色太轻，按下时给 1px 内缩，手感才对得上按钮。 */
 .tag:active {
-  border-color: var(--accent-strong);
   color: var(--accent-strong);
   background: var(--accent-soft);
 }
 
 .tag--active {
-  border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
 }
 
+.tag--active::before {
+  color: var(--accent);
+}
+
 .tag--active:hover {
-  border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -1618,10 +1625,11 @@ button.tag {
 
 /* ---------- 页脚 ---------- */
 
+/* 页脚就是一行落款：不再为几条链接铺出整屏高度的空白。 */
 .site-footer {
-  margin-top: var(--space-12);
-  padding: 48px 0 26px;
-  border-top: var(--line-width) solid var(--line-strong);
+  margin-top: 0;
+  padding: 14px 0;
+  border-top: var(--line-width) solid var(--line);
   background: transparent;
 }
 
@@ -1707,13 +1715,9 @@ button.tag {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 20px;
-  padding-top: var(--space-6);
-  padding-bottom: var(--space-6);
-}
-
-.footer-quiet .brand {
-  font-size: 15px;
+  gap: 6px 16px;
+  color: var(--ink-faint);
+  font-size: 12px;
 }
 
 .footer-quiet-links {
@@ -1897,14 +1901,6 @@ button.tag {
     grid-template-columns: 1fr;
   }
 
-  .site-footer {
-    margin-top: var(--space-9);
-    padding-top: 36px;
-  }
-
-  .footer-cols {
-    gap: 40px;
-  }
 
   .header-search-inner {
     height: 54px;
@@ -1949,12 +1945,6 @@ button.tag {
     scroll-behavior: auto !important;
   }
 
-  .reveal,
-  html.js-ready .reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
 }
 
 /* ---------- 页面进入 ---------- */
@@ -1975,21 +1965,7 @@ button.tag {
   }
 }
 
-/* ---------- 首页模块入场 ---------- */
 
-/* 隐藏态只挂在 html.js-ready 下：SSR 壳、禁 JS 访问与 Vite 首帧都不带这个类，
-   内容默认可见。App 首次挂载后加 js-ready，未进入视口的模块才隐藏等待 reveal。
-   这样「JS 没加载 → 内容不可见」的路径根本不存在。 */
-html.js-ready .reveal {
-  opacity: 0;
-  transform: translateY(12px);
-  transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
-}
-
-html.js-ready .reveal.is-revealed {
-  opacity: 1;
-  transform: none;
-}
 
 /* ---------- 跳转链接 ---------- */
 .skip-link {

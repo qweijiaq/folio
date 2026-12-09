@@ -49,72 +49,6 @@
   align-items: start;
 }
 
-@media (min-width: 900px) { /* 断点 900 档：与下方 max-width 899 互补配对，勿单独改动 */
-  .docs-layout--toc,
-  .article-layout {
-    --reading-expanded-width: min(900px, calc(var(--reading-width, 44rem) + 160px));
-  }
-
-  .docs-layout--toc.left-collapsed {
-    grid-template-columns: minmax(0, 1fr) 190px;
-  }
-
-  .docs-layout--toc.left-collapsed .docs-side {
-    display: none;
-  }
-
-  .docs-layout--toc.right-collapsed {
-    grid-template-columns: 230px minmax(0, 1fr);
-  }
-
-  .docs-layout--toc.right-collapsed .docs-toc {
-    display: none;
-  }
-
-  .docs-layout--toc.left-collapsed.right-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .docs-layout--toc.left-collapsed .docs-article,
-  .docs-layout--toc.right-collapsed .docs-article {
-    width: 100%;
-    max-width: var(--reading-expanded-width);
-    margin-right: auto;
-    margin-left: auto;
-  }
-
-  .docs-layout--toc.left-collapsed .docs-article .prose,
-  .docs-layout--toc.right-collapsed .docs-article .prose {
-    max-width: 100%;
-  }
-
-  .article-layout.right-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-    justify-content: center;
-  }
-
-  .article-layout.right-collapsed .article-aside {
-    display: none;
-  }
-
-  .article-layout.right-collapsed .article-body {
-    width: 100%;
-    max-width: var(--reading-expanded-width);
-    margin-right: auto;
-    margin-left: auto;
-  }
-
-  .article-layout.right-collapsed .article-body .prose {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 899px) { /* 900 档配对值（900 减 1），保留精确互补 */
-  .reading-tools .layout-toggle {
-    display: none;
-  }
-}
-
 .docs-side {
   top: 92px;
   overflow-y: auto;
@@ -154,23 +88,6 @@
   margin-top: 14px;
   font-size: var(--fs-title);
   line-height: 1.22;
-}
-
-.docs-cover {
-  aspect-ratio: 16 / 8;
-  margin: 32px 0 44px;
-  overflow: hidden;
-}
-
-.docs-toc {
-  position: sticky;
-  top: 96px;
-  align-self: start;
-  min-width: 0;
-  max-height: calc(100vh - 120px);
-  flex-direction: column;
-  gap: 16px;
-  overflow: hidden;
 }
 
 /* ---------- 搜索 ---------- */

@@ -113,7 +113,8 @@ async function run() {
   items.value = value.items || []
   total.value = value.total || 0
   Object.assign(counts, { all: 0, article: 0, doc: 0, faq: 0, reading: 0, report: 0 }, value.counts || {})
-  relatedTags.value = value.tags || []
+  // 过滤 rating:5 / type:book 这类内部系统标签：它们不是读者会搜的词，泄漏出来满是机器味。
+  relatedTags.value = (value.tags || []).filter((tag) => !tag.name?.includes(':'))
   groupRun
     .then((data) => {
       groups.value = data.groups || []
@@ -229,7 +230,6 @@ onMounted(() => {
 <template>
   <div class="page search-page">
     <header class="search-hero container">
-      <span class="eyebrow">检索</span>
       <h1>搜索</h1>
       <form class="search-form" @submit.prevent="submit">
         <Icon name="search" :size="20" />

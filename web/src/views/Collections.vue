@@ -11,8 +11,7 @@ import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { shortDate } from '../utils/format'
-import { resourceCrumbs } from '../data/siteMenu'
-import PageBreadcrumb from '../components/PageBreadcrumb.vue'
+
 import '../styles/pages/collections.css'
 
 // 策展合集：官方精选 + 读者合集列表。详情见 CollectionDetail。
@@ -38,7 +37,6 @@ const visibilityOptions = [
 const form = ref({ title: '', description: '', visibility: 'public', tagsText: '' })
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
-const crumbs = resourceCrumbs('/collections')
 
 usePageMeta(() => ({
   title: '策展',
@@ -123,12 +121,9 @@ onMounted(load)
 <template>
   <div class="page list-page collections-page">
     <header class="page-hero container">
-      <PageBreadcrumb :items="crumbs" />
-      <span class="eyebrow">策展</span>
       <div class="page-hero-row">
         <div>
           <h1>策展</h1>
-          <p class="page-lede">按主题把文章、文档与媒体串起来，能一条路逛下去。</p>
         </div>
         <div class="page-hero-actions">
           <span class="page-count">{{ total }} 个</span>

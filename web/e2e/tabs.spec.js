@@ -101,7 +101,7 @@ test('the mobile menu lists the main nav items, search, and highlights the curre
   // 归在分组子标题下，不算主项。
   const labels = await nav.locator('.mobile-link:not(.mobile-link--sub)').allTextContents()
   const trimmed = labels.map((label) => label.trim())
-  expect(trimmed.slice(0, 8)).toEqual(['搜索', '文章', '知识库', '项目', '时间线', '轨迹', '观止', '关于'])
+  expect(trimmed.slice(0, 7)).toEqual(['搜索', '文章', '知识库', '项目', '时间线', '轨迹', '观止'])
   expect(trimmed).not.toContain('合集')
   expect(trimmed).not.toContain('文档')
 

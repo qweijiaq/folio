@@ -85,7 +85,6 @@ const pendingDraft = ref(null)
 // 进入页面时看到的内容版本：更新时回传，用于检测「编辑期间别人改过」。
 const baselineUpdatedAt = ref('')
 const isEdit = computed(() => Boolean(editingId.value))
-const coverSeed = computed(() => editingId.value || `new-${form.kind}`)
 const publishAction = computed(() => (form.publishAt && form.status !== 'published' ? 'scheduled' : 'published'))
 const statusLabel = computed(() => {
   if (dirty.value) return '未保存'
@@ -551,7 +550,7 @@ onBeforeUnmount(() => {
           @series-created="onSeriesCreated"
         />
 
-        <EditorPane :form="form" :ai-enabled="aiEnabled" :cover-seed="coverSeed" :auto-saved-time="autoSavedTime" />
+        <EditorPane :form="form" :ai-enabled="aiEnabled" :auto-saved-time="autoSavedTime" />
       </div>
       <RevisionHistory v-if="revisionOpen" :doc-id="editingId" @close="revisionOpen = false" @restored="onRevisionRestored" />
     </div>

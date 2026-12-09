@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
-import CoverImage from './CoverImage.vue'
 import Icon from './Icon.vue'
 
 // AI 对话式导航：自然语言提问 → 带理由的推荐卡片。明确标注「AI 推荐，可能不准确」。

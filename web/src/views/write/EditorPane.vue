@@ -1,20 +1,18 @@
 <script setup>
-// 编辑器主区：自动封面、Markdown 工具栏、正文输入 + 实时预览、图片上传、
+// 编辑器主区：Markdown 工具栏、正文输入 + 实时预览、图片上传、
 // AI 摘要 / Markdown 排版。契约：form 是壳层的 reactive 表单引用，正文与
 // 标题/摘要/标签就地修改；aiEnabled 由壳层 load() 拉取（保持原请求时机）；
-// coverSeed/autoSavedTime 是壳层派生展示值，只读。
+// autoSavedTime 是壳层派生展示值，只读。
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import CoverImage from '../../components/CoverImage.vue'
 import MarkdownView from '../../components/MarkdownView.vue'
 import { categories } from '../../stores/taxonomy'
 
 const props = defineProps({
   form: { type: Object, required: true },
   aiEnabled: { type: Boolean, default: false },
-  coverSeed: { type: [Number, String], default: 0 },
   autoSavedTime: { type: String, default: '' }
 })
 
@@ -296,21 +294,6 @@ async function aiAnalyze() {
 
 <template>
   <div class="editor-main">
-    <div class="editor-cover">
-      <div class="editor-cover-head">
-        自动封面
-        <span>由标题、摘要、标签与分类生成，随内容更新</span>
-      </div>
-      <CoverImage
-        :seed="coverSeed"
-        :title="form.title"
-        :abstract="form.abstract"
-        :tags="form.tags"
-        :category="coverCategory"
-        :kind="form.kind"
-      />
-    </div>
-
     <div class="editor-toolbar">
       <button type="button" title="二级标题" @click="prefix('## ')">H2</button>
       <button type="button" title="三级标题" @click="prefix('### ')">H3</button>

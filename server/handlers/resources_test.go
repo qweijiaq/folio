@@ -212,13 +212,13 @@ func TestResourceKindPathRedirect(t *testing.T) {
 		wantCode int
 		wantLoc  string
 	}{
-		{"/articles/" + itoa(faqID), http.StatusFound, "/faq"},
+		{"/articles/" + itoa(faqID), http.StatusFound, "/search"},
 		{"/articles/" + itoa(readingID), http.StatusFound, "/reading"},
 		{"/articles/" + itoa(reportID), http.StatusFound, "/reports"},
 		{"/articles/" + itoa(docID), http.StatusFound, "/docs/" + itoa(docID)},
 		{"/articles/" + itoa(articleID), http.StatusOK, ""},
 		{"/docs/" + itoa(articleID), http.StatusFound, "/articles/" + itoa(articleID)},
-		{"/docs/" + itoa(faqID), http.StatusFound, "/faq"},
+		{"/docs/" + itoa(faqID), http.StatusFound, "/search"},
 		{"/docs/" + itoa(docID), http.StatusOK, ""},
 	}
 	for _, tc := range cases {

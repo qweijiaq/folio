@@ -57,51 +57,30 @@ export function takeBoot() {
 //  1) in-flight：同时发出的请求共享 Promise（App.onMounted 与路由组件几乎同时触发）；
 //  2) 刚落地复用：路由组件是异步 chunk，App 那一发常常在它挂载前就已返回，
 //     inflight 已释放；1 秒内复用刚拿到的数据，避免同一轮导航再打一发。
-// 超过窗口就重新请求——SPA 内再回首页时站内数据可能已变，要拿到最新值。
-const RECENT_REUSE_MS = 1000
+// /site 是全站唯一一次站点信息请求：并发共享同一个 inflight（App 与各页守卫
+// 可能同时调用），loaded 后彻底短路。首页已静态化，不再有「回访刷新」需求。
 let inflight = null
-let lastResult = null
 
-function reusable() {
-  return lastResult && Date.now() - lastResult.at < RECENT_REUSE_MS ? lastResult.data : null
-}
-
-// fresh=true：跳过「刚拿到就复用」的窗口，强制重新拉一次。
-// 用于用户主动导航回首页等确需最新数据的场景；默认复用是为同一轮导航里
-// App.loadSite 与路由组件并发请求去重。
-export function loadHome({ fresh = false } = {}) {
-  if (inflight) return inflight
-  if (!fresh) {
-    const cached = reusable()
-    if (cached) return Promise.resolve(cached)
-  }
-  inflight = api
-    .get('/site')
-    .then((data) => {
-      if (data?.site) mergeSite(data.site)
-      lastResult = { data, at: Date.now() }
-      return data
-    })
-    .finally(() => {
-      inflight = null
-    })
-  return inflight
-}
-
-export async function loadSite() {
-  if (site.loaded) return site
+export function loadSite() {
+  if (site.loaded) return Promise.resolve(site)
   // 首屏已是 Go 直出：先吃引导数据，避免重复打一发 /site。
   const boot = readBoot()
   if (boot?.site) {
     mergeSite(boot.site)
-    return site
+    return Promise.resolve(site)
   }
-  try {
-    await loadHome()
-  } catch {
-    /* 使用默认文案 */
+  if (!inflight) {
+    inflight = api
+      .get('/site')
+      .then((data) => {
+        if (data?.site) mergeSite(data.site)
+        return site
+      })
+      .finally(() => {
+        inflight = null
+      })
   }
-  return site
+  return inflight
 }
 
 export function mergeSite(info) {

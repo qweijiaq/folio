@@ -8,7 +8,6 @@ export const siteMenu = [
       { label: '全部文章', to: '/articles' },
       { label: '知识库', to: '/docs' },
       { label: '书单影音', to: '/reading' },
-      { label: '问答', to: '/faq' }
     ]
   },
   {
@@ -31,7 +30,6 @@ export const siteMenu = [
     group: '工具',
     items: [
       { label: '链接导航', to: '/links' },
-      { label: '关于本站', to: '/about' },
       { label: 'RSS 订阅', to: '/feed.xml', external: true }
     ]
   },
@@ -49,7 +47,6 @@ export const siteMenu = [
 ]
 
 // footer 第一列只保留核心五链，其余入口交给头部资源区。
-export const coreFooter = ['/articles', '/docs']
 
 const labelIndex = new Map()
 for (const group of siteMenu) {
@@ -69,7 +66,7 @@ export function menuLabelOf(to) {
 // 主导航五项与 /series 各有自己的高亮归属（/series 归「知识库」，见 App.vue 的
 // isNavActive）；/admin、/me、/write 这类 staffOnly / needsAuth 项是账号与创作入口，
 // 不是内容浏览。两组都不算「资源」，否则同一屏会亮两个导航项、或在后台亮着资源。
-const navOwnedPaths = new Set(['/articles', '/docs', '/projects', '/timeline', '/about', '/series'])
+const navOwnedPaths = new Set(['/articles', '/docs', '/projects', '/timeline', '/series'])
 
 // 工具组里 /search 不在清单里（它由搜索图标、/ 与 ⌘K 进入，浮层是快速跳转、
 // /search 是完整搜索页，无需在资源下拉里再占一格），这里保留豁免项只为兜住
@@ -110,11 +107,3 @@ export function isResourceRoute(path) {
  * 名称按命中的入口从清单反查（/media/image 这类子路径回落到 /media 的「资源库」），
  * 未命中时末级省略，只剩前两级，不会渲染出一条「首页 / 资源 / 」。
  */
-export function resourceCrumbs(path) {
-  const label = menuLabelOf(resourcePathOf(path))
-  return [
-    { label: '首页', to: '/' },
-    { label: '资源' },
-    { label }
-  ].filter((item) => item.label)
-}

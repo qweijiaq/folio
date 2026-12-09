@@ -223,31 +223,7 @@
 
 .editor-main {
   min-width: 0;
-}
-
-.editor-cover {
-  overflow: hidden;
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.editor-cover-head {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-bottom: var(--line-width) solid var(--line);
-  color: var(--ink-faint);
-}
-
-.editor-cover-head span {
-  letter-spacing: 0;
-}
-
-.editor-cover img {
-  aspect-ratio: 16 / 5.4;
-}
-
-.editor-toolbar {
+}.editor-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

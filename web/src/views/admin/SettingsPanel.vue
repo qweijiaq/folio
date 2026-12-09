@@ -32,33 +32,12 @@ const settingsForm = reactive({
   icpBeian: '',
   policeBeian: ''
 })
-const aboutForm = reactive({
-  intro: '',
-  status: '',
-  qa: [],
-  milestones: [],
-  now: [],
-  nowUpdated: ''
-})
-
-const QA_LIMIT = 8
-const MILESTONE_LIMIT = 12
-const NOW_LIMIT = 5
-
 // 每张卡的保存状态：'idle' | 'saving' | 'saved' | 'error'
 const cardState = reactive({
   site: { status: 'idle', message: '' },
   owner: { status: 'idle', message: '' },
-  about: { status: 'idle', message: '' },
   login: { status: 'idle', message: '' }
 })
-
-function emptyQA() {
-  return { question: '', answer: '', link: '' }
-}
-function emptyMilestone() {
-  return { at: '', title: '', note: '' }
-}
 
 // snapshot 生成卡片当前值，用于脏检测与「是否改过」判断。
 function cardPayload(card) {
@@ -80,16 +59,6 @@ function cardPayload(card) {
       ownerSince: Number(settingsForm.ownerSince) || 0
     }
   }
-  if (card === 'about') {
-    return {
-      ownerIntro: aboutForm.intro,
-      ownerStatus: aboutForm.status,
-      aboutQA: aboutForm.qa.map((item) => ({ ...item })),
-      aboutMilestones: aboutForm.milestones.map((item) => ({ ...item })),
-      aboutNow: aboutForm.now.slice(),
-      nowUpdated: aboutForm.nowUpdated
-    }
-  }
   return { loginCaptcha: settingsForm.loginCaptcha }
 }
 
@@ -99,7 +68,7 @@ function isDirty(card) {
   return JSON.stringify(cardPayload(card)) !== JSON.stringify(baseline[card])
 }
 const anyDirty = computed(
-  () => isDirty('site') || isDirty('owner') || isDirty('about') || isDirty('login')
+  () => isDirty('site') || isDirty('owner') || isDirty('login')
 )
 
 function applySettings(setting) {
@@ -115,49 +84,15 @@ function applySettings(setting) {
   settingsForm.loginCaptcha = Boolean(setting.loginCaptcha)
   settingsForm.icpBeian = setting.icpBeian || ''
   settingsForm.policeBeian = setting.policeBeian || ''
-
-  aboutForm.intro = setting.ownerIntro || ''
-  aboutForm.status = setting.ownerStatus || ''
-  aboutForm.qa = (setting.aboutQA || []).map((item) => ({
-    question: item.question || '',
-    answer: item.answer || '',
-    link: item.link || ''
-  }))
-  aboutForm.milestones = (setting.aboutMilestones || []).map((item) => ({
-    at: item.at || '',
-    title: item.title || '',
-    note: item.note || ''
-  }))
-  aboutForm.now = (setting.aboutNow || []).map((item) => String(item || ''))
-  aboutForm.nowUpdated = setting.nowUpdated || ''
 }
 
 // 重设基线：保存成功后与服务端回显对齐，脏标记自然清零。
 function resetBaseline(data) {
   if (data?.settings) applySettings(data.settings)
-  for (const card of ['site', 'owner', 'about', 'login']) {
+  for (const card of ['site', 'owner', 'login']) {
     baseline[card] = cardPayload(card)
   }
   if (data?.site) mergeSite(data.site)
-}
-
-function addQA() {
-  if (aboutForm.qa.length < QA_LIMIT) aboutForm.qa.push(emptyQA())
-}
-function removeQA(index) {
-  aboutForm.qa.splice(index, 1)
-}
-function addMilestone() {
-  if (aboutForm.milestones.length < MILESTONE_LIMIT) aboutForm.milestones.push(emptyMilestone())
-}
-function removeMilestone(index) {
-  aboutForm.milestones.splice(index, 1)
-}
-function addNow() {
-  if (aboutForm.now.length < NOW_LIMIT) aboutForm.now.push('')
-}
-function removeNow(index) {
-  aboutForm.now.splice(index, 1)
 }
 
 let loadController = null
@@ -219,21 +154,6 @@ function mergeServerCard(card, setting) {
     settingsForm.ownerTwitter = setting.ownerTwitter || ''
     // 服务端保留已保存的自定义值；这里同样回显，不因下拉/数字框为空就清零。
     settingsForm.ownerSince = setting.ownerSince ? String(setting.ownerSince) : ''
-  } else if (card === 'about') {
-    aboutForm.intro = setting.ownerIntro || ''
-    aboutForm.status = setting.ownerStatus || ''
-    aboutForm.qa = (setting.aboutQA || []).map((item) => ({
-      question: item.question || '',
-      answer: item.answer || '',
-      link: item.link || ''
-    }))
-    aboutForm.milestones = (setting.aboutMilestones || []).map((item) => ({
-      at: item.at || '',
-      title: item.title || '',
-      note: item.note || ''
-    }))
-    aboutForm.now = (setting.aboutNow || []).map((item) => String(item || ''))
-    aboutForm.nowUpdated = setting.nowUpdated || ''
   } else {
     settingsForm.loginCaptcha = Boolean(setting.loginCaptcha)
   }
@@ -360,114 +280,6 @@ const statusText = (card) => {
       </section>
 
       <!-- ── 卡片：关于页强化 ── -->
-      <section class="settings-card">
-        <header class="settings-card-head">
-          <div>
-            <h3>关于页强化</h3>
-            <p class="hint">长介绍、状态行、问答、里程碑与「此刻在做」，只出现在「关于」页。</p>
-          </div>
-          <span class="settings-card-status" :data-state="cardState.about.status">{{ statusText('about') }}</span>
-        </header>
-
-        <div class="field">
-          <label for="setting-about-intro">长介绍 <span class="hint">最多 3000 字</span></label>
-          <textarea
-            id="setting-about-intro"
-            v-model="aboutForm.intro"
-            rows="8"
-            maxlength="3000"
-            placeholder="讲讲你在做什么、怎么走到这一步的。段落之间空一行即可分段。"
-          ></textarea>
-          <span class="hint">空行分段（敲两下回车）。{{ aboutForm.intro.length }} / 3000</span>
-        </div>
-
-        <div class="field">
-          <label for="setting-about-status">状态行 <span class="hint">一句话 · 最多 200 字</span></label>
-          <input id="setting-about-status" v-model="aboutForm.status" maxlength="200" placeholder="例如：在做一个自托管的写作台，顺手重写它的检索。" />
-          <span class="hint">{{ aboutForm.status.length }} / 200</span>
-        </div>
-
-        <div class="field">
-          <h3 class="field-caption">关于页问答 <span class="hint">最多 {{ QA_LIMIT }} 条 · 当前 {{ aboutForm.qa.length }} 条</span></h3>
-          <p class="hint">回答里可点的落点只接受站内路径（以 / 开头），外链与 // 开头保存时会被清空。</p>
-          <div v-for="(item, index) in aboutForm.qa" :key="`about-qa-${index}`" class="field settings-subcard">
-            <div class="form-row">
-              <div class="field">
-                <label :for="`about-qa-question-${index}`">问题 {{ index + 1 }} <span class="hint">最多 80 字</span></label>
-                <input :id="`about-qa-question-${index}`" v-model="item.question" maxlength="80" placeholder="例如：你平时怎么安排一天？" />
-              </div>
-              <div class="field">
-                <label :for="`about-qa-link-${index}`">链接 <span class="hint">可选 · 站内路径</span></label>
-                <input :id="`about-qa-link-${index}`" v-model="item.link" maxlength="200" placeholder="/projects" />
-              </div>
-            </div>
-            <div class="field">
-              <label :for="`about-qa-answer-${index}`">回答 <span class="hint">最多 400 字</span></label>
-              <textarea :id="`about-qa-answer-${index}`" v-model="item.answer" rows="3" maxlength="400"></textarea>
-            </div>
-            <div class="form-actions">
-              <button class="text-link danger" type="button" @click="removeQA(index)">删除第 {{ index + 1 }} 条</button>
-            </div>
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-ghost btn-sm" type="button" :disabled="aboutForm.qa.length >= QA_LIMIT" @click="addQA">添加问答</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <h3 class="field-caption">里程碑 <span class="hint">最多 {{ MILESTONE_LIMIT }} 条 · 当前 {{ aboutForm.milestones.length }} 条</span></h3>
-          <p class="hint">人工填写的时间线节点，和「站点上线」这些自动节点并排显示。时间只当文字用。</p>
-          <div v-for="(item, index) in aboutForm.milestones" :key="`about-milestone-${index}`" class="field settings-subcard">
-            <div class="form-row">
-              <div class="field">
-                <label :for="`about-milestone-at-${index}`">时间 <span class="hint">最多 16 字</span></label>
-                <input :id="`about-milestone-at-${index}`" v-model="item.at" maxlength="16" placeholder="2021 或 2026-12" />
-              </div>
-              <div class="field">
-                <label :for="`about-milestone-title-${index}`">标题 <span class="hint">最多 40 字</span></label>
-                <input :id="`about-milestone-title-${index}`" v-model="item.title" maxlength="40" placeholder="例如：开始写公开笔记" />
-              </div>
-            </div>
-            <div class="field">
-              <label :for="`about-milestone-note-${index}`">说明 <span class="hint">最多 160 字</span></label>
-              <input :id="`about-milestone-note-${index}`" v-model="item.note" maxlength="160" placeholder="一句话，可留空。" />
-            </div>
-            <div class="form-actions">
-              <button class="text-link danger" type="button" @click="removeMilestone(index)">删除第 {{ index + 1 }} 条</button>
-            </div>
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-ghost btn-sm" type="button" :disabled="aboutForm.milestones.length >= MILESTONE_LIMIT" @click="addMilestone">添加里程碑</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <h3 class="field-caption">「此刻在做」 <span class="hint">最多 {{ NOW_LIMIT }} 条 · 当前 {{ aboutForm.now.length }} 条</span></h3>
-          <p class="hint">一张 /now 小卡：最近在折腾什么。空行保存时会被丢掉。</p>
-          <div v-for="(item, index) in aboutForm.now" :key="`about-now-${index}`" class="field settings-subcard">
-            <label :for="`about-now-item-${index}`">第 {{ index + 1 }} 条 <span class="hint">最多 80 字</span></label>
-            <input :id="`about-now-item-${index}`" v-model="aboutForm.now[index]" maxlength="80" placeholder="例如：把搜索从关键词换成向量检索。" />
-            <div class="form-actions">
-              <button class="text-link danger" type="button" @click="removeNow(index)">删除第 {{ index + 1 }} 条</button>
-            </div>
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-ghost btn-sm" type="button" :disabled="aboutForm.now.length >= NOW_LIMIT" @click="addNow">添加一条</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="setting-about-now-updated">「此刻在做」更新日期 <span class="hint">可选</span></label>
-          <input id="setting-about-now-updated" v-model="aboutForm.nowUpdated" type="date" />
-          <span class="hint">显示成「更新于 2026-12-04」。日期不成立保存时会被清空，不会卡住整张卡。</span>
-        </div>
-
-        <div class="settings-card-actions">
-          <button class="btn btn-primary btn-sm" type="button" :disabled="cardState.about.status === 'saving' || loadFailed" @click="saveCard('about')">
-            保存关于页
-          </button>
-        </div>
-      </section>
 
       <!-- ── 卡片：登录 ── -->
       <section class="settings-card">

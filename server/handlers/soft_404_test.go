@@ -110,7 +110,6 @@ func TestSPAUnknownRouteIs404(t *testing.T) {
 		// 已知静态页仍是 200。
 		{path: "/projects", want: http.StatusOK},
 		{path: "/timeline", want: http.StatusOK},
-		{path: "/faq", want: http.StatusOK},
 		{path: "/shouts", want: http.StatusOK},
 		{path: "/graph", want: http.StatusOK},
 		{path: "/", want: http.StatusOK},

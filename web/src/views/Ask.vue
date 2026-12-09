@@ -522,9 +522,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="page ask-page">
     <header class="page-hero container">
-      <span class="eyebrow">检索 · 提问</span>
       <h1>问 AI</h1>
-      <p class="page-lede">向这个站点里的文章、文档和功能说明提问。AI 先检索站内资料，再结合你选择的服务商回答。</p>
     </header>
 
     <div class="container ask-layout">

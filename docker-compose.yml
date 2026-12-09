@@ -95,6 +95,7 @@ services:
       FOLIO_SITE_NAME: "${FOLIO_SITE_NAME:-知微}"
       FOLIO_SITE_DESC: "${FOLIO_SITE_DESC:-}"
       FOLIO_SITE_OWNER: "${FOLIO_SITE_OWNER:-weijia}"
+      FOLIO_SITE_GITHUB: "${FOLIO_SITE_GITHUB:-}"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

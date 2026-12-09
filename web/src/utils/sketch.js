@@ -260,7 +260,8 @@ function roundRectPath(ctx, x, y, w, h, radius) {
   ctx.closePath()
 }
 
-// 封面：一张安静的索引卡，只保留标题、摘要、标签和一笔强调色。
+// 封面：一张安静的索引卡。默认带标题/摘要/标签；卡片下方已经重复这些文字的
+// 场景（列表卡）传 textless，只留图案——与禁 JS 时服务端直出的 cover.svg 同语言。
 export function drawCover(canvas, {
   seed = 'folio',
   kind = 'article',
@@ -268,7 +269,8 @@ export function drawCover(canvas, {
   abstract = '',
   tags = [],
   category = '',
-  tintOffset = 0
+  tintOffset = 0,
+  textless = false
 } = {}) {
   if (!canvas) return
   const ctx = canvas.getContext('2d')
@@ -298,6 +300,52 @@ export function drawCover(canvas, {
     ctx.globalAlpha = 1
     ctx.fillStyle = colors.accent
     ctx.fillRect(width * 0.08, height * 0.5, 46, Math.max(2, 1.6 * scale))
+    ctx.restore()
+    return
+  }
+
+  if (textless) {
+    // 纯图案封面：一叠微微错开的索引卡 + 一笔强调色。列表卡下方已经写着
+    // 标题/摘要/标签，这里再画一遍就是重复；只留「资料卡」的视觉隐喻。
+    // 用 seed 决定叠放方向与偏移，避免整站卡片长得一模一样。
+    ctx.save()
+    const layers = 3
+    const tilt = ((h % 5) - 2) * 0.006
+    const lift = height * (0.03 + (h % 3) * 0.008)
+    const baseX = width * 0.12
+    const baseY = height * 0.22
+    const baseW = width * 0.76
+    const baseH = height * 0.56
+    for (let i = layers - 1; i >= 0; i -= 1) {
+      const x = baseX + i * width * 0.018
+      const y = baseY - i * lift
+      const w = baseW - i * width * 0.02
+      const r = Math.round(width * 0.012)
+      ctx.save()
+      ctx.translate(x + w / 2, y + baseH / 2)
+      ctx.rotate(tilt * (i + 1))
+      ctx.translate(-(x + w / 2), -(y + baseH / 2))
+      ctx.globalAlpha = i === 0 ? 1 : 0.55 - i * 0.12
+      ctx.fillStyle = colors.surface
+      roundRectPath(ctx, x, y, w, baseH, r)
+      ctx.fill()
+      ctx.globalAlpha = i === 0 ? 0.9 : 0.5
+      ctx.strokeStyle = colors.line
+      ctx.lineWidth = Math.max(1, 1.2 * scale)
+      roundRectPath(ctx, x, y, w, baseH, r)
+      ctx.stroke()
+      ctx.restore()
+    }
+    // 最上层卡片的「书脊」：一笔强调色 + 一根细线，暗示这是一份有内容的资料。
+    ctx.fillStyle = colors.accent
+    ctx.fillRect(baseX + baseW * 0.08, baseY + baseH * 0.2, Math.max(30, width * (0.05 + (h % 4) * 0.012)), Math.max(2.5, 2 * scale))
+    ctx.globalAlpha = 0.5
+    ctx.strokeStyle = colors.line
+    ctx.lineWidth = Math.max(1, scale)
+    ctx.beginPath()
+    ctx.moveTo(baseX + baseW * 0.08, baseY + baseH * 0.46)
+    ctx.lineTo(baseX + baseW * (0.34 + (h % 6) * 0.06), baseY + baseH * 0.46)
+    ctx.stroke()
     ctx.restore()
     return
   }

@@ -323,8 +323,8 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 			section = "docs"
 		}
 		if doc.Kind == models.KindFAQ {
-			// FAQ 没有独立详情页，引用统一指向问答列表页。
-			urlPath = "/faq"
+			// FAQ 没有独立页面，引用指向搜索页。
+			urlPath = "/search"
 		}
 		ref := fmt.Sprintf("%s-%d", doc.Kind, doc.ID)
 		parts := qaChunkText(doc.Content, 620)

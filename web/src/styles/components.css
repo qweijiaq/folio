@@ -10,14 +10,15 @@
   gap: 30px 26px;
 }
 
+/* 列表卡是「一叠纸」而不是「一排相框」：细线、无常驻阴影，hover 才轻浮起。
+   整页九个粗框+阴影是典型 AI 味——每个容器都在抢注意力。 */
 .doc-card {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
   transition:
     transform var(--dur-base) var(--ease-out),
     box-shadow var(--dur-base) var(--ease-out),
@@ -25,9 +26,9 @@
 }
 
 .doc-card:hover {
-  transform: translate(-1px, -1px) rotate(var(--card-tilt));
-  border-color: var(--ink-soft);
-  box-shadow: var(--shadow-md);
+  transform: translate(-1px, -1px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
   color: inherit;
 }
 
@@ -59,53 +60,7 @@
    hover 时再加旋转，卡片组的"手绘随机感"反而成了四种互不相干的形状。 */
 .doc-grid > .doc-card:nth-child(2n) {
   border-radius: var(--radius-sm);
-}
-
-.doc-card-cover {
-  position: relative;
-  aspect-ratio: 16 / 8;
-  overflow: hidden;
-  border-bottom: var(--line-width) solid var(--line-strong);
-  background: var(--surface-2);
-}
-
-.doc-kind {
-  position: absolute;
-  top: 11px;
-  left: 12px;
-  padding: 1px 8px;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  color: var(--ink-soft);
-  font-family: var(--sans);
-  font-size: 12px;
-}
-
-.doc-pin {
-  position: absolute;
-  top: 11px;
-  right: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
-  border: var(--line-width) solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  color: var(--accent);
-  font-family: var(--sans);
-  font-size: 12px;
-}
-
-.doc-card-cover .badge-draft {
-  position: absolute;
-  right: 12px;
-  bottom: 11px;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-}
-
-.doc-card-body {
+}.doc-card-body {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -158,14 +113,6 @@
 .doc-card--row {
   flex-direction: row;
   align-items: stretch;
-}
-
-.doc-card--row .doc-card-cover {
-  flex-shrink: 0;
-  width: 260px;
-  aspect-ratio: auto;
-  border-right: var(--line-width) solid var(--line-strong);
-  border-bottom: 0;
 }
 
 .doc-card--row .doc-card-body {
@@ -419,15 +366,16 @@
   border-top: var(--line-width) solid var(--line);
 }
 
+/* 登录引导降为一行轻提示：描边大框把「不能评论」渲染成了一个模块。 */
 .comment-login {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin: 22px 0 28px;
-  padding: 16px 18px;
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius);
+  padding: 0;
+  border: none;
+  border-radius: 0;
   background: transparent;
 }
 
@@ -729,13 +677,7 @@
     flex-direction: column;
   }
 
-  .doc-card--row .doc-card-cover {
-    width: 100%;
-    aspect-ratio: 16 / 8;
-    border-right: 0;
-    border-bottom: var(--line-width) solid var(--line-strong);
   }
-}
 
 .comment-closed {
   padding: 14px 18px;
@@ -1158,22 +1100,10 @@
   }
 }
 
-.hero-feature--skeleton .skeleton-cover {
-  aspect-ratio: 16 / 8.4;
-  border-bottom: var(--line-width) solid var(--line-strong);
-}
-
 /* 骨架 body 与真实卡同高，切换时不产生纵向跳动：
    桌面真实 body ≈ 210（kicker 23 + 单行 h2 38 + 摘要 46 + meta 24 + 间距 40 + 内边距 46），
    手机 ≤900 时 h2 与摘要各多折行，真实 body ≈ 233。 */
-.hero-feature--skeleton .hero-feature-body {
-  min-height: 210px;
-}
-
 @media (max-width: 900px) {
-  .hero-feature--skeleton .hero-feature-body {
-    min-height: 232px;
-  }
 }
 
 /* ---------- 分享卡片 ---------- */
@@ -1209,41 +1139,34 @@
   margin: 0;
 }
 
-.share-card-preview {
-  aspect-ratio: 16 / 8;
-  overflow: hidden;
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-
-.share-card-copy {
+.share-card-poster {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 15px 2px 12px;
+  gap: 12px;
+  padding: 30px 28px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
-.share-card-copy strong {
-  font-family: var(--serif);
-  font-size: var(--fs-subtitle);
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.share-card-copy p {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--ink-soft);
-  font-size: 13px;
-  line-height: 1.65;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.share-card-copy span {
-  color: var(--ink-faint);
+.share-card-kicker {
+  color: var(--accent);
+  font-family: var(--sans);
   font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.share-card-poster strong {
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.share-card-poster p {
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.75;
 }
 
 .share-card-actions {
@@ -1593,25 +1516,7 @@
   .revision-preview {
     max-height: 48vh;
   }
-}
-
-.doc-private {
-  position: absolute;
-  bottom: 11px;
-  left: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
-  border: var(--line-width) solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  color: var(--accent);
-  font-family: var(--sans);
-  font-size: 12px;
-}
-
-.tree-link {
+}.tree-link {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -2053,34 +1958,32 @@
 
 /* ---------- 随机漫游盲盒揭晓 ---------- */
 .blind-reveal {
-  width: min(360px, 100%);
-  padding: var(--space-3);
-  border: var(--line-width-strong) solid var(--line-strong);
+  position: relative;
+  width: min(420px, 100%);
+  /* 顶部多留一行：× 待在面板角上与卡片之间保持缝隙，既不贴也不飘。 */
+  padding: 52px var(--space-3) var(--space-3);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24);
-  text-align: center;
-}
-
-.blind-reveal-eyebrow {
-  margin: 0 0 var(--space-2);
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
 }
 
 .blind-card {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  min-height: 230px;
   perspective: 900px;
 }
 
 .blind-face {
   position: absolute;
   inset: 0;
-  border: var(--line-width) solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px 26px;
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   backface-visibility: hidden;
   transition: transform 360ms var(--ease-in-out);
@@ -2088,45 +1991,60 @@
 }
 
 .blind-front {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
   cursor: pointer;
+  text-align: center;
 }
 
 .blind-q {
-  font-family: var(--hand);
-  font-size: 3rem;
+  font-family: var(--serif);
+  font-size: 3.2rem;
+  font-weight: 500;
+  line-height: 1;
   color: var(--accent);
 }
 
 .blind-hint {
   color: var(--ink-faint);
   font-size: 12px;
+  letter-spacing: 0.06em;
 }
 
 .blind-back {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
   transform: rotateY(180deg);
-  background: var(--surface-2);
+  background: var(--surface);
+}
+
+.blind-kicker {
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 0.1em;
 }
 
 .blind-back h3 {
-  margin: 8px 12px 0;
-  font-size: var(--fs-subtitle);
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink);
 }
 
-.blind-cover {
-  width: 100%;
-  height: 60%;
-  border-radius: var(--radius-sm);
+.blind-abstract {
+  display: -webkit-box;
   overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.blind-date {
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 .blind-card.is-flipped .blind-front {
@@ -2140,15 +2058,15 @@
 .blind-actions {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 10px;
   margin-top: var(--space-3);
 }
 
+/* × 在面板右上角，底缘与卡片顶缘之间留 6px 缝隙。 */
 .blind-close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 14px;
+  right: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2212,67 +2130,7 @@
   cursor: pointer;
 }
 
-/* ---------- 正文翻译 / 活文档 / 勘误条 ----------
-   这三组组件挂在文章详情上，原先样式写在只由资源页懒加载的 static-pages.css、
-   ugc.css 里：没进过那些页就直接打开文章详情时，翻译、活文档、勘误条全是裸样式。
-   现在统一落在 components.css，随首屏一起到。 */
-/* ---------- 正文翻译（TranslateToggle，文章详情顶部） ---------- */
-.translate-wrap {
-  position: relative;
-}
-
-.translate-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-  font-size: var(--fs-meta);
-  color: var(--ink-soft);
-}
-
-.translate-label {
-  color: var(--ink-faint);
-}
-
-.translate-lang {
-  padding: 2px 10px;
-  font-size: var(--fs-meta);
-  color: var(--ink-soft);
-  background: var(--surface);
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.translate-lang.is-active {
-  color: var(--accent-strong);
-  border-style: solid;
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.translate-lang:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.translate-status {
-  color: var(--ink-faint);
-}
-
-.translate-notice {
-  margin: 0 0 12px;
-  font-size: var(--fs-meta);
-  color: var(--accent);
-}
-
-.translate-error {
-  margin: 0 0 12px;
-  font-size: var(--fs-meta);
-  color: var(--danger);
-}
-
+/* ---------- 活文档问答 ---------- */
 /* ---------- 活文档问答（LiveDocAsk，文章详情右下） ---------- */
 .livedoc-toolbar {
   position: fixed;
@@ -2379,129 +2237,6 @@
   line-height: 1.7;
 }
 
-/* ---------- 勘误条（ErrataNotice，文章详情底部） ---------- */
-.errata {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: var(--space-5) 0;
-}
-
-.errata-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  font-size: var(--fs-meta);
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-  border-radius: var(--radius-sm);
-}
-
-.errata-link {
-  margin-left: auto;
-  color: var(--accent);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  font-size: var(--fs-meta);
-}
-
-.errata-fixed summary {
-  font-size: var(--fs-meta);
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-
-.errata-fixed ul {
-  margin: 8px 0 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: var(--fs-meta);
-  color: var(--ink-soft);
-}
-
-.errata-excerpt {
-  color: var(--ink-faint);
-}
-
-.errata-by {
-  color: var(--ink-faint);
-}
-
-.errata-report {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  font-size: var(--fs-meta);
-  color: var(--ink-soft);
-  background: none;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.errata-report:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.errata-modal {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(20, 20, 18, 0.5);
-}
-
-.errata-modal-panel {
-  width: min(480px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 22px;
-  background: var(--surface);
-  border: var(--line-width-strong) solid var(--ink);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-md);
-}
-
-.errata-modal-panel h3 {
-  margin: 0;
-}
-
-.errata-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: var(--fs-meta);
-  color: var(--ink-soft);
-}
-
-.errata-field input,
-.errata-field textarea {
-  padding: 8px 12px;
-  font-family: var(--sans);
-  font-size: var(--fs-body);
-  color: var(--ink);
-  background: var(--paper);
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-sm);
-}
-
-.errata-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
 /* ---------- 通用载入 / 筛选小件 ----------
    这三组在多个路线里复用（资源型页面、留言墙、提问箱、合集、变更日志、
    文章列表与问答），原先各自住在某一个页面的样式表里，未懒加载那页就没样式。 */
@@ -2541,48 +2276,6 @@
   border-style: solid;
   border-color: var(--accent);
   background: var(--accent-soft);
-}
-
-/* ---------- 资源页面包屑（PageBreadcrumb，资源页 hero 顶部） ---------- */
-/* 字号与 /docs 顶部那条 .breadcrumb 同一档，但独立一套类名：那条挂在
-   docs-topbar 里与「目录」按钮并排，资源页没有按钮，靠 hero 的 80px 上内距定位。 */
-.page-crumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  color: var(--ink-faint);
-  font-size: var(--fs-meta);
-}
-
-.page-crumb-link {
-  color: var(--ink-soft);
-}
-
-.page-crumb-link:hover {
-  color: var(--accent);
-}
-
-/* 中间层没有可达地址（「资源」是下拉按钮不是页面）：与链接同色但不带下划线，
-   读者不会去点它。 */
-.page-crumb-mid {
-  color: var(--ink-soft);
-}
-
-.page-crumb-sep {
-  color: var(--ghost);
-}
-
-/* 当前页名可能比前两级长（窄屏 320px）：
-   收起省略号而不是撑破容器，换行由 flex-wrap 兜住。 */
-.page-crumb-current {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---------- 文章详情底部返回（正文末尾、评论之前） ---------- */
@@ -2672,13 +2365,15 @@
   font-size: 12px;
 }
 
-/* 文章底部：返回列表 + 订阅，并排放在正文末尾 */
+/* 文章底部：返回列表 + 订阅，并排放在正文末尾（12px 弱化，不与正文竞争） */
 .article-back-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  margin-top: 30px;
+  font-size: 12px;
 }
 
 .article-subscribe {

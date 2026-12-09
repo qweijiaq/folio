@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { citeHref, citeId, citedNumbers, faqAnchor, sourceUrl } from './citations'
+import { citeHref, citeId, citedNumbers, sourceUrl } from './citations'
 
 describe('引用锚点约定', () => {
   it('第 n 条证据的 id 与正文 [n] 的 href 对得上', () => {
@@ -10,13 +10,12 @@ describe('引用锚点约定', () => {
   })
 
   it('FAQ 引用补上条目锚点，其余 kind 保持服务端给的地址', () => {
-    expect(sourceUrl({ kind: 'faq', id: 12, url: '/faq' })).toBe('/faq#faq-12')
-    expect(sourceUrl({ kind: 'faq', id: 12, url: '' })).toBe('/faq#faq-12')
+    expect(sourceUrl({ kind: 'faq', id: 12, url: '/faq', title: '怎么部署' })).toBe('/search?q=%E6%80%8E%E4%B9%88%E9%83%A8%E7%BD%B2')
+    expect(sourceUrl({ kind: 'faq', id: 12, url: '' })).toBe('/search')
     expect(sourceUrl({ kind: 'doc', id: 3, url: '/docs/3' })).toBe('/docs/3')
     expect(sourceUrl({ kind: 'article', id: 4, url: '/articles/4' })).toBe('/articles/4')
     expect(sourceUrl({ kind: 'help', url: '/about#editor' })).toBe('/about#editor')
     expect(sourceUrl(null)).toBe('')
-    expect(faqAnchor(12)).toBe('faq-12')
   })
 
   it('从回答正文收集被引用的编号：去重升序，忽略 0 与越界格式', () => {

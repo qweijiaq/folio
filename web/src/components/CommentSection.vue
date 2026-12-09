@@ -195,7 +195,6 @@ onMounted(load)
   <section id="comments" class="comment-section">
     <header class="section-head">
       <div>
-        <span class="eyebrow">讨论</span>
         <h2>评论 <span v-if="total" class="count">{{ total }}</span></h2>
       </div>
     </header>

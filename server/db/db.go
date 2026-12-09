@@ -198,6 +198,7 @@ func EnsureSiteSetting(gdb *gorm.DB, cfg config.Config) error {
 		SiteName:      cfg.SiteName,
 		SiteDesc:      cfg.SiteDesc,
 		SiteOwner:     cfg.SiteOwner,
+		OwnerGithub:   cfg.SiteGithub,
 		AllowRegister: true,
 		LoginCaptcha:  cfg.LoginCaptcha,
 		AboutSeeded:   true,
@@ -266,7 +267,7 @@ func ensureAboutDraft(gdb *gorm.DB) error {
 // 里程碑与本刻在做故意留空——那两处必须由作者自己填真实内容，编不出来。
 // ownerBioDraft 是首页身份行的一句话自述：作者可在后台「关于我」里改写。
 func ownerBioDraft() string {
-	return "独立开发者，用 Go 和 Vue 做自托管的小工具；这里是一个人的知识花园。"
+	return "前端工程师，业余写本地优先的工具"
 }
 
 func aboutDraft() (string, string, []models.AboutQAItem) {
