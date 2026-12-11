@@ -60,7 +60,10 @@ func renderHomeShell(payload gin.H) template.HTML {
 	owner := asMap(site["owner"])
 
 	b.WriteString(`<div class="page home-page"><section class="hero"><div class="hero-inner">`)
-	b.WriteString(`<h1>把零散的思考<br />整理成<span class="hero-accent">可重访</span>的路径。</h1>`)
+	// 题签与 h1 class 与 Home.vue 同构：水合后不跳版。
+	fmt.Fprintf(&b, `<p class="hero-kicker"><span class="hero-kicker-line" aria-hidden="true"></span><span>%s · 思考、笔记与知识库</span><span class="hero-kicker-line" aria-hidden="true"></span></p>`,
+		template.HTMLEscapeString(stringOf(site["name"])))
+	b.WriteString(`<h1 class="hero-title">把零散的思考<br />整理成<span class="hero-accent">可重访</span>的路径。</h1>`)
 	b.WriteString(homeArtSVG)
 	b.WriteString(`<div class="hero-actions">`)
 	b.WriteString(`<a href="/articles" class="btn btn-primary">开始阅读<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>`)

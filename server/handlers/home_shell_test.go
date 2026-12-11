@@ -13,6 +13,7 @@ import (
 func TestRenderHomeShellFacade(t *testing.T) {
 	payload := gin.H{
 		"site": gin.H{
+			"name":        "知微",
 			"description": "d",
 			"owner":       gin.H{"name": "维嘉", "github": "https://github.com/qweijiaq"},
 		},
@@ -21,6 +22,8 @@ func TestRenderHomeShellFacade(t *testing.T) {
 
 	for _, want := range []string{
 		"把零散的思考",
+		`class="hero-kicker"`,
+		"知微 · 思考、笔记与知识库",
 		`class="home-art"`,
 		`href="/articles"`,
 		`href="/docs"`,
