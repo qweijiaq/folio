@@ -1,6 +1,6 @@
 <script setup>
 import Icon from './Icon.vue'
-import { formatBytes } from '../utils/format'
+import { formatBytes, truncateMiddle } from '../utils/format'
 
 defineProps({
   attachments: { type: Array, default: () => [] }
@@ -33,7 +33,7 @@ function sizeLabel(item) {
           <Icon :name="item.kind === 'link' ? 'link' : 'cloud'" :size="18" />
         </span>
         <span class="attachment-main">
-          <strong>{{ item.title }}</strong>
+          <strong :title="item.title">{{ truncateMiddle(item.title, 30) }}</strong>
           <small>{{ sizeLabel(item) }}</small>
         </span>
         <span class="attachment-action" aria-hidden="true">

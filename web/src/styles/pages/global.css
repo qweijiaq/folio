@@ -118,19 +118,37 @@
 .pager-link {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   align-items: flex-start;
-  padding: 16px 18px;
+  padding: 20px 22px;
   border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-base) var(--ease-out);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
 }
 
 .pager-link:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.pager-link svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.pager-link:hover svg {
+  transform: translateX(-3px);
+}
+
+.pager-link--right:hover svg {
+  transform: translateX(3px);
 }
 
 .pager-link--right {
@@ -324,17 +342,17 @@
 }
 
 /* 线预算：正文纸卡是全站唯一重线容器；其余分隔一律细线（--line）。
-/* 正文主列 60rem（54rem 文字 + 纸卡 36px×2 内边距 + 余量）+ 目录 220px。
+/* 正文主列 67rem：容纳最宽行档（60rem 文字 + 纸边 52px×2），行宽三档全部可见。+ 目录 220px。
    有作者批注时（.has-annotations）多出一列批注栏，放在正文与目录之间——
    这样大括号贴在正文右侧，而不会压到目录。 */
 .article-layout {
-  grid-template-columns: minmax(0, 60rem) 220px;
+  grid-template-columns: minmax(0, 67rem) 220px;
   gap: 56px;
   justify-content: center;
 }
 
 .article-layout.has-annotations {
-  grid-template-columns: minmax(0, 58rem) 200px 220px;
+  grid-template-columns: minmax(0, 64rem) 200px 220px;
   gap: 28px 44px;
 }
 
@@ -347,7 +365,7 @@
    免得正文被三列挤到只剩 700 出头。 */
 @media (max-width: 1240px) {
   .article-layout.has-annotations {
-    grid-template-columns: minmax(0, 60rem) 220px;
+    grid-template-columns: minmax(0, 67rem) 220px;
   }
 
   .article-layout.has-annotations > .article-annotations {
@@ -562,38 +580,54 @@
 
 .back-to-top {
   position: fixed;
-  right: 26px;
-  bottom: 26px;
-  z-index: 80; /* 保留：页面级悬浮钮，须低于抽屉/弹层；与 header(100) 区域不相交 */
+  right: 28px;
+  bottom: 28px;
+  z-index: 80;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width) solid var(--line);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  background: var(--surface-glass);
   color: var(--ink-soft);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(6px);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.back-to-top svg {
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .back-top-enter-active,
 .back-top-leave-active {
-  transition: opacity var(--dur-base) var(--ease-in-out), transform var(--dur-base) var(--ease-in-out);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
 
 .back-top-enter-from,
 .back-top-leave-to {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(10px) scale(0.92);
 }
 
 .back-to-top:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--surface);
   color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.back-to-top:hover svg {
   transform: translateY(-2px);
 }
 
@@ -1010,13 +1044,13 @@
 }
 
 .filter-bar {
-  border-bottom: var(--line-width) solid var(--line-strong);
+  border-bottom: var(--line-width) solid var(--line);
 }
 
 .sort-group {
-  border: var(--line-width) solid var(--line-strong);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--surface-2);
 }
 
 .filter-right {
@@ -1027,14 +1061,20 @@
 }
 
 .sort-group button {
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--radius-sm) - 2px);
   font-family: var(--sans);
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.sort-group button:hover:not(.active) {
+  color: var(--ink);
 }
 
 .sort-group button.active {
-  background: var(--accent-soft);
+  background: var(--surface);
   color: var(--accent);
-  box-shadow: none;
+  font-weight: 500;
+  box-shadow: var(--shadow-xs);
 }
 
 .filter-note {
@@ -1225,7 +1265,8 @@
 .author-card {
   border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .author-card-name a {
@@ -1244,9 +1285,10 @@
 }
 
 .docs-side {
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .docs-side-head {
@@ -1269,11 +1311,11 @@
 .pager-link {
   border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--surface);
 }
 
 .pager-link:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
 }
 
 .pager-label {
@@ -1288,14 +1330,15 @@
 }
 
 .search-form {
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius);
+  border: var(--line-width) solid var(--line-input);
+  border-radius: 999px;
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .search-form:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow-sm);
 }
 
 .search-hint kbd {
@@ -1331,14 +1374,17 @@
   font-weight: 500;
 }
 
-/* 登录与注册的纸面注记 */
+/* 登录与注册的画廊题笺 */
 .auth-art {
   position: relative;
   min-height: 560px;
-  padding: 42px;
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: 48px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse 80% 60% at 90% 10%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 65%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
   align-items: flex-end;
 }
@@ -1350,7 +1396,7 @@
   width: 210px;
   height: 116px;
   color: var(--accent);
-  opacity: 0.85;
+  opacity: 0.14;
 }
 
 .auth-doodle--squiggle {
@@ -1452,16 +1498,18 @@
 .image-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  align-items: stretch;
+  gap: 20px;
 }
 
 .image-card {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .image-thumb {
@@ -1485,15 +1533,15 @@
 .image-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px 2px;
+  gap: 4px;
+  padding: 14px 16px 8px;
   font-size: 12px;
 }
 
 .image-info strong {
   overflow: hidden;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1501,13 +1549,16 @@
 .image-info span {
   color: var(--ink-faint);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .image-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px 12px;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px 16px 14px;
+  border-top: var(--line-width) solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
 @media (max-width: 900px) {
@@ -1596,10 +1647,11 @@
    因 global.css 在 index.css 里后导入而胜出，那份的边框/圆角/底色一直被覆盖，
    只剩 padding 与字号在生效——现在把两边的声明合并到这里，删掉 messages.css 那份。 */
 .message-bubble {
-  padding: 10px 14px;
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: 12px 5px 10px 6px / 6px 10px 5px 12px;
+  padding: 11px 15px;
+  border: var(--line-width) solid var(--line);
+  border-radius: 16px 16px 16px 5px;
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
   font-size: 14px;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -1607,10 +1659,11 @@
 }
 
 .message.mine .message-bubble {
-  border-color: var(--accent);
-  border-radius: 5px 12px 6px 10px / 10px 6px 12px 5px;
+  border-color: transparent;
+  border-radius: 16px 16px 5px 16px;
   background: var(--accent);
-  color: var(--paper); /* 原 #fff8f2：主题化后 dark 主题下深字压浅 accent，对比恢复约 7:1 */
+  color: var(--paper);
+  box-shadow: var(--shadow-xs);
 }
 
 .thread-compose {
@@ -1631,23 +1684,26 @@
 }
 
 .me-card {
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .me-card h2 {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .me-nav {
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .me-nav button {
   border-radius: var(--radius-sm);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .me-nav button.active {
@@ -1656,9 +1712,10 @@
 }
 
 .panel {
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .panel-head {
@@ -1715,10 +1772,16 @@
 .admin-stat {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 16px 18px;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  gap: 6px;
+  padding: 18px 20px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.admin-stat:hover {
+  border-color: var(--line-strong);
 }
 
 .admin-stat span {
@@ -1728,8 +1791,9 @@
 
 .admin-stat strong {
   font-family: var(--serif);
-  font-size: 1.9rem;
-  font-weight: 500;
+  font-size: 1.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
 

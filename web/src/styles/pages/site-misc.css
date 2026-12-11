@@ -70,12 +70,12 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 14px;
+  gap: 16px;
   max-width: 560px;
   margin: 0 auto;
-  padding: 34px 32px 30px;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius);
+  padding: 38px 36px 34px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-md);
 }
@@ -85,8 +85,9 @@
   place-items: center;
   width: 48px;
   height: 48px;
-  border: var(--line-width-strong) solid var(--accent);
-  border-radius: 46% 54% 48% 52% / 52% 48% 54% 46%;
+  border: var(--line-width) solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 50%;
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
@@ -241,36 +242,42 @@
 .toc-fab {
   position: fixed;
   left: 24px;
-  bottom: 26px;
-  z-index: 80; /* 保留：页面级悬浮钮，低于 drawer(200) 与弹层；与 header(100) 区域不相交 */
+  bottom: 28px;
+  z-index: 80;
   display: none;
   align-items: center;
   gap: 6px;
-  padding: 10px 14px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  padding: 10px 16px;
+  border: var(--line-width) solid var(--line);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  background: var(--surface-glass);
   color: var(--ink-soft);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(6px);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
   font-family: var(--sans);
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 
 .toc-fab:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-lg);
 }
 
 .toc-drawer-overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--z-drawer); /* 原 190：抽屉内只有目录链接与关闭钮，不会从其中再开弹层，归 drawer 档 */
+  z-index: var(--z-drawer);
   display: flex;
   justify-content: flex-end;
-  background: rgba(20, 19, 16, 0.28);
-  backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .toc-drawer {
@@ -420,20 +427,21 @@
 .series-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  align-items: stretch;
+  gap: 24px;
   padding-bottom: 70px;
 }
 
 .series-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 210px;
-  padding: 22px 22px 18px;
-  border: var(--line-width-strong) solid var(--line);
+  gap: 12px;
+  min-height: 214px;
+  padding: 26px 28px 24px;
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-xs);
   transition:
     border-color var(--dur-base) var(--ease-out),
     box-shadow var(--dur-base) var(--ease-out),
@@ -441,8 +449,8 @@
 }
 
 .series-card:hover {
-  border-color: var(--accent);
-  transform: translate(-1px, -1px);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  transform: translateY(-3px);
   box-shadow: var(--shadow-md);
 }
 
@@ -456,21 +464,33 @@
   font-size: 12px;
 }
 
-/* 卡片标题不是层级标题，固定 1.3rem(20.8px)：走 heading 档会在桌面把卡内标题
-   从 24.8px 放大到 28px（+13%），与页标题 35.2px 相比形成一级半的错层。 */
 .series-card h2 {
+  display: -webkit-box;
+  overflow: hidden;
   margin-top: 4px;
-  font-family: var(--serif); /* 卡片内 h2：手写体只保页级标题 */
+  font-family: var(--serif);
   font-size: 1.3rem;
-  font-weight: 500;
-  line-height: 1.3;
+  font-weight: 600;
+  line-height: 1.36;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .series-card p {
-  flex: 1;
+  display: -webkit-box;
+  overflow: hidden;
+  margin-bottom: auto;
   color: var(--ink-soft);
-  font-size: 13px;
-  line-height: 1.75;
+  font-size: 13.5px;
+  line-height: 1.8;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.series-card footer {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: var(--line-width) solid color-mix(in srgb, var(--line) 72%, transparent);
 }
 
 .series-card footer svg {
@@ -843,10 +863,14 @@
 }
 
 .timeline-body p {
+  display: -webkit-box;
+  overflow: hidden;
   margin: 0;
   color: var(--ink-soft);
-  font-size: 13px;
-  line-height: 1.78;
+  font-size: 13.5px;
+  line-height: 1.82;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .timeline-tags {
@@ -914,18 +938,19 @@
 
 .project-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  align-items: stretch;
+  gap: 26px;
 }
 
 .project-card {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: var(--line-width-strong) solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-xs);
   transition:
     border-color var(--dur-base) var(--ease-out),
     box-shadow var(--dur-base) var(--ease-out),
@@ -933,13 +958,13 @@
 }
 
 .project-card:hover {
-  border-color: var(--accent);
-  transform: translate(-1px, -1px);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  transform: translateY(-3px);
   box-shadow: var(--shadow-md);
 }
 
 .project-card:hover .project-cover img {
-  transform: scale(1.02);
+  transform: scale(1.03);
 }
 
 .project-cover {
@@ -1014,7 +1039,7 @@
   flex: 1;
   flex-direction: column;
   gap: 10px;
-  padding: 20px 22px 22px;
+  padding: 22px 26px 24px;
 }
 
 .project-head {
@@ -1024,13 +1049,15 @@
   gap: 10px;
 }
 
-/* 卡片标题不是层级标题，固定在 subtitle 档（1.25rem=20px）。裸 1.45rem(23.2px)
-   在 320–933px 会反超分组 h2 的 heading 档（22.4px），卡片名看着比分组名还大。 */
 .project-head h3 {
+  display: -webkit-box;
+  overflow: hidden;
   margin: 0;
   font-size: var(--fs-subtitle);
-  font-weight: 500;
-  line-height: 1.3;
+  font-weight: 600;
+  line-height: 1.36;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .project-number {
@@ -1039,12 +1066,15 @@
   font-size: 12px;
 }
 
-/* 卡片叙事顺序：标题 → 成果一行 → 标签 → 角色·周期 → 长说明（折叠）→ 双链。 */
 .project-outcome {
+  display: -webkit-box;
+  overflow: hidden;
   margin: 0;
   color: var(--ink);
   font-size: 13.5px;
-  line-height: 1.7;
+  line-height: 1.78;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .project-meta-line {
@@ -1258,26 +1288,28 @@
 
 .attachment-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
 }
 
 .attachment-card {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--surface);
-  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .attachment-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
 }
 
 .attachment-icon {
@@ -1630,7 +1662,7 @@
   margin: 0 0 12px;
   color: var(--ink-soft);
   font-size: 13.5px;
-  line-height: 1.7;
+  line-height: 1.8;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;

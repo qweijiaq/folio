@@ -31,10 +31,11 @@
 }
 
 .publish-panel {
-  padding: 22px;
+  padding: 26px 28px;
   border: var(--line-width) solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
   margin-top: 22px;
 }
 

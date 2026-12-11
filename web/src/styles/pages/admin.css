@@ -46,14 +46,16 @@
 
 .email-code-row {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
 }
 
 .email-code-row input {
-  flex: 1;
-  min-width: 0;
-  letter-spacing: 0.16em;
+  flex: 0 1 168px;
+  min-width: 128px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
 }
 
 .email-code-row .btn {
@@ -139,13 +141,14 @@
 .captcha-row {
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  gap: 10px;
 }
 
 .captcha-row input {
-  flex: 1;
-  min-width: 0;
-  letter-spacing: 0.16em;
+  flex: 0 1 152px;
+  min-width: 112px;
+  font-family: var(--mono);
+  letter-spacing: 0.2em;
   text-transform: lowercase;
 }
 

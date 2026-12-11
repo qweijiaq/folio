@@ -362,9 +362,9 @@
 
 .ask-user-bubble {
   max-width: 88%;
-  padding: 10px 14px;
+  padding: 11px 16px;
   border: var(--line-width) solid var(--line);
-  border-radius: 14px 5px 13px 6px / 6px 13px 5px 14px;
+  border-radius: 16px 16px 5px 16px;
   background: var(--surface-2);
   color: var(--ink);
   font-size: 13.5px;

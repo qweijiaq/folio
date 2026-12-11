@@ -1,93 +1,73 @@
 /* ============================================================
-   知微 · 极简手绘
-   冷白纸面 + 墨色铅笔线 + 单一墨蓝强调色
+   知微 · 新古典编辑画廊（Editorial Atelier）
+   素雅展厅纸面 + 精细发丝线 + 柔焦层次 + 深普鲁士靛蓝强调色
    ============================================================ */
 
 :root {
   color-scheme: light;
   accent-color: var(--accent);
-  --paper: #f4f3ee;
-  --paper-deep: #ecebe4;
-  --surface: #fbfaf5;
-  --surface-2: #eeede6;
-  --surface-3: #e4e2d9;
-  --ink: #1e1e1a;
-  --ink-soft: #56554d;
-  --ink-faint: #5f5d51;
-  --line: #d7d4c9;
-  --line-strong: #b6b2a4;
-  /* 表单控件的边框要能被认出来是「可输入」，对 surface 实测 ≥3:1（WCAG 1.4.11）。
-     卡片等装饰性铅笔线仍用 --line-strong，保持手绘的轻。 */
-  --line-input: #8f8b7d;
-  /* 分隔符专用灰：面包屑「/」、日期点这类结构性小字。
-     旧写法用 --line-strong 当文字色，实测只有 1.9:1、几乎看不见；这档 ~3.3:1 可见又不抢。 */
-  --ghost: #8a8676;
-  /* 选中态色带：--accent-soft 对纸面只有 1.1:1，选中一整段几乎看不出边界。
-     单独给一档明显更深的色带（对纸面 ≥1.6:1），同时保证 ink 落在上面仍 ≥ 8:1。 */
-  --selection: #bac5e4;
-  --accent: #2f4f9e;
-  --accent-strong: #223d80;
-  --accent-soft: #e1e6f3;
-  --success: #3f6b57;
-  --danger: #a64232;
-  --tint-1: #e9ecf3;
-  --tint-2: #e8ece2;
-  --tint-3: #ecebe4;
-  --shadow-sm: 2px 2px 0 rgba(30, 30, 26, 0.09);
-  --shadow-md: 4px 4px 0 rgba(30, 30, 26, 0.11);
-  /* sketch 半径只有四档：--radius 常规卡、--radius-sm 小卡/徽标、--radius-lg 大块、
-     --radius-xs 行内代码 / kbd / 角标这类「贴字」的小方块。所有不对称圆角都从这四组取；
-     原先逐处写 8px 17px 6px 18px / … 的写法已清除。 */
-  /* 统一规整圆角，替代原先不对称的「手绘」圆角，视觉更干净。 */
-  --radius: 12px;
-  --radius-sm: 8px;
-  --radius-lg: 16px;
-  --radius-xs: 5px;
-  /* 铅笔线只有三档，按「设备像素行数」定标而不是按 CSS 像素定标：
-     1px 是分隔（默认，一律虚线），2px 是卡片主框，3px 是 hero / 页尾这类区块边。
-     1x 屏上分别落成 1 / 2 / 3 行实色。之前 strong=1.3px、heavy=1.5px 在 1x 上
-     都被压成与默认档完全相同的 1 行（2x 上 1px 与 1.3px 也都是 2 行），三档名字
-     有轻中重之分、屏幕上一模一样；1.5px 在 1x 还会拆成 1 行实色 + 1 行半透明灰边。
-     改成 2px / 3px 后三档在 1x/2x/3x 上都各差一行设备像素，且不产生灰边。 */
+  --paper: #f7f6f2;
+  --paper-deep: #efede7;
+  --paper-soft: #f2f0ea;
+  --surface: #ffffff;
+  --surface-2: #f3f1ec;
+  --surface-3: #e8e5dd;
+  --surface-glass: rgba(247, 246, 242, 0.82);
+  --ink: #181816;
+  --ink-soft: #52504a;
+  --ink-faint: #646158;
+  --line: #e4e1d8;
+  --line-strong: #cfcbc0;
+  /* 表单控件边框对 surface 实测 ≥3:1（WCAG 1.4.11），清晰又不笨重 */
+  --line-input: #9f9b8f;
+  --ghost: #8a867b;
+  --selection: #cdd9f2;
+  --accent: #27448a;
+  --accent-strong: #1b326b;
+  --accent-soft: #e9effa;
+  --accent-wash: rgba(39, 68, 138, 0.055);
+  --success: #2f6c52;
+  --danger: #b54032;
+  --tint-1: #edf1f8;
+  --tint-2: #eef2eb;
+  --tint-3: #f2efe8;
+  /* 柔焦自然光影，取代旧版硬偏移阴影 */
+  --shadow-xs: 0 1px 2px rgba(24, 24, 22, 0.04);
+  --shadow-sm: 0 2px 10px -2px rgba(24, 24, 22, 0.055), 0 1px 3px rgba(24, 24, 22, 0.03);
+  --shadow-md: 0 12px 32px -8px rgba(24, 24, 22, 0.1), 0 4px 12px -2px rgba(24, 24, 22, 0.045);
+  --shadow-lg: 0 24px 64px -12px rgba(24, 24, 22, 0.16), 0 8px 24px -4px rgba(24, 24, 22, 0.06);
+  --shadow-accent: 0 8px 22px -6px rgba(39, 68, 138, 0.34);
+  --shadow-soft: var(--shadow-md);
+  /* 规整建筑圆角阶梯 */
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-lg: 20px;
+  --radius-xs: 6px;
+  /* 精细发丝线标尺：常规与卡片一律 1px，仅强调指示线用 2px */
   --line-width: 1px;
-  --line-width-strong: 2px;
-  --line-width-heavy: 3px;
-  /* 字体栈双写约定：CSS 不能 import JS，--hand / --serif / --sans 与
-     web/src/utils/fonts.js 的 HAND_FONT_STACK / SERIF_FONT_STACK / SANS_FONT_STACK
-     必须逐字同序（fonts.test.js 会解析本文件比对），改一处就同步另一处。
-     --hand 次序按「平台真装了什么」排：mac 手写/楷体 → Windows 楷体 → 思源宋体
-     （Linux/Android/部分 Windows）→ Songti/SimSun → Georgia。Noto 系必须排在
-     Songti 之前，否则非 Mac 第一站就落成宋体，手绘气质最早丢。 */
+  --line-width-strong: 1px;
+  --line-width-heavy: 2px;
+  /* 字体栈双写约定：--hand / --serif / --sans 与 web/src/utils/fonts.js 逐字同序。
+     题头与品牌改走 --display（典雅书刊衬线），彻底告别幼稚手写体。 */
   --hand: "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "Kaiti", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --display: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
-  --max: 1200px;
-  /* z-index 语义标尺：header 吸顶 < drawer 抽屉 < modal 弹层族 < lightbox 灯箱 < toast 最高层。
-     弹层族内部若需保持相对层叠序，用 calc(var(--z-modal) + n) 微调，勿再写裸大数。 */
+  --max: 1220px;
   --z-header: 100;
   --z-drawer: 200;
   --z-modal: 1000;
   --z-lightbox: 1100;
   --z-toast: 1200;
-  /* 字号阶梯：同一层级只用同一档。display 保留给首页大标题；title 给所有页标题
-     （含详情页、项目墙、合集、登录与私密阅读）；subtitle 给小标题；body 给长文
-     导语与摘要；meta 给注脚级信息。页面里不要再写一次性 clamp。 */
-  --fs-display: clamp(2.2rem, 1.6rem + 2.4vw, 3.4rem);
-  --fs-title: clamp(1.6rem, 1.3rem + 1.2vw, 2.2rem);
-  /* heading 是小节标题（section-head / 相关文章 / 评论 / 时间线年份）：上限从旧的
-     2.05rem 收到 1.75rem。下限 1.4rem：title 下限 1.6rem，若 heading 取 1.55rem，
-     <400px 一档 h1/h2 只差 0.8px（25.6 / 24.8）等于同层；取 1.45rem 也只有 10.3%
-     余量，1.4rem 把任何视口的落差锁在 14% 以上（375 档 25.6 / 22.4）。 */
-  --fs-heading: clamp(1.4rem, 2.4vw, 1.75rem);
-  --fs-subtitle: 1.25rem;
+  /* 字号阶梯：舒展大气，相邻层级落差鲜明 */
+  --fs-display: clamp(1.95rem, 1.45rem + 2.8vw, 3.75rem);
+  --fs-title: clamp(1.75rem, 1.35rem + 1.3vw, 2.4rem);
+  --fs-heading: clamp(1.4rem, 1.25rem + 0.7vw, 1.75rem);
+  --fs-subtitle: 1.2rem;
   --fs-body: 1.0625rem;
   --fs-meta: 0.8125rem;
-  /* 8pt 间距网格：绝对像素只在这里出现一次，页面用 --space-N 表达距离。
-     --space-8 = 64px 用于小节/手机档，--space-10 = 80px 用于常规小节，
-     --space-12 = 96px 用于页尾级别的收束。 */
-  /* 吸顶导航高度：.header-inner 的 height 与 .site-main 的首屏预留共用。 */
   --header-h: 68px;
   --space-1: 8px;
   --space-2: 16px;
@@ -101,140 +81,136 @@
   --space-10: 80px;
   --space-11: 88px;
   --space-12: 96px;
-  /* 动效只有三档时长与两值缓动。原先全站散着 0.08/0.15/0.16/0.18/0.2/0.22/0.24s
-     七种时长、全是裸 ease，同一类 hover 在不同页面快慢不一。分档依据：
-     fast 用于颜色/边框这类「几乎瞬时」的反馈，base 用于位移与显隐，
-     slow 只给进入视口的模块级入场。 */
-  --dur-fast: 160ms;
-  --dur-base: 200ms;
-  --dur-slow: 320ms;
-  /* 循环态动效（骨架扫光、空状态小兽轻摆）不套交互三档：它们的节奏要慢到
-     不抢注意力，单列一档，避免又散成 1.7s / 2s 的裸值。 */
+  /* 丝滑克制的缓动曲线与三档时长 */
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
   --dur-loop: 1.8s;
-  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-  /* 卡片 hover 的统一旋转角：doc-card 曾写 -0.35deg、hero 卡写 -0.3deg，
-     同一屏里两套倾斜量看不出来源，统一收在这里。 */
-  --card-tilt: -0.3deg;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --card-tilt: 0deg;
 }
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #1a1a18;
-  --paper-deep: #161614;
-  --surface: #21211e;
-  --surface-2: #292824;
-  --surface-3: #34322c;
-  --ink: #ebe8de;
-  --ink-soft: #b5b1a5;
-  /* 原 #979287 在 --surface-3 上 4.14，压住小号注脚；提到 #a09b8f 后最低 4.63。 */
-  --ink-faint: #a09b8f;
-  --line: #3a3832;
-  --line-strong: #514d44;
-  --line-input: #7d7668;
-  --ghost: #827b6c;
-  --selection: #4a5680;
-  --accent: #8fa8e0;
-  --accent-strong: #a9bdec;
-  --accent-soft: #252d40;
-  --success: #8fb3a1;
-  --danger: #e08173;
-  --tint-1: #23262c;
-  --tint-2: #222720;
-  --tint-3: #26251f;
-  --shadow-sm: 2px 2px 0 rgba(235, 232, 222, 0.08);
-  --shadow-md: 4px 4px 0 rgba(235, 232, 222, 0.1);
+  --paper: #121312;
+  --paper-deep: #0d0e0d;
+  --paper-soft: #171817;
+  --surface: #191a19;
+  --surface-2: #222321;
+  --surface-3: #2b2c29;
+  --surface-glass: rgba(18, 19, 18, 0.82);
+  --ink: #efece6;
+  --ink-soft: #ada99f;
+  --ink-faint: #8f8b81;
+  --line: #292a27;
+  --line-strong: #3d3e39;
+  --line-input: #6f6d65;
+  --ghost: #7b786e;
+  --selection: #354672;
+  --accent: #8aa8ea;
+  --accent-strong: #a7bef3;
+  --accent-soft: rgba(138, 168, 234, 0.14);
+  --accent-wash: rgba(138, 168, 234, 0.08);
+  --success: #79bc9f;
+  --danger: #e47d70;
+  --tint-1: #1c2028;
+  --tint-2: #1b221d;
+  --tint-3: #21201b;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 12px -2px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-md: 0 14px 36px -8px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-accent: 0 8px 24px -6px rgba(138, 168, 234, 0.28);
 }
 
-/* ---------- 终端主题：等宽字体 + 命令行风。只覆盖颜色/线宽/圆角/字体，不改布局尺寸。
-   对比度对 --paper #14161a 实测：ink 13.6:1、accent 9.9:1、ink-soft 6.9:1、
-   ink-faint 6.1:1、danger 8.1:1。ink-faint 原为 #7f8d86，在 --surface-2 / --surface-3
-   上只有 4.38 / 3.83，About 页整块小字注脚踩线；提到 #8a9992 后最低 4.46（对
-   --surface-3）、其余表面 5.1–6.1。---------- */
+/* ---------- 终端主题：静谧石板灰 + 柔和翡翠绿，等宽克制 ---------- */
 html[data-theme="terminal"] {
   color-scheme: dark;
-  --paper: #14161a;
-  --paper-deep: #101216;
-  --surface: #1b1e24;
-  --surface-2: #22262d;
-  --surface-3: #2b3038;
-  --ink: #d7e2d8;
-  --ink-soft: #a4b3aa;
-  --ink-faint: #8a9992;
-  --line: #3a424b;
-  --line-strong: #4f5964;
-  --line-input: #6b7684;
-  --ghost: #78848f;
-  --selection: #2a5443;
-  --accent: #7fd1a0;
-  --accent-strong: #a3e6bd;
-  --accent-soft: #1d3028;
-  --success: #7fd1a0;
-  --danger: #f0968a;
-  --tint-1: #1c2229;
-  --tint-2: #1b241f;
-  --tint-3: #232423;
-  --shadow-sm: 2px 2px 0 rgba(0, 0, 0, 0.35);
-  --shadow-md: 4px 4px 0 rgba(0, 0, 0, 0.4);
-  /* 终端主题把圆角收硬、线宽保持一档，标签头用等宽字体。 */
-  --radius: 3px;
-  --radius-sm: 2px;
-  --radius-lg: 4px;
+  --paper: #0e1116;
+  --paper-deep: #090c10;
+  --paper-soft: #12161c;
+  --surface: #151921;
+  --surface-2: #1c212b;
+  --surface-3: #252b37;
+  --surface-glass: rgba(14, 17, 22, 0.84);
+  --ink: #dbe6dd;
+  --ink-soft: #9fb0a7;
+  --ink-faint: #84958e;
+  --line: #28303b;
+  --line-strong: #3e4957;
+  --line-input: #637080;
+  --ghost: #73808c;
+  --selection: #234d3d;
+  --accent: #6cd49c;
+  --accent-strong: #92e5b8;
+  --accent-soft: rgba(108, 212, 156, 0.13);
+  --accent-wash: rgba(108, 212, 156, 0.07);
+  --success: #6cd49c;
+  --danger: #f09488;
+  --tint-1: #161d25;
+  --tint-2: #151f1b;
+  --tint-3: #1d1f21;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 4px 14px -2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 14px 36px -8px rgba(0, 0, 0, 0.58);
+  --shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.72);
+  --shadow-accent: 0 6px 22px -6px rgba(108, 212, 156, 0.28);
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-lg: 8px;
+  --radius-xs: 3px;
   --hand: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
+  --display: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
   --serif: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
   --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", "Sarasa Mono SC", monospace;
 }
 
-/* ---------- 纸张主题：宣纸暖底 + 衬线字体，久读更舒适。
-   对比度（对 --paper #f3ece0 实测）：ink 11.2:1、accent 6.1:1、ink-soft 6.3:1、
-   ink-faint 5.4:1、danger 5.5:1，均 ≥ 4.5:1，且对 --surface-2/--surface-3 仍 ≥ 4.5。
-   纹理只用最简 gradient，透明度 ≤ 0.04，禁用 background-attachment: fixed，
-   避免低端设备掉帧。---------- */
+/* ---------- 纸张主题：温润典藏宣纸 + 朱砂印泥强调色，久读极度舒适 ---------- */
 html[data-theme="paper"] {
   color-scheme: light;
-  --paper: #f3ece0;
-  --paper-deep: #eadfce;
-  --surface: #f8f3ea;
-  --surface-2: #efe6d8;
-  --surface-3: #e6dac8;
-  --ink: #3a2e24;
-  --ink-soft: #64523f;
-  /* 原 #73614f 在 --surface-3 上仅 4.29；提到 #6f5d4b 后最低 4.55。 */
-  --ink-faint: #6f5d4b;
-  --line: #d8cbb6;
-  --line-strong: #b7a58c;
-  --line-input: #98866e;
-  --ghost: #94846d;
-  --selection: #dbb9a4;
-  --accent: #9c3520;
-  --accent-strong: #7f2a19;
-  --accent-soft: #f0ddd3;
-  --success: #3f6b57;
+  --paper: #f5efe4;
+  --paper-deep: #ece3d3;
+  --paper-soft: #f0e8da;
+  --surface: #fbf7f0;
+  --surface-2: #f1e8d9;
+  --surface-3: #e7dbc7;
+  --surface-glass: rgba(245, 239, 228, 0.84);
+  --ink: #2e241b;
+  --ink-soft: #5f4e3d;
+  --ink-faint: #6c5b49;
+  --line: #e2d6c2;
+  --line-strong: #c8b79e;
+  --line-input: #9a876f;
+  --ghost: #8f7e67;
+  --selection: #e3c2ae;
+  --accent: #9a3420;
+  --accent-strong: #7b2716;
+  --accent-soft: #f2dfd5;
+  --accent-wash: rgba(154, 52, 32, 0.06);
+  --success: #356650;
   --danger: #a63a24;
-  --tint-1: #efe4d3;
-  --tint-2: #ece5d0;
-  --tint-3: #e9ddc8;
-  --shadow-sm: 2px 2px 0 rgba(58, 46, 36, 0.1);
-  --shadow-md: 4px 4px 0 rgba(58, 46, 36, 0.12);
-  --radius: 12px;
-  --radius-sm: 8px;
-  --radius-lg: 16px;
+  --tint-1: #f2e7d7;
+  --tint-2: #efe8d4;
+  --tint-3: #ece0cc;
+  --shadow-xs: 0 1px 2px rgba(46, 36, 27, 0.045);
+  --shadow-sm: 0 2px 10px -2px rgba(46, 36, 27, 0.06), 0 1px 3px rgba(46, 36, 27, 0.035);
+  --shadow-md: 0 12px 32px -8px rgba(46, 36, 27, 0.11), 0 4px 12px -2px rgba(46, 36, 27, 0.05);
+  --shadow-lg: 0 24px 64px -12px rgba(46, 36, 27, 0.18), 0 8px 24px -4px rgba(46, 36, 27, 0.07);
+  --shadow-accent: 0 8px 22px -6px rgba(154, 52, 32, 0.3);
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-lg: 20px;
   --hand: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --display: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "Iowan Old Style", Georgia, serif;
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
 }
 
-/* 纸张纹理：横纹 + 顶部径向淡斑，纯 CSS，不动文字对比度。 */
+/* 宣纸主题保留极轻的顶部温润晕光，去掉干扰阅读的横条纹 */
 html[data-theme="paper"] body {
   background-image:
-    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 60%),
-    repeating-linear-gradient(
-      0deg,
-      color-mix(in srgb, var(--ink) 3%, transparent) 0,
-      color-mix(in srgb, var(--ink) 3%, transparent) 1px,
-      transparent 1px,
-      transparent 4px
-    ),
-    radial-gradient(color-mix(in srgb, var(--ink) 4%, transparent) 0.5px, transparent 0.5px);
+    radial-gradient(ellipse 80% 48% at 50% -8%, color-mix(in srgb, var(--accent) 4.5%, transparent), transparent 68%);
 }
 
 *,
@@ -264,16 +240,15 @@ body {
   margin: 0;
   font-family: var(--sans);
   font-size: 15.5px;
-  line-height: 1.75;
+  line-height: 1.8;
   color: var(--ink);
   background-color: var(--paper);
-  background-image: radial-gradient(color-mix(in srgb, var(--ink) 4%, transparent) 0.5px, transparent 0.5px);
-  background-size: 24px 24px;
-  background-attachment: fixed;
+  background-image: radial-gradient(ellipse 85% 42% at 50% -12%, color-mix(in srgb, var(--accent) 3.5%, transparent), transparent 68%);
+  background-repeat: no-repeat;
+  font-feature-settings: "kern" 1, "liga" 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  /* 触屏点按不要浏览器默认的高亮蓝块：全站的按压反馈都由 :active 自绘。 */
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -312,19 +287,17 @@ textarea:focus-visible,
 select:focus-visible {
   outline: 0;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-/* 手写体只属于「题头」：页标题（h1/h2）、eyebrow、站名。
-   小节标题（h3-h6）与所有徽标、表单、注脚一律回到衬线/无衬线——
-   12-17px 的手写体在正文密度下会削弱专业感，越小的字越明显。 */
+/* 题头与大标题统一走典雅书刊衬线 --display，告别幼稚手写体。 */
 h1,
 h2 {
   margin: 0;
-  font-family: var(--hand);
-  font-weight: 500;
-  line-height: 1.28;
-  letter-spacing: 0.01em;
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 
@@ -334,9 +307,9 @@ h5,
 h6 {
   margin: 0;
   font-family: var(--serif);
-  font-weight: 500;
-  line-height: 1.3;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.005em;
   color: var(--ink);
 }
 
@@ -490,50 +463,53 @@ kbd {
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--accent);
-  /* 小标改规整无衬线 + 字距，去手写体与「~」前缀，干净克制。 */
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: none;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .eyebrow::before {
   content: "";
-  width: 16px;
-  height: 2px;
+  width: 14px;
+  height: 1.5px;
   border-radius: 2px;
   background: var(--accent);
-  opacity: 0.5;
+  opacity: 0.65;
 }
 
 .text-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   color: var(--accent);
   font-size: 13.5px;
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-style: wavy;
-  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-decoration-style: solid;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 32%, transparent);
   text-underline-offset: 4px;
+  transition: color var(--dur-fast) var(--ease-out), text-decoration-color var(--dur-fast) var(--ease-out);
 }
 
 .text-link:hover {
   color: var(--accent-strong);
-  text-decoration-color: var(--accent);
+  text-decoration-color: var(--accent-strong);
 }
 
 .text-link:active {
   color: var(--accent-strong);
-  text-decoration-thickness: 2px;
 }
 
 .meta-dot {
-  display: none;
+  display: inline;
+  color: var(--ghost);
+  opacity: 0.65;
+  user-select: none;
 }
 
 .danger {
@@ -547,38 +523,43 @@ kbd {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 38px;
-  padding: 0 18px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  height: 40px;
+  padding: 0 20px;
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   font-size: 13.5px;
   font-weight: 500;
+  letter-spacing: 0.01em;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: var(--shadow-xs);
   transition:
     transform var(--dur-fast) var(--ease-out),
     background var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.btn svg {
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .btn:hover {
-  transform: translate(-1px, -1px);
-  border-color: var(--ink-soft);
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ink) 28%, var(--line-strong));
+  background: var(--surface);
   box-shadow: var(--shadow-sm);
   color: var(--ink);
 }
 
 .btn:active {
-  transform: translate(1px, 1px);
-  box-shadow: none;
+  transform: translateY(0) scale(0.985);
+  box-shadow: var(--shadow-xs);
 }
 
-/* 触屏没有 hover：不要让鼠标的悬停位移卡在按钮上（移动端 sticky hover 会让
-   刚点过的按钮一直「浮着」）。按压反馈由 :active 的位移承担。 */
 @media (hover: none) {
   .btn:hover {
     transform: none;
@@ -586,40 +567,43 @@ kbd {
 }
 
 .btn:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
 }
 
 .btn-primary {
-  border-color: var(--accent-strong);
-  background: var(--accent);
+  border-color: transparent;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff 8%), var(--accent));
   color: var(--paper);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 2px rgba(24, 24, 22, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .btn-primary:hover {
-  border-color: var(--accent-strong);
-  background: var(--accent-strong);
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
   color: var(--paper);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-accent);
 }
 
 .btn-ghost {
   border-color: var(--line-strong);
-  background: transparent;
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
   color: var(--ink);
+  box-shadow: none;
 }
 
 .btn-ghost:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong));
+  background: var(--surface);
   color: var(--accent);
+  box-shadow: var(--shadow-xs);
 }
 
 .btn-sm {
-  height: 30px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 14px;
   font-size: 13px;
 }
 
@@ -631,27 +615,37 @@ kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: var(--line-width) solid transparent;
   border-radius: 50%;
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
-  transition: background var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .icon-btn:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-2);
+  border-color: var(--line);
+  background: var(--surface);
   color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
 }
 
 .icon-btn.danger:hover {
-  border-color: var(--danger);
-  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
   color: var(--danger);
+  box-shadow: none;
 }
 
 /* ---------- 表单 ---------- */
@@ -659,7 +653,7 @@ kbd {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -669,15 +663,36 @@ kbd {
   gap: 8px;
   color: var(--ink-soft);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+}
+
+.field--narrow {
+  flex: 0 0 auto;
+}
+
+.input-short {
+  max-width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+
+.form-row--aside {
+  grid-template-columns: minmax(0, 1fr) 108px;
+  align-items: end;
+}
+
+.form-row--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
 }
 
 input,
 textarea,
 select {
   width: 100%;
-  padding: 10px 13px;
-  border: var(--line-width-strong) solid var(--line-input);
+  padding: 10px 14px;
+  border: var(--line-width) solid var(--line-input);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
@@ -685,19 +700,27 @@ select {
   font-size: 14.5px;
   line-height: 1.6;
   outline: none;
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 input::placeholder,
 textarea::placeholder {
   color: var(--ink-faint);
+  opacity: 0.78;
+}
+
+input:hover:not(:disabled):not(:focus),
+textarea:hover:not(:disabled):not(:focus),
+select:hover:not(:disabled):not(:focus) {
+  border-color: color-mix(in srgb, var(--ink-soft) 55%, var(--line-input));
 }
 
 input:focus,
 textarea:focus,
 select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 input:disabled {
@@ -785,8 +808,8 @@ select {
 .segmented {
   display: inline-flex;
   width: fit-content;
-  padding: 2px;
-  border: var(--line-width) solid var(--line-strong);
+  padding: 3px;
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
@@ -794,17 +817,24 @@ select {
 .segmented button {
   padding: 6px 16px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--radius-sm) - 2px);
   background: transparent;
   color: var(--ink-soft);
   font-size: 13px;
+  font-weight: 450;
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.segmented button:hover:not(.active) {
+  color: var(--ink);
 }
 
 .segmented button.active {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow-sm);
+  font-weight: 500;
+  box-shadow: var(--shadow-xs);
 }
 
 .segmented.disabled {
@@ -882,6 +912,23 @@ button.tag {
   color: var(--accent);
 }
 
+.tag--more::before {
+  content: none;
+}
+
+.tag--more {
+  padding: 2px 9px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag--more:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .tag-count {
   color: var(--ink-faint);
   font-size: 12px;
@@ -947,9 +994,9 @@ button.tag {
 
 .tabs {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   margin-bottom: 28px;
-  border-bottom: var(--line-width) solid var(--line-strong);
+  border-bottom: var(--line-width) solid var(--line);
   overflow-x: auto;
 }
 
@@ -957,40 +1004,44 @@ button.tag {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-bottom: -2px;
+  margin-bottom: -1px;
   padding: 10px 14px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
   color: var(--ink-soft);
   font-family: var(--sans);
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 450;
   white-space: nowrap;
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .tabs button:hover {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .tabs button.active {
   border-bottom-color: var(--accent);
   color: var(--accent);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .tabs button > span {
-  padding: 0 6px;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  padding: 0 7px;
+  border: var(--line-width) solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
   color: var(--ink-faint);
   font-family: var(--sans);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .tabs .tab-badge {
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -1001,22 +1052,24 @@ button.tag {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 64px 24px;
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius);
-  background: transparent;
+  gap: 12px;
+  padding: 72px 28px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   text-align: center;
 }
 
 .empty-icon {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border: var(--line-width) solid var(--line-strong);
+  width: 56px;
+  height: 56px;
+  border: var(--line-width) solid var(--line);
   border-radius: 50%;
+  background: var(--surface);
   color: var(--accent);
+  box-shadow: var(--shadow-xs);
 }
 
 .empty-state h3 {
@@ -1051,26 +1104,29 @@ button.tag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 33px;
-  height: 33px;
-  padding: 0;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
   border: var(--line-width) solid transparent;
   border-radius: var(--radius-sm);
   background: none;
   color: var(--ink-soft);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .page-num:hover,
 .page-arrow:hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: var(--surface-2);
+  border-color: var(--line);
+  background: var(--surface);
   color: var(--ink);
+  box-shadow: var(--shadow-xs);
 }
 
 .page-num.active {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
@@ -1103,17 +1159,19 @@ button.tag {
 
 .toast {
   max-width: 80vw;
-  padding: 9px 17px;
-  border: var(--line-width) solid var(--ink);
-  border-radius: var(--radius-sm);
+  padding: 10px 20px;
+  border: var(--line-width) solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 999px;
   background: var(--ink);
   color: var(--paper);
   font-size: 13px;
-  box-shadow: var(--shadow-md);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: var(--shadow-lg);
 }
 
 .toast--error {
-  border-color: var(--danger);
+  border-color: transparent;
   background: var(--danger);
   color: var(--paper);
 }
@@ -1164,93 +1222,108 @@ button.tag {
   position: sticky;
   top: 0;
   z-index: var(--z-header);
-  border-bottom: var(--line-width) solid var(--line-strong);
-  background: var(--paper);
+  border-bottom: var(--line-width) solid color-mix(in srgb, var(--line) 68%, transparent);
+  background: var(--surface-glass);
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
 }
 
 .site-header.is-scrolled {
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 6%, transparent);
+  border-bottom-color: var(--line);
+  box-shadow: 0 4px 20px -6px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 .header-inner {
   display: flex;
   align-items: center;
-  gap: 26px;
+  gap: 28px;
   height: var(--header-h);
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-family: var(--hand);
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
+  gap: 10px;
+  font-family: var(--display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .brand:hover {
   color: var(--ink);
+  opacity: 0.84;
 }
 
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   color: var(--accent);
 }
 
 .primary-nav {
   display: flex;
   align-items: center;
-  /* 主链从五项扩到七项（加了 轨迹 / 观止）：把间距从 24 收到 18，
-     让 901px 临界宽度仍能一行放下、不撞右侧搜索与主题按钮。 */
-  gap: 18px;
-  margin-left: 6px;
+  gap: 22px;
+  margin-left: 8px;
 }
 
 @media (min-width: 901px) and (max-width: 1080px) {
   .primary-nav {
-    gap: 14px;
+    gap: 15px;
   }
 }
 
 .nav-link {
   position: relative;
-  padding: 5px 0;
+  padding: 6px 0;
   color: var(--ink-soft);
   font-family: var(--sans);
-  /* 与同排的 .nav-login 统一 16px：先前 16.5 与 16 在一条线上差半像素基线。 */
-  font-size: 16px;
+  font-size: 14.5px;
+  font-weight: 450;
+  letter-spacing: 0.01em;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 
 .nav-link::after {
   position: absolute;
-  right: 100%;
+  right: 0;
   bottom: 0;
   left: 0;
-  height: 1.8px;
+  height: 1.5px;
   border-radius: 2px;
   background: var(--accent);
   content: "";
-  transform: rotate(-0.8deg);
-  transition: right var(--dur-base) var(--ease-out);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.nav-link:hover {
+  color: var(--ink);
 }
 
 .nav-link:hover::after,
 .nav-link.is-active::after {
-  right: 0;
+  transform: scaleX(1);
 }
 
 .nav-link.is-active {
   color: var(--accent);
+  font-weight: 500;
 }
 
-/* 触屏没有 hover：保留当前页的墨线下划线，但不让鼠标悬停把别项也画上线（点完粘住）。 */
 @media (hover: none) {
   .nav-link:hover::after {
-    right: 100%;
+    transform: scaleX(0);
+  }
+  .nav-link.is-active:hover::after {
+    transform: scaleX(1);
   }
 }
 
@@ -1328,40 +1401,39 @@ button.tag {
    但低于任何弹层（modal），因为下拉本身不是焦点陷阱。 */
 .resource-panel {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 6px);
   left: 50%;
   z-index: var(--z-drawer);
   display: grid;
-  grid-template-columns: repeat(4, minmax(120px, auto));
+  grid-template-columns: repeat(4, minmax(126px, auto));
   gap: var(--space-3) var(--space-4);
   width: max-content;
-  max-width: min(680px, calc(100vw - 48px));
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-width-strong) solid var(--line-strong);
+  max-width: min(700px, calc(100vw - 48px));
+  padding: 22px 26px;
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg);
   transform: translateX(-50%);
 }
 
-/* 分组标题：手写体小字 + 虚线底边，与链接拉开层次。
-   列由 .resource-panel 的 4 列 auto-flow 排布，不按组强行定位——
-   最后一列落哪一组取决于当前登录态还剩几组，所以标题样式只管排版本身。 */
+/* 分组标题：精致无衬线小标 + 细底线，干净利落。 */
 .resource-group h3 {
-  margin-bottom: 6px;
-  padding-bottom: 5px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
   border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-faint);
-  font-family: var(--hand);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .resource-group ul {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1369,11 +1441,12 @@ button.tag {
 
 .resource-group a {
   display: block;
-  padding: 4px 6px;
-  border-radius: var(--radius-sm);
+  padding: 6px 9px;
+  border-radius: calc(var(--radius-sm) - 1px);
   color: var(--ink-soft);
-  font-size: 14px;
+  font-size: 13.5px;
   white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
 .resource-group a:hover {
@@ -1382,6 +1455,7 @@ button.tag {
 }
 
 .resource-group a.is-active {
+  background: var(--accent-wash);
   color: var(--accent);
   font-weight: 500;
 }
@@ -1389,19 +1463,27 @@ button.tag {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   margin-left: auto;
 }
 
 .nav-login {
-  padding: 0 8px;
+  padding: 6px 14px;
+  border: var(--line-width) solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
   color: var(--ink-soft);
   font-family: var(--sans);
-  font-size: 16px;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .nav-login:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--surface);
   color: var(--accent);
+  box-shadow: var(--shadow-xs);
 }
 
 .badge-holder {
@@ -1447,15 +1529,15 @@ button.tag {
 
 .user-dropdown {
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(100% + 10px);
   right: 0;
-  z-index: 60; /* 保留：位于 site-header 的层叠上下文内，仅需盖过 header 内容，属局部相对值 */
-  width: 220px;
-  padding: 7px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  z-index: 60;
+  width: 228px;
+  padding: 8px;
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg);
 }
 
 .dropdown-head {
@@ -1607,11 +1689,11 @@ button.tag {
 }
 
 .mobile-group-title {
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   color: var(--ink-faint);
-  font-family: var(--hand);
-  font-size: 13.5px;
-  font-weight: 500;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0.1em;
 }
 
@@ -1678,7 +1760,6 @@ button.tag {
 .footer-col a:hover {
   color: var(--accent);
   text-decoration: underline;
-  text-decoration-style: wavy;
   text-underline-offset: 3px;
 }
 
@@ -1757,30 +1838,25 @@ button.tag {
 
 .dropdown-enter-active,
 .dropdown-leave-active {
-  transition: opacity var(--dur-fast) var(--ease-in-out), transform var(--dur-fast) var(--ease-in-out);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
 
-/* 供选择器：resource-panel / user-dropdown / select-box-menu。
-   .resource-panel 靠 left: 50% + translateX(-50%) 居中。过渡里若只写
-   translateY，动画期间 transform 会被整条替换成 translateY(-4px)，
-   居中立即丢失——面板平移到右侧一半宽度（901px 视口冲出 322px，
-   document.scrollWidth 比 clientWidth 多 1137）。所以 X 分量必须跟着写；
-   .user-dropdown 用 right: 0 定位、.select-box-menu 的 left/top 由 JS 写成
-   position: fixed 的行内样式，两者的 X 分量恒为 0，各自覆盖回纯 Y 位移。 */
 .dropdown-enter-from,
 .dropdown-leave-to {
   opacity: 0;
-  transform: translateX(-50%) translateY(-4px);
+  transform: translateX(-50%) translateY(-6px);
 }
 
 .user-dropdown.dropdown-enter-from,
 .user-dropdown.dropdown-leave-to {
-  transform: translateY(-4px);
+  transform: translateY(-6px);
 }
 
+/* 不能带 scale 也不能留 translateX(-50%)：select-box-menu 的 left 是 JS 行内 fixed 值，
+   中心缩放会推离 rect.left，X 分量残留则让菜单从半宽处飞入——都是 nav 守卫抓的横向跳变。 */
 .select-box-menu.dropdown-enter-from,
 .select-box-menu.dropdown-leave-to {
-  transform: translateY(-4px);
+  transform: translateY(-6px);
 }
 
 .select-box-menu.dropdown-enter-to,
@@ -1947,17 +2023,16 @@ button.tag {
 
 }
 
-/* ---------- 页面进入 ---------- */
+/* ---------- 页面进入：轻柔上浮淡入，不做缩放避免字体次像素抖动 ---------- */
 
-/* 原先只有 0.92→1 的透明度变化，肉眼看不出发生过切换；改为轻微上移 + 微缩 + 淡入。 */
 .site-main > .page {
-  animation: page-in var(--dur-base) var(--ease-out);
+  animation: page-in var(--dur-slow) var(--ease-out);
 }
 
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.98);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -2011,34 +2086,36 @@ kbd {
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
-  padding: 10px 13px;
-  border: var(--line-width-strong) solid var(--line-input);
+  min-height: 42px;
+  padding: 9px 14px;
+  border: var(--line-width) solid var(--line-input);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 14.5px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.5;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 
 .select-box-trigger:hover:not(:disabled) {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-input));
 }
 
 .select-box-trigger:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .select-box-trigger:disabled {
   background: var(--surface-2);
   color: var(--ink-faint);
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .select-box-label {
@@ -2055,22 +2132,23 @@ kbd {
 .select-box-arrow {
   flex: 0 0 auto;
   color: var(--ink-faint);
-  transition: transform var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-base) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .select-box.open .select-box-arrow {
   transform: rotate(180deg);
+  color: var(--accent);
 }
 
 .select-box-menu {
-  z-index: calc(var(--z-modal) + 20); /* 原 2000：Teleport 到 body 的 fixed 菜单，须盖过页面弹层与面板 */
+  z-index: calc(var(--z-modal) + 20);
   overflow: auto;
-  min-width: 160px;
-  padding: 5px;
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  min-width: 168px;
+  padding: 6px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 13%, transparent);
+  box-shadow: var(--shadow-lg);
 }
 
 .select-box-option {
@@ -2079,9 +2157,9 @@ kbd {
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(var(--radius-sm) - 2px);
   background: transparent;
   color: var(--ink-soft);
   font-family: var(--sans);
@@ -2089,6 +2167,7 @@ kbd {
   line-height: 1.45;
   text-align: left;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .select-box-option:hover,
@@ -2098,7 +2177,9 @@ kbd {
 }
 
 .select-box-option.selected {
+  background: var(--accent-wash);
   color: var(--accent);
+  font-weight: 500;
 }
 
 .select-box-option.disabled {

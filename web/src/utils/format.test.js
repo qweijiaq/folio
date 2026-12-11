@@ -1,5 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dateTimeShort, formatBytes, formatDuration, formatDate, formatNumber, readingTime, roleLabel, shortDate, timeAgo } from './format'
+import {
+  dateTimeShort,
+  formatBytes,
+  formatCodeGroups,
+  formatDate,
+  formatDuration,
+  formatNumber,
+  readingTime,
+  roleLabel,
+  shortDate,
+  timeAgo,
+  truncateMiddle
+} from './format'
 
 describe('format utilities', () => {
   it('formats dates and invalid values', () => {
@@ -54,5 +66,26 @@ describe('format utilities', () => {
     expect(formatDuration(600)).toBe('10:00')
     expect(formatDuration(-3)).toBe('0:00')
     expect(formatDuration('bad')).toBe('0:00')
+  })
+
+  it('groups long codes and numbers every 4 characters', () => {
+    expect(formatCodeGroups('123456789012')).toBe('1234 5678 9012')
+    expect(formatCodeGroups('1234 5678 90')).toBe('1234 5678 90')
+    expect(formatCodeGroups('folio_abcd1234efgh')).toBe('folio_ abcd 1234 efgh')
+    expect(formatCodeGroups('')).toBe('')
+  })
+
+  it('truncates long filenames from the middle while preserving start and extension', () => {
+    expect(truncateMiddle('short.pdf', 24)).toBe('short.pdf')
+    const out = truncateMiddle('2026-annual-architecture-review-final-v3.pdf', 24)
+    expect(out).toContain('…')
+    expect(out.startsWith('2026-annual')).toBe(true)
+    expect(out.endsWith('.pdf')).toBe(true)
+    expect(Array.from(out).length).toBeLessThanOrEqual(24)
+
+    const plain = truncateMiddle('abcdefghijklmnopqrstuvwxyz0123456789', 16)
+    expect(plain).toContain('…')
+    expect(plain.startsWith('abcdef')).toBe(true)
+    expect(plain.endsWith('56789')).toBe(true)
   })
 })

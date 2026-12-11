@@ -220,16 +220,24 @@ const statusText = (card) => {
           <textarea id="setting-desc" v-model="settingsForm.siteDesc" rows="3" maxlength="120" placeholder="一句话说明这个站点…"></textarea>
           <span class="hint">{{ settingsForm.siteDesc.length }} / 120</span>
         </div>
-        <div class="form-row">
-          <div class="field">
-            <label for="setting-icp">ICP 备案号 <span class="hint">可选</span></label>
-            <input id="setting-icp" v-model="settingsForm.icpBeian" maxlength="64" placeholder="例如：浙ICP备2026xxxxxx号-1" />
+        <details class="disclosure-panel" :open="Boolean(settingsForm.icpBeian || settingsForm.policeBeian)">
+          <summary class="disclosure-summary">
+            <span>备案信息（可选）</span>
+            <span v-if="settingsForm.icpBeian || settingsForm.policeBeian" class="disclosure-badge">已配置</span>
+          </summary>
+          <div class="disclosure-body">
+            <div class="form-row">
+              <div class="field">
+                <label for="setting-icp">ICP 备案号</label>
+                <input id="setting-icp" v-model="settingsForm.icpBeian" maxlength="64" placeholder="例如：浙ICP备2026xxxxxx号-1" />
+              </div>
+              <div class="field">
+                <label for="setting-police">公安备案号</label>
+                <input id="setting-police" v-model="settingsForm.policeBeian" maxlength="64" placeholder="例如：浙公网安备 3301xxxxxxxx号" />
+              </div>
+            </div>
           </div>
-          <div class="field">
-            <label for="setting-police">公安备案号 <span class="hint">可选</span></label>
-            <input id="setting-police" v-model="settingsForm.policeBeian" maxlength="64" placeholder="例如：浙公网安备 3301xxxxxxxx号" />
-          </div>
-        </div>
+        </details>
         <div class="settings-card-actions">
           <button class="btn btn-primary btn-sm" type="button" :disabled="cardState.site.status === 'saving' || loadFailed" @click="saveCard('site')">
             保存站点信息

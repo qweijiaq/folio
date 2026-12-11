@@ -7,7 +7,7 @@ import { api } from '../../api/client'
 import { auth, logoutLocal, refreshMe } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { timeAgo } from '../../utils/format'
+import { dateTimeShort, formatCodeGroups, timeAgo } from '../../utils/format'
 import EmailCode from '../../components/EmailCode.vue'
 import PasswordInput from '../../components/PasswordInput.vue'
 import SelectBox from '../../components/SelectBox.vue'
@@ -254,9 +254,12 @@ onMounted(async () => {
         <h3>邮箱</h3>
         <p>绑定邮箱后可以用验证码登录，也可以自助找回密码。更换邮箱同样需要验证。</p>
       </header>
-      <p v-if="auth.user.email" class="email-current">
-        当前邮箱：<strong>{{ auth.user.email }}</strong>
-      </p>
+      <dl v-if="auth.user.email" class="kv-list kv-list--compact email-current">
+        <div class="kv-row">
+          <dt>当前邮箱</dt>
+          <dd><strong>{{ auth.user.email }}</strong></dd>
+        </div>
+      </dl>
       <p v-else class="email-current muted">还没有绑定邮箱。</p>
       <template v-if="emailEnabled">
         <div class="form-row email-bind-row">
@@ -286,9 +289,9 @@ onMounted(async () => {
 
       <div v-if="freshToken" class="api-token-fresh">
         <p><strong>新令牌只显示这一次，请立即复制保存：</strong></p>
-        <code class="api-token-value">{{ freshToken }}</code>
+        <code class="api-token-value code-grouped" :title="freshToken">{{ formatCodeGroups(freshToken) }}</code>
         <div class="form-actions">
-          <button class="btn btn-primary btn-sm" type="button" @click="copyFreshToken">复制</button>
+          <button class="btn btn-primary btn-sm" type="button" @click="copyFreshToken">复制原始令牌</button>
           <button class="btn btn-ghost btn-sm" type="button" @click="freshToken = ''">我已保存</button>
         </div>
       </div>
@@ -368,7 +371,7 @@ onMounted(async () => {
           <span class="login-record-action">{{ record.action }}</span>
           <span class="login-record-detail">{{ record.detail || '—' }}</span>
           <span class="login-record-ip">{{ record.ip || '—' }}</span>
-          <time>{{ timeAgo(record.createdAt) }}</time>
+          <time :title="dateTimeShort(record.createdAt)">{{ timeAgo(record.createdAt) }}</time>
         </li>
       </ul>
     </section>

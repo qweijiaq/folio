@@ -28,7 +28,9 @@ test('resets scroll between pages and restores it on back', async ({ page }) => 
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   const before = await page.evaluate(() => window.scrollY)
   expect(before).toBeGreaterThan(300)
-  await page.locator('.doc-card').first().click()
+  // 点当前视口里可见的卡片：若点顶部卡片，Playwright 会先把页面滚回顶部，
+  // 「离开位置」就被自动化本身改写了，测不到真实恢复。
+  await page.locator('.doc-card').last().click()
   await page.waitForURL(/\/articles\/\d+$/)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(20)
   await page.goBack()
@@ -150,6 +152,11 @@ test('creates category and series in the editor and collapses settings', async (
     await categoryField.getByRole('button', { name: '添加' }).click()
     await expect(page.locator('#editor-category')).toContainText(categoryName)
 
+    // 渐进式披露：合集字段收在「更多设置」折叠区，先展开再操作。
+    const disclosure = page.locator('details.disclosure-panel')
+    if (!(await disclosure.getAttribute('open'))) {
+      await disclosure.locator('summary').click()
+    }
     const seriesField = page.locator('.field').filter({ has: page.locator('#editor-series') })
     await seriesField.getByRole('button', { name: '+ 新建' }).click()
     await seriesField.locator('input[placeholder="新合集名称"]').fill(seriesTitle)
@@ -221,11 +228,13 @@ test('adjusts reading tools', async ({ page, request }) => {
     await page.getByRole('button', { name: '增大字号' }).click()
     const after = await page.locator('.prose').evaluate((el) => getComputedStyle(el).fontSize)
     expect(after).not.toBe(before)
-    // 行宽循环：窄 → 标准 → 宽，正文纸卡宽度随 --reading-width 变化。
-    const widthBefore = await page.locator('.prose-sheet').evaluate((el) => Math.round(el.getBoundingClientRect().width))
+    // 行宽循环 标准→宽→窄：断言循环两档后文字列变窄（「宽」档在 1280 测试视口
+    // 会被列宽钳住，只有窄档在所有视口都可见变化）。
+    const widthBefore = await page.locator('.prose').evaluate((el) => Math.round(el.getBoundingClientRect().width))
     await page.getByRole('button', { name: /行宽/ }).click()
-    const widthAfter = await page.locator('.prose-sheet').evaluate((el) => Math.round(el.getBoundingClientRect().width))
-    expect(widthAfter).not.toBe(widthBefore)
+    await page.getByRole('button', { name: /行宽/ }).click()
+    const widthAfter = await page.locator('.prose').evaluate((el) => Math.round(el.getBoundingClientRect().width))
+    expect(widthAfter).toBeLessThan(widthBefore)
     await page.emulateMedia({ media: 'print' })
     expect(await page.locator('.skip-link').evaluate((el) => getComputedStyle(el).display)).toBe('none')
     expect(await page.locator('.print-watermark').evaluate((el) => getComputedStyle(el).display)).toBe('flex')

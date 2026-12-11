@@ -7,6 +7,7 @@ import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
+import TagOverflow from '../components/TagOverflow.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import '../styles/pages/site-misc.css'
 
@@ -55,6 +56,8 @@ const items = ref([])
 const loading = ref(true)
 // 标签筛选：从返回结果里聚合出现过的标签，点选后只留带有该标签的作品。
 const activeTag = ref('')
+const tagsExpanded = ref(false)
+const TAG_FOLD_LIMIT = 8
 const allTags = computed(() => {
   const counts = new Map()
   for (const w of items.value) {
@@ -62,6 +65,10 @@ const allTags = computed(() => {
   }
   return [...counts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
 })
+const visibleAllTags = computed(() =>
+  tagsExpanded.value || allTags.value.length <= TAG_FOLD_LIMIT ? allTags.value : allTags.value.slice(0, TAG_FOLD_LIMIT)
+)
+const hiddenTagCount = computed(() => Math.max(0, allTags.value.length - visibleAllTags.value.length))
 const visibleItems = computed(() => {
   if (!activeTag.value) return items.value
   return items.value.filter((w) => (w.tags || []).includes(activeTag.value))
@@ -104,7 +111,7 @@ onMounted(load)
       <div v-if="allTags.length" class="works-tag-bar">
         <button type="button" class="tag" :class="{ 'tag--active': !activeTag }" @click="activeTag = ''">全部</button>
         <button
-          v-for="t in allTags"
+          v-for="t in visibleAllTags"
           :key="t.name"
           type="button"
           class="tag"
@@ -112,6 +119,9 @@ onMounted(load)
           @click="activeTag = activeTag === t.name ? '' : t.name"
         >
           {{ t.name }} <span class="tag-count">{{ t.count }}</span>
+        </button>
+        <button v-if="hiddenTagCount > 0" type="button" class="tag tag--more" @click="tagsExpanded = true">
+          +{{ hiddenTagCount }}
         </button>
       </div>
       <p v-if="loading" class="muted loading-line">正在整理…</p>
@@ -155,9 +165,7 @@ onMounted(load)
 
             <p v-if="work.summary" class="work-summary">{{ work.summary }}</p>
 
-            <div v-if="work.tags?.length" class="work-tags">
-              <span v-for="tag in work.tags" :key="tag">#{{ tag }}</span>
-            </div>
+            <TagOverflow v-if="work.tags?.length" class="work-tags" :tags="work.tags" :max="3" />
 
             <footer class="project-links">
               <span v-if="work.origin" class="work-origin">{{ work.origin }}</span>

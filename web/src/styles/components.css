@@ -1,5 +1,5 @@
 /* ============================================================
-   知微 · 手绘组件
+   知微 · 核心组件（画廊卡片 / 目录 / 评论 / 弹层）
    ============================================================ */
 
 /* ---------- 内容卡片 ---------- */
@@ -7,42 +7,65 @@
 .doc-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 30px 26px;
+  align-items: stretch;
+  gap: 26px;
 }
 
-/* 列表卡是「一叠纸」而不是「一排相框」：细线、无常驻阴影，hover 才轻浮起。
-   整页九个粗框+阴影是典型 AI 味——每个容器都在抢注意力。 */
+/* 卡片是展厅里干净的白卡：极细 1px 发丝边 + 轻柔环境影，hover 平稳上浮并点亮细边。 */
 .doc-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
   transition:
     transform var(--dur-base) var(--ease-out),
     box-shadow var(--dur-base) var(--ease-out),
     border-color var(--dur-base) var(--ease-out);
 }
 
+.doc-card::before {
+  position: absolute;
+  top: 0;
+  right: 24px;
+  left: 24px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--accent);
+  content: "";
+  opacity: 0;
+  transform: scaleX(0.6);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+
 .doc-card:hover {
-  transform: translate(-1px, -1px);
-  border-color: var(--line-strong);
-  box-shadow: var(--shadow-sm);
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  box-shadow: var(--shadow-md);
   color: inherit;
 }
 
-/* 封面 hover 缩放全站统一 1.02：doc-card / project-card / hero 置顶卡同值同缓动。 */
-.doc-card:hover .cover-img {
-  transform: scale(1.02);
+.doc-card:hover::before {
+  opacity: 0.72;
+  transform: scaleX(1);
 }
 
-/* 触屏没有 hover：不让卡片在点完后保持 -1px 浮起与全量阴影。 */
+.doc-card:hover .cover-img {
+  transform: scale(1.03);
+}
+
 @media (hover: none) {
   .doc-card:hover {
     transform: none;
-    box-shadow: var(--shadow-sm);
-    border-color: var(--line-strong);
+    box-shadow: var(--shadow-xs);
+    border-color: var(--line);
+  }
+
+  .doc-card:hover::before {
+    opacity: 0;
   }
 
   .doc-card:hover .cover-img {
@@ -51,27 +74,41 @@
 }
 
 .doc-card:active {
-  transform: translate(1px, 1px);
-  box-shadow: none;
+  transform: translateY(-1px) scale(0.995);
+  box-shadow: var(--shadow-sm);
 }
 
-/* 卡片圆角只从三组令牌里轮换：奇数卡 --radius、偶数卡 --radius-sm。
-   原先两档 nth-child 各自写死一套不对称半径（8/17/6/18 与 18/8/16/6），
-   hover 时再加旋转，卡片组的"手绘随机感"反而成了四种互不相干的形状。 */
-.doc-grid > .doc-card:nth-child(2n) {
-  border-radius: var(--radius-sm);
-}.doc-card-body {
+.doc-card-body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
-  padding: 18px 20px 20px;
+  gap: 10px;
+  padding: 24px 26px 22px;
+}
+
+.doc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.doc-card-date {
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .doc-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--serif);
   font-size: var(--fs-subtitle);
-  font-weight: 500;
-  line-height: 1.32;
+  font-weight: 600;
+  line-height: 1.42;
+  letter-spacing: -0.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   transition: color var(--dur-fast) var(--ease-out);
 }
 
@@ -81,33 +118,63 @@
 
 .doc-card-abstract {
   display: -webkit-box;
-  flex: 1;
   overflow: hidden;
+  margin-bottom: auto;
   color: var(--ink-soft);
-  font-size: 13px;
-  line-height: 1.72;
+  font-size: 13.5px;
+  line-height: 1.8;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .doc-card-meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 2px;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 13px;
+  border-top: var(--line-width) solid color-mix(in srgb, var(--line) 72%, transparent);
   color: var(--ink-faint);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-card-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
 }
 
 .doc-card-meta .author {
+  overflow: hidden;
   color: var(--ink-soft);
   font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-card-stats {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .doc-category {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-wash);
   color: var(--accent);
-  font-size: 12px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.doc-category--quiet {
+  background: var(--surface-2);
+  color: var(--ink-soft);
 }
 
 .doc-card--row {
@@ -116,7 +183,7 @@
 }
 
 .doc-card--row .doc-card-body {
-  padding: 20px;
+  padding: 22px 24px;
 }
 
 /* ---------- 横向紧凑列表 ---------- */
@@ -128,16 +195,22 @@
 
 .compact-row {
   display: grid;
-  grid-template-columns: 26px 1fr auto;
-  gap: 14px;
+  grid-template-columns: 28px 1fr auto;
+  gap: 16px;
   align-items: baseline;
-  padding: 16px 4px;
+  padding: 18px 14px;
+  margin: 0 -14px;
   border-bottom: var(--line-width) solid var(--line);
-  transition: padding var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  border-radius: var(--radius-sm);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    padding-left var(--dur-base) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .compact-row:hover {
-  padding-left: 10px;
+  padding-left: 20px;
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
   color: inherit;
 }
 
@@ -189,9 +262,10 @@
 .aside-card {
   margin-bottom: 18px;
   padding: 20px 22px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .aside-card h3 {
@@ -249,20 +323,23 @@
 .toc {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 2px;
+  border-left: var(--line-width) solid var(--line);
   font-size: 13px;
 }
 
 .toc a {
-  padding-left: 10px;
-  border-left: var(--line-width-heavy) solid transparent;
-  color: var(--ink-soft);
+  margin-left: -1px;
+  padding: 5px 0 5px 14px;
+  border-left: 2px solid transparent;
+  color: var(--ink-faint);
   line-height: 1.5;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .toc a:hover {
-  border-left-color: var(--accent);
-  color: var(--accent);
+  border-left-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--ink);
 }
 
 .toc-level-3 {
@@ -416,8 +493,8 @@
 .comment-author {
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 600;
 }
 
 .comment-author:hover {
@@ -445,7 +522,7 @@
   margin-top: 6px;
   color: var(--ink-soft);
   font-size: 14px;
-  line-height: 1.8;
+  line-height: 1.85;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -516,10 +593,11 @@
 .doc-tree-row {
   display: flex;
   align-items: center;
-  gap: 3px;
-  min-height: 31px;
-  padding: 2px 6px 2px 0;
-  border-radius: var(--radius-sm);
+  gap: 4px;
+  min-height: 33px;
+  padding: 3px 8px 3px 2px;
+  border-radius: calc(var(--radius-sm) - 1px);
+  transition: background var(--dur-fast) var(--ease-out);
 }
 
 .doc-tree-row:hover {
@@ -693,30 +771,31 @@
 .command-overlay {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--z-modal) + 10); /* 原 180：Cmd+K 面板可随时唤起，须盖过 share/revision 弹层 */
+  z-index: calc(var(--z-modal) + 10);
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: 11vh 20px 24px;
-  background: color-mix(in srgb, var(--ink) 22%, transparent);
-  backdrop-filter: blur(3px);
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .command-panel {
   width: min(620px, 100%);
   overflow: hidden;
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.22), 5px 5px 0 rgba(30, 30, 26, 0.1);
+  box-shadow: var(--shadow-lg);
 }
 
 .command-input-row {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 15px 17px;
-  border-bottom: var(--line-width) solid var(--line-strong);
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-faint);
 }
 
@@ -761,17 +840,18 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 11px;
+  padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .command-item.active {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
   background: var(--accent-soft);
 }
 
@@ -779,10 +859,11 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 31px;
-  height: 31px;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: 50% 46% 48% 44%;
+  width: 32px;
+  height: 32px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
   color: var(--accent);
 }
 
@@ -1111,21 +1192,22 @@
 .share-overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--z-modal); /* 原 170 */
+  z-index: var(--z-modal);
   display: grid;
   place-items: center;
   padding: 22px;
   background: color-mix(in srgb, var(--ink) 28%, transparent);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .share-card {
   width: min(440px, 100%);
-  padding: 18px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  padding: 22px;
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24), 5px 5px 0 rgba(30, 30, 26, 0.1);
+  box-shadow: var(--shadow-lg);
 }
 
 .share-card-head {
@@ -1274,12 +1356,13 @@
 .revision-overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--z-modal); /* 原 175：与 share 互斥（同一入口打开），同档即可 */
+  z-index: var(--z-modal);
   display: grid;
   place-items: center;
   padding: 20px;
   background: color-mix(in srgb, var(--ink) 28%, transparent);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .revision-panel {
@@ -1287,11 +1370,11 @@
   flex-direction: column;
   width: min(1040px, 100%);
   max-height: min(82vh, 760px);
-  padding: 18px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  padding: 22px 24px;
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24), 5px 5px 0 rgba(30, 30, 26, 0.1);
+  box-shadow: var(--shadow-lg);
 }
 
 .revision-head {
@@ -1533,21 +1616,22 @@
 .confirm-overlay {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--z-modal) + 50); /* 原 3000：确认框是弹层族内最高，可盖住面板与菜单 */
+  z-index: calc(var(--z-modal) + 50);
   display: grid;
   place-items: center;
   padding: 24px;
-  background: color-mix(in srgb, var(--ink) 30%, transparent);
-  backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .confirm-panel {
   width: min(420px, 100%);
-  padding: 26px 28px;
-  border: var(--line-width-heavy) solid var(--line-strong);
-  border-radius: var(--radius);
+  padding: 28px 30px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 8px 8px 0 color-mix(in srgb, var(--ink) 14%, transparent);
+  box-shadow: var(--shadow-lg);
 }
 
 .confirm-panel h2 {
@@ -1831,10 +1915,10 @@
 .developer-card {
   width: min(440px, 100%);
   padding: var(--space-4);
-  border: var(--line-width-strong) solid var(--line-strong);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.24), 5px 5px 0 var(--accent-soft);
+  box-shadow: var(--shadow-lg);
 }
 
 .developer-card-eyebrow {
@@ -1847,7 +1931,7 @@
 
 .developer-card h2 {
   margin: 6px 0 var(--space-2);
-  font-family: var(--hand);
+  font-family: var(--display);
   font-size: var(--fs-title);
 }
 
@@ -2155,18 +2239,21 @@
   z-index: var(--z-modal);
   display: flex;
   justify-content: flex-end;
-  background: rgba(20, 20, 18, 0.4);
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .livedoc-panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(420px, 92vw);
+  gap: 14px;
+  width: min(440px, 92vw);
   height: 100%;
-  padding: 20px;
+  padding: 24px;
   background: var(--surface);
-  border-left: var(--line-width-strong) solid var(--ink);
+  border-left: var(--line-width) solid var(--line);
+  box-shadow: var(--shadow-lg);
   overflow: auto;
 }
 
@@ -2256,26 +2343,30 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
+  padding: 6px 15px;
   font-size: var(--fs-meta);
+  font-weight: 450;
   color: var(--ink-soft);
   background: var(--surface);
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
+  border: var(--line-width) solid var(--line);
+  border-radius: 999px;
   cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  box-shadow: var(--shadow-xs);
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .media-chip:hover {
   color: var(--accent);
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
 }
 
 .media-chip--active {
-  color: var(--accent-strong);
+  color: var(--accent);
+  font-weight: 500;
   border-style: solid;
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
   background: var(--accent-soft);
+  box-shadow: none;
 }
 
 /* ---------- 文章详情底部返回（正文末尾、评论之前） ---------- */
@@ -2383,4 +2474,204 @@
 
 .article-subscribe:hover {
   color: var(--accent);
+}
+
+/* ============================================================
+   十五条原则通用件：叠加头像组 / 标签折叠 +N / 键值两列 / 长码分段 / 渐进披露
+   ============================================================ */
+
+/* 叠加头像组：相邻头像微微重叠并加表面色描边环，清晰不糊 */
+.avatar-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.avatar-group-item {
+  position: relative;
+  display: inline-flex;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.avatar-group-item + .avatar-group-item,
+.avatar-group-item + .avatar-group-more {
+  margin-left: -8px;
+}
+
+.avatar-group-item:hover {
+  z-index: 2;
+  transform: translateY(-1px);
+}
+
+.avatar-group-more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.comment-participants {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 单行标签折叠 +N */
+.tag-overflow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.tag-overflow.is-expanded {
+  flex-wrap: wrap;
+}
+
+.tag-overflow-item {
+  flex-shrink: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tag-overflow-more {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-overflow-more--btn {
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.tag-overflow-more--btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 键值固定两列对齐（不用冒号挤成一行） */
+.kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.kv-list--compact {
+  gap: 6px;
+}
+
+.kv-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.kv-row dt {
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.kv-row dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.65;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* 长数字 / 邀请码 / 令牌每 4 位分段展示 */
+.code-grouped {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+}
+
+/* 渐进式披露折叠区 */
+.disclosure-panel {
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  overflow: hidden;
+}
+
+.disclosure-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure-summary:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface-2) 65%, transparent);
+}
+
+.disclosure-badge {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.disclosure-arrow {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--ink-faint);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.disclosure-badge + .disclosure-arrow {
+  margin-left: 4px;
+}
+
+.disclosure-panel[open] .disclosure-arrow {
+  transform: rotate(180deg);
+}
+
+.disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border-top: var(--line-width) solid var(--line);
+  background: var(--surface);
 }

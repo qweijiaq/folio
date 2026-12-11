@@ -55,11 +55,23 @@ const routes = [
   { path: '/:pathMatch(.*)*', name: 'notfound', component: () => import('../views/NotFound.vue'), meta: { title: '未找到' } }
 ]
 
+// fullPath → 离开时的 scrollY。beforeEach 触发时旧页 DOM 还在、滚动未钳，
+// 这是唯一能记到真实位置的时机（见 scrollBehavior 注释）。
+const scrollMemory = new Map()
+
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior(to, from, saved) {
-    if (saved) return { ...saved, behavior: 'auto' }
+  async scrollBehavior(to, from, saved) {
+    // 滚动记忆用 scrollMemory（beforeEach 时记）：vue-router 自带的 savedPosition
+    // 在 out-in 转场的空窗期采样，scrollY 已被新页高度钳过，记下的就是错值。
+    const remembered = scrollMemory.get(to.fullPath)
+    const top = remembered ?? saved?.top
+    if (top != null) {
+      // 等 leave 转场结束、新页 DOM 挂载后再恢复，避免落在空页高度上。
+      await new Promise((resolve) => setTimeout(resolve, 220))
+      return { top, behavior: 'auto' }
+    }
     if (to.hash) return { el: to.hash, top: 96, behavior: 'smooth' }
     // 同一路径只改 query（tab、筛选、分页参数）时保留当前位置，
     // 由页面自己决定是否需要滚动；跨页面才回到顶部。
@@ -71,6 +83,9 @@ const router = createRouter({
 const STAFF_ROLES = ['super_admin', 'admin']
 
 router.beforeEach(async (to) => {
+  if (typeof window !== 'undefined' && to.fullPath !== router.currentRoute.value.fullPath) {
+    scrollMemory.set(router.currentRoute.value.fullPath, window.scrollY)
+  }
   // 登录状态由服务端会话（httpOnly Cookie）驱动，首屏导航先探活一次再判断。
   if (!auth.ready) await refreshMe()
   if (to.meta.guest && loggedIn()) {

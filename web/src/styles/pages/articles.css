@@ -46,21 +46,16 @@
 /* ---------- 文章详情 ---------- */
 
 .article-container {
-  /* 容器宽度 = 网格内容宽度（正文卡 60rem + gap + 目录 220 + 内边距 56），
-     标题区与正文卡左缘对齐，读者视线从标题一路顺到正文。 */
-  max-width: 1348px;
+  max-width: 1368px;
 }
 
-/* 标题区与纸卡同宽：右缘对齐卡片，不再「标题短一截、卡片长一截」。 */
 .article-head {
-  max-width: calc(var(--reading-width, 54rem) + 72px);
-  margin: 40px 0 26px;
+  max-width: calc(var(--reading-width, 54rem) + 104px);
+  margin: 44px 0 28px;
 }
 
-/* 有作者批注时三列（864+16+200+44+220=1344 + 内边距 56），容器同步放宽。
-   批注大括号紧贴纸卡右缘，正文列与批注列的 gap 收到 16px。 */
 .article-container:has(.article-layout.has-annotations) {
-  max-width: 1400px;
+  max-width: 1420px;
 }
 
 .kicker-category {
@@ -111,9 +106,9 @@
 .author-card {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
-  margin-top: 40px;
-  padding: 20px 22px;
+  gap: 18px;
+  margin-top: 44px;
+  padding: 24px 26px;
 }
 
 .author-card-main {

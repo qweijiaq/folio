@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { toastError } from '../../stores/toast'
-import { dateTimeShort } from '../../utils/format'
+import { dateTimeShort, timeAgo } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Pagination from '../../components/Pagination.vue'
@@ -78,7 +78,7 @@ function targetLabel(type) {
 }
 
 function logTime(value) {
-  return dateTimeShort(value)
+  return timeAgo(value)
 }
 
 onMounted(() => loadLogs(1))
@@ -117,7 +117,7 @@ onMounted(() => loadLogs(1))
         <span>IP</span>
       </div>
       <div v-for="entry in logs" :key="entry.id" class="admin-table-row">
-        <span class="log-time" data-label="时间">{{ logTime(entry.createdAt) }}</span>
+        <span class="log-time" data-label="时间" :title="dateTimeShort(entry.createdAt)">{{ logTime(entry.createdAt) }}</span>
         <span class="log-user" data-label="用户">@{{ entry.username || '匿名' }}</span>
         <span data-label="动作"><span class="badge">{{ entry.action }}</span></span>
         <span class="log-detail" data-label="详情">

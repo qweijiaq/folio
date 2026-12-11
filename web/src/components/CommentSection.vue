@@ -4,8 +4,9 @@ import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
-import { timeAgo } from '../utils/format'
+import { dateTimeShort, timeAgo } from '../utils/format'
 import UserAvatar from './UserAvatar.vue'
+import AvatarGroup from './AvatarGroup.vue'
 import Icon from './Icon.vue'
 import Pagination from './Pagination.vue'
 import MentionText from './MentionText.vue'
@@ -34,6 +35,18 @@ const anchors = ref([])
 const anchorFilter = ref('')
 const articleLevel = ref([])
 const paragraphTotal = computed(() => anchorCommentCount({ anchors: anchors.value }))
+const participants = computed(() => {
+  const seen = new Map()
+  const add = (user) => {
+    const key = user?.username || user?.id
+    if (key && !seen.has(key)) seen.set(key, user)
+  }
+  for (const item of items.value) {
+    add(item.user)
+    for (const reply of item.replies || []) add(reply.user)
+  }
+  return [...seen.values()]
+})
 // 段落分组标签：用引文首句做名字，没有引文就退回 anchor 前缀。
 const anchorOptions = computed(() =>
   anchors.value.map((group) => ({
@@ -194,8 +207,12 @@ onMounted(load)
 <template>
   <section id="comments" class="comment-section">
     <header class="section-head">
-      <div>
+      <div class="comment-section-title">
         <h2>评论 <span v-if="total" class="count">{{ total }}</span></h2>
+      </div>
+      <div v-if="participants.length > 1" class="comment-participants">
+        <AvatarGroup :users="participants" :max="5" :size="26" label="参与讨论的读者" />
+        <span class="hint">{{ participants.length }} 人参与</span>
       </div>
     </header>
 
@@ -286,7 +303,7 @@ onMounted(load)
         <div class="comment-main">
           <header class="comment-head">
             <RouterLink :to="`/u/${comment.user.username}`" class="comment-author">{{ comment.user.nickname }}</RouterLink>
-            <span class="comment-time">{{ timeAgo(comment.createdAt) }}</span>
+            <span class="comment-time" :title="dateTimeShort(comment.createdAt)">{{ timeAgo(comment.createdAt) }}</span>
             <button
               v-if="comment.anchor"
               type="button"
@@ -327,7 +344,7 @@ onMounted(load)
                 <header class="comment-head">
                   <RouterLink :to="`/u/${reply.user.username}`" class="comment-author">{{ reply.user.nickname }}</RouterLink>
                   <span v-if="reply.replyToName" class="reply-to">回复 @{{ reply.replyToName }}</span>
-                  <span class="comment-time">{{ timeAgo(reply.createdAt) }}</span>
+                  <span class="comment-time" :title="dateTimeShort(reply.createdAt)">{{ timeAgo(reply.createdAt) }}</span>
                 </header>
                 <p class="comment-body"><MentionText :text="reply.content" /></p>
                 <div class="comment-actions">

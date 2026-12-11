@@ -4,7 +4,7 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { mergeSite } from '../../stores/site'
-import { shortDate } from '../../utils/format'
+import { dateTimeShort, formatCodeGroups, timeAgo } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
 import SelectBox from '../../components/SelectBox.vue'
 
@@ -177,11 +177,13 @@ onMounted(loadAll)
             <span class="badge" :class="invite.status === 'active' ? 'badge-live' : ''">{{ inviteStatusLabel(invite.status) }}</span>
             <span class="invite-main">
               <strong>{{ invite.note || '邀请注册' }}</strong>
-              <small v-if="invite.status === 'active'">{{ inviteLink(invite.code) }}</small>
-              <small v-else-if="invite.status === 'used'">
-                {{ shortDate(invite.usedAt) }} 已使用 · 使用者 {{ invite.usedByName || '（未知）' }} · 由 {{ invite.createdByName }} 创建
+              <code v-if="invite.status === 'active'" class="code-grouped invite-code" :title="inviteLink(invite.code)">
+                {{ formatCodeGroups(invite.code) }}
+              </code>
+              <small v-else-if="invite.status === 'used'" :title="dateTimeShort(invite.usedAt)">
+                {{ timeAgo(invite.usedAt) }}使用 · 使用者 {{ invite.usedByName || '（未知）' }} · 由 {{ invite.createdByName }} 创建
               </small>
-              <small v-else>{{ shortDate(invite.expiresAt) }} 过期 · 由 {{ invite.createdByName }} 创建</small>
+              <small v-else :title="dateTimeShort(invite.expiresAt)">{{ timeAgo(invite.expiresAt) }}过期 · 由 {{ invite.createdByName }} 创建</small>
             </span>
             <template v-if="invite.status === 'active'">
               <button class="text-link" type="button" @click="copyInvite(invite)">复制链接</button>

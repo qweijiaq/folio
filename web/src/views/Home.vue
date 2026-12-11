@@ -35,14 +35,19 @@ usePageMeta(() => ({
 <template>
   <div class="page home-page">
     <section class="hero">
-      <div class="hero-inner">
-        <h1>
+      <div class="hero-inner container">
+        <p class="hero-kicker">
+          <span class="hero-kicker-line" aria-hidden="true"></span>
+          <span>{{ site.name || '知微' }} · 思考、笔记与知识库</span>
+          <span class="hero-kicker-line" aria-hidden="true"></span>
+        </p>
+        <h1 class="hero-title">
           把零散的思考<br />
           整理成<span class="hero-accent">可重访</span>的路径。
         </h1>
         <HomePathArt />
         <div class="hero-actions">
-          <RouterLink to="/articles" class="btn btn-primary">
+          <RouterLink to="/articles" class="btn btn-primary hero-btn-primary">
             开始阅读
             <Icon name="arrowRight" :size="16" />
           </RouterLink>

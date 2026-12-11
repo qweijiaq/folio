@@ -50,7 +50,8 @@ test.describe('冷启动直接进文章详情，四件套样式完整', () => {
 
     const drawer = await probeStyle(page, 'livedoc-panel', 'div', ['borderLeftStyle', 'borderLeftWidth', 'width'])
     expect(drawer.borderLeftStyle).toBe('solid')
-    expect(drawer.borderLeftWidth).toBe('2px')
+    // 线预算改版：面板左边框从 2px 降为 1px 细线，非零即证明样式表已加载。
+    expect(drawer.borderLeftWidth).toBe('1px')
   })
 })
 

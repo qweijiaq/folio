@@ -76,3 +76,39 @@ export function formatDuration(seconds) {
   const s = total % 60
   return `${m}:${String(s).padStart(2, '0')}`
 }
+
+// formatCodeGroups 把长数字、账号、邀请码或令牌按每 4 位空格隔开，
+// 阅读不易看串行；带短前缀（如 fl_ / folio_）时保留前缀再分组。复制仍用原值。
+export function formatCodeGroups(value, size = 4) {
+  const raw = String(value ?? '').replace(/\s+/g, '')
+  if (!raw) return ''
+  const step = Math.max(2, Math.floor(Number(size) || 4))
+  const prefixMatch = raw.match(/^([a-zA-Z]{1,8}_)(.+)$/)
+  const group = (str) => str.replace(new RegExp(`(.{${step}})(?=.)`, 'g'), '$1 ')
+  if (prefixMatch) {
+    return `${prefixMatch[1]} ${group(prefixMatch[2])}`
+  }
+  return group(raw)
+}
+
+// truncateMiddle 长文件名/长标识从中间省略，同时保留开头与后缀名，一眼可辨认。
+export function truncateMiddle(value, maxLength = 28) {
+  const text = String(value ?? '')
+  const chars = Array.from(text)
+  const limit = Math.max(8, Math.floor(Number(maxLength) || 28))
+  if (chars.length <= limit) return text
+  const dotIndex = text.lastIndexOf('.')
+  const ext = dotIndex > 0 && dotIndex < text.length - 1 ? text.slice(dotIndex) : ''
+  const extChars = Array.from(ext)
+  if (extChars.length > 0 && extChars.length <= 10 && extChars.length + 5 < limit) {
+    const tailKeep = Math.min(4, Math.max(2, Math.floor((limit - extChars.length - 1) * 0.3)))
+    const headKeep = Math.max(3, limit - extChars.length - tailKeep - 1)
+    const stemChars = Array.from(text.slice(0, dotIndex))
+    if (stemChars.length > headKeep + tailKeep) {
+      return `${stemChars.slice(0, headKeep).join('')}…${stemChars.slice(-tailKeep).join('')}${ext}`
+    }
+  }
+  const head = Math.ceil((limit - 1) * 0.55)
+  const tail = Math.max(2, limit - 1 - head)
+  return `${chars.slice(0, head).join('')}…${chars.slice(-tail).join('')}`
+}

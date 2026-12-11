@@ -30,8 +30,24 @@ const page = computed(() => Number(route.query.page) || 1)
 const pageSize = 9
 const loading = ref(true)
 const tags = ref([])
+const tagsExpanded = ref(false)
+const TAG_FOLD_LIMIT = 7
 
 const activeTag = computed(() => (route.query.tag ? String(route.query.tag) : ''))
+const visibleTags = computed(() => {
+  if (tagsExpanded.value || tags.value.length <= TAG_FOLD_LIMIT) return tags.value
+  const head = tags.value.slice(0, TAG_FOLD_LIMIT)
+  if (activeTag.value && !head.some((t) => t.name === activeTag.value)) {
+    const current = tags.value.find((t) => t.name === activeTag.value)
+    if (current) return [...head.slice(0, TAG_FOLD_LIMIT - 1), current]
+  }
+  return head
+})
+const hiddenTagCount = computed(() => Math.max(0, tags.value.length - visibleTags.value.length))
+const hiddenTagNames = computed(() => {
+  const shownSet = new Set(visibleTags.value.map((t) => t.name))
+  return tags.value.filter((t) => !shownSet.has(t.name)).map((t) => `#${t.name}`).join(' · ')
+})
 const activeCategory = computed(() => (route.query.category ? String(route.query.category) : ''))
 const categoryFilterOptions = computed(() => [
   { value: '', label: '全部分类' },
@@ -167,7 +183,7 @@ onMounted(() => {
         <div class="filter-tags">
           <button class="tag" :class="{ 'tag--active': !activeTag }" type="button" @click="setTag('')">全部</button>
           <button
-            v-for="tag in tags"
+            v-for="tag in visibleTags"
             :key="tag.name"
             class="tag"
             :class="{ 'tag--active': activeTag === tag.name }"
@@ -177,6 +193,23 @@ onMounted(() => {
           >
             {{ tag.name }}
             <span class="tag-count">{{ tag.count }}</span>
+          </button>
+          <button
+            v-if="hiddenTagCount > 0"
+            class="tag tag--more"
+            type="button"
+            :title="hiddenTagNames"
+            @click="tagsExpanded = true"
+          >
+            +{{ hiddenTagCount }}
+          </button>
+          <button
+            v-else-if="tagsExpanded && tags.length > TAG_FOLD_LIMIT"
+            class="tag tag--more"
+            type="button"
+            @click="tagsExpanded = false"
+          >
+            收起
           </button>
         </div>
         <div class="filter-right">

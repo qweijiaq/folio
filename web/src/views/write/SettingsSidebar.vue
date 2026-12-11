@@ -80,6 +80,18 @@ const parentPrivate = computed(() => {
   return false
 })
 const minPublishAt = computed(() => toLocalInput(new Date(Date.now() + 60 * 1000)))
+const advancedSummary = computed(() => {
+  const tags = []
+  if (form.seriesID) tags.push('合集')
+  if (form.attachments?.length) tags.push(`${form.attachments.length} 附件`)
+  if (form.publishAt) tags.push('定时')
+  if (form.pinned) tags.push('置顶')
+  if (form.private) tags.push('私密')
+  if (form.searchHidden) tags.push('隐藏')
+  if (form.liveDoc) tags.push('活文档')
+  if (form.openComment === false) tags.push('关评论')
+  return tags
+})
 
 async function createCategoryInline() {
   const name = categoryName.value.trim()
@@ -258,26 +270,9 @@ function removeTag(tag) {
       </div>
     </div>
 
-    <div v-if="form.kind === 'article'" class="form-row">
-      <div class="field">
-        <div class="field-label-row">
-          <label for="editor-series">所属合集 <span class="hint">可选</span></label>
-          <button class="text-link" type="button" @click="seriesCreating = !seriesCreating">
-            {{ seriesCreating ? '收起' : '+ 新建' }}
-          </button>
-        </div>
-        <SelectBox id="editor-series" v-model="form.seriesID" :options="seriesSelectOptions" placeholder="不属于合集" />
-        <div v-if="seriesCreating" class="inline-create">
-          <input v-model="seriesTitle" maxlength="120" placeholder="新合集名称" @keydown.enter.prevent="createSeriesInline" />
-          <button class="btn btn-ghost btn-sm" type="button" :disabled="creatingSeries" @click="createSeriesInline">
-            {{ creatingSeries ? '创建中…' : '添加' }}
-          </button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="editor-series-order">合集内排序</label>
-        <input id="editor-series-order" v-model.number="form.seriesOrder" type="number" min="0" :disabled="!form.seriesID" />
-      </div>
+    <div v-if="form.kind === 'doc'" class="field">
+      <label for="editor-parent">上级文档</label>
+      <SelectBox id="editor-parent" v-model="form.parentID" :options="parentSelectOptions" placeholder="无（顶级文档）" />
     </div>
 
     <div class="field">
@@ -325,65 +320,92 @@ function removeTag(tag) {
       </div>
     </div>
 
-    <AttachmentPanel :form="form" />
-
-    <div class="field">
-      <label for="editor-publish-at">定时发布 <span class="hint">可选</span></label>
-      <input id="editor-publish-at" v-model="form.publishAt" type="datetime-local" :min="minPublishAt" />
-      <p v-if="form.publishAt && form.status !== 'published'" class="hint">
-        点击「{{ form.status === 'scheduled' ? '更新定时' : '定时发布' }}」后，内容会在 {{ dateTimeShort(form.publishAt) }} 自动公开。
-      </p>
-      <p v-else class="hint">留空则点击发布时立即公开。</p>
-    </div>
-
-    <template v-if="form.kind === 'doc'">
-      <div class="field">
-        <label for="editor-parent">上级文档</label>
-        <SelectBox id="editor-parent" v-model="form.parentID" :options="parentSelectOptions" placeholder="无（顶级文档）" />
-      </div>
-      <div class="form-row">
-        <div class="field">
-          <label for="editor-sort">同级排序</label>
-          <input id="editor-sort" v-model.number="form.sort" type="number" min="0" />
+    <details class="disclosure-panel" :open="advancedSummary.length > 0">
+      <summary class="disclosure-summary">
+        <span>更多发布与高级设置</span>
+        <span v-if="advancedSummary.length" class="disclosure-badge">{{ advancedSummary.slice(0, 2).join(' · ') }}{{ advancedSummary.length > 2 ? ` +${advancedSummary.length - 2}` : '' }}</span>
+        <Icon name="chevronDown" :size="14" class="disclosure-arrow" />
+      </summary>
+      <div class="disclosure-body">
+        <div v-if="form.kind === 'article'" class="form-row form-row--aside">
+          <div class="field">
+            <div class="field-label-row">
+              <label for="editor-series">所属合集 <span class="hint">可选</span></label>
+              <button class="text-link" type="button" @click="seriesCreating = !seriesCreating">
+                {{ seriesCreating ? '收起' : '+ 新建' }}
+              </button>
+            </div>
+            <SelectBox id="editor-series" v-model="form.seriesID" :options="seriesSelectOptions" placeholder="不属于合集" />
+            <div v-if="seriesCreating" class="inline-create">
+              <input v-model="seriesTitle" maxlength="120" placeholder="新合集名称" @keydown.enter.prevent="createSeriesInline" />
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="creatingSeries" @click="createSeriesInline">
+                {{ creatingSeries ? '创建中…' : '添加' }}
+              </button>
+            </div>
+          </div>
+          <div class="field field--narrow">
+            <label for="editor-series-order">合集排序</label>
+            <input id="editor-series-order" v-model.number="form.seriesOrder" class="input-short" type="number" min="0" :disabled="!form.seriesID" />
+          </div>
         </div>
+
+        <AttachmentPanel :form="form" />
+
+        <div class="field">
+          <label for="editor-publish-at">定时发布 <span class="hint">可选</span></label>
+          <input id="editor-publish-at" v-model="form.publishAt" type="datetime-local" :min="minPublishAt" />
+          <p v-if="form.publishAt && form.status !== 'published'" class="hint">
+            点击「{{ form.status === 'scheduled' ? '更新定时' : '定时发布' }}」后，内容会在 {{ dateTimeShort(form.publishAt) }} 自动公开。
+          </p>
+          <p v-else class="hint">留空则点击发布时立即公开。</p>
+        </div>
+
+        <template v-if="form.kind === 'doc'">
+          <div class="form-row form-row--compact">
+            <div class="field field--narrow">
+              <label for="editor-sort">同级排序</label>
+              <input id="editor-sort" v-model.number="form.sort" class="input-short" type="number" min="0" />
+            </div>
+            <label class="checkbox">
+              <input v-model="form.pinned" type="checkbox" />
+              置顶
+            </label>
+          </div>
+          <label class="checkbox">
+            <input v-model="form.private" type="checkbox" />
+            私密文档（只有自己可见）
+          </label>
+          <p v-if="form.private" class="hint">保存后只有你（和超级管理员）能在列表、目录和详情中看到。</p>
+          <p v-else-if="parentPrivate" class="hint">上级文档是私密文档，这篇文档也会按私密处理。</p>
+          <label class="checkbox">
+            <input v-model="form.searchHidden" type="checkbox" />
+            在搜索和文档列表中隐藏（仅作为目录节点）
+          </label>
+          <p v-if="form.searchHidden" class="hint">不会出现在全站搜索、AI 检索和公开文档列表里，但目录树和详情页仍然正常显示。</p>
+          <label class="checkbox">
+            <input v-model="form.liveDoc" type="checkbox" />
+            活文档（允许读者向 AI 提问本文）
+          </label>
+          <p class="hint">打开后，读者在正文里选中一段文字，就能就这篇文档追问 AI；范围限定本文。</p>
+        </template>
+        <template v-else-if="form.kind === 'article'">
+          <label class="checkbox">
+            <input v-model="form.pinned" type="checkbox" />
+            在列表中置顶
+          </label>
+        </template>
+        <div v-else class="field">
+          <label for="editor-resource-sort">列表排序 <span class="hint">数字越大越靠前</span></label>
+          <input id="editor-resource-sort" v-model.number="form.sort" class="input-short" type="number" min="0" />
+          <p class="hint">{{ KIND_META[form.kind]?.label || '内容' }}页按这个数字倒序排列，同分时看发布时间。</p>
+        </div>
+
         <label class="checkbox">
-          <input v-model="form.pinned" type="checkbox" />
-          置顶
+          <input v-model="form.openComment" type="checkbox" />
+          允许读者评论
         </label>
       </div>
-      <label class="checkbox">
-        <input v-model="form.private" type="checkbox" />
-        私密文档（只有自己可见）
-      </label>
-      <p v-if="form.private" class="hint">保存后只有你（和超级管理员）能在列表、目录和详情中看到。</p>
-      <p v-else-if="parentPrivate" class="hint">上级文档是私密文档，这篇文档也会按私密处理。</p>
-      <label class="checkbox">
-        <input v-model="form.searchHidden" type="checkbox" />
-        在搜索和文档列表中隐藏（仅作为目录节点）
-      </label>
-      <p v-if="form.searchHidden" class="hint">不会出现在全站搜索、AI 检索和公开文档列表里，但目录树和详情页仍然正常显示。</p>
-      <label class="checkbox">
-        <input v-model="form.liveDoc" type="checkbox" />
-        活文档（允许读者向 AI 提问本文）
-      </label>
-      <p class="hint">打开后，读者在正文里选中一段文字，就能就这篇文档追问 AI；范围限定本文。</p>
-    </template>
-    <template v-else-if="form.kind === 'article'">
-      <label class="checkbox">
-        <input v-model="form.pinned" type="checkbox" />
-        在列表中置顶
-      </label>
-    </template>
-    <div v-else class="field">
-      <label for="editor-resource-sort">列表排序 <span class="hint">数字越大越靠前</span></label>
-      <input id="editor-resource-sort" v-model.number="form.sort" type="number" min="0" />
-      <p class="hint">{{ KIND_META[form.kind]?.label || '内容' }}页按这个数字倒序排列，同分时看发布时间。</p>
-    </div>
-
-    <label class="checkbox">
-      <input v-model="form.openComment" type="checkbox" />
-      允许读者评论
-    </label>
+    </details>
 
     <div class="editor-note">
       <Icon name="info" :size="15" />

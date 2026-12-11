@@ -9,12 +9,11 @@
    卡片内边距不计进行宽——max-width 为文字宽 + 纸边。 */
 .article-body .prose-sheet,
 .docs-article .prose-sheet {
-  max-width: calc(var(--reading-width, 54rem) + 72px);
-  padding: 40px 36px 36px;
-  border: var(--line-width-strong) solid var(--line-strong);
+  max-width: calc(var(--reading-width, 54rem) + 104px);
+  padding: 48px 52px 44px;
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  /* 轻微投影把「纸」从桌面底色上抬起来——纸比底色亮一档 + 阴影才分得开。 */
   box-shadow: var(--shadow-sm);
 }
 
@@ -24,9 +23,8 @@
   font-size: var(--reading-font-size, 17.5px);
 }
 
-/* 纸内的标签行：与正文只靠间距分层，不再画线。 */
 .prose-sheet .article-tags {
-  margin-top: 36px;
+  margin-top: 40px;
   padding-top: 0;
   border-top: none;
 }
@@ -36,9 +34,8 @@
   color: var(--ink);
   font-family: var(--serif);
   font-size: 17.5px;
-  /* 行高 1.85：中文长文比 2.0 略紧一档更显精致，又不至于压抑；配合下方段间距回扫舒适。 */
-  line-height: 1.85;
-  letter-spacing: 0.01em;
+  line-height: 1.92;
+  letter-spacing: 0.012em;
   line-break: strict;
   text-rendering: optimizeLegibility;
   overflow-wrap: break-word;
@@ -165,10 +162,9 @@
 }
 
 .prose h2 {
-  padding-bottom: 0.5em;
-  /* 虚线下划线比实线更像手绘的分节记号，和站点的铅笔线语气一致。 */
-  border-bottom: var(--line-width) solid var(--line-strong);
-  font-size: 1.6rem;
+  padding-bottom: 0.45em;
+  border-bottom: var(--line-width) solid var(--line);
+  font-size: 1.58rem;
 }
 
 .prose h3 {
@@ -259,15 +255,14 @@
 }
 
 .prose blockquote {
-  /* 垂直间距由 `> blockquote` 邻接规则管；这里只做盒型与配色。 */
-  padding: 14px 20px;
-  border-left: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  padding: 16px 22px;
+  border-left: 2.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  background: color-mix(in srgb, var(--surface-2) 62%, transparent);
   color: var(--ink-soft);
   font-family: var(--serif);
   font-size: 1.01em;
-  line-height: 1.8;
+  line-height: 1.85;
 }
 
 .prose blockquote p {
@@ -316,10 +311,10 @@
 }
 
 .prose hr {
-  width: 80px;
-  margin: 3.2em auto;
+  width: 64px;
+  margin: 3.4em auto;
   border: 0;
-  border-top: var(--line-width-heavy) solid var(--line-strong);
+  border-top: 1px solid var(--line-strong);
 }
 
 .prose table {
@@ -390,18 +385,18 @@
 /* ---------- 代码块（配色统一走 --code-… 与 --hl-… 变量，见下方主题定义块） ---------- */
 
 .code-block {
-  /* 垂直间距交给 `> .code-block` 邻接规则；这里只做卡片盒型。 */
   overflow: hidden;
   border: var(--line-width) solid var(--code-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--code-bg);
+  box-shadow: var(--shadow-xs);
 }
 
 .code-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 14px;
+  padding: 9px 16px;
   border-bottom: var(--line-width) solid var(--code-border);
   background: var(--code-head-bg);
   color: var(--code-head-text);
@@ -543,22 +538,19 @@
 /* ---------- 代码块主题与折叠（--code-… 与 --hl-… 为代码区唯一色源，暗色值即原手写配色） ---------- */
 
 :root {
-  /* 代码块底色贴近纸面（--surface 暖白），不再用纯白压米色底造成突兀的「白纸贴纸」感；
-     代码头稍深一档，形成嵌板层次。 */
-  --code-bg: #fbfaf5;
-  --code-head-bg: #f1efe8;
-  --code-border: #d7d4c9;
-  --code-head-text: #6f6d62;
-  --code-text: #1e1e1a;
-  --code-button-border: #d7d4c9;
-  --code-button-text: #56554d;
-  --code-button-hover: #2f4f9e;
-  /* 浅色值均对 --code-bg 达 ≥4.5:1（comment 由 #807a6e/4.26 加深为 #6f6a5e/5.39） */
+  --code-bg: #faf9f6;
+  --code-head-bg: #f2f0ea;
+  --code-border: #e4e1d8;
+  --code-head-text: #646158;
+  --code-text: #181816;
+  --code-button-border: #d8d4ca;
+  --code-button-text: #52504a;
+  --code-button-hover: #27448a;
   --hl-comment: #6f6a5e;
   --hl-keyword: #a64232;
-  --hl-string: #3f6b57;
+  --hl-string: #2f6c52;
   --hl-number: #8a5a1f;
-  --hl-title: #2f4f9e;
+  --hl-title: #27448a;
   --hl-type: #7b4f7a;
   --hl-variable: #57564f;
   --hl-tag: #4f5d6b;
@@ -566,69 +558,63 @@
 }
 
 html[data-theme="dark"] {
-  --code-bg: #1e1c19;
-  --code-head-bg: #26231f;
-  --code-border: #2f2c27;
-  --code-head-text: #9d968a;
-  --code-text: #e7e0d2;
-  --code-button-border: #3a352e;
-  --code-button-text: #b8b0a2;
-  --code-button-hover: #e7e0d2;
-  --hl-comment: #7f786c;
+  --code-bg: #151615;
+  --code-head-bg: #1d1e1c;
+  --code-border: #2a2b28;
+  --code-head-text: #9d9990;
+  --code-text: #ebe7df;
+  --code-button-border: #3a3b36;
+  --code-button-text: #b8b3a8;
+  --code-button-hover: #efece6;
+  --hl-comment: #7f7b72;
   --hl-keyword: #e58e73;
-  --hl-string: #a9c18f;
+  --hl-string: #8ec9a4;
   --hl-number: #d9b26a;
-  --hl-title: #8fb3c9;
+  --hl-title: #8aa8ea;
   --hl-type: #c9a3c0;
   --hl-variable: #d7c6a3;
   --hl-tag: #9aa6b2;
-  --hl-deletion: #d97b6c;
+  --hl-deletion: #e47d70;
 }
 
-/* 终端主题：代码块退到比 --paper 更深一档的 --paper-deep，保留命令行质感；
-   高亮全用主题自己的 accent/success/danger/ink 系，字对底 5.41（comment）–14.07:1。
-   缺这一段时代码块会回落到 :root 的白底 + 浅色字（白底黑字压在深色页里最扎眼）。 */
 html[data-theme="terminal"] {
-  --code-bg: #101216;
-  --code-head-bg: #1b1e24;
-  --code-border: #3a424b;
-  --code-head-text: #93a39a;
-  --code-text: #d7e2d8;
-  --code-button-border: #4f5964;
-  --code-button-text: #93a39a;
-  --code-button-hover: #a3e6bd;
-  --hl-comment: #7f8d86;
-  --hl-keyword: #f0968a;
-  --hl-string: #7fd1a0;
+  --code-bg: #0b0e13;
+  --code-head-bg: #141922;
+  --code-border: #28303b;
+  --code-head-text: #8c9e96;
+  --code-text: #dbe6dd;
+  --code-button-border: #3e4957;
+  --code-button-text: #8c9e96;
+  --code-button-hover: #92e5b8;
+  --hl-comment: #7c8d86;
+  --hl-keyword: #f09488;
+  --hl-string: #6cd49c;
   --hl-number: #d9b26a;
   --hl-title: #8fb3c9;
   --hl-type: #c9a3c0;
   --hl-variable: #d7c6a3;
   --hl-tag: #9aa6b2;
-  --hl-deletion: #f0968a;
+  --hl-deletion: #f09488;
 }
 
-/* 纸张主题：代码块用暖白 --surface，字与高亮取纸墨色系（全部 ≥4.5:1，
-   最低 comment #6b5a4c 对 --surface 5.95:1）。缺这一段时回落到 :root 的纯白，
-   在宣纸底色上是一块冷白补丁。 */
 html[data-theme="paper"] {
   --code-bg: #f8f3ea;
   --code-head-bg: #efe6d8;
-  --code-border: #d8cbb6;
-  --code-head-text: #73614f;
-  --code-text: #3a2e24;
-  --code-button-border: #d8cbb6;
-  --code-button-text: #6b5a4c;
-  --code-button-hover: #7f2a19;
+  --code-border: #e2d6c2;
+  --code-head-text: #6c5b49;
+  --code-text: #2e241b;
+  --code-button-border: #d5c5ad;
+  --code-button-text: #5f4e3d;
+  --code-button-hover: #7b2716;
   --hl-comment: #6b5a4c;
-  --hl-keyword: #9c3520;
-  --hl-string: #3f6b57;
+  --hl-keyword: #9a3420;
+  --hl-string: #356650;
   --hl-number: #8a5a1f;
-  --hl-title: #7f2a19;
+  --hl-title: #7b2716;
   --hl-type: #6d3f6c;
   --hl-variable: #57564f;
   --hl-tag: #4f5d6b;
-  --hl-deletion: #9c3520;
+  --hl-deletion: #9a3420;
 }
 
 .code-actions {
@@ -657,15 +643,16 @@ html[data-theme="paper"] {
 .image-lightbox {
   position: fixed;
   inset: 0;
-  z-index: var(--z-lightbox); /* 原 200：灯箱恒高于弹层与抽屉 */
+  z-index: var(--z-lightbox);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 14px;
   padding: 46px 24px 28px;
-  background: rgba(18, 17, 14, 0.88);
-  backdrop-filter: blur(4px);
+  background: rgba(14, 14, 12, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .image-lightbox-close {
@@ -840,7 +827,7 @@ html[data-theme="paper"] {
 
 .stamp-card h3 {
   margin: 4px 0 var(--space-2);
-  font-family: var(--hand);
+  font-family: var(--display);
   font-size: 1.4rem;
 }
 

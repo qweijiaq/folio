@@ -8,13 +8,13 @@
 .question-compose {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: var(--space-6);
-  padding: 18px;
+  padding: 22px;
   background: var(--surface);
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
 }
 
 .shout-input {
@@ -120,11 +120,11 @@
 }
 
 .question-item {
-  padding: 18px;
+  padding: 20px 22px;
   background: var(--surface);
-  border: var(--line-width-strong) solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-xs);
 }
 
 .question-q {

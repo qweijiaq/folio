@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
+import TagOverflow from '../components/TagOverflow.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
 import '../styles/pages/site-misc.css'
@@ -190,9 +191,7 @@ onMounted(() => load(true))
                 </div>
                 <h3><RouterLink :to="docLink(item)">{{ item.title }}</RouterLink></h3>
                 <p v-if="item.abstract">{{ item.abstract }}</p>
-                <div v-if="item.tags?.length" class="timeline-tags">
-                  <span v-for="tag in item.tags.slice(0, 4)" :key="tag">#{{ tag }}</span>
-                </div>
+                <TagOverflow v-if="item.tags?.length" class="timeline-tags" :tags="item.tags" :max="3" />
               </div>
             </article>
           </div>

@@ -1,15 +1,17 @@
 /* ============================================================
-   知微 · 首页（单屏门面：标语 + 路径插画 + 三个出口）
+   知微 · 首页（单屏典雅门面：题签 + 标语 + 路径插画 + 三个出口）
    ============================================================ */
 
 .home-page {
+  position: relative;
+  overflow: hidden;
   background-image:
-    radial-gradient(ellipse 60% 42% at 8% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
-    radial-gradient(ellipse 48% 38% at 96% 6%, color-mix(in srgb, var(--accent-soft) 55%, transparent), transparent 70%);
+    radial-gradient(ellipse 68% 48% at 14% 4%, color-mix(in srgb, var(--accent) 6.5%, transparent), transparent 72%),
+    radial-gradient(ellipse 56% 42% at 88% 12%, color-mix(in srgb, var(--accent-soft) 65%, transparent), transparent 70%),
+    radial-gradient(ellipse 46% 36% at 50% 100%, color-mix(in srgb, var(--accent) 3.5%, transparent), transparent 72%);
 }
 
-/* 桌面一屏收满：header + hero + 一行页脚恰好占满视口，不产生滚动。
-   main 的全局 min-height 是为内容页留的，首页必须把页脚高度也扣掉。 */
+/* 桌面一屏收满：header + hero + 一行页脚恰好占满视口，不产生滚动。 */
 @media (min-width: 900px) {
   .site-main:has(.home-page) {
     min-height: calc(100dvh - var(--header-h) - var(--line-width) - 47px);
@@ -27,78 +29,88 @@
   }
 }
 
+.hero {
+  width: 100%;
+}
+
 .hero-inner {
-  max-width: 780px;
+  max-width: 820px;
   margin: 0 auto;
-  padding: var(--space-7) 0;
+  padding: var(--space-5) 28px;
   text-align: center;
 }
 
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  animation: hero-rise 600ms var(--ease-out) both;
+}
+
+.hero-kicker-line {
+  width: 24px;
+  height: 1px;
+  background: color-mix(in srgb, var(--line-strong) 80%, transparent);
+}
+
 .hero-inner h1 {
-  font-size: clamp(2.2rem, 1.7rem + 2.2vw, 3.3rem);
+  font-family: var(--display);
+  font-size: var(--fs-display);
+  font-weight: 600;
   line-height: 1.2;
+  letter-spacing: -0.02em;
+  animation: hero-rise 680ms var(--ease-out) 80ms both;
+}
+
+.hero-accent {
+  position: relative;
+  display: inline-block;
+  color: var(--accent);
+}
+
+.hero-accent::after {
+  position: absolute;
+  right: -0.02em;
+  bottom: 0.08em;
+  left: -0.02em;
+  height: 0.14em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  content: "";
+  z-index: -1;
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
-  margin-top: 38px;
+  gap: 14px;
+  margin-top: 30px;
+  animation: hero-rise 680ms var(--ease-out) 240ms both;
 }
 
-@media (max-width: 900px) {
-  .hero-inner {
-    padding: var(--space-6) 0 var(--space-8);
-  }
+.hero-actions .btn {
+  height: 44px;
+  padding: 0 24px;
+  font-size: 14px;
+  border-radius: 999px;
 }
 
-/* ---------- 门面插画「可重访的路径」 ---------- */
-
-.home-art, .home-shell-art {
-  width: min(680px, 86vw);
-  height: auto;
-  display: block;
-  margin: 34px auto 0;
-  overflow: visible;
+.hero-btn-primary:hover svg {
+  transform: translateX(3px);
 }
 
-/* 虚线路径缓慢前行：dashoffset 位移一个 dash 周期的整数倍，循环无痕。 */
-.art-road--base {
-  animation: road-crawl 24s linear infinite;
-}
-
-/* 一段亮色短线沿路径跑，像读者重访的足迹。 */
-.art-road--flow {
-  animation: road-run 9s ease-in-out infinite;
-}
-
-@keyframes road-crawl {
-  to { stroke-dashoffset: -80; }
-}
-
-@keyframes road-run {
-  0% { stroke-dashoffset: 640; opacity: 0; }
-  12% { opacity: 0.55; }
-  88% { opacity: 0.55; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
-}
-
-/* 节点依次入场（一次性），终点星最后到。 */
-.art-node {
-  opacity: 0;
-  animation: node-in 0.7s var(--ease-out, ease-out) forwards;
-}
-
-.art-node--1 { animation-delay: 0.15s; }
-.art-node--2 { animation-delay: 0.45s; }
-.art-node--3 { animation-delay: 0.75s; }
-.art-node--end { animation-delay: 1.05s; }
-
-@keyframes node-in {
+@keyframes hero-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -106,21 +118,116 @@
   }
 }
 
-/* 终点光环呼吸。 */
+@media (max-width: 900px) {
+  .hero-inner {
+    padding: var(--space-7) 20px var(--space-8);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-kicker {
+    margin-bottom: 16px;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+  }
+
+  .hero-kicker-line {
+    width: 16px;
+  }
+
+  .hero-actions {
+    margin-top: 30px;
+    gap: 10px;
+  }
+
+  .hero-actions .btn {
+    height: 42px;
+    padding: 0 20px;
+  }
+}
+
+/* ---------- 门面插画「可重访的路径」 ---------- */
+
+.home-art,
+.home-shell-art {
+  width: min(600px, 86vw);
+  height: auto;
+  display: block;
+  margin: 26px auto 0;
+  overflow: visible;
+}
+
+/* 虚线路径缓慢前行：dashoffset 位移一个 dash 周期的整数倍，循环无痕。 */
+.art-road--base {
+  animation: road-crawl 28s linear infinite;
+}
+
+/* 一段柔光沿路径游走，像重访思考的足迹。 */
+.art-road--flow {
+  animation: road-run 8.5s ease-in-out infinite;
+}
+
+@keyframes road-crawl {
+  to { stroke-dashoffset: -90; }
+}
+
+@keyframes road-run {
+  0% { stroke-dashoffset: 660; opacity: 0; }
+  12% { opacity: 0.85; }
+  85% { opacity: 0.85; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+/* 节点依次轻浮入场（一次性），终点星最后落定。 */
+.art-node {
+  opacity: 0;
+  animation: node-in 760ms var(--ease-out) forwards;
+}
+
+.art-node--1 { animation-delay: 140ms; }
+.art-node--2 { animation-delay: 320ms; }
+.art-node--3 { animation-delay: 500ms; }
+.art-node--end { animation-delay: 680ms; }
+
+@keyframes node-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 终点光环轻缓呼吸与慢旋 */
 .art-halo {
-  transform-origin: 706px 58px;
-  animation: halo-breathe 4.5s ease-in-out infinite;
+  transform-origin: 704px 58px;
+  animation: halo-breathe 5s ease-in-out infinite;
+}
+
+.art-ring {
+  transform-origin: 704px 58px;
+  animation: ring-spin 36s linear infinite;
 }
 
 @keyframes halo-breathe {
-  0%, 100% { transform: scale(1); opacity: 0.35; }
-  50% { transform: scale(1.12); opacity: 0.18; }
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.16); opacity: 0.45; }
+}
+
+@keyframes ring-spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hero-kicker,
+  .hero-inner h1,
+  .hero-actions,
   .art-road--base,
   .art-road--flow,
-  .art-halo {
+  .art-halo,
+  .art-ring {
     animation: none;
   }
 

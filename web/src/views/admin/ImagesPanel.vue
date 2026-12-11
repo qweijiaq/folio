@@ -4,7 +4,7 @@ import { api } from '../../api/client'
 import { auth } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { formatBytes, shortDate } from '../../utils/format'
+import { dateTimeShort, formatBytes, timeAgo, truncateMiddle } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
@@ -137,8 +137,8 @@ onMounted(() => loadImages(1))
           <img :src="image.url" :alt="image.filename" loading="lazy" />
         </a>
         <div class="image-info">
-          <strong :title="image.filename">{{ image.filename }}</strong>
-          <span>{{ formatBytes(image.size) }} · {{ shortDate(image.createdAt) }}</span>
+          <strong :title="image.filename">{{ truncateMiddle(image.filename, 26) }}</strong>
+          <span :title="dateTimeShort(image.createdAt)">{{ formatBytes(image.size) }} · {{ timeAgo(image.createdAt) }}</span>
           <span v-if="isSuper">@{{ image.user?.username }} · {{ image.user?.nickname }}</span>
         </div>
         <div class="image-actions">

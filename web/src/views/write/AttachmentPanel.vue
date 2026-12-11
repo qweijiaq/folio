@@ -5,7 +5,7 @@
 import { reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
-import { formatBytes } from '../../utils/format'
+import { formatBytes, truncateMiddle } from '../../utils/format'
 import Icon from '../../components/Icon.vue'
 
 const props = defineProps({
@@ -102,7 +102,7 @@ function moveAttachment(index, delta) {
           <Icon :name="item.kind === 'link' ? 'link' : 'cloud'" :size="15" />
         </span>
         <span class="attachment-editor-main">
-          <strong>{{ item.title }}</strong>
+          <strong :title="item.title">{{ truncateMiddle(item.title, 26) }}</strong>
           <small>{{ item.kind === 'link' ? '外部链接' : formatBytes(item.size) }}</small>
         </span>
         <span class="attachment-editor-actions">

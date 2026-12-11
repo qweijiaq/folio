@@ -4,10 +4,10 @@ export const THEME_KEY = 'folio.theme'
 export const THEMES = ['light', 'dark', 'terminal', 'paper']
 
 export const THEME_META = {
-  light: { label: '浅色', color: '#f6f2ea' },
-  dark: { label: '深色', color: '#1b1917' },
-  terminal: { label: '终端', color: '#14161a' },
-  paper: { label: '纸张', color: '#f3ece0' }
+  light: { label: '浅色', color: '#f7f6f2' },
+  dark: { label: '深色', color: '#121312' },
+  terminal: { label: '终端', color: '#0e1116' },
+  paper: { label: '纸张', color: '#f5efe4' }
 }
 
 export function isTheme(value) {

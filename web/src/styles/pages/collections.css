@@ -67,26 +67,26 @@
 
 .collection-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  align-items: stretch;
+  gap: 24px;
 }
 
 .collection-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 20px;
+  padding: 24px 26px;
   background: var(--surface);
-  border: var(--line-width-strong) solid var(--line);
+  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-xs);
   transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 
-/* 卡片 hover 全站一套：抬 1px + 描边转强调色 + 阴影加深。 */
 .collection-card:hover {
-  transform: translateY(-1px);
-  border-color: var(--accent);
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
   box-shadow: var(--shadow-md);
 }
 
@@ -108,21 +108,36 @@
 }
 
 .collection-title {
+  display: -webkit-box;
+  overflow: hidden;
   font-size: var(--fs-subtitle);
+  font-weight: 600;
+  line-height: 1.38;
   color: var(--ink);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .collection-desc {
-  margin: 0;
-  font-size: var(--fs-meta);
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 0 auto;
+  font-size: 13.5px;
+  line-height: 1.8;
   color: var(--ink-soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .collection-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: var(--fs-meta);
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: var(--line-width) solid color-mix(in srgb, var(--line) 72%, transparent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-faint);
 }
 

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
-import { shortDate } from '../utils/format'
+import { dateTimeShort, timeAgo } from '../utils/format'
 
 // 文章时间机器：滑动查看历次改版的元数据（标题/摘要是否变化），不展示正文 diff。
 // 无版本时整块不渲染；staff 额外看到「查看完整版本差异」入口。
@@ -47,7 +47,7 @@ function toggle(id) {
           :aria-expanded="expanded === item.id"
           @click="toggle(item.id)"
         >
-          <span class="doc-timeline-date">{{ shortDate(item.createdAt) }}</span>
+          <span class="doc-timeline-date" :title="dateTimeShort(item.createdAt)">{{ timeAgo(item.createdAt) }}</span>
           <span class="doc-timeline-tags">
             <span v-if="item.titleChanged" class="doc-timeline-tag">标题修改</span>
             <span v-if="item.abstractChanged" class="doc-timeline-tag">摘要修改</span>
@@ -55,10 +55,16 @@ function toggle(id) {
           </span>
           <span v-if="item.editorName" class="doc-timeline-editor">{{ item.editorName }}</span>
         </button>
-        <div v-if="expanded === item.id" class="doc-timeline-detail">
-          <p><span class="doc-timeline-label">标题</span>{{ item.title }}</p>
-          <p v-if="item.abstract"><span class="doc-timeline-label">摘要</span>{{ item.abstract }}</p>
-        </div>
+        <dl v-if="expanded === item.id" class="doc-timeline-detail kv-list">
+          <div class="kv-row">
+            <dt>标题</dt>
+            <dd>{{ item.title }}</dd>
+          </div>
+          <div v-if="item.abstract" class="kv-row">
+            <dt>摘要</dt>
+            <dd>{{ item.abstract }}</dd>
+          </div>
+        </dl>
       </li>
     </ol>
     <p v-if="canEdit" class="doc-timeline-staff">
