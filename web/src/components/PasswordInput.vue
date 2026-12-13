@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import TextField from './TextField.vue'
 import Icon from './Icon.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -10,7 +11,7 @@ const visible = ref(false)
 
 <template>
   <div class="password-input">
-    <input v-bind="$attrs" v-model="model" :type="visible ? 'text' : 'password'" />
+    <TextField v-bind="$attrs" v-model="model" :type="visible ? 'text' : 'password'" />
     <button
       class="password-toggle"
       type="button"

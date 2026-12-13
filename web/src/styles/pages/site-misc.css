@@ -438,8 +438,7 @@
   gap: 12px;
   min-height: 214px;
   padding: 26px 28px 24px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-xs);
   transition:
@@ -449,7 +448,6 @@
 }
 
 .series-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
 }
@@ -723,9 +721,14 @@
   position: relative;
 }
 
-.timeline-list::before {
+.timeline-year-block {
+  position: relative;
+  margin-top: var(--space-5);
+}
+
+.timeline-year-block::before {
   position: absolute;
-  top: 42px;
+  top: var(--space-7);
   bottom: 14px;
   left: var(--timeline-axis);
   width: 1.2px;
@@ -733,16 +736,12 @@
   content: "";
 }
 
-.timeline-year-block {
-  margin-top: 38px;
-}
-
 .timeline-year {
   display: flex;
   align-items: baseline;
-  gap: 14px;
-  padding-bottom: 10px;
-  border-bottom: var(--line-width) solid var(--line);
+  gap: var(--space-2);
+  padding-bottom: var(--space-compact);
+  border-bottom: var(--rule);
 }
 
 /* 年份是本页的小节标题（页标题是 .page-hero h1），跟随 heading 档。
@@ -762,10 +761,8 @@
 
 .timeline-month {
   margin: 26px 0 14px calc(var(--timeline-axis) + 20px);
-  color: var(--ink-faint);
-  font-family: var(--sans);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--accent);
+  font: 600 var(--fs-body)/1.6 var(--serif);
   letter-spacing: 0.08em;
 }
 
@@ -809,11 +806,10 @@
   left: 50%;
   width: 9px;
   height: 9px;
-  border: var(--line-width-heavy) solid var(--accent);
-  border-radius: 50%;
+  border: var(--line-width-heavy) solid var(--seal);
   background: var(--paper);
   content: "";
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(45deg);
 }
 
 .timeline-body {
@@ -852,10 +848,19 @@
    原 1.35rem(21.6px) 在 641–933px 与年份 heading 档(22.4px)只差 0.8px；改用令牌后
    375 档 22.4 / 20 = 1.12，任何视口相邻两级都 ≥8%。 */
 .timeline-body h3 {
-  margin: 9px 0 7px;
+  margin: var(--space-compact) 0 var(--space-1);
   font-size: var(--fs-subtitle);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
+}
+
+.timeline-node::before {
+  transition: background var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+
+.timeline-entry:has(a:is(:hover, :focus-visible)) .timeline-node::before {
+  background: var(--seal);
+  box-shadow: 0 0 0 var(--space-half) var(--accent-soft);
 }
 
 .timeline-body h3 a:hover {
@@ -947,7 +952,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: var(--line-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-xs);
@@ -958,7 +962,6 @@
 }
 
 .project-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
   transform: translateY(-3px);
   box-shadow: var(--shadow-md);
 }
@@ -1469,24 +1472,6 @@
   font-size: 12px;
 }
 
-/* 文章页 hero 右侧：计数 + 随机漫游按钮 */
-.page-hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.random-wander {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.random-wander:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* 合集视图切换（列表 / 路径） */
 .series-view-toggle {
   display: inline-flex;
@@ -1794,6 +1779,48 @@
 }
 
 /* 项目导流行：行高给足呼吸，列表不靠分隔线挤在一起。 */
+.projects-page .compact-list {
+  counter-reset: project;
+}
+
+.project-seal {
+  counter-increment: project;
+  display: grid;
+  place-items: center;
+  min-height: var(--space-4);
+  color: var(--ink-faint);
+  font: 600 var(--fs-small)/1.2 var(--serif);
+  transition: background var(--dur-base), color var(--dur-base);
+}
+
+.project-seal::before {
+  content: counter(project, simp-chinese-informal);
+}
+
+.project-row:is(:hover, :focus-within) .project-seal { color: var(--accent); }
+
 .project-row {
-  padding-block: 20px;
+  padding-block: var(--space-3);
+  align-items: center;
+}
+
+.project-row .compact-main h3 {
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+}
+
+.project-row .compact-main p {
+  line-height: 1.8;
+  -webkit-line-clamp: 2;
+}
+
+.project-row-links {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .project-row { grid-template-columns: var(--space-3) minmax(0, 1fr); }
+  .project-row .project-row-links { grid-column: 2; }
 }

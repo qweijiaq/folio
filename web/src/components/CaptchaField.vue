@@ -1,4 +1,5 @@
 <script setup>
+import TextField from './TextField.vue'
 import { onMounted, ref } from 'vue'
 import { api } from '../api/client'
 
@@ -37,7 +38,7 @@ onMounted(refresh)
 <template>
   <div v-if="enabled" class="captcha-field">
     <div class="captcha-row">
-      <input
+      <TextField
         v-model="captchaCode"
         type="text"
         maxlength="4"

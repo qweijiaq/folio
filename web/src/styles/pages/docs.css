@@ -84,6 +84,10 @@
   min-width: 0;
 }
 
+.docs-article-head {
+  margin-bottom: var(--space-3);
+}
+
 .docs-article-head h1 {
   margin-top: 14px;
   font-size: var(--fs-title);
@@ -93,8 +97,7 @@
 /* ---------- 搜索 ---------- */
 
 .search-hero {
-  padding-top: var(--space-10);
-  padding-bottom: var(--space-10);
+  padding-bottom: var(--space-5);
 }
 
 .search-summary {
@@ -236,4 +239,17 @@
   .doc-minimap {
     display: none;
   }
+}
+
+.docs-layout--overview .docs-side-head {
+  justify-content: center;
+  border-bottom: var(--rule);
+  color: var(--accent);
+  font: 600 var(--fs-body)/1.6 var(--serif);
+  letter-spacing: .24em;
+}
+
+.doc-tree:not(.doc-tree--nested) > .doc-tree-item > .doc-tree-row .tree-link {
+  font-family: var(--serif);
+  font-weight: 600;
 }

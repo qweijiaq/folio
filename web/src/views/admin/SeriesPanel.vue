@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { shortDate } from '../../utils/format'
+import { timeAgo, dateTimeShort } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 
@@ -122,7 +122,7 @@ onMounted(loadSeriesAdmin)
         <div class="series-admin-main">
           <strong>{{ item.title }}</strong>
           <p>{{ item.description || '暂无介绍' }}</p>
-          <span>{{ item.count }} 篇文章 · 更新于 {{ shortDate(item.updatedAt) }}</span>
+          <span>{{ item.count }} 篇文章 · 更新于 <time :datetime="item.updatedAt" :title="dateTimeShort(item.updatedAt)">{{ timeAgo(item.updatedAt) }}</time></span>
         </div>
         <div class="series-admin-actions">
           <RouterLink :to="`/series/${item.id}`" class="text-link">查看</RouterLink>

@@ -1,11 +1,11 @@
 <script setup>
+import TextField from '../components/TextField.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { login, loginWithEmail, loginWithQQTicket } from '../stores/auth'
 import { api } from '../api/client'
 import { site } from '../stores/site'
 import { toast } from '../stores/toast'
-import RoughAccent from '../components/RoughAccent.vue'
 import EmailCode from '../components/EmailCode.vue'
 import CaptchaField from '../components/CaptchaField.vue'
 import PasswordInput from '../components/PasswordInput.vue'
@@ -159,7 +159,6 @@ function fillDemo() {
   <div class="page auth-page">
     <div class="auth-layout container">
       <aside class="auth-art">
-        <RoughAccent variant="circle" class="auth-doodle" />
         <div class="auth-art-inner">
           <span class="eyebrow">知微 · 个人知识花园</span>
           <blockquote>写作不是为了被看见，<br />而是为了看清自己。</blockquote>
@@ -183,7 +182,7 @@ function fillDemo() {
             <template v-if="mode === 'password'">
               <div class="field">
                 <label for="login-username">用户名</label>
-                <input id="login-username" v-model="username" type="text" autocomplete="username" placeholder="your_name" />
+                <TextField clearable id="login-username" v-model="username" type="text" autocomplete="username" placeholder="your_name" />
               </div>
               <div class="field">
                 <label for="login-password">密码</label>
@@ -197,7 +196,7 @@ function fillDemo() {
             <template v-else>
               <div class="field">
                 <label for="login-email">邮箱</label>
-                <input id="login-email" v-model="email" type="email" autocomplete="email" placeholder="you@example.com" />
+                <TextField clearable id="login-email" v-model="email" type="email" autocomplete="email" placeholder="you@example.com" />
               </div>
               <div class="field">
                 <label>验证码</label>

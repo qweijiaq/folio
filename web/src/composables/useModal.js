@@ -180,7 +180,7 @@ export function useModal(isOpenRef, options = {}) {
           return
         }
         const first = getFocusableElements(container)[0]
-        ;(first || container).focus?.()
+        ;(first || container).focus?.({ preventScroll: true })
       })
     }
   }
@@ -197,7 +197,7 @@ export function useModal(isOpenRef, options = {}) {
       restoreTarget !== document.body &&
       document.contains?.(restoreTarget)
     ) {
-      restoreTarget.focus?.()
+      restoreTarget.focus?.({ preventScroll: true })
     }
     restoreTarget = null
   }

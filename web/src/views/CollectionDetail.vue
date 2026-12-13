@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
+import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
@@ -33,7 +34,12 @@ async function load() {
 
 async function remove() {
   if (!collection.value) return
-  if (!window.confirm('确定删除这个合集？')) return
+  const id = collection.value.id
+  const confirmed = await confirmDialog({
+    title: '删除合集', message: '确认删除「' + collection.value.title + '」？',
+    confirmText: '删除', danger: true
+  })
+  if (!confirmed || collection.value?.id !== id) return
   try {
     await api.del(`/collections/${collection.value.id}`)
     toast('已删除')

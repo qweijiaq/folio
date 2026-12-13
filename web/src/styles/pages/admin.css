@@ -50,9 +50,9 @@
   align-items: center;
 }
 
+.email-code-row .text-field { flex: 0 1 10.5rem; }
+
 .email-code-row input {
-  flex: 0 1 168px;
-  min-width: 128px;
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.2em;
@@ -144,9 +144,9 @@
   gap: 10px;
 }
 
+.captcha-row .text-field { flex: 0 1 9.5rem; }
+
 .captcha-row input {
-  flex: 0 1 152px;
-  min-width: 112px;
   font-family: var(--mono);
   letter-spacing: 0.2em;
   text-transform: lowercase;
@@ -890,16 +890,12 @@
   font-weight: 400;
 }
 
-.dashboard-chart-card,
-.dashboard-card {
-  padding: 20px;
-  border: var(--line-width-strong) solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+.dashboard-chart-card, .dashboard-card {
+  padding-block: var(--space-2);
 }
 
 .dashboard-chart-card {
-  margin-top: 24px;
+  margin-top: var(--space-3);
 }
 
 .dashboard-chart-head,

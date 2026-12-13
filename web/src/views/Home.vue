@@ -4,9 +4,8 @@ import { mergeSite, takeBoot, site } from '../stores/site'
 import HomePathArt from '../components/HomePathArt.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
-import '../styles/pages/home.css'
 
-// 首页是「门面」而不是内容聚合页：一句标语 + 一幅路径插画 + 三个出口，
+// 首页是「门面」而不是内容聚合页：一句标语 + 一幅山水插画 + 三个出口，
 // 桌面端一屏不滚动。作者介绍交给文章与项目本身说话。
 const boot = takeBoot()
 if (boot?.site) mergeSite(boot.site)
@@ -33,13 +32,12 @@ usePageMeta(() => ({
 </script>
 
 <template>
-  <div class="page home-page">
+  <div class="page home-page" :class="{ 'from-shell': boot }">
     <section class="hero">
-      <div class="hero-inner container">
+      <div class="hero-inner">
         <p class="hero-kicker">
           <span class="hero-kicker-line" aria-hidden="true"></span>
           <span>{{ site.name || '知微' }} · 思考、笔记与知识库</span>
-          <span class="hero-kicker-line" aria-hidden="true"></span>
         </p>
         <h1 class="hero-title">
           把零散的思考<br />
@@ -54,7 +52,7 @@ usePageMeta(() => ({
           <RouterLink to="/docs" class="btn btn-ghost">查看文档</RouterLink>
           <a
             v-if="github"
-            class="btn btn-ghost"
+            class="btn btn-ghost hero-github"
             :href="github"
             target="_blank"
             rel="noopener"

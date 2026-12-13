@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { shortDate } from '../../utils/format'
+import { timeAgo, dateTimeShort } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
 import UserAvatar from '../../components/UserAvatar.vue'
 import Icon from '../../components/Icon.vue'
@@ -213,7 +213,7 @@ onMounted(() => loadUsers(1))
           </template>
         </span>
         <span data-label="内容">{{ user.articles }} 文章 / {{ user.docs }} 文档</span>
-        <span data-label="加入时间">{{ shortDate(user.createdAt) }}</span>
+        <span data-label="加入时间"><time :datetime="user.createdAt" :title="dateTimeShort(user.createdAt)">{{ timeAgo(user.createdAt) }}</time></span>
         <button
           v-if="user.role !== 'super_admin'"
           class="icon-btn danger"

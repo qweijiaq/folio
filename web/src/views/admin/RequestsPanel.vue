@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { shortDate } from '../../utils/format'
+import { timeAgo, dateTimeShort } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
 import UserAvatar from '../../components/UserAvatar.vue'
 import EmptyState from '../../components/EmptyState.vue'
@@ -76,7 +76,7 @@ onMounted(loadAccessRequests)
             <RouterLink :to="`/docs/${item.doc?.id}`" class="text-link">《{{ item.doc?.title || '私密文档' }}》</RouterLink>
           </p>
           <p v-if="item.note" class="access-request-note">{{ item.note }}</p>
-          <span class="access-request-time">{{ shortDate(item.createdAt) }}<template v-if="item.handledAt"> · 处理于 {{ shortDate(item.handledAt) }}</template></span>
+          <span class="access-request-time"><time :datetime="item.createdAt" :title="dateTimeShort(item.createdAt)">{{ timeAgo(item.createdAt) }}</time><template v-if="item.handledAt"> · 处理于 <time :datetime="item.handledAt" :title="dateTimeShort(item.handledAt)">{{ timeAgo(item.handledAt) }}</time></template></span>
         </div>
         <span class="badge" :class="item.status === 'approved' ? 'badge-live' : item.status === 'denied' ? 'access-badge-denied' : ''">
           {{ accessRequestStatusLabel(item.status) }}

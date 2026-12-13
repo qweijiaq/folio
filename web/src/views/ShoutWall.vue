@@ -1,5 +1,7 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref, watch } from 'vue'
+import { usePagedResources } from '../composables/usePagedResources'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
@@ -21,9 +23,6 @@ const PAGE_SIZE = 20
 
 const route = useRoute()
 const router = useRouter()
-const loading = ref(true)
-const items = ref([])
-const total = ref(0)
 const draft = ref('')
 const submitting = ref(false)
 const justSubmitted = ref(false)
@@ -38,22 +37,9 @@ usePageMeta(() => ({
   url: '/shouts'
 }))
 
-async function load() {
-  loading.value = true
-  try {
-    const data = await api.get('/shouts', { page: page.value, pageSize: PAGE_SIZE })
-    items.value = data.items || []
-    total.value = data.total || 0
-    // 删改或筛掉后当前页可能空掉：回退一页重取，别停在空白页。
-    if (!items.value.length && page.value > 1 && total.value > 0) {
-      changePage(page.value - 1)
-    }
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-  }
-}
+const { items, total, loading, load } = usePagedResources(
+  '/shouts', page, PAGE_SIZE, changePage
+)
 
 function changePage(p) {
   const query = { ...route.query }
@@ -88,14 +74,9 @@ onMounted(load)
 
 <template>
   <div class="page list-page ugc-page">
-    <header class="page-hero container">
-      <div class="page-hero-row">
-        <div>
-          <h1>留言墙</h1>
-        </div>
-        <span class="page-count">{{ total }} 条</span>
-      </div>
-    </header>
+    <SectionHeading title="留言墙" seal="留笺" motif="plum">
+      <span class="page-count">{{ total }} 条</span>
+    </SectionHeading>
 
     <div class="container ugc-container">
       <section class="shout-compose">
@@ -117,7 +98,7 @@ onMounted(load)
         <p v-if="justSubmitted" class="shout-hint">已提交，审核通过后会出现在下方。</p>
       </section>
 
-      <div v-if="loading" class="resources-loading">正在加载…</div>
+      <div v-if="loading && !items.length" class="resources-loading">正在加载…</div>
       <EmptyState v-else-if="!items.length" icon="feather" title="还没有留言" description="成为第一个留言的人。" />
       <ul v-else class="shout-stream">
         <li v-for="item in items" :key="item.id" class="shout-item">
@@ -131,7 +112,7 @@ onMounted(load)
           </div>
         </li>
       </ul>
-      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
+      <Pagination v-if="total" :inert="loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>

@@ -1,11 +1,11 @@
 <script setup>
+import TextField from '../components/TextField.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { register } from '../stores/auth'
 import { api } from '../api/client'
 import { site } from '../stores/site'
 import { toast } from '../stores/toast'
-import RoughAccent from '../components/RoughAccent.vue'
 import EmailCode from '../components/EmailCode.vue'
 import CaptchaField from '../components/CaptchaField.vue'
 import PasswordInput from '../components/PasswordInput.vue'
@@ -104,7 +104,6 @@ async function submit() {
   <div class="page auth-page">
     <div class="auth-layout container">
       <aside class="auth-art">
-        <RoughAccent variant="squiggle" class="auth-doodle auth-doodle--squiggle" />
         <div class="auth-art-inner">
           <span class="eyebrow">知微 · 个人知识花园</span>
           <blockquote>先写下第一句，<br />再慢慢长成一片森林。</blockquote>
@@ -133,21 +132,21 @@ async function submit() {
           <form v-if="canRegister" class="auth-form" @submit.prevent="submit">
             <div v-if="!site.allowRegister" class="field">
               <label for="reg-invite">邀请码</label>
-              <input id="reg-invite" v-model="form.invite" type="text" autocomplete="off" placeholder="从邀请链接中复制邀请码" />
+              <TextField clearable id="reg-invite" v-model="form.invite" type="text" autocomplete="off" placeholder="从邀请链接中复制邀请码" />
             </div>
             <div class="form-row">
               <div class="field">
                 <label for="reg-username">用户名</label>
-                <input id="reg-username" v-model="form.username" type="text" autocomplete="username" placeholder="字母、数字或下划线" />
+                <TextField clearable id="reg-username" v-model="form.username" type="text" autocomplete="username" placeholder="字母、数字或下划线" />
               </div>
               <div class="field">
                 <label for="reg-nickname">昵称</label>
-                <input id="reg-nickname" v-model="form.nickname" type="text" autocomplete="nickname" placeholder="显示在文章旁" />
+                <TextField clearable id="reg-nickname" v-model="form.nickname" type="text" autocomplete="nickname" placeholder="显示在文章旁" />
               </div>
             </div>
             <div class="field">
               <label for="reg-email">{{ emailEnabled ? '邮箱' : '邮箱（可选）' }}</label>
-              <input id="reg-email" v-model="form.email" type="email" autocomplete="email" placeholder="you@example.com" />
+              <TextField clearable id="reg-email" v-model="form.email" type="email" autocomplete="email" placeholder="you@example.com" />
             </div>
             <div v-if="emailEnabled" class="field">
               <label>邮箱验证码</label>

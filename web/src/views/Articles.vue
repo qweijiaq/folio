@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import SectionHeading from '../components/SectionHeading.vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
@@ -31,15 +32,26 @@ const pageSize = 9
 const loading = ref(true)
 const tags = ref([])
 const tagsExpanded = ref(false)
-const TAG_FOLD_LIMIT = 7
+const tagRow = ref(null)
+const tagLimit = ref(3)
+let observer
+onMounted(() => {
+  observer = new ResizeObserver(([entry]) => {
+    // 为“全部”和折叠按钮预留空间，长标签由 CSS 收口。
+    const em = parseFloat(getComputedStyle(tagRow.value).fontSize)
+    tagLimit.value = Math.max(1, Math.min(7, Math.floor((entry.contentRect.width / em - 7) / 5)))
+  })
+  observer.observe(tagRow.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 const activeTag = computed(() => (route.query.tag ? String(route.query.tag) : ''))
 const visibleTags = computed(() => {
-  if (tagsExpanded.value || tags.value.length <= TAG_FOLD_LIMIT) return tags.value
-  const head = tags.value.slice(0, TAG_FOLD_LIMIT)
+  if (tagsExpanded.value || tags.value.length <= tagLimit.value) return tags.value
+  const head = tags.value.slice(0, tagLimit.value)
   if (activeTag.value && !head.some((t) => t.name === activeTag.value)) {
     const current = tags.value.find((t) => t.name === activeTag.value)
-    if (current) return [...head.slice(0, TAG_FOLD_LIMIT - 1), current]
+    if (current) return [...head.slice(0, tagLimit.value - 1), current]
   }
   return head
 })
@@ -93,7 +105,7 @@ async function load() {
 
 async function loadTaxonomy() {
   const [tagItems] = await Promise.all([loadTags(false, 'article'), loadCategories()])
-  if (tagItems) tags.value = tagItems.slice(0, 14)
+  if (tagItems) tags.value = tagItems
 }
 
 function setTag(name) {
@@ -158,58 +170,46 @@ onMounted(() => {
 
 <template>
   <div class="page list-page">
-    <header class="page-hero container">
-      <div class="page-hero-row">
-        <div>
-          <h1>文章</h1>
-        </div>
-        <div class="page-hero-actions">
-          <span class="page-count">{{ total }} 篇</span>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm random-wander"
-            :disabled="loading || !docs.length"
-            :title="loading || !docs.length ? '还没有可随机的内容' : '随机读一篇'"
-            aria-label="随机读一篇"
-            @click="wander"
-          >
-            <Icon name="spark" :size="14" /> 随机读一篇
-          </button>
-        </div>
-      </div>    </header>
+    <SectionHeading title="文章" seal="文集">
+      <span class="page-count">{{ total }} 篇</span>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm random-wander"
+        :disabled="loading || !docs.length"
+        :title="loading || !docs.length ? '还没有可随机的内容' : '随机读一篇'"
+        aria-label="随机读一篇"
+        @click="wander"
+      >
+        <Icon name="spark" :size="14" /> 随机读一篇
+      </button>
+    </SectionHeading>
 
     <div class="container">
       <div class="filter-bar">
-        <div class="filter-tags">
-          <button class="tag" :class="{ 'tag--active': !activeTag }" type="button" @click="setTag('')">全部</button>
+        <div ref="tagRow" class="filter-tags" :class="{ expanded: tagsExpanded }">
+          <button class="tag" :aria-pressed="!activeTag" :class="{ 'tag--active': !activeTag }" type="button" @click="setTag('')">全部</button>
           <button
             v-for="tag in visibleTags"
             :key="tag.name"
             class="tag"
+            :aria-pressed="activeTag === tag.name"
             :class="{ 'tag--active': activeTag === tag.name }"
             type="button"
             :title="`全部文章中使用「${tag.name}」的数量`"
             @click="setTag(tag.name)"
           >
-            {{ tag.name }}
+            <span class="filter-name">{{ tag.name }}</span>
             <span class="tag-count">{{ tag.count }}</span>
           </button>
           <button
-            v-if="hiddenTagCount > 0"
+            v-if="hiddenTagCount > 0 || tagsExpanded"
+            :aria-expanded="tagsExpanded"
             class="tag tag--more"
             type="button"
-            :title="hiddenTagNames"
-            @click="tagsExpanded = true"
+            :title="tagsExpanded ? '收起标签' : hiddenTagNames"
+            @click="tagsExpanded = !tagsExpanded"
           >
-            +{{ hiddenTagCount }}
-          </button>
-          <button
-            v-else-if="tagsExpanded && tags.length > TAG_FOLD_LIMIT"
-            class="tag tag--more"
-            type="button"
-            @click="tagsExpanded = false"
-          >
-            收起
+            {{ tagsExpanded ? '收起' : '+' + hiddenTagCount }}
           </button>
         </div>
         <div class="filter-right">
@@ -220,10 +220,10 @@ onMounted(() => {
             aria-label="按分类筛选"
             @update:model-value="setCategory"
           />
-          <div class="sort-group">
-            <button type="button" :class="{ active: sort === 'latest' }" @click="setSort('latest')">最新</button>
-            <button type="button" :class="{ active: sort === 'popular' }" @click="setSort('popular')">最多阅读</button>
-            <button type="button" :class="{ active: sort === 'likes' }" @click="setSort('likes')">最多点赞</button>
+          <div class="sort-group" role="group" aria-label="文章排序">
+            <button type="button" :aria-pressed="sort === 'latest'" :class="{ active: sort === 'latest' }" @click="setSort('latest')">最新</button>
+            <button type="button" :aria-pressed="sort === 'popular'" :class="{ active: sort === 'popular' }" @click="setSort('popular')">最多阅读</button>
+            <button type="button" :aria-pressed="sort === 'likes'" :class="{ active: sort === 'likes' }" @click="setSort('likes')">最多点赞</button>
           </div>
         </div>
       </div>
@@ -243,8 +243,8 @@ onMounted(() => {
         <RouterLink :to="{ name: 'articles' }" class="filter-clear">查看全部</RouterLink>
       </div>
 
-      <div v-if="loading" class="doc-grid">
-        <DocCardSkeleton v-for="i in 6" :key="i" />
+      <div v-if="loading && !docs.length" class="doc-grid">
+        <DocCardSkeleton v-for="i in pageSize" :key="i" />
       </div>
       <EmptyState
         v-else-if="!docs.length"
@@ -254,11 +254,11 @@ onMounted(() => {
       >
         <RouterLink v-if="staff" to="/write" class="btn btn-primary btn-sm">去写作</RouterLink>
       </EmptyState>
-      <div v-else class="doc-grid">
+      <div v-else class="doc-grid" :aria-busy="loading">
         <DocCard v-for="doc in docs" :key="doc.id" :doc="doc" />
       </div>
 
-      <Pagination v-if="!loading" :page="page" :total="total" :page-size="pageSize" @change="changePage" />
+      <Pagination v-if="total" :page="page" :total="total" :page-size="pageSize" @change="changePage" />
     </div>
     <BlindReveal v-if="blindDoc" :doc="blindDoc" :pool-size="docs.length" @open="openBlind" @reroll="rerollBlind" @close="blindDoc = null" />
   </div>

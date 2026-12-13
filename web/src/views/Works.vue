@@ -1,4 +1,6 @@
 <script setup>
+import { dateTimeShort, timeAgo } from '../utils/format'
+import SectionHeading from '../components/SectionHeading.vue'
 // 外链作品墙：人生轨迹（trajectory）与影音观止（watch）共用这一个视图。
 // 每张卡指向站外的图解长文 / 精读报告（托管在七牛），folio 只负责陈列与跳转。
 import { computed, onMounted, ref } from 'vue'
@@ -74,13 +76,6 @@ const visibleItems = computed(() => {
   return items.value.filter((w) => (w.tags || []).includes(activeTag.value))
 })
 
-function shortDate(value) {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}`
-}
-
 async function load() {
   loading.value = true
   try {
@@ -98,14 +93,9 @@ onMounted(load)
 
 <template>
   <div class="page works-page">
-    <header class="page-hero container">
-      <div class="page-hero-row">
-        <div>
-          <h1>{{ config.label }}</h1>
-        </div>
-        <span class="page-count">{{ items.length }} 篇</span>
-      </div>
-    </header>
+    <SectionHeading :title="config.label" seal="观览" :motif="channel === 'trajectory' ? 'geese' : 'plum'">
+      <span class="page-count">{{ items.length }} 篇</span>
+    </SectionHeading>
 
     <div class="container">
       <div v-if="allTags.length" class="works-tag-bar">
@@ -160,7 +150,7 @@ onMounted(load)
           <div class="project-body">
             <header class="project-head">
               <h3>{{ work.title }}</h3>
-              <span v-if="work.publishedAt" class="project-number work-date">{{ shortDate(work.publishedAt) }}</span>
+              <time v-if="work.publishedAt" class="project-number work-date" :datetime="work.publishedAt" :title="dateTimeShort(work.publishedAt)">{{ timeAgo(work.publishedAt) }}</time>
             </header>
 
             <p v-if="work.summary" class="work-summary">{{ work.summary }}</p>

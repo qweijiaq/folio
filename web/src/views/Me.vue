@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -105,10 +106,11 @@ onMounted(async () => {
 
 <template>
   <div class="page me-page">
-    <header class="page-hero container">
-      <h1>我的空间</h1>
-      <p class="page-lede">{{ staff ? '管理资料、内容与收藏。' : '管理资料与收藏。' }}这里只属于你。</p>
-    </header>
+    <SectionHeading title="我的空间" seal="自留" motif="plum">
+      <template #description>
+        <p class="page-lede">{{ staff ? '管理资料、内容与收藏。' : '管理资料与收藏。' }}这里只属于你。</p>
+      </template>
+    </SectionHeading>
 
     <div v-if="loading" class="container page-loading">
       <p class="muted loading-line">正在整理你的空间…</p>

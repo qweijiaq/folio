@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -19,7 +20,8 @@ import '../styles/pages/site-misc.css'
 
 const route = useRoute()
 const router = useRouter()
-const { run: guardedRun } = useGuardedAsync()
+const { run: guardedRun, abort } = useGuardedAsync()
+const groupRequest = useGuardedAsync()
 
 // 搜索历史按用户命名空间存（登出清理依赖该前缀）；旧全局 key 不再读写。
 function historyKey() {
@@ -40,7 +42,6 @@ const visibleTabs = computed(() => SEARCH_TABS.filter((item) => (counts[item.key
 const relatedTags = ref([])
 // 全站分组结果：文章/资源/项目/合集/策展/外链作品各成一组，一眼看清命中哪些类型。
 const groups = ref([])
-const groupTotal = ref(0)
 // 热门标签走 taxonomy store 的全量桶，仅在本页截前 14 个。
 const popularTags = computed(() => allTags.value.slice(0, 14))
 const history = ref(readHistory())
@@ -80,8 +81,21 @@ function rememberSearch(value) {
   }
 }
 
+// 分组只跟关键词相关。切换类型和翻页时不拆掉已有分组，也不重复请求。
+watch(keyword, async (q) => {
+  groupRequest.abort()
+  groups.value = []
+  if (!q) return
+  const { stale, value, error } = await groupRequest.run(({ signal }) => api.get('/search/all', { q }, { signal }))
+  if (stale) return
+  if (error) return toastError(error)
+  groups.value = value.groups || []
+}, { immediate: true })
+
 async function run() {
   if (!label.value) {
+    abort()
+    loading.value = false
     items.value = []
     total.value = 0
     searched.value = false
@@ -89,11 +103,6 @@ async function run() {
   }
   loading.value = true
   searched.value = true
-  // 聚合搜索（分组）与文章评分列表并行：前者给「命中哪些资源类型」的全景，
-  // 后者给文章类内部的排序与分页。两者口径独立，互不阻塞。
-  const groupRun = keyword.value
-    ? api.get('/search/all', { q: keyword.value })
-    : Promise.resolve({ groups: [], total: 0 })
   const { stale, value, error } = await guardedRun(({ signal }) =>
     api.get(
       '/search',
@@ -115,15 +124,6 @@ async function run() {
   Object.assign(counts, { all: 0, article: 0, doc: 0, faq: 0, reading: 0, report: 0 }, value.counts || {})
   // 过滤 rating:5 / type:book 这类内部系统标签：它们不是读者会搜的词，泄漏出来满是机器味。
   relatedTags.value = (value.tags || []).filter((tag) => !tag.name?.includes(':'))
-  groupRun
-    .then((data) => {
-      groups.value = data.groups || []
-      groupTotal.value = data.total || 0
-    })
-    .catch(() => {
-      groups.value = []
-      groupTotal.value = 0
-    })
   if (keyword.value) {
     rememberSearch(keyword.value)
   }
@@ -187,7 +187,13 @@ watch(
   ([q, tag], prev) => {
     query.value = keyword.value
     // q/tag 变化视为新检索：回到全部 tab（page 变化只翻页，不重置 tab）。
-    if (!prev || prev[0] !== q || prev[1] !== tag) tab.value = 'all'
+    if (!prev || prev[0] !== q || prev[1] !== tag) {
+      tab.value = 'all'
+      items.value = []
+      relatedTags.value = []
+      total.value = 0
+      for (const key of Object.keys(counts)) counts[key] = 0
+    }
     run()
   },
   { immediate: true }
@@ -229,8 +235,8 @@ onMounted(() => {
 
 <template>
   <div class="page search-page">
-    <header class="search-hero container">
-      <h1>搜索</h1>
+    <SectionHeading title="搜索" seal="寻章" />
+    <div class="search-hero container">
       <form class="search-form" @submit.prevent="submit">
         <Icon name="search" :size="20" />
         <input v-model="query" type="search" placeholder="输入标题、摘要、正文或标签…" aria-label="搜索" />
@@ -245,7 +251,7 @@ onMounted(() => {
         <template v-else>与「{{ keyword }}」相关的内容共 <strong>{{ counts.all }}</strong> 条</template>
         <span class="search-sort-hint">{{ keyword ? '按相关度排序' : '按更新时间排序' }}</span>
       </p>
-    </header>
+    </div>
 
     <div class="container">
       <NavigatePanel v-if="mode === 'ai'" />
@@ -271,7 +277,7 @@ onMounted(() => {
       </div>
 
       <!-- 全站分组结果：命中哪些资源类型一目了然，每类前几条 + 查看全部。 -->
-      <section v-if="searched && !loading && groups.length" class="search-groups">
+      <section v-if="searched && groups.length" class="search-groups">
         <div v-for="group in groups" :key="group.key" class="search-group">
           <header class="search-group-head">
             <h2>{{ group.label }}</h2>
@@ -305,12 +311,12 @@ onMounted(() => {
         </div>
       </section>
 
-      <section class="search-results">
-        <div v-if="loading" class="doc-grid">
+      <section class="search-results" :aria-busy="loading">
+        <div v-if="loading && !items.length && !groups.length" class="doc-grid">
           <DocCardSkeleton v-for="i in 4" :key="i" />
         </div>
         <EmptyState
-          v-else-if="searched && !total"
+          v-else-if="searched && !loading && !total && !groups.length"
           icon="search"
           title="没有找到相关内容"
           :description="activeTag ? '这个标签下暂时没有内容。' : '试试更短的关键词，或者从下面的标签开始。'"

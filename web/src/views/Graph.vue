@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -61,9 +62,7 @@ function go(node) {
 
 <template>
   <div class="page graph-page">
-    <header class="page-hero container">
-      <h1>知识图谱</h1>
-    </header>
+    <SectionHeading title="知识图谱" seal="脉络" motif="geese" />
 
     <div class="container">
       <p v-if="loading" class="muted loading-line">正在整理关系图…</p>

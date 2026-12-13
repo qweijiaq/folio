@@ -71,3 +71,14 @@ test.describe('首页门面（JS）', () => {
     expect(scrollable, '首页在桌面视口内不应可滚动').toBe(false)
   })
 })
+
+test('减少动态效果时可用键盘从首页进入文章并返回', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.locator('.art-skiff')).toHaveCSS('animation-name', 'none')
+  await page.locator('.hero-actions a[href="/articles"]').press('Enter')
+  await page.locator('.doc-card').first().press('Enter')
+  await expect(page.locator('.article-head h1')).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('.doc-card').first()).toBeVisible()
+})

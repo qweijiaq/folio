@@ -1,8 +1,10 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { auth } from '../stores/auth'
 import { ui } from '../stores/ui'
+import { useGuardedAsync } from '../composables/useRequest'
+import { kindDetailPath, kindLabel } from '../utils/kinds'
 import { useModal } from '../composables/useModal'
 import { matchEgg } from '../data/easterEggs'
 import { pickRandomDoc } from '../utils/randomDoc'
@@ -14,6 +16,7 @@ import Icon from './Icon.vue'
 const router = useRouter()
 const input = ref(null)
 const panel = ref(null)
+const list = ref(null)
 const query = ref('')
 const active = ref(0)
 
@@ -23,7 +26,7 @@ const active = ref(0)
 useModal(() => ui.searchOpen, {
   containerRef: panel,
   onClose: close,
-  focusOnOpen: () => input.value?.focus()
+  focusOnOpen: () => input.value?.focus({ preventScroll: true })
 })
 
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
@@ -56,26 +59,27 @@ const recentRef = ref([])
 const remoteDocs = ref([])
 const remoteLoading = ref(false)
 const remoteError = ref(false)
-let searchTimer = null
-function scheduleRemoteSearch(q) {
-  if (searchTimer) clearTimeout(searchTimer)
+const remote = useGuardedAsync()
+watch(query, (text, _, onCleanup) => {
+  active.value = 0
+  if (list.value) list.value.scrollTop = 0
   remoteDocs.value = []
   remoteError.value = false
+  const q = text.trim()
+  remoteLoading.value = Boolean(q)
   if (!q) return
-  remoteLoading.value = true
-  searchTimer = setTimeout(async () => {
-    try {
-      const data = await api.get('/search', { q })
-      remoteDocs.value = (data.items || []).slice(0, 5)
-      remoteError.value = false
-    } catch {
-      remoteDocs.value = []
-      remoteError.value = true
-    } finally {
-      remoteLoading.value = false
-    }
+  const timer = setTimeout(async () => {
+    const { stale, value, error } = await remote.run(({ signal }) => api.get('/search', { q }, { signal }))
+    if (stale) return
+    remoteLoading.value = false
+    remoteError.value = Boolean(error)
+    if (!error) remoteDocs.value = (value.items || []).slice(0, 5)
   }, 250)
-}
+  onCleanup(() => {
+    clearTimeout(timer)
+    remote.abort()
+  })
+})
 
 // 分组结果：跳转 / 最近 / 内容 / 彩蛋。键盘用扁平索引跨组连续。
 const groups = computed(() => {
@@ -105,9 +109,9 @@ const groups = computed(() => {
       items: remoteDocs.value.map((doc) => ({
         key: `doc-${doc.id}`,
         label: doc.title,
-        hint: doc.kind === 'doc' ? '文档' : '文章',
+        hint: kindLabel(doc.kind),
         icon: doc.kind === 'doc' ? 'book' : 'edit',
-        to: doc.kind === 'doc' ? `/docs/${doc.id}` : `/articles/${doc.id}`
+        to: doc.kind === 'faq' ? fullSearchTo.value : kindDetailPath(doc.kind, doc.id)
       }))
     })
   }
@@ -137,7 +141,7 @@ const results = computed(() => {
       to: { name: 'search', query: { q: query.value.trim() } }
     })
   }
-  return flat.slice(0, 12)
+  return flat
 })
 
 // 分组渲染用：把扁平项按 groups 顺序切片，再在渲染时补一个「搜索」项在最顶。
@@ -184,6 +188,7 @@ async function wander() {
 }
 
 function onKeydown(event) {
+  if (event.isComposing) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     if (!results.value.length) return
@@ -197,6 +202,9 @@ function onKeydown(event) {
     // 有输入且停在默认项（那条「搜索「x」」）时，回车直落完整搜索页；
     // 已经用方向键选到具体条目，回车就打开那一条，键盘不必绕回鼠标。
     jump(results.value[active.value] || results.value[0])
+  }
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    nextTick(() => list.value?.querySelector('.active')?.scrollIntoView({ block: 'nearest' }))
   }
   // Escape 不在这里处理：useModal 栈顶统一关，Tab 陷阱同层复用全局按键监听
 }
@@ -213,23 +221,16 @@ watch(
       recentRef.value = getRecentVisits()
     } else {
       query.value = ''
-      remoteDocs.value = []
-      if (searchTimer) clearTimeout(searchTimer)
     }
   }
 )
-
-watch(query, (q) => {
-  active.value = 0
-  scheduleRemoteSearch(q.trim())
-})
 </script>
 
 <template>
   <Teleport to="body">
     <Transition name="palette">
       <div v-if="ui.searchOpen" class="command-overlay" @mousedown.self="close">
-        <div ref="panel" class="command-panel" role="dialog" aria-modal="true" aria-label="快速搜索与导航" tabindex="-1">
+        <div ref="panel" class="command-panel quick-search" role="dialog" aria-modal="true" aria-label="快速搜索与导航" tabindex="-1">
           <div class="command-input-row">
             <Icon name="search" :size="19" />
             <input
@@ -245,7 +246,7 @@ watch(query, (q) => {
             <kbd>esc</kbd>
           </div>
 
-          <div class="command-list" role="listbox" aria-label="结果">
+          <div ref="list" class="command-list" :aria-busy="remoteLoading" role="listbox" aria-label="结果">
             <div v-for="group in renderGroups" :key="group.key" class="command-group">
               <p v-if="group.label" class="command-group-label">{{ group.label }}</p>
               <button
@@ -256,7 +257,7 @@ watch(query, (q) => {
                 :class="{ active: results.indexOf(item) === active }"
                 role="option"
                 :aria-selected="results.indexOf(item) === active"
-                @mouseenter="active = results.indexOf(item)"
+                @mousemove="active = results.indexOf(item)"
                 @click="jump(item)"
               >
                 <span class="command-icon"><Icon :name="item.icon" :size="16" /></span>
@@ -264,10 +265,12 @@ watch(query, (q) => {
                   <strong>{{ item.label }}</strong>
                   <small>{{ item.hint }}</small>
                 </span>
-                <kbd v-if="results.indexOf(item) === active">↵</kbd>
+                <kbd aria-hidden="true">↵</kbd>
               </button>
             </div>
-            <p v-if="!results.length" class="command-empty">
+            <p v-if="remoteLoading" role="status" class="command-empty">正在查找相关内容…</p>
+            <p v-else-if="query.trim() && !remoteError && results.length === 1" class="command-empty">没有匹配的快捷入口，按回车搜索全站。</p>
+            <p v-else-if="!results.length" class="command-empty">
               没有匹配的入口。按 Enter 直接搜索「{{ query.trim() }}」。
             </p>
           </div>
@@ -275,7 +278,7 @@ watch(query, (q) => {
           <!-- 浮层是「快速跳转」（最多 5 条），完整结果在 /search 页：这里给一行显式出口，
                免得读者以为搜不到就是没有。默认停在首项（即完整搜索）时按回车直达此页。 -->
           <RouterLink v-if="query.trim()" class="command-tip" :to="fullSearchTo" @click="close">
-            回车进入完整搜索「{{ query.trim() }}」<span aria-hidden="true">→</span>
+            <span class="command-term">进入完整搜索「{{ query.trim() }}」</span><span aria-hidden="true">→</span>
           </RouterLink>
           <footer class="command-foot">
             <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>

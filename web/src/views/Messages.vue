@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -456,13 +457,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page messages-page">
-    <header class="page-hero container">
-      <div class="page-hero-row">
-        <div>
-          <h1>消息</h1>
-        </div>
-      </div>
-    </header>
+    <SectionHeading title="消息" seal="尺素" motif="plum" />
 
     <div class="container">
       <div class="tabs">

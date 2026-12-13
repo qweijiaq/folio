@@ -1,9 +1,9 @@
 <script setup>
+import TextField from '../components/TextField.vue'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toast } from '../stores/toast'
-import RoughAccent from '../components/RoughAccent.vue'
 import EmailCode from '../components/EmailCode.vue'
 import PasswordInput from '../components/PasswordInput.vue'
 import Icon from '../components/Icon.vue'
@@ -71,7 +71,6 @@ async function submit() {
   <div class="page auth-page">
     <div class="auth-layout container">
       <aside class="auth-art">
-        <RoughAccent variant="lines" class="auth-doodle" />
         <div class="auth-art-inner">
           <span class="eyebrow">知微 · 个人知识花园</span>
           <blockquote>忘记密码没关系，<br />邮箱还记得你。</blockquote>
@@ -93,7 +92,7 @@ async function submit() {
           <form v-else class="auth-form" @submit.prevent="submit">
             <div class="field">
               <label for="forgot-email">邮箱</label>
-              <input id="forgot-email" v-model="form.email" type="email" autocomplete="email" placeholder="you@example.com" />
+              <TextField clearable id="forgot-email" v-model="form.email" type="email" autocomplete="email" placeholder="you@example.com" />
             </div>
             <div class="field">
               <label>验证码</label>

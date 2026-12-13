@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import UserAvatar from './UserAvatar.vue'
 import HighlightText from './HighlightText.vue'
+import { kindDetailPath } from '../utils/kinds'
 import { dateTimeShort, formatNumber, timeAgo } from '../utils/format'
 
 const props = defineProps({
@@ -10,7 +11,9 @@ const props = defineProps({
   highlight: { type: String, default: '' }
 })
 
-const href = computed(() => `/${props.doc.kind === 'doc' ? 'docs' : 'articles'}/${props.doc.id}`)
+const href = computed(() => props.doc.kind === 'faq'
+  ? { name: 'search', query: { q: props.doc.title } }
+  : kindDetailPath(props.doc.kind, props.doc.id))
 const stamp = computed(() => props.doc.publishedAt || props.doc.createdAt)
 </script>
 

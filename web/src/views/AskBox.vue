@@ -1,5 +1,7 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref, watch } from 'vue'
+import { usePagedResources } from '../composables/usePagedResources'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
@@ -20,9 +22,6 @@ const PAGE_SIZE = 20
 
 const route = useRoute()
 const router = useRouter()
-const loading = ref(true)
-const items = ref([])
-const total = ref(0)
 const draft = ref('')
 const anonymous = ref(false)
 const submitting = ref(false)
@@ -38,22 +37,9 @@ usePageMeta(() => ({
   url: '/questions'
 }))
 
-async function load() {
-  loading.value = true
-  try {
-    const data = await api.get('/questions', { page: page.value, pageSize: PAGE_SIZE })
-    items.value = data.items || []
-    total.value = data.total || 0
-    // 当前页可能因撤回/取消公开而空掉：回退一页，别停在空白页。
-    if (!items.value.length && page.value > 1 && total.value > 0) {
-      changePage(page.value - 1)
-    }
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-  }
-}
+const { items, total, loading, load } = usePagedResources(
+  '/questions', page, PAGE_SIZE, changePage
+)
 
 function changePage(p) {
   const query = { ...route.query }
@@ -88,15 +74,9 @@ watch(page, load)
 
 <template>
   <div class="page list-page ugc-page">
-    <header class="page-hero container">
-      <span class="eyebrow">互动</span>
-      <div class="page-hero-row">
-        <div>
-          <h1>提问箱</h1>
-        </div>
-        <span class="page-count">{{ total }} 问</span>
-      </div>
-    </header>
+    <SectionHeading title="提问箱" seal="问答">
+      <span class="page-count">{{ total }} 问</span>
+    </SectionHeading>
 
     <div class="container ugc-container">
       <section class="question-compose">
@@ -120,7 +100,7 @@ watch(page, load)
         <p v-if="justSubmitted" class="shout-hint">已提交，回答后会自动公开。</p>
       </section>
 
-      <div v-if="loading" class="resources-loading">正在加载…</div>
+      <div v-if="loading && !items.length" class="resources-loading">正在加载…</div>
       <EmptyState v-else-if="!items.length" icon="message" title="还没有问答" description="第一个提问会被公开回答。" />
       <ul v-else class="question-list">
         <li v-for="item in items" :key="item.id" class="question-item">
@@ -135,7 +115,7 @@ watch(page, load)
           </div>
         </li>
       </ul>
-      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
+      <Pagination v-if="total" :inert="loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>

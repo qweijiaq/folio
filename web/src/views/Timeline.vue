@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
@@ -42,6 +43,7 @@ const filterOptions = [
   { value: 'doc', label: '文档' }
 ]
 
+const months = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二']
 const groups = computed(() => {
   const years = []
   const yearMap = new Map()
@@ -136,9 +138,7 @@ onMounted(() => load(true))
 
 <template>
   <div class="page timeline-page">
-    <header class="page-hero container">
-      <h1>文章和文档，按时间排在一起</h1>
-    </header>
+    <SectionHeading title="时间线" seal="岁序" motif="geese" />
 
     <div class="container timeline-shell">
       <div class="timeline-toolbar">
@@ -169,14 +169,12 @@ onMounted(() => load(true))
       <div v-else class="timeline-list">
         <section v-for="yearGroup in groups" :key="yearGroup.year" class="timeline-year-block">
           <header class="timeline-year">
-            <h2>{{ yearGroup.year }}</h2>
+            <h2>{{ yearGroup.year }} 年</h2>
             <span>{{ yearGroup.months.reduce((sum, month) => sum + month.items.length, 0) }} 条</span>
           </header>
 
           <div v-for="monthGroup in yearGroup.months" :key="`${yearGroup.year}-${monthGroup.month}`" class="timeline-month-block">
-            <!-- 月份是日期分隔标签（12px 的小字），不是层级标题：用 <p> 才不会在
-                 大纲里出现"12px 的 h3 排在 19.2px 的 h3 之上"这种字号倒挂。 -->
-            <p class="timeline-month">{{ String(monthGroup.month).padStart(2, '0') }} 月</p>
+            <p class="timeline-month">{{ months[monthGroup.month - 1] }}月</p>
 
             <article v-for="item in monthGroup.items" :key="item.id" class="timeline-entry">
               <time class="timeline-date" :datetime="item.dateTime">

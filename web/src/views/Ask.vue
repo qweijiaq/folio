@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -521,9 +522,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page ask-page">
-    <header class="page-hero container">
-      <h1>问 AI</h1>
-    </header>
+    <SectionHeading title="问 AI" seal="问答" />
 
     <div class="container ask-layout">
       <section class="panel ask-form-panel">

@@ -18,13 +18,24 @@
 
 **Folio is a self-hosted personal knowledge site built with Go and Vue 3.** Blog posts, a documentation tree, comments, RSS/SEO and bring-your-own-key AI question answering live in one deployable stack, on SQLite or MySQL, with or without Docker.
 
-It is meant for two kinds of reader: someone who wants a runnable full-stack sample of a personal knowledge site, and someone who wants to see how Go + Vue can hold content, interaction, AI retrieval, object storage and an admin console in one system.
+## Run the Linux release
 
-The full document — every environment variable, the data model, deployment on a real domain, object storage, QQ login, mail codes — is written in Chinese: [README.zh-CN.md](README.zh-CN.md). This page is the short version.
+Download the Linux amd64 archive and its matching `.sha256` file from [GitHub Releases](https://github.com/qweijiaq/folio/releases/latest). Set `version` to the tag you downloaded. The archive includes the Go binary and the compiled Vue app.
 
-> The public demo is pending ICP registration, so there is no hosted instance yet. The screenshots below are from the current build, and the Mock mode lets you click through it locally in about thirty seconds.
+```bash
+version=v0.1.0
+name=folio-$version-linux-amd64
+sha256sum -c "$name.tar.gz.sha256"
+tar -xzf "$name.tar.gz"
+cd "$name"
+FOLIO_NO_ENV=1 FOLIO_DEMO=1 FOLIO_DB_DRIVER=memory FOLIO_ADDR=127.0.0.1:8080 FOLIO_WEB=./web/dist ./folio
+```
 
-## Thirty seconds, no database, no Docker
+Open <http://127.0.0.1:8080>. This local demo uses an in-memory database. For persistent use, keep `FOLIO_WEB=./web/dist`, disable demo mode and configure the database, secret and initial administrator as described in [DEPLOY.md](DEPLOY.md).
+
+## Run from source
+
+Install Go 1.26, Node.js 22 and npm.
 
 ```bash
 git clone https://github.com/qweijiaq/folio.git
@@ -40,32 +51,28 @@ Open <http://localhost:5173> and sign in with the demo account `weijia / folio12
 | --- | --- |
 | ![Home](web/public/about/home.jpg) | ![Articles](web/public/about/articles.jpg) |
 
-| Editor | AI Q&A |
+| Documentation tree | Reading view |
 | --- | --- |
-| ![Editor](web/public/about/editor.jpg) | ![Ask](web/public/about/ask.jpg) |
-
-| Documentation tree | About |
-| --- | --- |
-| ![Docs](web/public/about/docs.jpg) | ![About](web/public/about/about.jpg) |
+| ![Documentation](web/public/about/docs.jpg) | ![Reading view](web/public/about/article.jpg) |
 
 ## What it does
 
 - **One admin for posts and docs**: articles and documentation share users, comments, favourites, search, notifications and the admin console.
-- **Generative visuals**: rough.js draws covers and avatars from the title, summary, tags and category — no image assets to upload.
+- **Reading** — adjust type size and line width, browse the timeline or draw a random article. The tag filter collapses to fit the screen.
 - **Real interaction**: two-level comments, comment likes, content likes, collections, follows, direct messages, notifications, @mentions.
 - **Knowledge-base features**: documentation tree, private subtrees with read requests, wiki links and backlinks, a hand-drawn knowledge graph, version diffs, scheduled publishing.
-- **A personal site, not just a blog**: layered home page (identity, picks, works, status), a person-first About page with editable Q&A, an editable projects wall, and a hand-drawn paper-and-ink visual system built on design tokens.
+- **Writing** — edit Markdown with a live preview, complete tags with the keyboard and schedule publication using a calendar.
 - **Media library**: thirteen asset kinds (images, galleries, video, audio, slides, downloads…) with an admin panel, download counts and a public gallery.
 - **AI Q&A with your own key**: chunked retrieval over your own content, strict or general mode, follow-up turns, streaming answers, cited sources.
-- **Fast by default**: Go-rendered home shell, gzip and immutable caching, route-split CSS, near-zero CLS.
+- **Fast by default**: Go-rendered home shell, gzip and immutable caching, route-split CSS, scroll restoration.
 - **SEO and syndication**: RSS 2.0, sitemap.xml, robots.txt, server-injected OG and JSON-LD share metadata for every section.
-- **Dark and light themes**, native CSS, responsive down to a phone.
+- **Four themes** — light, dark, terminal and paper. The interface supports keyboard navigation and reduced motion.
 
 ## Three ways to run it
 
 | Mode | Database | Redis | When | Command |
 | --- | --- | --- | --- | --- |
-| Mock | in-process memory | not needed | try it with nothing installed | `./scripts/dev-mock.sh` |
+| Mock | in-process memory | not needed | try it from source | `./scripts/dev-mock.sh` |
 | SQLite | file | optional | daily development, single machine | `./dev.sh` |
 | MySQL + Redis | Docker containers | Docker container | close to production | `docker compose up -d --build` |
 
@@ -90,7 +97,7 @@ The site is then at <http://localhost:8080>; MySQL and Redis stay bound to local
 | Image storage | local disk (default) / Qiniu object storage (optional) |
 | Auth | password, email code, optional QQ login; optional captcha; JWT (30 days) + optional Redis deny-list |
 | Frontend | Vue 3 · Vite · Vue Router |
-| Hand-drawn visuals | rough.js (canvas covers and avatars, SVG rules) |
+| Visuals | SVG illustrations, ink landscapes and CSS design tokens |
 | Rendering | markdown-it + highlight.js |
 | Realtime | WebSocket (gorilla/websocket) with 10-second polling as a fallback |
 | SEO | RSS 2.0, sitemap.xml, robots.txt, OG / JSON-LD |

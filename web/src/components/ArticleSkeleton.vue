@@ -10,7 +10,6 @@
         <span class="skeleton-line skeleton-line--meta"></span>
       </div>
     </div>
-    <div class="skeleton-cover article-skeleton-cover"></div>
     <div class="article-skeleton-body">
       <span v-for="i in 7" :key="i" class="skeleton-line" :class="{ 'skeleton-line--short': i === 3 || i === 6 }"></span>
     </div>

@@ -11,8 +11,7 @@
 .docs-article .prose-sheet {
   max-width: calc(var(--reading-width, 54rem) + 104px);
   padding: 48px 52px 44px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
@@ -153,7 +152,7 @@
 .prose h2,
 .prose h3,
 .prose h4 {
-  letter-spacing: -0.015em;
+  letter-spacing: .03em;
 }
 
 /* 字号归这里；上下间距统一由上方 `> h1..h4` 的邻接规则控制，避免两处 margin-top 打架。 */
@@ -255,10 +254,10 @@
 }
 
 .prose blockquote {
-  padding: 16px 22px;
-  border-left: 2.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  padding: var(--space-2) var(--space-3);
+  border-left: var(--line-width-heavy) solid var(--line-strong);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+  background: var(--accent-wash);
   color: var(--ink-soft);
   font-family: var(--serif);
   font-size: 1.01em;
@@ -514,7 +513,7 @@
   .article-body .prose-sheet,
   .docs-article .prose-sheet {
     padding: 24px 18px 24px;
-    border-radius: var(--radius);
+    background-image: none;
   }
 
   .prose h2 {
@@ -545,12 +544,12 @@
   --code-text: #181816;
   --code-button-border: #d8d4ca;
   --code-button-text: #52504a;
-  --code-button-hover: #27448a;
+  --code-button-hover: var(--accent);
   --hl-comment: #6f6a5e;
   --hl-keyword: #a64232;
   --hl-string: #2f6c52;
   --hl-number: #8a5a1f;
-  --hl-title: #27448a;
+  --hl-title: var(--accent);
   --hl-type: #7b4f7a;
   --hl-variable: #57564f;
   --hl-tag: #4f5d6b;

@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -114,14 +115,9 @@ watch(() => [activeType.value, page.value], load, { immediate: true })
 
 <template>
   <div class="page list-page media-page">
-    <header class="page-hero container">
-      <div class="page-hero-row">
-        <div>
-          <h1>{{ activeConfig ? activeConfig.label : '资源库' }}</h1>
-        </div>
-        <span class="page-count">{{ total }} 项</span>
-      </div>
-    </header>
+    <SectionHeading :title="activeConfig ? activeConfig.label : '资源库'" seal="拾珍" motif="geese">
+      <span class="page-count">{{ total }} 项</span>
+    </SectionHeading>
 
     <div class="container">
       <div class="media-filter" role="tablist" aria-label="资源分类">
@@ -150,7 +146,7 @@ watch(() => [activeType.value, page.value], load, { immediate: true })
         </button>
       </div>
 
-      <div v-if="loading" class="media-loading">正在加载…</div>
+      <div v-if="loading && !items.length" class="media-loading">正在加载…</div>
       <template v-else>
         <div v-if="showRatioFilter" class="media-ratio-filter" role="group" aria-label="按比例筛选壁纸">
           <button type="button" class="media-chip" :class="{ 'media-chip--active': !ratioFilter }" @click="setRatio('')">全部比例</button>

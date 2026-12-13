@@ -5,7 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { shortDate } from '../../utils/format'
+import { timeAgo, dateTimeShort } from '../../utils/format'
 import { guardBusy } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
@@ -214,7 +214,7 @@ onMounted(init)
             <span>{{ doc.kind === 'doc' ? '文档' : '文章' }}</span>
             <span v-if="doc.category">{{ doc.category.name }}</span>
             <span>{{ doc.author?.nickname }}</span>
-            <span>{{ shortDate(doc.updatedAt) }}</span>
+            <span><time :datetime="doc.updatedAt" :title="dateTimeShort(doc.updatedAt)">{{ timeAgo(doc.updatedAt) }}</time></span>
           </div>
         </div>
         <div class="content-row-actions">

@@ -5,7 +5,7 @@ export const THEMES = ['light', 'dark', 'terminal', 'paper']
 
 export const THEME_META = {
   light: { label: '浅色', color: '#f7f6f2' },
-  dark: { label: '深色', color: '#121312' },
+  dark: { label: '深色', color: '#111918' },
   terminal: { label: '终端', color: '#0e1116' },
   paper: { label: '纸张', color: '#f5efe4' }
 }

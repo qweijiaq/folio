@@ -604,6 +604,29 @@
     box-shadow var(--dur-base) var(--ease-out);
 }
 
+.scroll-ring { display: none; }
+
+@supports (animation-timeline: scroll()) {
+  .back-to-top .scroll-ring {
+    display: block;
+    position: absolute;
+    inset: 0;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: var(--line-width-heavy);
+    stroke-dasharray: 100;
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    animation: trace-page linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+@keyframes trace-page {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
 .back-to-top svg {
   transition: transform var(--dur-fast) var(--ease-out);
 }
@@ -627,7 +650,7 @@
   box-shadow: var(--shadow-lg);
 }
 
-.back-to-top:hover svg {
+.back-to-top:hover svg:not(.scroll-ring) {
   transform: translateY(-2px);
 }
 
@@ -768,12 +791,14 @@
   }
 
   .me-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
 
   .me-side {
+    min-width: 0;
     position: static;
+    gap: var(--space-2);
   }
 
   .me-card {
@@ -798,11 +823,14 @@
   }
 
   .me-nav {
+    scroll-snap-type: x proximity;
+    scroll-padding: var(--space-1);
     flex-direction: row;
     overflow-x: auto;
   }
 
   .me-nav button {
+    scroll-snap-align: start;
     white-space: nowrap;
   }
 
@@ -1006,37 +1034,6 @@
   .notif-item {
     padding: 16px;
   }
-}
-
-/* ============================================================
-   手绘改版覆盖：铅笔线、虚线结构、单一墨蓝
-   ============================================================ */
-
-.hero-copy h1 {
-  font-weight: 500;
-  line-height: 1.16;
-  letter-spacing: 0;
-}
-
-.hero-accent {
-  position: relative;
-  display: inline-block;
-  color: var(--accent);
-}
-
-.hero-underline {
-  position: absolute;
-  left: -2%;
-  bottom: -0.2em;
-  width: 104%;
-  height: 0.2em;
-  color: var(--accent);
-}
-
-.hero-lede {
-  margin-top: 22px;
-  font-size: 16px;
-  line-height: 1.9;
 }
 
 .hero-actions {
@@ -1389,20 +1386,25 @@
   align-items: flex-end;
 }
 
-.auth-doodle {
+.auth-art::before {
   position: absolute;
-  top: 26px;
-  right: 26px;
-  width: 210px;
-  height: 116px;
-  color: var(--accent);
-  opacity: 0.14;
+  inset: 0 0 42%;
+  background: var(--landscape);
+  mask: url('../../assets/mountains.webp') right center / cover no-repeat;
+  opacity: .85;
+  content: "";
 }
 
-.auth-doodle--squiggle {
-  top: 34px;
-  width: 240px;
-  height: 70px;
+.auth-art::after {
+  position: absolute;
+  top: 12%;
+  left: 36%;
+  width: var(--space-6);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--seal);
+  opacity: .8;
+  content: "";
 }
 
 .auth-art-inner {
@@ -1684,10 +1686,24 @@
 }
 
 .me-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border: var(--line-width) solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-xs);
+}
+
+.me-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--space-12);
+  z-index: -1;
+  background: var(--landscape);
+  mask: url('../../assets/mountains.webp') right 72% / cover no-repeat;
+  opacity: .16;
+  content: "";
 }
 
 .me-card h2 {
@@ -1712,8 +1728,7 @@
 }
 
 .panel {
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-xs);
 }
@@ -1723,7 +1738,8 @@
 }
 
 .panel-head h2 {
-  font-weight: 500;
+  letter-spacing: .045em;
+  font-weight: 600;
 }
 
 .content-row {
@@ -1772,16 +1788,8 @@
 .admin-stat {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 18px 20px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
-  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-
-.admin-stat:hover {
-  border-color: var(--line-strong);
+  gap: var(--space-half);
+  padding-block: var(--space-2);
 }
 
 .admin-stat span {
@@ -1866,18 +1874,20 @@
 
 @media (max-width: 480px) { /* 断点收敛：原 520 */
   .admin-stat-grid {
-    grid-template-columns: 1fr;
+    gap: var(--space-compact);
   }
+
+  .admin-stat {
+    padding: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .admin-stat strong { font-size: var(--fs-subtitle); }
 }
 
 @media (max-width: 640px) {
   .auth-art {
     padding: 30px;
-  }
-
-  .auth-doodle {
-    width: 160px;
-    height: 88px;
   }
 
   .filter-right {
@@ -2029,5 +2039,47 @@
 @media (prefers-reduced-motion: reduce) {
   .notfound-page .lost-animal > svg {
     animation: none;
+  }
+}
+
+/* 内页的题花只落在标题右上，保留正文和批注的原始行宽。 */
+.article-head, .docs-article-head, .series-hero, .collection-head {
+  position: relative;
+  isolation: isolate;
+}
+
+.article-head::before, .docs-article-head::before, .docs-article-head::after,
+.series-hero::before, .collection-head::before {
+  position: absolute;
+  inset: 0 0 auto auto;
+  z-index: -1;
+  width: min(34%, 20rem);
+  aspect-ratio: 2.6;
+  background: var(--landscape);
+  mask: url('../../assets/bamboo.svg') top right / contain no-repeat;
+  opacity: .26;
+  pointer-events: none;
+  content: "";
+}
+
+.docs-article-head::before {
+  mask-image: url('../../assets/plum-branch.svg');
+}
+
+.docs-article-head::after {
+  mask-image: url('../../assets/plum-blooms.svg');
+  background: var(--seal);
+  opacity: .45;
+}
+
+.article-kicker .kicker-link {
+  color: var(--accent);
+  font: 600 var(--fs-meta)/1.7 var(--serif);
+}
+
+@media (max-width: 640px) {
+  .article-head::before, .docs-article-head::before, .docs-article-head::after,
+  .series-hero::before, .collection-head::before {
+    opacity: .16;
   }
 }

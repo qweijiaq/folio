@@ -46,12 +46,12 @@ func TestRenderHomeShellFacade(t *testing.T) {
 	}
 }
 
-// TestHomeArtSVGMatchesComponent 插画是壳与 Vue 双写：
+// TestHomeArtMatchesComponent 插画是壳与 Vue 双写：
 // 锁几个关键几何标记，防止只改一侧导致首屏与水合后跳形。
-func TestHomeArtSVGMatchesComponent(t *testing.T) {
-	for _, marker := range []string{"art-road--base", "art-node--end", "M30 208 C 150 208", "706 40 l4.6"} {
-		if !strings.Contains(homeArtSVG, marker) {
-			t.Fatalf("壳内联插画缺少关键标记 %q", marker)
+func TestHomeArtMatchesComponent(t *testing.T) {
+	for _, marker := range []string{`class="art-sun"`, `class="art-ridges"`, `class="art-skiff"`} {
+		if !strings.Contains(homeArt, marker) {
+			t.Fatalf("壳山水插画缺少关键标记 %q", marker)
 		}
 	}
 }

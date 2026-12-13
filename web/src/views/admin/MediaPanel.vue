@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { formatBytes, shortDate } from '../../utils/format'
+import { formatBytes, timeAgo, dateTimeShort } from '../../utils/format'
 import { auth } from '../../stores/auth'
 import { ASSET_TYPE_ORDER, MEDIA_TYPES, mediaTypeConfig } from '../../utils/media'
 import { useGuardedAsync } from '../../composables/useRequest'
@@ -273,7 +273,7 @@ onMounted(() => load(1))
                 <span v-if="item.width && item.height">{{ item.width }}×{{ item.height }}</span>
                 <span>排序 {{ item.sort || 0 }}</span>
                 <span>{{ item.viewCount || 0 }} 浏览 · {{ item.downloadCount || 0 }} 下载</span>
-                <span>{{ shortDate(item.createdAt) }}</span>
+                <span><time :datetime="item.createdAt" :title="dateTimeShort(item.createdAt)">{{ timeAgo(item.createdAt) }}</time></span>
               </div>
             </div>
           </div>

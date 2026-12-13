@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import Icon from './Icon.vue'
 
 const props = defineProps({
@@ -12,6 +12,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'change'])
 
+const listId = useId()
 const open = ref(false)
 const active = ref(-1)
 const trigger = ref(null)
@@ -45,25 +46,18 @@ const displayLabel = computed(() => selected.value?.label || props.placeholder)
 function positionMenu() {
   if (!trigger.value) return
   const rect = trigger.value.getBoundingClientRect()
-  const width = Math.max(rect.width, 160)
+  const width = Math.min(window.innerWidth - 16, Math.max(rect.width, 168))
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
   const below = window.innerHeight - rect.bottom
   const above = rect.top
-  let top = rect.bottom + 6
-  let maxHeight = Math.min(280, below - 12)
-  if (maxHeight < 120 && above > below) {
-    maxHeight = Math.min(280, above - 12)
-    top = rect.top - maxHeight - 6
-  }
-  // 兜底：菜单不得越过视口底部。旧写法只按「下方剩余」算，但内容高度若超过该值，
-  // 最后几项会贴到视口外被裁切、也滚不到（720 高的屏上 provider 下拉就点不到末项）。
-  if (top + maxHeight > window.innerHeight - 8) {
-    top = Math.max(8, window.innerHeight - 8 - maxHeight)
-  }
+  const top = rect.bottom + 6
+  const upwards = below < 132 && above > below
+  const maxHeight = Math.min(280, (upwards ? above : below) - 12)
+  // 向上展开时锚定按钮上缘，短列表也不留空隙。
   menuStyle.value = {
     position: 'fixed',
     left: `${left}px`,
-    top: `${top}px`,
+    ...(upwards ? { bottom: `${window.innerHeight - rect.top + 6}px` } : { top: `${top}px` }),
     width: `${width}px`,
     maxHeight: `${Math.max(80, maxHeight)}px`
   }
@@ -71,13 +65,10 @@ function positionMenu() {
 
 function openMenu() {
   if (props.disabled || open.value) return
+  positionMenu()
   open.value = true
-  active.value = selectedIndex.value >= 0 ? selectedIndex.value : 0
-  nextTick(() => {
-    positionMenu()
-    // 等 fixed 定位真正生效后再滚动菜单内部，避免把整个页面滚到底部
-    nextTick(scrollActive)
-  })
+  active.value = selected.value && !selected.value.disabled ? selectedIndex.value : normalized.value.findIndex(option => !option.disabled)
+  nextTick(scrollActive)
   document.addEventListener('mousedown', onDocumentMouseDown)
   window.addEventListener('resize', closeMenu)
   window.addEventListener('scroll', onWindowScroll, true)
@@ -100,7 +91,7 @@ function choose(option) {
   emit('update:modelValue', option.value)
   emit('change', option.value)
   closeMenu()
-  nextTick(() => trigger.value?.focus())
+  nextTick(() => trigger.value?.focus({ preventScroll: true }))
 }
 
 function moveActive(delta) {
@@ -136,6 +127,7 @@ function scrollActive() {
 }
 
 function onKeydown(event) {
+  if (event.isComposing) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     moveActive(1)
@@ -144,11 +136,13 @@ function onKeydown(event) {
     moveActive(-1)
   } else if (event.key === 'Home') {
     event.preventDefault()
-    active.value = 0
+    openMenu()
+    active.value = normalized.value.findIndex(option => !option.disabled)
     scrollActive()
   } else if (event.key === 'End') {
     event.preventDefault()
-    active.value = Math.max(0, normalized.value.length - 1)
+    openMenu()
+    active.value = normalized.value.findLastIndex(option => !option.disabled)
     scrollActive()
   } else if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
@@ -157,6 +151,7 @@ function onKeydown(event) {
   } else if (event.key === 'Escape') {
     if (open.value) {
       event.preventDefault()
+      event.stopPropagation()
       closeMenu()
     }
   } else if (event.key === 'Tab') {
@@ -200,6 +195,9 @@ onBeforeUnmount(closeMenu)
       type="button"
       :disabled="disabled"
       :aria-label="ariaLabel || undefined"
+      role="combobox"
+      :aria-controls="open ? listId : undefined"
+      :aria-activedescendant="open && active >= 0 ? listId + '-' + active : undefined"
       aria-haspopup="listbox"
       :aria-expanded="open"
       @click="toggle"
@@ -213,6 +211,7 @@ onBeforeUnmount(closeMenu)
       <Transition name="dropdown">
         <div
           v-if="open"
+          :id="listId"
           ref="menu"
           class="select-box-menu"
           :style="menuStyle"
@@ -225,10 +224,12 @@ onBeforeUnmount(closeMenu)
             class="select-box-option"
             :class="{ active: index === active, selected: index === selectedIndex, disabled: option.disabled }"
             type="button"
+            :id="listId + '-' + index"
+            tabindex="-1"
             role="option"
             :aria-selected="index === selectedIndex"
             :disabled="option.disabled"
-            @mouseenter="active = index"
+            @mousemove="!option.disabled && (active = index)"
             @click="choose(option)"
           >
             <span class="select-box-option-main">

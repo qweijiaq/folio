@@ -8,7 +8,7 @@ import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
 import { invalidateDocLinks } from '../../composables/useDocLinks'
-import { shortDate } from '../../utils/format'
+import { timeAgo, dateTimeShort } from '../../utils/format'
 import { guardBusy } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
@@ -106,7 +106,7 @@ onMounted(loadDocs)
             <span class="badge" :class="doc.status === 'draft' ? 'badge-draft' : doc.status === 'scheduled' ? 'badge-scheduled' : 'badge-live'">
               {{ doc.status === 'draft' ? '草稿' : doc.status === 'scheduled' ? '定时发布' : '已发布' }}
             </span>
-            <span>{{ shortDate(doc.updatedAt) }} 更新</span>
+            <time :datetime="doc.updatedAt" :title="dateTimeShort(doc.updatedAt)">{{ timeAgo(doc.updatedAt) }}更新</time>
             <span>{{ doc.viewCount }} 阅读</span>
             <span>{{ doc.likeCount }} 赞</span>
             <span v-if="doc.commentCount">{{ doc.commentCount }} 评论</span>

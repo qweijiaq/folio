@@ -4,7 +4,7 @@ import { api } from '../../api/client'
 import { auth } from '../../stores/auth'
 import { toastError } from '../../stores/toast'
 import { useGuardedAsync } from '../../composables/useRequest'
-import { formatBytes, shortDate } from '../../utils/format'
+import { formatBytes, timeAgo, dateTimeShort } from '../../utils/format'
 import EmptyState from '../../components/EmptyState.vue'
 import TrendChart from '../../components/TrendChart.vue'
 
@@ -170,7 +170,7 @@ onMounted(loadDashboard)
                 <strong>@{{ entry.username || '匿名' }}</strong>
                 <span>{{ entry.detail || '—' }}</span>
               </span>
-              <time>{{ shortDate(entry.createdAt) }}</time>
+              <time :datetime="entry.createdAt" :title="dateTimeShort(entry.createdAt)">{{ timeAgo(entry.createdAt) }}</time>
             </div>
           </div>
         </section>

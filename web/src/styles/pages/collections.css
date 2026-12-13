@@ -1,14 +1,5 @@
 /* ---------- 策展 ---------- */
 
-/* hero 右侧：计数 + 新建按钮。site-misc.css 里有同名类，但本页不引那份样式表，
-   这里自带一份，避免只有本页时按钮掉到标题下面。 */
-.collections-page .page-hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 /* 新建策展：轻量表单，借用留言墙的虚线卡片语气 */
 .collection-create {
   display: flex;
@@ -78,15 +69,13 @@
   gap: 10px;
   padding: 24px 26px;
   background: var(--surface);
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-xs);
   transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 
 .collection-card:hover {
   transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
   box-shadow: var(--shadow-md);
 }
 

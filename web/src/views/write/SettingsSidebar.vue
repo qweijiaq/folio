@@ -14,7 +14,8 @@ import { KIND_META, WRITABLE_KINDS } from '../../utils/kinds'
 import Icon from '../../components/Icon.vue'
 import SelectBox from '../../components/SelectBox.vue'
 import AttachmentPanel from './AttachmentPanel.vue'
-import { flushTagInput, toLocalInput } from './shared'
+import SchedulePicker from '../../components/SchedulePicker.vue'
+import { flushTagInput } from './shared'
 
 const props = defineProps({
   form: { type: Object, required: true },
@@ -79,7 +80,6 @@ const parentPrivate = computed(() => {
   }
   return false
 })
-const minPublishAt = computed(() => toLocalInput(new Date(Date.now() + 60 * 1000)))
 const advancedSummary = computed(() => {
   const tags = []
   if (form.seriesID) tags.push('合集')
@@ -129,6 +129,12 @@ async function createSeriesInline() {
   } finally {
     creatingSeries.value = false
   }
+}
+
+function submitInline(event, submit) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  submit()
 }
 
 function addTag() {
@@ -197,8 +203,9 @@ onMounted(() => {
 })
 
 function onTagKey(event) {
+  if (event.isComposing || event.keyCode === 229) return
   if (onTagKeyNav(event)) return
-  if (event.key === ',' || event.key === '，' || event.key === '、' || event.key === ';' || event.key === '；') {
+  if (event.key === 'Enter' || event.key === ',' || event.key === '，' || event.key === '、' || event.key === ';' || event.key === '；') {
     event.preventDefault()
     addTag()
   }
@@ -263,7 +270,7 @@ function removeTag(tag) {
       </div>
       <SelectBox id="editor-category" v-model="form.categoryID" :options="categoryOptions" placeholder="未分类" />
       <div v-if="categoryCreating" class="inline-create">
-        <input v-model="categoryName" maxlength="16" placeholder="新分类名称" @keydown.enter.prevent="createCategoryInline" />
+        <input v-model="categoryName" maxlength="16" placeholder="新分类名称" @keydown.enter="submitInline($event, createCategoryInline)" />
         <button class="btn btn-ghost btn-sm" type="button" :disabled="creatingCategory" @click="createCategoryInline">
           {{ creatingCategory ? '创建中…' : '添加' }}
         </button>
@@ -276,7 +283,7 @@ function removeTag(tag) {
     </div>
 
     <div class="field">
-      <label>标签 <span class="hint">最多 6 个</span></label>
+      <label for="editor-tags">标签 <span class="hint">最多 6 个</span></label>
       <div class="tag-editor" @focusout="tagSuggestOpen = false">
         <span v-for="tag in form.tags" :key="tag" class="tag">
           {{ tag }}
@@ -285,6 +292,7 @@ function removeTag(tag) {
           </button>
         </span>
         <input
+          id="editor-tags"
           v-model="tagsUi.input"
           maxlength="200"
           placeholder="回车或逗号添加，可一次粘贴多个"
@@ -292,7 +300,7 @@ function removeTag(tag) {
           :aria-expanded="tagSuggestOpen && tagSuggestions.length > 0"
           aria-autocomplete="list"
           aria-controls="tag-suggest-list"
-          @keydown.enter.prevent="addTag"
+          :aria-activedescendant="tagSuggestOpen && tagActiveIndex >= 0 ? 'tag-option-' + tagActiveIndex : undefined"
           @keydown="onTagKey"
           @input="onTagInput"
           @focus="onTagInput"
@@ -308,6 +316,7 @@ function removeTag(tag) {
           <li
             v-for="(item, index) in tagSuggestions"
             :key="item.name"
+            :id="'tag-option-' + index"
             role="option"
             :aria-selected="index === tagActiveIndex"
             :class="{ 'is-active': index === tagActiveIndex }"
@@ -327,7 +336,7 @@ function removeTag(tag) {
         <Icon name="chevronDown" :size="14" class="disclosure-arrow" />
       </summary>
       <div class="disclosure-body">
-        <div v-if="form.kind === 'article'" class="form-row form-row--aside">
+        <div v-if="form.kind === 'article'" class="form-row form-row--aside series-fields">
           <div class="field">
             <div class="field-label-row">
               <label for="editor-series">所属合集 <span class="hint">可选</span></label>
@@ -337,7 +346,7 @@ function removeTag(tag) {
             </div>
             <SelectBox id="editor-series" v-model="form.seriesID" :options="seriesSelectOptions" placeholder="不属于合集" />
             <div v-if="seriesCreating" class="inline-create">
-              <input v-model="seriesTitle" maxlength="120" placeholder="新合集名称" @keydown.enter.prevent="createSeriesInline" />
+              <input v-model="seriesTitle" maxlength="120" placeholder="新合集名称" @keydown.enter="submitInline($event, createSeriesInline)" />
               <button class="btn btn-ghost btn-sm" type="button" :disabled="creatingSeries" @click="createSeriesInline">
                 {{ creatingSeries ? '创建中…' : '添加' }}
               </button>
@@ -353,7 +362,7 @@ function removeTag(tag) {
 
         <div class="field">
           <label for="editor-publish-at">定时发布 <span class="hint">可选</span></label>
-          <input id="editor-publish-at" v-model="form.publishAt" type="datetime-local" :min="minPublishAt" />
+          <SchedulePicker id="editor-publish-at" v-model="form.publishAt" />
           <p v-if="form.publishAt && form.status !== 'published'" class="hint">
             点击「{{ form.status === 'scheduled' ? '更新定时' : '定时发布' }}」后，内容会在 {{ dateTimeShort(form.publishAt) }} 自动公开。
           </p>

@@ -1,5 +1,7 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref, watch } from 'vue'
+import { usePagedResources } from '../composables/usePagedResources'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
@@ -10,7 +12,7 @@ import SelectBox from '../components/SelectBox.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
-import { shortDate } from '../utils/format'
+import { dateTimeShort, timeAgo } from '../utils/format'
 
 import '../styles/pages/collections.css'
 
@@ -20,9 +22,6 @@ const PAGE_SIZE = 20
 
 const route = useRoute()
 const router = useRouter()
-const loading = ref(true)
-const collections = ref([])
-const total = ref(0)
 
 // 新建策展：轻量表单只收标题/说明/可见性，条目留给详情页后续编辑（第一版可先建空合集）。
 // 读者建公开合集后端默认 pending，过审前不进公开列表，所以这里只提示不插本地卡片。
@@ -45,22 +44,9 @@ usePageMeta(() => ({
   url: '/collections'
 }))
 
-async function load() {
-  loading.value = true
-  try {
-    const data = await api.get('/collections', { page: page.value, pageSize: PAGE_SIZE })
-    collections.value = data.items || []
-    total.value = data.total || 0
-    // 合集转私密/删除后当前页可能空掉：回退一页重取。
-    if (!collections.value.length && page.value > 1 && total.value > 0) {
-      changePage(page.value - 1)
-    }
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-  }
-}
+const { items: collections, total, loading, load } = usePagedResources(
+  '/collections', page, PAGE_SIZE, changePage
+)
 
 function changePage(p) {
   const query = { ...route.query }
@@ -120,21 +106,14 @@ onMounted(load)
 
 <template>
   <div class="page list-page collections-page">
-    <header class="page-hero container">
-      <div class="page-hero-row">
-        <div>
-          <h1>策展</h1>
-        </div>
-        <div class="page-hero-actions">
-          <span class="page-count">{{ total }} 个</span>
-          <button v-if="canCreate" type="button" class="btn btn-primary btn-sm" @click="toggleForm">
-            <Icon name="plus" :size="14" /> 新建策展
-          </button>
-        </div>
-      </div>
-    </header>
+    <SectionHeading title="策展" seal="选集" motif="plum">
+      <span class="page-count">{{ total }} 个</span>
+      <button v-if="canCreate" type="button" class="btn btn-primary btn-sm" @click="toggleForm">
+        <Icon name="plus" :size="14" /> 新建策展
+      </button>
+    </SectionHeading>
 
-    <div class="container">
+    <div class="container" :aria-busy="loading">
       <form v-if="formOpen" class="collection-create" @submit.prevent="submit">
         <div class="collection-create-row">
           <label class="collection-create-field">
@@ -176,7 +155,7 @@ onMounted(load)
         <RouterLink v-if="justSubmitted.id" :to="`/collections/${justSubmitted.id}`" class="text-link">先去看看这个合集</RouterLink>
       </p>
 
-      <div v-if="loading" class="resources-loading">正在加载…</div>
+      <div v-if="loading && !collections.length" class="resources-loading">正在加载…</div>
       <EmptyState v-else-if="!collections.length" icon="layers" title="还没有策展" description="官方精选与读者合集都会出现在这里。" />
       <div v-else class="collection-grid">
         <RouterLink v-for="col in collections" :key="col.id" :to="`/collections/${col.id}`" class="collection-card">
@@ -189,11 +168,11 @@ onMounted(load)
           <div class="collection-meta">
             <span>{{ col.itemCount }} 项</span>
             <span>{{ col.owner?.nickname || col.owner?.username }}</span>
-            <span>{{ shortDate(col.updatedAt) }}</span>
+            <time :datetime="col.updatedAt" :title="dateTimeShort(col.updatedAt)">{{ timeAgo(col.updatedAt) }}更新</time>
           </div>
         </RouterLink>
       </div>
-      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
+      <Pagination v-if="total" :inert="loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>

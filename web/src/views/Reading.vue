@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import SectionHeading from '../components/SectionHeading.vue'
+import { computed, onMounted, reactive, watch } from 'vue'
+import { usePagedResources } from '../composables/usePagedResources'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../api/client'
-import { toastError } from '../stores/toast'
 import { usePageMeta } from '../composables/usePageMeta'
 import EmptyState from '../components/EmptyState.vue'
 import Pagination from '../components/Pagination.vue'
@@ -34,10 +34,6 @@ const categories = [
   { key: 'podcast', label: '播客' }
 ]
 
-const items = ref([])
-const total = ref(0)
-const loading = ref(true)
-
 const activeCategory = computed(() => {
   const c = String(route.query.category || '')
   return categories.some((x) => x.key === c) ? c : ''
@@ -67,27 +63,11 @@ function ratingOf(tags) {
   return ratingFromTags(tags)
 }
 
-async function load() {
-  loading.value = true
-  opened.clear()
-  try {
-    const data = await api.get('/reading', {
-      category: activeCategory.value || undefined,
-      page: page.value,
-      pageSize: PAGE_SIZE
-    })
-    items.value = data.items || []
-    total.value = data.total || 0
-    // 筛选或删改后当前页可能空掉：回退一页，别停在空白页。
-    if (!items.value.length && page.value > 1 && total.value > 0) {
-      changePage(page.value - 1)
-    }
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loading.value = false
-  }
-}
+const { items, total, loading, load } = usePagedResources(
+  '/reading', page, PAGE_SIZE, changePage,
+  () => ({ category: activeCategory.value || undefined })
+)
+watch(items, () => opened.clear())
 
 // 切分类必须回第 1 页：否则第 3 页 + 只有 1 页的分类会直接空屏。
 function setCategory(key) {
@@ -109,15 +89,9 @@ onMounted(load)
 
 <template>
   <div class="page list-page resources-page">
-    <header class="page-hero container">
-      <span class="eyebrow">消费</span>
-      <div class="page-hero-row">
-        <div>
-          <h1>书单影音</h1>
-        </div>
-        <span class="page-count">{{ total }} 项</span>
-      </div>
-    </header>
+    <SectionHeading title="书单影音" seal="品鉴">
+      <span class="page-count">{{ total }} 项</span>
+    </SectionHeading>
 
     <div class="container">
       <div class="reading-tabs" role="tablist" aria-label="清单分类">
@@ -135,9 +109,9 @@ onMounted(load)
         </button>
       </div>
 
-      <div v-if="loading" class="resources-loading">正在加载…</div>
+      <div v-if="loading && !items.length" class="resources-loading">正在加载…</div>
       <EmptyState v-else-if="!items.length" icon="book" title="清单还是空的" description="记录在读的书与看过的片，慢慢会攒成一条时间线。" />
-      <div v-else class="reading-list">
+      <div v-else :aria-busy="loading" class="reading-list">
         <article v-for="item in items" :key="item.id" class="reading-card">
           <div class="reading-head">
             <h2 class="reading-title">{{ item.title }}</h2>
@@ -152,7 +126,7 @@ onMounted(load)
           </details>
         </article>
       </div>
-      <Pagination v-if="!loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
+      <Pagination v-if="total" :inert="loading" :page="page" :total="total" :page-size="PAGE_SIZE" @change="changePage" />
     </div>
   </div>
 </template>

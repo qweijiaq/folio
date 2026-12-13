@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -267,16 +268,12 @@ onMounted(async () => {
 
 <template>
   <div class="page admin-page">
-    <header class="page-hero container">
-      <span class="eyebrow">后台</span>
-      <div class="page-hero-row">
-        <div>
-          <h1>管理后台</h1>
-          <p class="page-lede">写作、内容、站点设置与权限。只有超级管理员和管理员可以进入这里。</p>
-        </div>
-        <RouterLink to="/" class="text-link">返回站点 <Icon name="arrowRight" :size="14" /></RouterLink>
-      </div>
-    </header>
+    <SectionHeading title="管理后台" seal="编务">
+      <RouterLink to="/" class="text-link">返回站点 <Icon name="arrowRight" :size="14" /></RouterLink>
+      <template #description>
+        <p class="page-lede">写作、内容、站点设置与权限。只有超级管理员和管理员可以进入这里。</p>
+      </template>
+    </SectionHeading>
 
     <div v-if="loading" class="container page-loading">
       <p class="muted loading-line">正在打开后台…</p>

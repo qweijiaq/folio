@@ -6,7 +6,7 @@ import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
 import { invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
 import { invalidateDocLinks } from '../../composables/useDocLinks'
-import { shortDate } from '../../utils/format'
+import { timeAgo, dateTimeShort } from '../../utils/format'
 import { KIND_META, WRITABLE_KINDS, kindDetailPath, kindLabel } from '../../utils/kinds'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
@@ -142,18 +142,18 @@ onMounted(() => loadDocs(1))
 
     <div class="admin-filters">
       <div class="tag-row">
-        <button class="tag" :class="{ 'tag--active': statusFilter === '' }" type="button" @click="statusFilter = ''; applyDocFilter()">全部状态</button>
-        <button class="tag" :class="{ 'tag--active': statusFilter === 'published' }" type="button" @click="statusFilter = 'published'; applyDocFilter()">已发布</button>
-        <button class="tag" :class="{ 'tag--active': statusFilter === 'scheduled' }" type="button" @click="statusFilter = 'scheduled'; applyDocFilter()">定时发布</button>
-        <button class="tag" :class="{ 'tag--active': statusFilter === 'draft' }" type="button" @click="statusFilter = 'draft'; applyDocFilter()">草稿</button>
+        <button class="tag" :aria-pressed="statusFilter === ''" :class="{ 'tag--active': statusFilter === '' }" type="button" @click="statusFilter = ''; applyDocFilter()">全部状态</button>
+        <button class="tag" :aria-pressed="statusFilter === 'published'" :class="{ 'tag--active': statusFilter === 'published' }" type="button" @click="statusFilter = 'published'; applyDocFilter()">已发布</button>
+        <button class="tag" :aria-pressed="statusFilter === 'scheduled'" :class="{ 'tag--active': statusFilter === 'scheduled' }" type="button" @click="statusFilter = 'scheduled'; applyDocFilter()">定时发布</button>
+        <button class="tag" :aria-pressed="statusFilter === 'draft'" :class="{ 'tag--active': statusFilter === 'draft' }" type="button" @click="statusFilter = 'draft'; applyDocFilter()">草稿</button>
       </div>
       <div class="tag-row">
-        <button class="tag" :class="{ 'tag--active': kindFilter === '' }" type="button" @click="kindFilter = ''; applyDocFilter()">全部类型</button>
+        <button class="tag" :aria-pressed="kindFilter === ''" :class="{ 'tag--active': kindFilter === '' }" type="button" @click="kindFilter = ''; applyDocFilter()">全部类型</button>
         <button
           v-for="kind in WRITABLE_KINDS"
           :key="kind"
           class="tag"
-          :class="{ 'tag--active': kindFilter === kind }"
+          :aria-pressed="kindFilter === kind" :class="{ 'tag--active': kindFilter === kind }"
           type="button"
           @click="kindFilter = kind; applyDocFilter()"
         >
@@ -179,7 +179,7 @@ onMounted(() => loadDocs(1))
             <span v-if="isSuper" class="admin-author">
               @{{ doc.author?.username }} · {{ doc.author?.nickname }}
             </span>
-            <span>{{ shortDate(doc.updatedAt) }} 更新</span>
+            <time :datetime="doc.updatedAt" :title="dateTimeShort(doc.updatedAt)">{{ timeAgo(doc.updatedAt) }}更新</time>
             <span>{{ doc.viewCount }} 阅读</span>
             <span v-if="doc.commentCount">{{ doc.commentCount }} 评论</span>
           </div>

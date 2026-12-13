@@ -1,7 +1,9 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useModal } from '../composables/useModal'
 import { confirmState, resolveConfirm } from '../stores/confirm'
 
+const panel = ref(null)
 const confirmButton = ref(null)
 const cancelButton = ref(null)
 
@@ -19,28 +21,17 @@ function onKeydown(event) {
     if (tag === 'button') return
     event.preventDefault()
     close(true)
-  } else if (event.key === 'Tab') {
-    const first = cancelButton.value
-    const last = confirmButton.value
-    if (!first || !last) return
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
   }
 }
 
-watch(
-  () => confirmState.open,
-  async (open) => {
-    if (!open) return
-    await nextTick()
-    ;(confirmState.danger ? cancelButton.value : confirmButton.value)?.focus()
+useModal(() => confirmState.open, {
+  containerRef: panel,
+  onClose: () => close(false),
+  focusOnOpen: () => {
+    const target = confirmState.danger ? cancelButton : confirmButton
+    target.value?.focus({ preventScroll: true })
   }
-)
+})
 
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -51,6 +42,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <Transition name="confirm">
       <div v-if="confirmState.open" class="confirm-overlay" @mousedown.self="close(false)">
         <section
+          ref="panel"
           class="confirm-panel"
           role="alertdialog"
           aria-modal="true"

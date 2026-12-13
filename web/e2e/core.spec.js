@@ -25,6 +25,7 @@ function apiLoginFresh(request, username) {
 
 test('resets scroll between pages and restores it on back', async ({ page }) => {
   await page.goto('/articles')
+  await expect(page.locator('.doc-grid[aria-busy=false] .doc-card-title').last()).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   const before = await page.evaluate(() => window.scrollY)
   expect(before).toBeGreaterThan(300)

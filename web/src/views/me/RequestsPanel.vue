@@ -4,7 +4,7 @@ import { onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { shortDate } from '../../utils/format'
+import { timeAgo, dateTimeShort } from '../../utils/format'
 import EmptyState from '../../components/EmptyState.vue'
 
 const emit = defineEmits(['loaded'])
@@ -67,8 +67,8 @@ onMounted(loadRequests)
           <div class="content-row-title">私密文档 #{{ item.docID }}</div>
           <div class="content-row-meta">
             <span v-if="item.owner?.nickname">作者 {{ item.owner.nickname }}</span>
-            <span>{{ shortDate(item.createdAt) }}</span>
-            <span v-if="item.handledAt">处理于 {{ shortDate(item.handledAt) }}</span>
+            <span><time :datetime="item.createdAt" :title="dateTimeShort(item.createdAt)">{{ timeAgo(item.createdAt) }}</time></span>
+            <span v-if="item.handledAt">处理于 <time :datetime="item.handledAt" :title="dateTimeShort(item.handledAt)">{{ timeAgo(item.handledAt) }}</time></span>
           </div>
           <p v-if="item.note" class="access-request-note">{{ item.note }}</p>
         </div>

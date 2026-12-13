@@ -1,4 +1,5 @@
 <script setup>
+import TextField from './TextField.vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../api/client'
 import { toast, toastError } from '../stores/toast'
@@ -80,15 +81,15 @@ onBeforeUnmount(() => {
 <template>
   <div class="email-code">
     <div class="email-code-row">
-      <input
-        :value="modelValue"
+      <TextField
+        :model-value="modelValue"
         type="text"
         inputmode="numeric"
         maxlength="6"
         autocomplete="one-time-code"
         placeholder="6 位验证码"
         :disabled="disabled"
-        @input="emit('update:modelValue', $event.target.value)"
+        @update:model-value="emit('update:modelValue', $event)"
       />
       <button
         class="btn btn-ghost btn-sm"

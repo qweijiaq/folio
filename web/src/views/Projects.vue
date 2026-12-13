@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
@@ -49,9 +50,7 @@ onMounted(async () => {
 
 <template>
   <div class="page projects-page">
-    <header class="page-hero container">
-      <h1>项目</h1>
-    </header>
+    <SectionHeading title="项目" seal="造物" motif="geese" />
 
     <div class="container">
       <p v-if="loading" class="muted loading-line">正在整理项目…</p>
@@ -64,7 +63,7 @@ onMounted(async () => {
 
       <div v-else class="compact-list">
         <div v-for="project in ordered" :key="project.id" class="compact-row project-row">
-          <span class="compact-icon" aria-hidden="true"><Icon name="layers" :size="15" /></span>
+          <span class="project-seal" aria-hidden="true"></span>
           <div class="compact-main">
             <h3>{{ project.title }}</h3>
             <p v-if="project.outcome">{{ project.outcome }}</p>

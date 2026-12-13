@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, ref } from 'vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { changelog } from '../data/changelog'
@@ -36,15 +37,11 @@ function tagLabel(tag) {
 
 <template>
   <div class="page list-page static-page">
-    <header class="page-hero container">
-      <span class="eyebrow">演进</span>
-      <div class="page-hero-row">
-        <div>
-          <h1>变更日志</h1>
-          <p class="hint">条目按里程碑人工归档，不是自动生成的全部提交。</p>
-        </div>
-      </div>
-    </header>
+    <SectionHeading title="变更日志" seal="纪事" motif="geese">
+      <template #description>
+        <p class="hint">条目按里程碑人工归档，不是自动生成的全部提交。</p>
+      </template>
+    </SectionHeading>
 
     <div class="container changelog-container">
       <div class="changelog-filter">

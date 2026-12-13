@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
@@ -67,24 +68,27 @@ async function loadMore() {
 
 <template>
   <div class="page docs-page">
-    <header class="page-hero container">
-      <h1>知识库</h1>
-      <div class="hero-actions">
-        <RouterLink to="/series" class="btn btn-ghost btn-sm">浏览合集 <Icon name="arrowRight" :size="14" /></RouterLink>
-      </div>
-    </header>
+    <SectionHeading title="知识库" seal="典藏" motif="plum">
+      <RouterLink to="/series" class="btn btn-ghost btn-sm">浏览合集 <Icon name="arrowRight" :size="14" /></RouterLink>
+    </SectionHeading>
 
     <div class="container docs-layout docs-layout--overview">
       <aside class="docs-side">
         <div class="docs-side-head">
           <span>目录</span>
-          <Icon name="layers" :size="15" />
         </div>
         <DocTree :nodes="tree" />
         <p v-if="!tree.length && !loading" class="muted docs-side-empty">还没有建立文档目录。</p>
       </aside>
 
       <div class="docs-content">
+        <div v-if="loading || docs.length" class="section-head section-head--tight">
+          <div>
+            <span class="eyebrow">常被翻阅</span>
+            <h2>全部文档</h2>
+          </div>
+          <RouterLink v-if="staff" to="/write?kind=doc" class="text-link">新建文档 <Icon name="plus" :size="14" /></RouterLink>
+        </div>
         <div v-if="loading" class="doc-grid">
           <DocCardSkeleton v-for="i in 4" :key="i" />
         </div>
@@ -97,13 +101,6 @@ async function loadMore() {
           <RouterLink v-if="staff" to="/write?kind=doc" class="btn btn-primary btn-sm">新建文档</RouterLink>
         </EmptyState>
         <template v-else>
-          <div class="section-head section-head--tight">
-            <div>
-              <span class="eyebrow">常被翻阅</span>
-              <h2>全部文档</h2>
-            </div>
-            <RouterLink v-if="staff" to="/write?kind=doc" class="text-link">新建文档 <Icon name="plus" :size="14" /></RouterLink>
-          </div>
           <div class="doc-grid">
             <DocCard v-for="doc in docs" :key="doc.id" :doc="doc" />
           </div>

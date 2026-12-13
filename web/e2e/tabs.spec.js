@@ -115,3 +115,20 @@ test('the mobile menu lists the main nav items, search, and highlights the curre
   await expect(nav).toHaveCount(0)
   expect(new URL(page.url()).pathname).toBe('/docs')
 })
+
+test('登录后窄屏只在标签栏内部滚动，管理和个人页面不横溢', async ({ page }) => {
+  await login(page)
+  for (const path of ['/admin', '/me']) {
+    await page.goto(path)
+    await expect(page.locator('.me-nav')).toBeVisible()
+    for (const width of [320, 390, 768, 901, 1081]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      if (width > 900) {
+        const nav = page.locator('.primary-nav .nav-link').first()
+        await expect(nav).toBeVisible()
+        expect(await nav.evaluate(el => el.offsetHeight)).toBeLessThan(50)
+      }
+    }
+  }
+})

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import MediaPlayer from './MediaPlayer.vue'
 import Icon from './Icon.vue'
 import ColoringCanvas from './ColoringCanvas.vue'
 import { useModal } from '../composables/useModal'
@@ -44,15 +45,6 @@ function onKeydown(event) {
   }
 }
 
-watch(
-  () => props.open,
-  (open) => {
-    if (typeof window === 'undefined') return
-    if (open) window.addEventListener('keydown', onKeydown)
-    else window.removeEventListener('keydown', onKeydown)
-  }
-)
-
 // EXIF 展示字段：只显示用户手填的文字地点，绝不生成地图（合规）。
 const exifRows = computed(() => {
   if (current.value?.assetType !== 'photo') return []
@@ -85,13 +77,8 @@ const previews = computed(() => {
   return iconpackPreviews(current.value.extra)
 })
 
-const videoEl = ref(null)
+const player = ref(null)
 const gifStatic = ref(false)
-function jumpTo(time) {
-  if (videoEl.value) videoEl.value.currentTime = Number(time) || 0
-  videoEl.value?.play?.()
-}
-
 // 下载：先 POST /api/media/:id/download 让服务端计数 +1 并拿回真实地址，
 // 再保持「新窗口打开」的既有行为。计数失败不阻断下载——访客要的是文件。
 const downloading = ref(false)
@@ -127,7 +114,7 @@ watch(
 <template>
   <Transition name="lightbox-fade">
     <div v-if="open && current" class="media-lightbox" role="dialog" aria-modal="true" :aria-label="current.title" @click.self="emit('close')">
-      <div ref="container" class="media-lightbox-panel" tabindex="-1">
+      <div ref="container" class="media-lightbox-panel" @keydown="onKeydown" tabindex="-1">
         <button class="media-lightbox-close" type="button" aria-label="关闭" @click="emit('close')">
           <Icon name="close" :size="20" />
         </button>
@@ -179,19 +166,11 @@ watch(
             </button>
           </template>
           <!-- 视频 -->
-          <video
-            v-else-if="config.lightbox === 'video'"
-            ref="videoEl"
-            class="media-lightbox-video"
-            :src="current.fileURL"
-            :poster="current.thumbURL || undefined"
-            controls
-            preload="metadata"
-          >
-          </video>
+          <MediaPlayer v-else-if="config.lightbox === 'video'" :key="current.id" ref="player"
+            video :src="current.fileURL" :poster="current.thumbURL || undefined" />
           <!-- 音频 -->
           <div v-else-if="config.lightbox === 'audio'" class="media-lightbox-audio">
-            <audio :src="current.fileURL" controls preload="metadata"></audio>
+            <MediaPlayer ref="player" :key="current.id" :src="current.fileURL" />
             <div v-if="extra.transcript" class="media-lightbox-transcript">
               <details>
                 <summary>文字稿</summary>
@@ -232,7 +211,7 @@ watch(
           <p v-if="current.description" class="media-lightbox-desc">{{ current.description }}</p>
           <ul class="media-lightbox-meta">
             <li v-if="current.assetType === 'audio' || current.assetType === 'video'">
-              <span>时长</span><span>{{ formatDuration(current.duration) }}</span>
+              <span>时长</span><span>{{ player?.duration || current.duration ? formatDuration(player?.duration || current.duration) : '—' }}</span>
             </li>
             <li v-if="current.pageCount"><span>页数</span><span>{{ current.pageCount }} 页</span></li>
             <li v-if="current.size"><span>大小</span><span>{{ formatBytes(current.size) }}</span></li>
@@ -261,7 +240,7 @@ watch(
               :key="i"
               type="button"
               class="media-chapter"
-              @click="jumpTo(ch.time)"
+              @click="player?.jumpTo(ch.time)"
             >
               <span class="media-chapter-time">{{ formatDuration(ch.time) }}</span>
               <span>{{ ch.title }}</span>

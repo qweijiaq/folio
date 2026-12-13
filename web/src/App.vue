@@ -20,7 +20,6 @@ import CommandPalette from './components/CommandPalette.vue'
 import ConfirmHost from './components/ConfirmHost.vue'
 import ShortcutPanel from './components/ShortcutPanel.vue'
 import DeveloperCard from './components/DeveloperCard.vue'
-import RouteTransition from './components/RouteTransition.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -188,7 +187,7 @@ function onScroll() {
 }
 
 function backToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
 
 function openSearch() {
@@ -198,9 +197,7 @@ function openSearch() {
 }
 
 function onNavClick(path) {
-  if (route.path === path) {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  if (route.path === path) backToTop()
 }
 
 // 高亮口径：前缀匹配（/docs/123 归到知识库），但只认整段路径边界，
@@ -313,7 +310,7 @@ onMounted(() => {
   applyTheme()
   applySketchCursor()
   loadSite()
-  refreshMe()
+  if (!auth.ready) refreshMe()
   onScroll()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKeydown)
@@ -430,13 +427,13 @@ onBeforeUnmount(() => {
             <Icon name="search" :size="19" />
           </button>
           <button
-            class="icon-btn"
+            class="icon-btn theme-toggle"
             type="button"
             :aria-label="`切换主题（当前${currentThemeLabel()}）`"
             :title="`主题：${currentThemeLabel()}（点击切换）`"
             @click="toggleTheme"
           >
-            <Icon :name="ui.theme === 'dark' ? 'sun' : ui.theme === 'terminal' ? 'terminal' : ui.theme === 'paper' ? 'paper' : 'moon'" :size="18" />
+            <Icon :key="ui.theme" :name="ui.theme === 'dark' ? 'sun' : ui.theme === 'terminal' ? 'terminal' : ui.theme === 'paper' ? 'paper' : 'moon'" :size="18" />
           </button>
           <RouterLink v-if="auth.user" to="/messages" class="icon-btn badge-holder" aria-label="消息" title="消息">
             <Icon name="message" :size="19" />
@@ -493,14 +490,14 @@ onBeforeUnmount(() => {
           </div>
           <RouterLink v-else class="nav-login" :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
 
-          <button class="icon-btn mobile-toggle" type="button" aria-label="菜单" @click.stop="mobileOpen = !mobileOpen">
+          <button class="icon-btn mobile-toggle" type="button" aria-label="菜单" :aria-expanded="mobileOpen" aria-controls="mobile-menu" @click.stop="mobileOpen = !mobileOpen">
             <Icon :name="mobileOpen ? 'close' : 'menu'" :size="21" />
           </button>
         </div>
       </div>
 
       <Transition name="search-slide">
-        <nav v-if="mobileOpen" class="mobile-nav" aria-label="移动端导航">
+        <nav v-if="mobileOpen" id="mobile-menu" class="mobile-nav" aria-label="移动端导航">
           <div class="container">
             <button class="mobile-link mobile-link--button" type="button" @click="openSearch">
               <Icon name="search" :size="16" />
@@ -537,7 +534,10 @@ onBeforeUnmount(() => {
     </header>
 
     <main id="main" class="site-main">
-      <RouteTransition />
+      <!-- 路由模块加载完再原位替换，正文与固定定位控件不参与整页淡出或位移。 -->
+      <RouterView v-slot="{ Component, route: current }">
+        <component :is="Component" :key="current.path" />
+      </RouterView>
     </main>
 
     <!-- 页脚收成一行落款：链接入口全部归头部导航，页尾不再重复倾倒。 -->
@@ -556,6 +556,9 @@ onBeforeUnmount(() => {
 
     <Transition name="back-top">
       <button v-if="showBackTop" class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" @click="backToTop">
+        <svg class="scroll-ring" viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="21" pathLength="100" />
+        </svg>
         <Icon name="arrowUp" :size="18" />
       </button>
     </Transition>

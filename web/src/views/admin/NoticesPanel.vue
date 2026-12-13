@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { shortDate } from '../../utils/format'
+import { timeAgo, dateTimeShort } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
@@ -96,7 +96,7 @@ onMounted(loadNotices)
         <div>
           <strong>{{ notice.title }}</strong>
           <p>{{ notice.content }}</p>
-          <span>{{ shortDate(notice.createdAt) }} · {{ notice.createdByName }}<template v-if="notice.link"> · {{ notice.link }}</template></span>
+          <span><time :datetime="notice.createdAt" :title="dateTimeShort(notice.createdAt)">{{ timeAgo(notice.createdAt) }}</time> · {{ notice.createdByName }}<template v-if="notice.link"> · {{ notice.link }}</template></span>
         </div>
         <button class="icon-btn danger" type="button" aria-label="删除公告" @click="removeNotice(notice)">
           <Icon name="trash" :size="16" />

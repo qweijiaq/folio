@@ -99,6 +99,10 @@
 }
 
 .field-label-row .text-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
   flex-shrink: 0;
   font-size: 12px;
 }
@@ -303,3 +307,15 @@
   color: var(--ink-faint);
   font-size: 12px;
 }
+
+.form-row.series-fields {
+  grid-template-columns: minmax(0, 1fr) 5rem;
+  gap: var(--space-compact);
+}
+
+.series-fields .field-label-row {
+  flex-wrap: wrap;
+  gap: var(--space-half);
+}
+
+.series-fields .field-label-row > * { white-space: nowrap; }

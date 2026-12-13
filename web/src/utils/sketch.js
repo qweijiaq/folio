@@ -536,17 +536,13 @@ export function drawAccent(svg, variant = 'underline', tone = 'accent') {
 export function drawBrandMark(svg) {
   if (!svg) return
   svg.innerHTML = ''
-  const colors = cssColors(svg)
-  // 规整站标：细圆环 + 一道斜线（不再是手绘颤抖的双圈）。
-  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-  ring.setAttribute('cx', '20')
-  ring.setAttribute('cy', '20')
-  ring.setAttribute('r', '14')
-  ring.setAttribute('fill', 'none')
-  ring.setAttribute('stroke', colors.ink)
-  ring.setAttribute('stroke-width', '1.8')
-  svg.appendChild(ring)
-  svg.appendChild(svgPath(svg, 'M12 28 L28 12', { stroke: colors.accent, strokeWidth: 1.8 }))
+  // 朱文山印，山脊留白，底部一笔作水纹。
+  const ink = { stroke: 'var(--paper)', strokeWidth: 2.2 }
+  svg.appendChild(svgPath(svg, 'M7 3L33 2.5Q37 3 37 7L37.5 33Q37 37 33 37L7 37.5Q3 37 3 33L2.5 7Q3 3 7 3Z', {
+    fill: 'var(--seal)', stroke: 'none'
+  }))
+  svg.appendChild(svgPath(svg, 'M8 25L15 15L20 22M17 26L26 11L32 23M10 30Q20 28 30 29', ink))
+  svg.appendChild(svgPath(svg, 'M10 10h2', { ...ink, strokeWidth: 3 }))
 }
 
 // 404 迷路动物：一只歪歪的小猫 + 头顶问号气泡。viewBox 0 0 120 120。

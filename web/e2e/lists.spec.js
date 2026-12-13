@@ -35,7 +35,7 @@ test('reports list pages to page 2 without repeating page 1', async ({ page, req
   try {
     await page.goto('/reports')
     const nodes = page.locator('.report-node')
-    await expect(page.locator('.resources-loading')).toHaveCount(0)
+    await expect(page.locator('.page > .container[aria-busy]')).toHaveAttribute('aria-busy', 'false')
     // 演示库自带报告，页头计数以"不少于本次新增 23 份"相对断言。
     const totalText = await page.locator('.page-count').innerText()
     expect(parseInt(totalText, 10)).toBeGreaterThanOrEqual(23)
@@ -46,7 +46,9 @@ test('reports list pages to page 2 without repeating page 1', async ({ page, req
     await expect(pager).toBeVisible()
     await pager.locator('.page-num', { hasText: '2' }).click()
     await expect(page).toHaveURL(/page=2/)
-    await expect(page.locator('.resources-loading')).toHaveCount(0)
+    // 翻页保留上一页内容直到新数据就绪，不能用初次加载提示消失作为完成信号。
+    await expect(page.locator('.pagination .page-num.active')).toHaveText('2')
+    await expect(page.locator('.page > .container[aria-busy]')).toHaveAttribute('aria-busy', 'false')
 
     const secondPageTitles = await page.locator('.report-title').allTextContents()
     for (const title of secondPageTitles) {
@@ -79,13 +81,15 @@ test('collections list pages to page 2', async ({ page, request }) => {
     // 不假设第 1 页刚好 20 条、第 2 页刚好 1 条。
     await page.goto('/collections')
     const cards = page.locator('.collection-card')
-    await expect(page.locator('.resources-loading')).toHaveCount(0)
+    await expect(page.locator('.page > .container[aria-busy]')).toHaveAttribute('aria-busy', 'false')
     expect(await page.locator('.page-count').innerText()).toMatch(new RegExp(String(21) + '|\\d+ 个'))
     const firstPageTitles = await page.locator('.collection-title').allTextContents()
     // 分页链接存在且可点（说明条目超过一页）。
     await page.locator('.pagination .page-num', { hasText: '2' }).click()
     await expect(page).toHaveURL(/page=2/)
-    await expect(page.locator('.resources-loading')).toHaveCount(0)
+    // 翻页保留上一页内容直到新数据就绪，不能用初次加载提示消失作为完成信号。
+    await expect(page.locator('.pagination .page-num.active')).toHaveText('2')
+    await expect(page.locator('.page > .container[aria-busy]')).toHaveAttribute('aria-busy', 'false')
     const secondPageTitles = await page.locator('.collection-title').allTextContents()
     for (const title of secondPageTitles) {
       expect(firstPageTitles).not.toContain(title)

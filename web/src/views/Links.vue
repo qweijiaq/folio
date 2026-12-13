@@ -1,4 +1,5 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { computed, ref } from 'vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { CHECKED_AT, linkGroups } from '../data/linkGroups'
@@ -34,14 +35,7 @@ const filtered = computed(() => {
 
 <template>
   <div class="page list-page static-page">
-    <header class="page-hero container">
-      <span class="eyebrow">导航</span>
-      <div class="page-hero-row">
-        <div>
-          <h1>导航</h1>
-        </div>
-      </div>
-    </header>
+    <SectionHeading title="导航" seal="引路" />
 
     <div class="container">
       <label class="links-search">

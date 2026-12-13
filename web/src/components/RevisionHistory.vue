@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { toast, toastError } from '../stores/toast'
+import { useGuardedAsync } from '../composables/useRequest'
 import { useModal } from '../composables/useModal'
 import MarkdownView from './MarkdownView.vue'
 import Icon from './Icon.vue'
@@ -20,6 +21,7 @@ useModal(ref(true), { containerRef: panel, onClose: () => emit('close') })
 
 const revisions = ref([])
 const selected = ref(null)
+const detail = useGuardedAsync()
 const currentDoc = ref(null)
 const view = ref('diff')
 const loading = ref(true)
@@ -51,18 +53,17 @@ async function load() {
 
 async function selectRevision(item) {
   loadingDetail.value = true
-  try {
-    const data = await api.get(`/docs/${props.docId}/revisions/${item.id}`)
-    selected.value = data.revision
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loadingDetail.value = false
-  }
+  const { stale, value, error } = await detail.run(({ signal }) =>
+    api.get(`/docs/${props.docId}/revisions/${item.id}`, {}, { signal })
+  )
+  if (stale) return
+  loadingDetail.value = false
+  if (error) return toastError(error)
+  selected.value = value.revision
 }
 
 async function restore() {
-  if (!selected.value || restoring.value) return
+  if (!selected.value || restoring.value || loadingDetail.value) return
   if (!(await confirmDialog({ title: '恢复历史版本', message: '恢复到这一版？当前内容会先保存为一条历史版本。', confirmText: '恢复' }))) return
   restoring.value = true
   try {
@@ -84,7 +85,7 @@ onMounted(load)
   <Teleport to="body">
     <Transition name="share-card" appear>
       <div class="revision-overlay" @mousedown.self="emit('close')">
-        <section ref="panel" class="revision-panel" role="dialog" aria-modal="true" aria-label="历史版本" tabindex="-1">
+        <section ref="panel" class="revision-panel history-panel" role="dialog" aria-modal="true" aria-label="历史版本" tabindex="-1">
           <header class="revision-head">
             <div>
               <span class="eyebrow">历史</span>
@@ -113,8 +114,8 @@ onMounted(load)
               </button>
             </aside>
 
-            <article class="revision-preview">
-              <template v-if="loadingDetail">
+            <article class="revision-preview" :aria-busy="loadingDetail">
+              <template v-if="loadingDetail && !selected">
                 <p class="muted loading-line">正在读取这一版…</p>
               </template>
               <template v-else-if="selected">
@@ -141,7 +142,7 @@ onMounted(load)
                         预览
                       </button>
                     </div>
-                    <button class="btn btn-primary btn-sm" type="button" :disabled="restoring" @click="restore">
+                    <button class="btn btn-primary btn-sm" type="button" :disabled="restoring || loadingDetail" @click="restore">
                       {{ restoring ? '恢复中…' : '恢复这一版' }}
                     </button>
                   </div>

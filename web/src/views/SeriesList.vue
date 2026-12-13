@@ -1,8 +1,9 @@
 <script setup>
+import SectionHeading from '../components/SectionHeading.vue'
 import { onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
-import { shortDate } from '../utils/format'
+import { dateTimeShort, timeAgo } from '../utils/format'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
@@ -32,9 +33,7 @@ onMounted(async () => {
 
 <template>
   <div class="page series-page">
-    <header class="page-hero container">
-      <h1>合集</h1>
-    </header>
+    <SectionHeading title="合集" seal="成卷" motif="plum" />
 
     <div class="container">
       <p v-if="loading" class="muted loading-line">正在整理合集…</p>
@@ -55,7 +54,7 @@ onMounted(async () => {
           <h2>{{ item.title }}</h2>
           <p>{{ item.description || '这个合集还没有写介绍。' }}</p>
           <footer>
-            <span>更新于 {{ shortDate(item.updatedAt) }}</span>
+            <time :datetime="item.updatedAt" :title="dateTimeShort(item.updatedAt)">{{ timeAgo(item.updatedAt) }}更新</time>
             <Icon name="arrowRight" :size="16" />
           </footer>
         </RouterLink>
