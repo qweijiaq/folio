@@ -25,10 +25,7 @@ watch(() => props.docId, load, { immediate: true })
 <template>
   <section v-if="items.length" class="related-section backlinks-section">
     <header class="section-head section-head--tight">
-      <div>
-        <span class="eyebrow">引用</span>
-        <h2>反向链接</h2>
-      </div>
+      <h2>反向链接</h2>
     </header>
     <div class="related-list">
       <RouterLink

@@ -400,7 +400,8 @@ watch(
             </button>
           </nav>
 
-          <DocTimeline :doc-id="doc.id" :can-edit="canEdit" />
+          <!-- 版本时间轴只给作者/管理员看：普通读者不关心谁改过标题摘要 -->
+          <DocTimeline v-if="canEdit" :doc-id="doc.id" :can-edit="canEdit" />
           <Backlinks :doc-id="doc.id" />
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" @anchors="commentAnchors = $event" />

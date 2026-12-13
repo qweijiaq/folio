@@ -426,8 +426,12 @@ kbd {
   border-bottom: var(--line-width) solid var(--line);
 }
 
+/* 附属区块（相关文章 / 反向链接 / 评论 / 时间线）的小节标题压到 --fs-subtitle：
+   它们必须比正文里的小标题（--fs-heading，约 25.6px）小，否则会出现
+   「页脚小标题比正文标题还大」的层级倒挂——那正是「莫名其妙的大字」。 */
 .section-head h2 {
   margin-top: 4px;
+  font-size: var(--fs-subtitle);
 }
 
 .section-head--tight {
