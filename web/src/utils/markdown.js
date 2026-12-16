@@ -99,6 +99,70 @@ md.renderer.rules.citation = (tokens, idx) => {
   return `<a href="${md.utils.escapeHtml(href)}" class="cite" title="查看第 ${n} 条引用资料">[${n}]</a>`
 }
 
+const SUPPORTED_ANNOTATION_CLOSES = new Set([
+  'paragraph_close',
+  'heading_close',
+  'bullet_list_close',
+  'ordered_list_close',
+  'blockquote_close',
+  'table_close'
+])
+
+// findPreviousBlockToken 从 index 往前寻找紧邻的顶层块起始 token（自闭合块或与 *_close 配对的 *_open）。
+function findPreviousBlockToken(tokens, index) {
+  for (let j = index - 1; j >= 0; j--) {
+    const t = tokens[j]
+    if (t.hidden) continue
+    if (t.level === 0 && (t.type === 'fence' || t.type === 'code_block')) {
+      return t
+    }
+    if (t.level === 0 && SUPPORTED_ANNOTATION_CLOSES.has(t.type)) {
+      const openType = t.type.replace(/_close$/, '_open')
+      for (let k = j; k >= 0; k--) {
+        if (tokens[k].level === 0 && tokens[k].type === openType) {
+          return tokens[k]
+        }
+      }
+      return null
+    }
+    if (t.level === 0) return null
+  }
+  return null
+}
+
+// 作者页边批注：^^[批注文字] 作为独立段落紧跟在被批注块之后时，
+// 在 token 层精确把 data-annotated="note-N" 挂到紧邻的前一个顶层块上，
+// 避免 HTML 正则跨段落误匹配到前面的图片。
+md.core.ruler.after('inline', 'author_annotations', (state) => {
+  const annotations = state.env?.annotations
+  if (!Array.isArray(annotations)) return
+  const tokens = state.tokens
+  for (let i = 0; i <= tokens.length - 3; i++) {
+    const open = tokens[i]
+    const inline = tokens[i + 1]
+    const close = tokens[i + 2]
+    if (
+      open.type !== 'paragraph_open' ||
+      open.level !== 0 ||
+      inline.type !== 'inline' ||
+      close.type !== 'paragraph_close'
+    ) {
+      continue
+    }
+    const match = inline.content.trim().match(/^\^\^\[([\s\S]+)\]$/)
+    if (!match) continue
+    const text = match[1].trim()
+    if (!text) continue
+    const target = findPreviousBlockToken(tokens, i)
+    if (!target) continue
+    const id = `note-${annotations.length + 1}`
+    target.attrSet('data-annotated', id)
+    annotations.push({ id, text })
+    tokens.splice(i, 3)
+    i--
+  }
+})
+
 md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   const token = tokens[idx]
   const info = (token.info || '').trim()
@@ -113,7 +177,9 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     body = md.utils.escapeHtml(token.content)
   }
   const label = lang ? md.utils.escapeHtml(lang) : 'text'
-  return `<div class="code-block"><div class="code-head"><span class="code-lang">${label}</span><span class="code-actions"><button class="code-toggle" type="button" aria-expanded="true">收起</button><button class="code-copy" type="button">复制</button></span></div><pre class="hljs"><code class="language-${label}">${body}</code></pre></div>`
+  const annotated = token.attrGet('data-annotated')
+  const annotatedAttr = annotated ? ` data-annotated="${md.utils.escapeHtml(annotated)}"` : ''
+  return `<div class="code-block"${annotatedAttr}><div class="code-head"><span class="code-lang">${label}</span><span class="code-actions"><button class="code-toggle" type="button" aria-expanded="true">收起</button><button class="code-copy" type="button">复制</button></span></div><pre class="hljs"><code class="language-${label}">${body}</code></pre></div>`
 }
 
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
@@ -127,44 +193,21 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 
 // renderMarkdown 渲染 Markdown 并生成目录、批注与图片增强。
 export function renderMarkdown(source, linkMap = {}) {
-  let html = md.render(source || '', { linkMap })
-  // 给单独成段的图片和图注加上类名，方便统一居中
-  html = html.replace(/<p>\s*(<img[^>]*>)\s*<\/p>/g, '<p class="md-image">$1</p>')
+  const annotations = []
+  let html = md.render(source || '', { linkMap, annotations })
+  // 给单独成段的图片和图注加上类名，方便统一居中（保留可能已注入的 data-annotated）
+  html = html.replace(/<p((?: [^>]*)?)>\s*(<img[^>]*>)\s*<\/p>/g, '<p$1 class="md-image">$2</p>')
   html = html.replace(
     /<p>\s*<em>(图\s*\d+[：:][\s\S]*?)<\/em>\s*<\/p>/g,
     '<p class="md-caption"><em>$1</em></p>'
   )
   const toc = []
-  html = html.replace(/<h([1-4])>(.*?)<\/h\1>/g, (match, level, inner) => {
+  html = html.replace(/<h([1-4])((?: [^>]*)?)>(.*?)<\/h\1>/g, (match, level, attrs, inner) => {
     const id = `h-${toc.length + 1}`
     const text = inner.replace(/<[^>]+>/g, '')
     toc.push({ level: Number(level), text, id })
-    return `<h${level} id="${id}">${inner}<a class="heading-anchor" href="#${id}" aria-label="复制本节链接" title="复制本节链接">#</a></h${level}>`
+    return `<h${level}${attrs} id="${id}">${inner}<a class="heading-anchor" href="#${id}" aria-label="复制本节链接" title="复制本节链接">#</a></h${level}>`
   })
   html = html.replace(/<img /g, '<img loading="lazy" tabindex="0" ')
-  // 作者页边批注：^^[批注文字] 紧跟在被批注的块之后，渲染时把两者合并成
-  // 「带 data-annotated 的块」，批注正文收进 annotations，由 ArticleAnnotations
-  // 量出块位置、在右栏画大括号并放红字。放在标题注入之后，才能匹配到带 id 属性的标题。
-  const annotations = []
-  html = html.replace(
-    /<(p|h[1-6]|ul|ol|blockquote|table|pre)((?: [^>]*)?)>([\s\S]*?)<\/\1>\s*<p>\s*\^\^\[([\s\S]*?)\]\s*<\/p>/g,
-    (match, tag, attrs, inner, raw) => {
-      const text = decodeEntities(String(raw).replace(/<[^>]+>/g, '')).trim()
-      if (!text) return match
-      const id = `note-${annotations.length + 1}`
-      annotations.push({ id, text })
-      return `<${tag}${attrs} data-annotated="${id}">${inner}</${tag}>`
-    }
-  )
   return { html, toc, annotations }
-}
-
-// decodeEntities 解码常见 HTML 实体。
-function decodeEntities(value) {
-  return String(value)
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
 }

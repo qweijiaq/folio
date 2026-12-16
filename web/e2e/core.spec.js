@@ -208,8 +208,6 @@ test('adjusts reading tools', async ({ page, request }) => {
   const doc = (await created.json()).doc
   try {
     await page.goto(`/articles/${doc.id}`)
-    await expect(page.locator('.reading-tools')).toBeHidden()
-    await page.getByRole('button', { name: '阅读设置' }).click()
     await expect(page.locator('.reading-tools')).toBeVisible()
     await expect(page.locator('.heading-anchor').first()).toBeAttached()
     const before = await page.locator('.prose').evaluate((el) => getComputedStyle(el).fontSize)

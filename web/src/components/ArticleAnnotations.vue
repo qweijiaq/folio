@@ -28,7 +28,7 @@ function resolveTarget() {
   return document.querySelector(props.targetSelector)
 }
 
-// 量一次：对每个 note，找到带 data-annotated 的块，取其相对 target 的上下边。
+// 量一次：对每个 note，找到带 data-annotated 的块，取其顶部偏移，并防止相邻批注彼此重叠。
 function measure() {
   const el = resolveTarget()
   if (!el || !props.notes.length) {
@@ -36,22 +36,34 @@ function measure() {
     return
   }
   const base = el.getBoundingClientRect()
+  const renderedHeights = new Map()
+  if (root.value) {
+    for (const node of root.value.querySelectorAll('.annotation[data-note-id]')) {
+      renderedHeights.set(node.getAttribute('data-note-id'), node.getBoundingClientRect().height)
+    }
+  }
   const next = []
+  let prevBottom = -Infinity
+  let hasMissingHeight = false
   for (const note of props.notes) {
     const block = el.querySelector(`[data-annotated="${note.id}"]`)
     if (!block) continue
-    const rect = block.getBoundingClientRect()
-    const top = rect.top - base.top
-    const height = rect.height
-    // 括号只括「文字块」本身；太矮（如单行标题）给一个最小高度，红字不挤成一坨。
+    const idealTop = block.getBoundingClientRect().top - base.top
+    const top = Math.max(idealTop, prevBottom + 16)
+    const measured = renderedHeights.get(note.id)
+    if (!measured) hasMissingHeight = true
+    const height = measured || Math.max(48, Math.ceil(note.text.length / 14) * 21 + 26)
+    prevBottom = top + height
     next.push({
       id: note.id,
       text: note.text,
-      top,
-      height: Math.max(height, 28)
+      top
     })
   }
   items.value = next
+  if (hasMissingHeight && next.length > 1) {
+    nextTick(schedule)
+  }
 }
 
 // schedule 合并短时间内的多次批注位置重算。
@@ -92,19 +104,13 @@ onBeforeUnmount(() => {
 <template>
   <aside v-if="items.length" ref="root" class="article-annotations" aria-label="作者批注">
     <div
-      v-for="item in items"
+      v-for="(item, idx) in items"
       :key="item.id"
+      :data-note-id="item.id"
       class="annotation"
-      :style="{ top: `${item.top}px`, height: `${item.height}px` }"
+      :style="{ top: `${item.top}px` }"
     >
-      <svg
-        class="annotation-brace"
-        viewBox="0 0 16 100"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <path d="M1 2 C 10 2, 10 2, 10 50 C 10 98, 10 98, 1 98" />
-      </svg>
+      <span class="annotation-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
       <p class="annotation-text">{{ item.text }}</p>
     </div>
   </aside>

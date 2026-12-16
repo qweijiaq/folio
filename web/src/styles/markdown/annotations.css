@@ -1,24 +1,6 @@
 /* ============================================================
-   作者页边批注：右侧一栏，用大括号括住被注段落，旁边红字说明
+   作者页边批注：瑞士大报边注风格（顶发丝线 + 等宽编目号 + 无左右竖线）
    ============================================================ */
-
-/* 被批注的正文块：左侧一条极细的红线提示「这里有一处旁注」。
-   不用整块底色，避免和「选中」「评论高亮」撞色。 */
-.prose [data-annotated] {
-  position: relative;
-}
-
-.prose [data-annotated]::before {
-  content: "";
-  position: absolute;
-  top: 0.15em;
-  bottom: 0.15em;
-  left: -0.9em;
-  width: 2px;
-  border-radius: 0;
-  background: var(--annotation, #0b0b0b);
-  opacity: 0.7;
-}
 
 .article-annotations {
   /* 作为 grid 的独立列：与正文列同起点，内部按量出的段落偏移绝对定位。
@@ -35,37 +17,32 @@
 .annotation {
   position: absolute;
   left: 0;
+  right: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  /* 高度由 JS 量出的被注段落决定（绝对定位，top/height 内联）。 */
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 
-.annotation-brace {
-  flex: 0 0 16px;
-  width: 16px;
-  height: 100%;
-  overflow: visible;
-}
-
-.annotation-brace path {
-  fill: none;
-  stroke: var(--annotation, #0b0b0b);
-  stroke-width: 2;
-  stroke-linecap: square;
-  opacity: 0.85;
+.annotation-index {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--annotation, var(--accent));
 }
 
 .annotation-text {
   margin: 0;
-  color: var(--annotation, #0b0b0b);
+  color: var(--ink-soft);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.65;
   letter-spacing: 0.01em;
 }
 
-/* 批注色：瑞士信号红高对比。 */
+/* 批注编目号色：瑞士信号红高对比。 */
 :root { --annotation: var(--accent); }
 html[data-theme="dark"] { --annotation: var(--accent); }
 

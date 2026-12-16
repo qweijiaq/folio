@@ -34,21 +34,19 @@ test('用户管理在窄屏中生成邀请、返回记录、统一保存注册�
   await expect(settings).toBeHidden()
 })
 
-test('阅读操作随窗口迁移，字号有下限，收起时焦点回到触发按钮', async ({ page, request }) => {
+test('阅读操作随窗口迁移，阅读设置常驻且字号有下限', async ({ page, request }) => {
   const { items } = await (await request.get('/api/docs?kind=doc&pageSize=1')).json()
   await page.goto('/docs/' + items[0].id)
   await expect(page.locator('#reading-side .sheet-actions')).toBeVisible()
+  await expect(page.locator('#reading-side .reading-tools')).toBeVisible()
   await page.setViewportSize({ width: 375, height: 812 })
   const bar = page.locator('.sheet-actions.actions-inline')
-  const settings = bar.getByRole('button', { name: '阅读设置' })
-  await settings.click()
   const smaller = bar.getByLabel('减小字号')
+  await expect(smaller).toBeVisible()
   await smaller.click()
   await expect(smaller).toBeDisabled()
-  await bar.getByLabel('增大字号').press('Escape')
-  await expect(settings).toBeFocused()
-  await bar.getByText('更多', { exact: true }).click()
-  await expect(bar.getByText('打印')).toBeVisible()
+  await expect(bar.getByText('打印', { exact: true })).toHaveCount(0)
+  await expect(bar.getByText('复制链接', { exact: true })).toHaveCount(0)
 })
 
 test('附件列表能定位到原文编辑器', async ({ page, request }) => {

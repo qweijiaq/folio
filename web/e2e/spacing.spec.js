@@ -42,12 +42,8 @@ test.describe('间距与封面残留守卫', () => {
     expect(gap, `翻页→返回行间距 ${gap}px 过挤`).toBeGreaterThanOrEqual(20)
   })
 
-  test('站内不再渲染封面画布', async ({ page, request }) => {
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  test('站内不再渲染封面画布', async ({ page }) => {
     await page.goto('/articles/1?from=search')
-    await page.locator('.sheet-actions').getByRole('button', {name:'更多'}).click()
-    await page.locator('.sheet-actions button').filter({ hasText: '复制链接' }).click()
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/articles/1', page.url()).href)
     await expect(page.locator('.share-card')).toHaveCount(0)
     // 列表页与详情页
     for (const path of ['/articles', '/docs', '/articles/1']) {
