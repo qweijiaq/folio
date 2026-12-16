@@ -19,6 +19,7 @@ type aiAnalysis struct {
 	Tags     []string `json:"tags"`
 }
 
+// AIStatus 返回站点 AI 功能的配置状态。
 func (a *API) AIStatus(c *gin.Context) {
 	status := a.aiSummaryStatus()
 	c.JSON(http.StatusOK, gin.H{
@@ -30,10 +31,12 @@ func (a *API) AIStatus(c *gin.Context) {
 	})
 }
 
+// callSummaryAI 使用默认参数调用摘要模型。
 func (a *API) callSummaryAI(ctx context.Context, cfg aiSummaryConfig, systemPrompt, userPrompt string) (string, error) {
 	return a.callSummaryAIWithOptions(ctx, cfg, systemPrompt, userPrompt, 4096, false)
 }
 
+// callSummaryAIWithOptions 调用摘要模型并支持 token 上限与 JSON 模式。
 func (a *API) callSummaryAIWithOptions(ctx context.Context, cfg aiSummaryConfig, systemPrompt, userPrompt string, maxTokens int, jsonMode bool) (string, error) {
 	if cfg.Provider.APIStyle == "anthropic" {
 		return a.callAnthropicQAMax(ctx, cfg.Provider, cfg.APIKey, cfg.Model, systemPrompt, userPrompt, nil, maxTokens)
@@ -41,6 +44,7 @@ func (a *API) callSummaryAIWithOptions(ctx context.Context, cfg aiSummaryConfig,
 	return a.callOpenAICompatQAMax(ctx, cfg.Provider, cfg.APIKey, cfg.Model, systemPrompt, userPrompt, nil, maxTokens, jsonMode)
 }
 
+// truncateRunes 按字符数截断文本，避免截断多字节字符。
 func truncateRunes(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s
@@ -48,6 +52,7 @@ func truncateRunes(s string, n int) string {
 	return string([]rune(s)[:n])
 }
 
+// extractJSONObject 从模型输出中提取首个 JSON 对象。
 func extractJSONObject(raw string) string {
 	raw = strings.TrimSpace(raw)
 	raw = strings.TrimPrefix(raw, "```json")
@@ -61,6 +66,7 @@ func extractJSONObject(raw string) string {
 	return raw[start : end+1]
 }
 
+// normalizeAITags 清理 AI 生成的标签并去重限长。
 func normalizeAITags(tags []string) []string {
 	out := make([]string, 0, 6)
 	seen := map[string]bool{}
@@ -83,6 +89,7 @@ func normalizeAITags(tags []string) []string {
 	return out
 }
 
+// AIAnalyze 分析文档并生成摘要与标签建议。
 func (a *API) AIAnalyze(c *gin.Context) {
 	aiConfig, err := a.aiSummaryConfig()
 	if err != nil {

@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 // 5) 触屏命中区：目录折叠箭头 21×21，手指点不准。
 // 6) 触屏无 hover：卡片悬停位移在点完后会粘住。
 
-const THEMES = ['light', 'dark', 'terminal', 'paper']
+const THEMES = ['light', 'dark', 'paper']
 
 async function contrast(page, fgSelector, bgSelector) {
   return page.evaluate(
@@ -50,7 +50,7 @@ test.describe('可用性守卫', () => {
           localStorage.setItem('folio.theme', th)
         } catch {}
       }, theme)
-      await page.goto('/trajectory')
+      await page.goto('/articles')
       const probe = await page.evaluate(() => {
         const header = document.querySelector('.site-header')
         const headerBox = header.getBoundingClientRect()

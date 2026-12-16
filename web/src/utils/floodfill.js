@@ -8,10 +8,12 @@
 
 const DEFAULT_TOLERANCE = 32
 
+// pixelIndex 计算像素在图像数据中的偏移量。
 function pixelIndex(width, x, y) {
   return (y * width + x) * 4
 }
 
+// colorDistance 计算两个颜色之间的近似距离。
 function colorDistance(data, i, r, g, b, a) {
   return (
     Math.abs(data[i] - r) +

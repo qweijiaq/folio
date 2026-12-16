@@ -1,9 +1,9 @@
-// 统一浮层挂钩：遮罩弹层（分享卡片、历史版本、目录抽屉、命令面板、图片灯箱）
+// 统一浮层挂钩：遮罩弹层（历史版本、目录抽屉、命令面板、图片灯箱）
 // 共用的四件事——body 滚动锁、焦点圈定（Tab 陷阱）、Esc 关闭、关闭后回焦。
 // 核心逻辑写成 DOM 无关/轻 DOM 的纯函数导出，便于 node 环境 vitest 直测
 // （项目约束不引入 jsdom / @vue/test-utils）。
 //
-// 嵌套语义（详情页 → ShareCard → 灯箱 / 版本历史 → 灯箱）：
+// 嵌套语义（版本历史 → 灯箱）：
 // - 滚动锁是可叠加计数器：第一层入栈时记住 body 原值，全部关闭才还原；
 // - Esc 走模块级 modalStack，只有栈顶实例响应，下层浮层不受误伤；
 // - ConfirmHost（集中式确认层，保持原样自管 Esc）先注册全局监听，处理
@@ -26,6 +26,7 @@ export const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])'
 ].join(', ')
 
+// getFocusableElements 收集容器内可接收焦点的元素。
 export function getFocusableElements(container) {
   if (!container || typeof container.querySelectorAll !== 'function') return []
   return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR))
@@ -50,14 +51,17 @@ export function createScrollLock() {
   let count = 0
   let previous = ''
   return {
+    // depth 统计当前打开的弹层数量。
     get depth() {
       return count
     },
+    // lock 锁定页面滚动并登记弹层。
     lock(style) {
       if (count === 0) previous = style.overflow
       style.overflow = 'hidden'
       count += 1
     },
+    // unlock 解除弹层登记并在无弹层时恢复滚动。
     unlock(style) {
       if (count === 0) return
       count -= 1
@@ -76,6 +80,7 @@ export function lockBodyScroll() {
   bodyLock.lock(document.body.style)
 }
 
+// unlockBodyScroll 恢复页面滚动并清理锁定样式。
 export function unlockBodyScroll() {
   if (typeof document === 'undefined') return
   bodyLock.unlock(document.body.style)
@@ -84,10 +89,12 @@ export function unlockBodyScroll() {
 // 活动浮层栈（打开顺序入栈）。entry: { onClose, containerRef }
 export const modalStack = []
 
+// registerModal 将弹层加入打开栈。
 export function registerModal(entry) {
   if (!modalStack.includes(entry)) modalStack.push(entry)
 }
 
+// unregisterModal 从打开栈移除弹层。
 export function unregisterModal(entry) {
   const index = modalStack.indexOf(entry)
   if (index !== -1) modalStack.splice(index, 1)
@@ -142,6 +149,7 @@ export function onGlobalKeydown(event) {
 
 // 全局按键只挂一次；node 测试环境下无 window，自然跳过。
 let keydownInstalled = false
+// installGlobalKeydown 安装全局 Esc 与焦点管理监听。
 export function installGlobalKeydown() {
   if (keydownInstalled || typeof window === 'undefined') return
   keydownInstalled = true
@@ -163,6 +171,7 @@ export function useModal(isOpenRef, options = {}) {
   let restoreTarget = null
   let active = false
 
+  // activate 激活弹层并将其置顶。
   function activate() {
     if (active) return
     active = true
@@ -185,6 +194,7 @@ export function useModal(isOpenRef, options = {}) {
     }
   }
 
+  // deactivate 停用弹层并恢复下层焦点。
   function deactivate() {
     if (!active) return
     active = false
@@ -208,7 +218,7 @@ export function useModal(isOpenRef, options = {}) {
     immediate: true
   })
 
-  // 挂载即开的浮层（ShareCard/RevisionHistory）由父级 v-if 直接销毁，
+  // 挂载即开的浮层（RevisionHistory）由父级 v-if 直接销毁，
   // 没有 false 沿可依赖，卸载钩子保证锁栈/模态栈回退。
   if (getCurrentInstance()) onBeforeUnmount(deactivate)
 

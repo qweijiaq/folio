@@ -1,0 +1,261 @@
+/* ---------- 历史版本 ---------- */
+
+.revision-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+
+.revision-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, 100%);
+  max-height: min(82vh, 760px);
+  padding: 22px 24px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.revision-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.revision-head h2 {
+  margin-top: 3px;
+  font-family: var(--serif); /* 面板内 h2：手写体只保页级标题，面板标题走衬线 */
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.revision-panel.history-panel {
+  height: min(82dvh, 760px);
+}
+
+.revision-body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.revision-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  border-right: var(--line-width) solid var(--line);
+}
+
+.revision-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.revision-item:hover {
+  background: var(--surface-2);
+}
+
+.revision-item.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.revision-item strong {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.revision-item span {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.revision-item small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.revision-preview {
+  min-width: 0;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.revision-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.revision-preview-head h3 {
+  margin-top: 5px;
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.revision-preview-head p {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.revision-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.revision-view-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.revision-view-tabs button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.revision-view-tabs button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.revision-view-tabs button.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.revision-view-tabs button:disabled {
+  opacity: 0.45;
+}
+
+.revision-diff-stats {
+  margin-left: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.revision-diff {
+  max-height: 62vh;
+  overflow: auto;
+  padding: 12px 0;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.revision-diff-row {
+  display: flex;
+  gap: 10px;
+  padding: 1px 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.revision-diff-row.added {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
+}
+
+.revision-diff-row.removed {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+}
+
+.revision-diff-sign {
+  flex: 0 0 12px;
+  color: var(--ink-faint);
+  user-select: none;
+}
+
+.revision-diff-text {
+  min-width: 0;
+}
+
+.revision-content .prose {
+  max-width: none;
+  font-size: 15px;
+  line-height: 1.85;
+}
+
+@media (max-width: 640px) { /* 断点收敛：原 760 */
+  .revision-overlay {
+    padding: 10px;
+  }
+
+  .revision-panel {
+    max-height: 92vh;
+  }
+
+  .revision-body {
+    grid-template-columns: 1fr;
+  }
+
+  .revision-list {
+    max-height: 160px;
+    border-right: 0;
+    border-bottom: var(--line-width) solid var(--line);
+  }
+
+  .revision-preview-actions {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .revision-preview {
+    max-height: 48vh;
+  }
+}.tree-link {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tree-lock {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--ink-faint);
+}

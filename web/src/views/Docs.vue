@@ -35,7 +35,7 @@ onMounted(async () => {
   try {
     const [treeData, docData] = await Promise.all([
       api.get('/doc-tree'),
-      api.get('/docs', { kind: 'doc', sort: 'popular', pageSize })
+      api.get('/docs', { kind: 'doc', pageSize })
     ])
     tree.value = buildTree(treeData.items)
     docs.value = docData.items
@@ -48,11 +48,12 @@ onMounted(async () => {
   }
 })
 
+// loadMore 加载更多知识库文档。
 async function loadMore() {
   if (loadingMore.value || !hasMore.value) return
   loadingMore.value = true
   try {
-    const data = await api.get('/docs', { kind: 'doc', sort: 'popular', page: page.value + 1, pageSize })
+    const data = await api.get('/docs', { kind: 'doc', page: page.value + 1, pageSize })
     // 翻页期间新文档会把旧页整体后移，追加时按 id 去重防重复渲染。
     const seen = new Set(docs.value.map((doc) => doc.id))
     docs.value = [...docs.value, ...(data.items || []).filter((doc) => !seen.has(doc.id))]
@@ -68,9 +69,7 @@ async function loadMore() {
 
 <template>
   <div class="page docs-page">
-    <SectionHeading title="知识库" seal="典藏" motif="plum">
-      <RouterLink to="/series" class="btn btn-ghost btn-sm">浏览合集 <Icon name="arrowRight" :size="14" /></RouterLink>
-    </SectionHeading>
+    <SectionHeading title="知识库" seal="典藏" motif="plum" />
 
     <div class="container docs-layout docs-layout--overview">
       <aside class="docs-side">
@@ -84,7 +83,6 @@ async function loadMore() {
       <div class="docs-content">
         <div v-if="loading || docs.length" class="section-head section-head--tight">
           <div>
-            <span class="eyebrow">常被翻阅</span>
             <h2>全部文档</h2>
           </div>
           <RouterLink v-if="staff" to="/write?kind=doc" class="text-link">新建文档 <Icon name="plus" :size="14" /></RouterLink>

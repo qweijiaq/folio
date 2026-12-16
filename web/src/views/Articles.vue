@@ -1,4 +1,5 @@
 <script setup>
+import SectionSwitch from '../components/SectionSwitch.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,9 +15,6 @@ import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
-import { pickRandomDoc } from '../utils/randomDoc'
-import BlindReveal from '../components/BlindReveal.vue'
-import { toast } from '../stores/toast'
 import '../styles/pages/articles.css'
 import '../styles/pages/site-misc.css'
 
@@ -46,6 +44,8 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect())
 
 const activeTag = computed(() => (route.query.tag ? String(route.query.tag) : ''))
+const filtersOpen = ref(Boolean(activeTag.value))
+watch(activeTag, tag => { if (tag) filtersOpen.value = true })
 const visibleTags = computed(() => {
   if (tagsExpanded.value || tags.value.length <= tagLimit.value) return tags.value
   const head = tags.value.slice(0, tagLimit.value)
@@ -66,9 +66,6 @@ const categoryFilterOptions = computed(() => [
   ...categories.value.map((category) => ({ value: String(category.id), label: `${category.name} · ${category.count}` }))
 ])
 const activeCategoryName = computed(() => categories.value.find((c) => String(c.id) === activeCategory.value)?.name || '')
-const sort = computed(() => (route.query.sort ? String(route.query.sort) : 'latest'))
-const keyword = computed(() => (route.query.q ? String(route.query.q) : ''))
-const author = computed(() => (route.query.author ? String(route.query.author) : ''))
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 
 usePageMeta(() => ({
@@ -78,6 +75,7 @@ usePageMeta(() => ({
   url: '/articles'
 }))
 
+// load 按筛选条件加载文章列表。
 async function load() {
   loading.value = true
   const { stale, value, error } = await guardedRun(({ signal }) =>
@@ -89,9 +87,6 @@ async function load() {
         pageSize,
         tag: activeTag.value || undefined,
         categoryID: activeCategory.value || undefined,
-        sort: sort.value,
-        q: keyword.value || undefined,
-        author: author.value || undefined
       },
       { signal }
     )
@@ -103,11 +98,13 @@ async function load() {
   total.value = value.total
 }
 
+// loadTaxonomy 加载文章可用的分类与标签。
 async function loadTaxonomy() {
   const [tagItems] = await Promise.all([loadTags(false, 'article'), loadCategories()])
   if (tagItems) tags.value = tagItems
 }
 
+// setTag 按标签筛选文章。
 function setTag(name) {
   const query = { ...route.query }
   delete query.page
@@ -116,6 +113,7 @@ function setTag(name) {
   router.push({ name: 'articles', query })
 }
 
+// setCategory 按分类筛选文章。
 function setCategory(value) {
   value = String(value || '')
   const query = { ...route.query }
@@ -125,38 +123,13 @@ function setCategory(value) {
   router.push({ name: 'articles', query })
 }
 
-function setSort(value) {
-  const query = { ...route.query }
-  delete query.page
-  if (value === 'latest') delete query.sort
-  else query.sort = value
-  router.push({ name: 'articles', query })
-}
-
+// changePage 切换文章列表分页。
 function changePage(p) {
   const query = { ...route.query }
   if (p > 1) query.page = String(p)
   else delete query.page
   router.replace({ query })
   window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-// 随机漫游：从当前已加载列表里抽一篇，先弹盲盒揭晓，再决定是否进入。
-const blindDoc = ref(null)
-function wander() {
-  const doc = pickRandomDoc(docs.value)
-  if (!doc) {
-    toast('没有可随机的内容', 'error')
-    return
-  }
-  blindDoc.value = doc
-}
-function openBlind(doc) {
-  blindDoc.value = null
-  router.push(`/articles/${doc.id}`)
-}
-function rerollBlind() {
-  blindDoc.value = pickRandomDoc(docs.value)
 }
 
 // 筛选/页码统一由 URL 驱动：route.query 变化即重新加载（守卫会取消旧请求）。
@@ -172,21 +145,19 @@ onMounted(() => {
   <div class="page list-page">
     <SectionHeading title="文章" seal="文集">
       <span class="page-count">{{ total }} 篇</span>
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm random-wander"
-        :disabled="loading || !docs.length"
-        :title="loading || !docs.length ? '还没有可随机的内容' : '随机读一篇'"
-        aria-label="随机读一篇"
-        @click="wander"
-      >
-        <Icon name="spark" :size="14" /> 随机读一篇
-      </button>
     </SectionHeading>
+    <SectionSwitch />
 
     <div class="container">
       <div class="filter-bar">
-        <div ref="tagRow" class="filter-tags" :class="{ expanded: tagsExpanded }">
+        <div class="filter-right">
+          <SelectBox class="category-select" :model-value="activeCategory" :options="categoryFilterOptions"
+            aria-label="按分类筛选" @update:model-value="setCategory" />
+          <button type="button" class="btn btn-ghost btn-sm" aria-controls="article-tags" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+            {{ filtersOpen ? '收起筛选' : '更多筛选' }}{{ activeTag && !filtersOpen ? ' · ' + activeTag : '' }}
+          </button>
+        </div>
+        <div v-show="filtersOpen" id="article-tags" ref="tagRow" class="filter-tags" :class="{ expanded: tagsExpanded }">
           <button class="tag" :aria-pressed="!activeTag" :class="{ 'tag--active': !activeTag }" type="button" @click="setTag('')">全部</button>
           <button
             v-for="tag in visibleTags"
@@ -212,34 +183,11 @@ onMounted(() => {
             {{ tagsExpanded ? '收起' : '+' + hiddenTagCount }}
           </button>
         </div>
-        <div class="filter-right">
-          <SelectBox
-            class="category-select"
-            :model-value="activeCategory"
-            :options="categoryFilterOptions"
-            aria-label="按分类筛选"
-            @update:model-value="setCategory"
-          />
-          <div class="sort-group" role="group" aria-label="文章排序">
-            <button type="button" :aria-pressed="sort === 'latest'" :class="{ active: sort === 'latest' }" @click="setSort('latest')">最新</button>
-            <button type="button" :aria-pressed="sort === 'popular'" :class="{ active: sort === 'popular' }" @click="setSort('popular')">最多阅读</button>
-            <button type="button" :aria-pressed="sort === 'likes'" :class="{ active: sort === 'likes' }" @click="setSort('likes')">最多点赞</button>
-          </div>
-        </div>
       </div>
 
       <div v-if="activeCategory" class="filter-note">
         <Icon name="layers" :size="15" />
         {{ activeCategoryName || '当前分类' }}分类，共 {{ total }} 篇
-        <RouterLink :to="{ name: 'articles' }" class="filter-clear">查看全部</RouterLink>
-      </div>
-      <div v-if="keyword" class="filter-note">
-        <Icon name="search" :size="15" />
-        包含「{{ keyword }}」的文章，共 {{ total }} 篇
-      </div>
-      <div v-if="author" class="filter-note">
-        <Icon name="user" :size="15" />
-        @{{ author }} 的文章，共 {{ total }} 篇
         <RouterLink :to="{ name: 'articles' }" class="filter-clear">查看全部</RouterLink>
       </div>
 
@@ -260,6 +208,5 @@ onMounted(() => {
 
       <Pagination v-if="total" :page="page" :total="total" :page-size="pageSize" @change="changePage" />
     </div>
-    <BlindReveal v-if="blindDoc" :doc="blindDoc" :pool-size="docs.length" @open="openBlind" @reroll="rerollBlind" @close="blindDoc = null" />
   </div>
 </template>

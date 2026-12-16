@@ -1,0 +1,62 @@
+/* 阅读温度计：进度条末端一个小圆点，颜色随档位从淡到浓（复用 accent 变量） */
+.reading-temp-dot {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  transform: translateY(-50%);
+  transition: background var(--dur-base) var(--ease-out), left 80ms linear;
+}
+
+.reading-bar.temp-0 .reading-temp-dot { background: var(--accent-soft); }
+.reading-bar.temp-1 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 40%, var(--accent-soft)); }
+.reading-bar.temp-2 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 65%, var(--accent-soft)); }
+.reading-bar.temp-3 .reading-temp-dot { background: color-mix(in srgb, var(--accent) 85%, var(--accent-soft)); }
+.reading-bar.temp-4 .reading-temp-dot { background: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-temp-dot {
+    transition: none;
+  }
+}
+
+/* ---------- 节日装饰：右下角一枚小标记，不挡点击 ---------- */
+.festival-decor {
+  position: fixed;
+  right: 18px;
+  bottom: 64px;
+  z-index: calc(var(--z-drawer) - 30);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  padding: 8px 12px;
+  border: var(--line-width) solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  pointer-events: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.festival-mark {
+  font-size: 18px;
+  color: var(--accent);
+}
+
+.festival-text {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .festival-decor {
+    right: 12px;
+    bottom: 56px;
+    max-width: 60vw;
+  }
+}

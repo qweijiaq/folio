@@ -9,10 +9,9 @@ import (
 	"testing"
 
 	"folio/server/config"
+	"folio/server/models"
 )
 
-// AI 问答语料要覆盖「非文章」资源：媒体、项目、外链作品。
-// 早期只查 documents，用户问「有没有某个视频/项目」时 AI 答没有。
 func TestAICoversNonDocumentResources(t *testing.T) {
 	seen := ""
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -26,16 +25,10 @@ func TestAICoversNonDocumentResources(t *testing.T) {
 	s := newTestAPI(t, func(cfg *config.Config) { cfg.AIBaseURL = fake.URL })
 	rootToken, _ := s.register(t, "ai2root")
 	adminToken := s.promoteAdmin(t, rootToken, "ai2staff")
-	readerToken, _ := s.register(t, "ai2reader")
+	readerToken, readerID := s.register(t, "ai2reader")
+	legacyRow(t, s, &models.ExternalWork{Title: "独角兽词", Channel: "watch", SourceURL: "https://example.com/old", Visible: true})
+	legacyRow(t, s, &models.Document{Kind: models.KindReport, AuthorID: readerID, Title: "独角兽词", Status: models.StatusPublished, Content: "独角兽词"})
 
-	// 外链作品（标签与标题都含检索词）
-	if st, _ := s.do(t, "POST", "/api/admin/works", adminToken, map[string]any{
-		"channel": "watch", "title": "深空探测精读独角兽词",
-		"sourceURL": "https://cdn.example.com/report/1/index.html",
-		"tags":      []string{"独角兽词"},
-	}); st != http.StatusCreated {
-		t.Fatalf("建作品失败: %d", st)
-	}
 	// 项目
 	if st, _ := s.do(t, "POST", "/api/admin/projects", adminToken, map[string]any{
 		"title": "独角兽项目", "summary": "一个独角兽词项目", "url": "https://example.com",
@@ -53,8 +46,8 @@ func TestAICoversNonDocumentResources(t *testing.T) {
 	for _, item := range list(answer, "sources") {
 		kinds[item.(map[string]any)["kind"].(string)] = true
 	}
-	if !kinds["work"] {
-		t.Fatalf("应检索到外链作品来源，实际: %v", answer["sources"])
+	if kinds["report"] || kinds["work"] || kinds["collection"] || kinds["media"] {
+		t.Fatalf("不应检索到下线来源，实际: %v", answer["sources"])
 	}
 	if !kinds["project"] {
 		t.Fatalf("应检索到项目来源，实际: %v", answer["sources"])

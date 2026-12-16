@@ -2,16 +2,18 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"folio/server/config"
 )
 
 // 健康检查是公开接口：新增字段必须能安全展示给陌生人。
-// 这里直接扫原始 JSON，确保任何路径/凭据类信息都不出现。
+// 这里检查公开 JSON，确保任何路径/凭据类信息都不出现。
 func TestHealthPublicFields(t *testing.T) {
 	s := newTestAPI(t)
 	status, health := s.do(t, "GET", "/api/health", "", nil)
@@ -29,7 +31,16 @@ func TestHealthPublicFields(t *testing.T) {
 	if health["mode"] != "sqlite" {
 		t.Fatalf("测试库模式应为 sqlite: %v", health["mode"])
 	}
-	_, _, body := s.raw(t, "GET", "/api/health", "")
+	// 时间戳的小数位可能包含 587。仅排除已验证的时间字段，其他字段继续检查。
+	if _, err := time.Parse(time.RFC3339Nano, fmt.Sprint(health["time"])); err != nil {
+		t.Fatal(err)
+	}
+	delete(health, "time")
+	payload, err := json.Marshal(health)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(payload)
 	for _, leak := range []string{".db", "sqlite3", "587", "smtp", "redis://", s.uploadDir, "test-secret"} {
 		if strings.Contains(strings.ToLower(body), strings.ToLower(leak)) {
 			t.Fatalf("健康检查泄露了内部信息 %q: %s", leak, body)

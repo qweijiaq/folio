@@ -1,0 +1,138 @@
+@media (max-width: 640px) { /* 断点收敛：原 760 */
+  .hero-actions .btn {
+    flex: 1;
+    min-width: 140px;
+  }
+
+  .notfound-page .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 430px;
+  }
+
+  .notfound-page .hero-actions .btn {
+    flex: none;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .article-head {
+    margin-top: 32px;
+  }
+
+  .article-layout {
+    gap: 0;
+  }
+
+  .author-card {
+    flex-wrap: wrap;
+  }
+
+  .profile-head {
+    margin-top: -44px;
+  }
+
+  .profile-stats {
+    gap: 28px;
+    justify-content: space-between;
+  }
+
+  .profile-actions {
+    flex-basis: 100%;
+  }
+
+  .editor-head {
+    align-items: flex-start;
+  }
+
+  .editor-actions {
+    flex-wrap: wrap;
+  }
+
+  .editor-split {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .editor-input {
+    min-height: 400px;
+  }
+
+  .editor-preview {
+    max-height: 420px;
+    border-top: var(--line-width) solid var(--line);
+    border-left: 0;
+  }
+
+  .messages-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .conv-panel {
+    max-height: 340px;
+    border-right: 0;
+    border-bottom: var(--line-width) solid var(--line);
+  }
+
+  .messages-layout.has-peer .conv-panel {
+    display: none;
+  }
+
+  .thread-back {
+    display: inline-flex;
+  }
+
+  .thread-body {
+    max-height: 50vh;
+    min-height: 300px;
+    padding: 18px 16px 10px;
+  }
+
+  .message {
+    max-width: 88%;
+  }
+
+  .panel {
+    padding: 24px 20px;
+  }
+
+  .profile-setting {
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .profile-setting-avatar {
+    flex-direction: row;
+    width: auto;
+  }
+
+  .content-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .admin-search {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .docs-pager {
+    grid-template-columns: 1fr;
+  }
+
+  .pager-link--right {
+    grid-column: 1;
+  }
+
+  .article-actions {
+    gap: 8px;
+  }
+
+  .action-btn {
+    flex: 1;
+    justify-content: center;
+    min-width: 100px;
+  }
+}

@@ -8,7 +8,7 @@ import (
 )
 
 // TestRenderHomeShellFacade 锁定单屏门面的直出契约：
-// 标语、「可重访的路径」插画、三个出口（开始阅读 / 查看文档 / GitHub）。
+// 标语、山水插画、三个出口（读文章 / 翻手册 / GitHub）。
 // 作者介绍类内容（身份行/简介）与旧模块（eyebrow、统计、列表）不得回潮。
 func TestRenderHomeShellFacade(t *testing.T) {
 	payload := gin.H{
@@ -21,9 +21,9 @@ func TestRenderHomeShellFacade(t *testing.T) {
 	shell := string(renderHomeShell(payload))
 
 	for _, want := range []string{
-		"把零散的思考",
+		"读到的、写下的",
 		`class="hero-kicker"`,
-		"知微 · 思考、笔记与知识库",
+		"知微 · 文章与手册",
 		`class="home-art"`,
 		`href="/articles"`,
 		`href="/docs"`,
@@ -33,7 +33,7 @@ func TestRenderHomeShellFacade(t *testing.T) {
 			t.Fatalf("门面直出缺少 %q: %s", want, shell)
 		}
 	}
-	for _, dead := range []string{"hero-identity", "hero-lede", "eyebrow", "hero-stats", "hero-feature", "doc-grid", "一个人的知识花园"} {
+	for _, dead := range []string{"hero-identity", "hero-lede", "eyebrow", "hero-stats", "hero-feature", "doc-grid", "一个人的知识花园", "hero-accent"} {
 		if strings.Contains(shell, dead) {
 			t.Fatalf("壳不应再包含 %q: %s", dead, shell)
 		}

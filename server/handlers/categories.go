@@ -14,6 +14,7 @@ type categoryInput struct {
 	Sort int    `json:"sort"`
 }
 
+// CategoryList 返回分类列表及文档数量。
 func (a *API) CategoryList(c *gin.Context) {
 	var categories []models.Category
 	if err := a.DB.Order("sort ASC, id ASC").Find(&categories).Error; err != nil {
@@ -49,6 +50,7 @@ func (a *API) CategoryList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// CategoryCreate 创建分类。
 func (a *API) CategoryCreate(c *gin.Context) {
 	var in categoryInput
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -75,6 +77,7 @@ func (a *API) CategoryCreate(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"category": category})
 }
 
+// CategoryUpdate 更新分类信息。
 func (a *API) CategoryUpdate(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -111,6 +114,7 @@ func (a *API) CategoryUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"category": category})
 }
 
+// CategoryDelete 删除分类并解除文档关联。
 func (a *API) CategoryDelete(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {

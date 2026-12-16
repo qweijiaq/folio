@@ -1,0 +1,142 @@
+/* 行字号随 me.css 的 admin 表迁移：head 由下方手绘段接管（13px），row 留 12.5px */
+.admin-table-row {
+  font-size: 13px;
+}
+
+.admin-table-head {
+  border-bottom-color: var(--line-strong);
+  font-family: var(--sans);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.admin-user strong {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.admin-entry {
+  margin-top: 8px;
+}
+
+.admin-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding-block: var(--space-2);
+}
+
+.admin-stat span {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.admin-stat strong {
+  font-family: var(--serif);
+  font-size: 1.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.admin-note {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.admin-note span {
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 15px;
+}
+
+.admin-note p {
+  margin-top: 4px;
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+.admin-quick,
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.admin-quick {
+  margin-top: 22px;
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-author {
+  color: var(--accent) !important;
+}
+
+.admin-users-table .admin-table-head,
+.admin-users-table .admin-table-row {
+  grid-template-columns: minmax(170px, 1.4fr) 1.1fr 0.8fr 0.9fr 0.8fr 32px;
+  min-width: 780px;
+}
+
+.admin-role-cell {
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .admin-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) { /* 断点收敛：原 520 */
+  .admin-stat-grid {
+    gap: var(--space-compact);
+  }
+
+  .admin-stat {
+    padding: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .admin-stat strong { font-size: var(--fs-subtitle); }
+}
+
+@media (max-width: 640px) {
+  .auth-art {
+    padding: 30px;
+  }
+
+  .filter-right {
+    width: 100%;
+  }
+
+  .select-box.category-select {
+    flex: 1;
+  }
+}

@@ -87,6 +87,7 @@ func (a *API) loadStorageSetting() {
 	}
 }
 
+// decryptStorageSetting 解密存储配置中的访问密钥。
 func (a *API) decryptStorageSetting(row models.StorageSetting) (string, string, error) {
 	accessKey, err := secure.Decrypt(a.Cfg.Secret, row.QiniuAccessKey)
 	if err != nil {
@@ -130,6 +131,7 @@ func (a *API) effectiveStorageConfig() (config.Config, string) {
 	return cfg, "database"
 }
 
+// storageStatus 返回当前存储配置状态。
 func (a *API) storageStatus() gin.H {
 	cfg, source := a.effectiveStorageConfig()
 	provider := cfg.StorageProvider
@@ -152,6 +154,7 @@ func (a *API) storageStatus() gin.H {
 	}
 }
 
+// normalizeQiniuDomain 校验并规范化七牛加速域名。
 func normalizeQiniuDomain(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -173,6 +176,7 @@ func normalizeQiniuDomain(value string) (string, error) {
 	return strings.TrimRight(parsed.Scheme+"://"+parsed.Host, "/"), nil
 }
 
+// resolveStorageInput 校验存储设置输入并合并现有配置。
 func (a *API) resolveStorageInput(in storageConfigInput) (config.Config, error) {
 	cfg := a.Cfg
 	existingAccess, existingSecret := cfg.QiniuAccessKey, cfg.QiniuSecretKey
@@ -252,10 +256,12 @@ func (a *API) resolveStorageInput(in storageConfigInput) (config.Config, error) 
 	return cfg, nil
 }
 
+// AdminStorage 返回后台存储设置。
 func (a *API) AdminStorage(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"storage": a.storageStatus()})
 }
 
+// AdminStorageUpdate 更新存储设置并刷新存储管理器。
 func (a *API) AdminStorageUpdate(c *gin.Context) {
 	var in storageConfigInput
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -298,6 +304,7 @@ func (a *API) AdminStorageUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"storage": a.storageStatus()})
 }
 
+// AdminStorageTest 测试目标存储是否可写。
 func (a *API) AdminStorageTest(c *gin.Context) {
 	var in storageConfigInput
 	if err := c.ShouldBindJSON(&in); err != nil {

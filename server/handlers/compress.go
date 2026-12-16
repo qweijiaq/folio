@@ -3,14 +3,24 @@ package handlers
 import (
 	"bytes"
 	"compress/gzip"
+	"io"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
+
+// gzip.Writer 内部带 40KB 左右的压缩状态，每个响应新建会带来明显的堆分配；
+// 复用池让高频文本响应只付压缩本身的 CPU。
+var gzipWriterPool = sync.Pool{
+	New: func() any { return gzip.NewWriter(io.Discard) },
+}
 
 // minCompressSize 是压缩阈值：小于 1KB 的响应套上 gzip 头反而更大，
 // 而文本类响应动辄几十 KB，从这里往上几乎都是净收益。
@@ -104,6 +114,7 @@ type gzipResponseWriter struct {
 	compress bool
 }
 
+// WriteHeader 在压缩响应中按需写入状态码并延迟设置响应头。
 func (w *gzipResponseWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
@@ -117,6 +128,7 @@ func (w *gzipResponseWriter) WriteHeaderNow() {
 	w.ResponseWriter.WriteHeaderNow()
 }
 
+// Write 将响应体写入 gzip 流。
 func (w *gzipResponseWriter) Write(b []byte) (int, error) {
 	if w.decided {
 		if w.compress {
@@ -136,6 +148,7 @@ func (w *gzipResponseWriter) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
+// WriteString 将字符串直接写入 gzip 流。
 func (w *gzipResponseWriter) WriteString(s string) (int, error) {
 	return w.Write([]byte(s))
 }
@@ -174,7 +187,8 @@ func (w *gzipResponseWriter) resolve(compress bool) {
 	if etag := h.Get("ETag"); etag != "" && !strings.HasPrefix(etag, "W/") {
 		h.Set("ETag", "W/"+etag)
 	}
-	w.gz = gzip.NewWriter(w.ResponseWriter)
+	w.gz = gzipWriterPool.Get().(*gzip.Writer)
+	w.gz.Reset(w.ResponseWriter)
 	w.drain()
 }
 
@@ -199,9 +213,12 @@ func (w *gzipResponseWriter) finish() {
 	w.drain()
 	if w.gz != nil {
 		_ = w.gz.Close()
+		gzipWriterPool.Put(w.gz)
+		w.gz = nil
 	}
 }
 
+// declaredLength 解析响应头声明的 Content-Length。
 func declaredLength(h http.Header) int {
 	raw := strings.TrimSpace(h.Get("Content-Length"))
 	if raw == "" {
@@ -212,6 +229,58 @@ func declaredLength(h http.Header) int {
 		return -1
 	}
 	return n
+}
+
+// 构建产物文件名带 contenthash、内容永不变化：同一份文件第一次压缩后就把
+// gzip 字节留在进程内，后续请求直接发送，不再重复读盘和压缩。
+// 用 BestCompression 换更小的传输体积，代价只付一次。
+const assetGzipCacheMax = 256
+
+type gzipAssetEntry struct {
+	modTime time.Time
+	size    int64
+	data    []byte
+}
+
+var assetGzipCache = struct {
+	sync.Mutex
+	entries map[string]gzipAssetEntry
+}{entries: make(map[string]gzipAssetEntry, assetGzipCacheMax)}
+
+// cachedGzipAsset 返回缓存中的压缩静态资源，未命中时生成并缓存。
+func cachedGzipAsset(full string, info os.FileInfo) ([]byte, bool) {
+	if !compressibleType(mime.TypeByExtension(filepath.Ext(full))) {
+		return nil, false
+	}
+	assetGzipCache.Lock()
+	entry, ok := assetGzipCache.entries[full]
+	assetGzipCache.Unlock()
+	if ok && entry.modTime.Equal(info.ModTime()) && entry.size == info.Size() {
+		return entry.data, true
+	}
+	raw, err := os.ReadFile(full)
+	if err != nil {
+		return nil, false
+	}
+	var buf bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	if err != nil {
+		return nil, false
+	}
+	if _, err := zw.Write(raw); err != nil {
+		return nil, false
+	}
+	if err := zw.Close(); err != nil {
+		return nil, false
+	}
+	data := buf.Bytes()
+	assetGzipCache.Lock()
+	if len(assetGzipCache.entries) >= assetGzipCacheMax {
+		assetGzipCache.entries = make(map[string]gzipAssetEntry, assetGzipCacheMax)
+	}
+	assetGzipCache.entries[full] = gzipAssetEntry{modTime: info.ModTime(), size: info.Size(), data: data}
+	assetGzipCache.Unlock()
+	return data, true
 }
 
 // StaticAssets 提供 /assets 下的前端构建产物：文件名带 contenthash，
@@ -225,11 +294,28 @@ func StaticAssets(dir string) gin.HandlerFunc {
 			c.Status(http.StatusNotFound)
 			return
 		}
-		if info, err := os.Stat(full); err != nil || info.IsDir() {
+		info, err := os.Stat(full)
+		if err != nil || info.IsDir() {
 			c.Status(http.StatusNotFound)
 			return
 		}
 		c.Header("Cache-Control", immutableAssets)
+		// 带 gzip 的 GET 走进程内压缩缓存；Range/HEAD/未声明 gzip 仍交给 FileServer。
+		if c.Request.Method == http.MethodGet && c.GetHeader("Range") == "" &&
+			info.Size() >= minCompressSize && acceptsGzip(c.GetHeader("Accept-Encoding")) {
+			if data, ok := cachedGzipAsset(full, info); ok {
+				if ctype := mime.TypeByExtension(filepath.Ext(full)); ctype != "" {
+					c.Header("Content-Type", ctype)
+					c.Header("Content-Encoding", "gzip")
+					appendVary(c.Writer.Header(), "Accept-Encoding")
+					c.Header("Last-Modified", info.ModTime().UTC().Format(http.TimeFormat))
+					c.Header("Content-Length", strconv.Itoa(len(data)))
+					c.Status(http.StatusOK)
+					_, _ = c.Writer.Write(data)
+					return
+				}
+			}
+		}
 		// FileServer 以 URL.Path 定位文件，这里去掉 /assets 前缀再交给它。
 		c.Request.URL.Path = rel
 		fs.ServeHTTP(c.Writer, c.Request)

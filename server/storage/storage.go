@@ -39,6 +39,7 @@ type Manager struct {
 	qiniu  *Qiniu
 }
 
+// New 根据配置创建本地存储管理器。
 func New(cfg config.Config) *Manager {
 	manager := &Manager{active: "local", local: NewLocal(cfg.UploadDir)}
 	manager.configure(cfg)
@@ -52,6 +53,7 @@ func (m *Manager) Configure(cfg config.Config) {
 	m.configure(cfg)
 }
 
+// configure 更新本地与七牛存储的当前配置。
 func (m *Manager) configure(cfg config.Config) {
 	m.active = "local"
 	if cfg.QiniuEnabled() {
@@ -64,18 +66,21 @@ func (m *Manager) configure(cfg config.Config) {
 	}
 }
 
+// Provider 返回默认存储提供方名称。
 func (m *Manager) Provider() string {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.active
 }
 
+// QiniuConfigured 报告七牛存储是否已配置完整。
 func (m *Manager) QiniuConfigured() bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.qiniu != nil
 }
 
+// For 返回指定提供方的存储实现，未知时回退到默认提供方。
 func (m *Manager) For(provider string) Storage {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -85,6 +90,7 @@ func (m *Manager) For(provider string) Storage {
 	return m.local
 }
 
+// Put 将数据写入默认存储并返回访问信息。
 func (m *Manager) Put(ctx context.Context, key string, data []byte, mime string) (Object, error) {
 	m.mu.RLock()
 	target := Storage(m.local)
@@ -100,14 +106,18 @@ type Local struct {
 	dir string
 }
 
+// NewLocal 创建指定目录的本地存储。
 func NewLocal(dir string) *Local { return &Local{dir: dir} }
 
+// Provider 返回本地存储的提供方名称。
 func (l *Local) Provider() string { return "local" }
 
+// URL 返回对象的公开访问地址。
 func (l *Local) URL(key string) string {
 	return "/uploads/" + strings.TrimLeft(filepath.ToSlash(key), "/")
 }
 
+// Put 将数据写入本地目录并返回公开地址。
 func (l *Local) Put(_ context.Context, key string, data []byte, _ string) (Object, error) {
 	rel, err := safeRelativeKey(key)
 	if err != nil {
@@ -133,6 +143,7 @@ func (l *Local) Put(_ context.Context, key string, data []byte, _ string) (Objec
 	return Object{Provider: "local", Key: rel, URL: l.URL(rel)}, nil
 }
 
+// Delete 删除指定对象，不存在时视为成功。
 func (l *Local) Delete(_ context.Context, key string) error {
 	rel, err := safeRelativeKey(key)
 	if err != nil {
@@ -169,6 +180,7 @@ type Qiniu struct {
 // 过期后重新尝试，不会因为一次抖动永久不可用。
 const qiniuErrTTL = 30 * time.Second
 
+// NewQiniu 根据配置创建七牛存储客户端。
 func NewQiniu(cfg config.Config) *Qiniu {
 	domain := strings.TrimRight(strings.TrimSpace(cfg.QiniuDomain), "/")
 	if domain != "" && !strings.HasPrefix(domain, "http://") && !strings.HasPrefix(domain, "https://") {
@@ -187,8 +199,10 @@ func NewQiniu(cfg config.Config) *Qiniu {
 	}
 }
 
+// Provider 返回七牛存储的提供方名称。
 func (q *Qiniu) Provider() string { return "qiniu" }
 
+// objectKey 为目标对象键拼接存储前缀。
 func (q *Qiniu) objectKey(key string) string {
 	key = strings.TrimLeft(filepath.ToSlash(key), "/")
 	if q.prefix == "" {
@@ -210,6 +224,7 @@ func (q *Qiniu) resolveKey(key string) string {
 	return q.prefix + "/" + key
 }
 
+// URL 返回七牛对象的公开访问地址。
 func (q *Qiniu) URL(key string) string {
 	key = q.resolveKey(key)
 	if key == "" {
@@ -218,6 +233,7 @@ func (q *Qiniu) URL(key string) string {
 	return strings.TrimRight(q.domain, "/") + "/" + key
 }
 
+// ensure 懒初始化七牛客户端并校验必要配置。
 func (q *Qiniu) ensure() error {
 	q.mu.Lock()
 	if q.ready {
@@ -267,6 +283,7 @@ func (q *Qiniu) resolveRegion() (storage.Region, error) {
 	return *resolved, nil
 }
 
+// Put 上传对象到七牛并返回访问信息。
 func (q *Qiniu) Put(ctx context.Context, key string, data []byte, mime string) (Object, error) {
 	if err := q.ensure(); err != nil {
 		return Object{}, err
@@ -299,6 +316,7 @@ func (q *Qiniu) Probe(ctx context.Context) error {
 	return nil
 }
 
+// Delete 从七牛删除指定对象。
 func (q *Qiniu) Delete(ctx context.Context, key string) error {
 	if err := q.ensure(); err != nil {
 		return err
@@ -319,6 +337,7 @@ func (q *Qiniu) Delete(ctx context.Context, key string) error {
 	return err
 }
 
+// safeRelativeKey 规范化并校验相对对象键，拒绝路径穿越。
 func safeRelativeKey(key string) (string, error) {
 	rel := filepath.ToSlash(strings.TrimLeft(strings.TrimSpace(key), "/"))
 	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(rel)))

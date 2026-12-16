@@ -1,0 +1,125 @@
+/* ---------- 邀请注册与后台创建用户 ---------- */
+
+.admin-user-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.admin-tool-card {
+  padding: 18px;
+  border: var(--line-width-strong) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.admin-tool-head {
+  margin-bottom: 13px;
+}
+
+.admin-tool-head h3 {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.admin-tool-head p {
+  margin-top: 3px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.invite-form {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.invite-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.invite-form select {
+  width: auto;
+  flex: none;
+  padding-right: 24px;
+}
+
+.invite-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.invite-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: var(--line-width) solid var(--line);
+  font-size: 12px;
+}
+
+.invite-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.invite-main strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invite-main small {
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invite-row .text-link {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.create-user-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.create-user-form .form-actions {
+  align-items: flex-end;
+  margin-top: 0;
+}
+
+@media (max-width: 1100px) { /* 断点收敛：原 1050 */
+  .admin-user-tools {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) { /* 断点收敛：原 560 */
+  .invite-form {
+    flex-wrap: wrap;
+  }
+
+  .invite-form input {
+    flex-basis: 100%;
+  }
+
+  .invite-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .invite-row .text-link {
+    grid-column: 2;
+  }
+}

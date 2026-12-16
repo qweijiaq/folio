@@ -16,6 +16,7 @@ const label = computed(() => props.nickname || props.username || '读者')
 // 不需要 ResizeObserver 再回调一遍——那正是以前每个头像画两遍的来源。
 const backingSize = computed(() => computeCoverSize(props.size, globalThis.devicePixelRatio || 1).w)
 
+// render 根据用户名生成头像图案。
 function render() {
   const el = canvas.value
   if (!el) return

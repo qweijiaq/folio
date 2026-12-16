@@ -154,15 +154,6 @@ def main():
     _, login_records = request("GET", "/api/me/login-records", admin_token, expect=200)
     check("个人登录记录", any(item["action"] == "登录" for item in login_records["items"]), login_records)
 
-    notice_id = 0
-    _, notice_data = request(
-        "POST",
-        "/api/admin/notices",
-        admin_token,
-        {"title": f"冒烟公告 {SUFFIX}", "content": "这是一条自动清理的测试公告。", "link": "/articles"},
-        expect=201,
-    )
-    notice_id = notice_data["notice"]["id"]
 
     if email_register:
         # 邮件验证码注册开启时，改用超级管理员建号，冒烟脚本仍能完整跑通。
@@ -196,41 +187,30 @@ def main():
         peer_id = registered["user"]["id"]
     peer_token = login(PEER, PEER_PASSWORD)
 
-    _, peer_notices = request("GET", "/api/notices", peer_token, expect=200)
-    check("全站公告", peer_notices["unread"] >= 1 and any(item["id"] == notice_id for item in peer_notices["items"]))
-    request("POST", "/api/notices/read", peer_token, expect=200)
-    _, peer_notices = request("GET", "/api/notices", peer_token, expect=200)
-    check("公告已读", peer_notices["unread"] == 0)
 
     _, peer_settings = request("GET", "/api/me/settings", peer_token, expect=200)
-    check("默认隐私设置", peer_settings["settings"]["openFans"] is True and peer_settings["settings"]["homeStyle"] == "cover")
+    check("默认隐私设置", peer_settings["settings"]["openPrivateChat"] is True and "homeStyle" not in peer_settings["settings"])
     request(
         "PUT",
         "/api/me/settings",
         peer_token,
         {
-            "openFollow": False,
-            "openFans": False,
-            "openPrivateChat": True,
+            "openPrivateChat": False,
             "openCommentMessage": True,
             "openDiggMessage": True,
-            "homeStyle": "plain",
         },
         expect=200,
     )
     _, peer_profile = request("GET", f"/api/users/{PEER}", peer_token, expect=200)
-    check("隐私与主页样式", peer_profile["settings"]["homeStyle"] == "plain" and peer_profile["settings"]["openFans"] is False)
+    check("私信开关", peer_profile["settings"]["openPrivateChat"] is False and "openFans" not in peer_profile["settings"])
     request(
         "PUT",
         "/api/me/settings",
         peer_token,
         {
-            "openFollow": True,
-            "openFans": True,
             "openPrivateChat": True,
             "openCommentMessage": True,
             "openDiggMessage": True,
-            "homeStyle": "cover",
         },
         expect=200,
     )
@@ -288,20 +268,6 @@ def main():
     )
     doc_id = created["doc"]["id"]
 
-    _, related_doc = request(
-        "POST",
-        "/api/docs",
-        admin_token,
-        {
-            "kind": "article",
-            "title": f"相关文章 {SUFFIX}",
-            "content": "共享标签的相关文章。",
-            "tags": ["冒烟"],
-            "status": "published",
-        },
-        expect=201,
-    )
-    related_doc_id = related_doc["doc"]["id"]
 
     png = base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3Q6wAAAABJRU5ErkJggg=="
@@ -321,7 +287,6 @@ def main():
     request("DELETE", f"/api/images/{image_id}", admin_token, expect=200)
     image_id = None
     comment_doc_id = 0
-    peer_image_id = 0
 
     # 单篇内容评论开关
     _, comment_doc_data = request(
@@ -349,24 +314,7 @@ def main():
     )
     request("POST", f"/api/docs/{comment_doc_id}/comments", peer_token, {"content": "现在可以评论"}, expect=201)
 
-    # 图片私信与图片归属校验
-    peer_png = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
-    peer_image_status, peer_image = upload_image("/api/images", peer_token, "smoke-chat.gif", peer_png, "image/gif")
-    check("聊天图片上传", peer_image_status in (200, 201) and bool(peer_image.get("url")), f"{peer_image_status} {peer_image}")
-    peer_image_id = peer_image["image"]["id"]
-    request(
-        "POST",
-        f"/api/messages/with/{ADMIN}",
-        peer_token,
-        {"type": "image", "imageURL": peer_image["url"], "content": "冒烟图片私信"},
-        expect=201,
-    )
-    _, conversations = request("GET", "/api/messages/conversations", admin_token, expect=200)
-    check(
-        "图片私信预览",
-        any(item["user"]["username"] == PEER and item["lastMessage"].startswith("[图片]") for item in conversations["items"]),
-        conversations,
-    )
+    request("POST", f"/api/messages/with/{ADMIN}", peer_token, {"type": "image", "imageURL": "/uploads/old.png", "content": "图片"}, expect=400)
 
     try:
         _, detail = request("GET", f"/api/docs/{doc_id}", peer_token, expect=200)
@@ -382,8 +330,8 @@ def main():
         )
         check("分类筛选", any(item["id"] == doc_id for item in by_category["items"]))
 
-        _, related = request("GET", f"/api/docs/{doc_id}/related", expect=200)
-        check("相关文章", any(item["id"] == related_doc_id for item in related["items"]))
+        request("GET", f"/api/docs/{doc_id}/related", expect=404)
+        check("文章推荐已关闭", True)
 
         if health.get("redis") == "up":
             _, again = request("GET", f"/api/docs/{doc_id}", peer_token, expect=200)
@@ -392,7 +340,7 @@ def main():
         _, liked = request("POST", f"/api/docs/{doc_id}/like", peer_token, expect=200)
         check("点赞", liked["liked"] is True and liked["likeCount"] == 1)
         _, faved = request("POST", f"/api/docs/{doc_id}/favorite", peer_token, expect=200)
-        check("收藏", faved["favorited"] is True and faved["favoriteCount"] == 1)
+        check("收藏", faved["favorited"] is True and "favoriteCount" not in faved)
 
         _, comment = request(
             "POST", f"/api/docs/{doc_id}/comments", peer_token, {"content": "冒烟测试评论"}, expect=201
@@ -409,8 +357,8 @@ def main():
         roots = [c for c in tree["items"] if c["id"] == comment_id]
         check("两级评论", len(roots) == 1 and len(roots[0]["replies"]) == 1)
 
-        _, follow = request("POST", f"/api/users/{ADMIN}/follow", peer_token, expect=200)
-        check("关注", follow["following"] is True)
+        _, like = request("POST", f"/api/comments/{comment_id}/like", admin_token, expect=200)
+        check("评论点赞", like["liked"] is True and like["likeCount"] == 1)
         request(
             "POST", f"/api/messages/with/{ADMIN}", peer_token, {"content": "冒烟测试私信"}, expect=201
         )
@@ -451,19 +399,13 @@ def main():
             )
         request("DELETE", f"/api/docs/{doc_id}", admin_token)
         request("GET", f"/api/docs/{doc_id}")
-        if related_doc_id:
-            request("DELETE", f"/api/docs/{related_doc_id}", admin_token)
         if image_id:
             request("DELETE", f"/api/images/{image_id}", admin_token)
-        if peer_image_id:
-            request("DELETE", f"/api/images/{peer_image_id}", admin_token)
-        if notice_id:
-            request("DELETE", f"/api/admin/notices/{notice_id}", admin_token)
         if comment_doc_id:
             request("DELETE", f"/api/docs/{comment_doc_id}", admin_token)
         if category_id:
             request("DELETE", f"/api/categories/{category_id}", admin_token)
-        # 清理临时用户（同时清理其评论、私信、关注、通知、浏览历史和图片）
+        # 清理临时用户（同时清理其评论、私信、通知、浏览历史和图片）
         _, me = request("GET", f"/api/users/{PEER}", admin_token)
         peer_id = me.get("user", {}).get("id")
         if peer_id:

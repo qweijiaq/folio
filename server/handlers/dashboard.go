@@ -14,10 +14,12 @@ import (
 
 var serverStartedAt = time.Now()
 
+// startOfLocalDay 返回给定时间所在本地自然日的零点。
 func startOfLocalDay(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
 }
 
+// AdminDashboard 汇总后台仪表盘指标。
 func (a *API) AdminDashboard(c *gin.Context) {
 	days := 7
 	switch c.DefaultQuery("range", "7") {
@@ -37,7 +39,6 @@ func (a *API) AdminDashboard(c *gin.Context) {
 	views := make([]int, days)
 	content := make([]int, days)
 	users := make([]int, days)
-	logins := make([]int, days)
 
 	// 数据库故障不能让看板静默显示全 0，先收集首个错误，最后统一 5xx。
 	var loadErr error
@@ -74,40 +75,15 @@ func (a *API) AdminDashboard(c *gin.Context) {
 		}
 	}
 
-	var loginLogs []models.OperationLog
-	chk(a.DB.Select("created_at").Where("action = ? AND created_at >= ?", "登录", start).Find(&loginLogs).Error)
-	for _, entry := range loginLogs {
-		if index, ok := dateIndex[dayOf(entry.CreatedAt)]; ok {
-			logins[index]++
-		}
-	}
-
-	var articles, docs, drafts, scheduled, userCount, comments, likes, favorites, messages, totalViews int64
-	chk(a.DB.Model(&models.Document{}).Where("kind = ? AND status = ?", models.KindArticle, models.StatusPublished).Count(&articles).Error)
-	chk(a.DB.Model(&models.Document{}).Where("kind = ? AND status = ?", models.KindDoc, models.StatusPublished).Count(&docs).Error)
-	chk(a.DB.Model(&models.Document{}).Where("status = ?", models.StatusDraft).Count(&drafts).Error)
-	chk(a.DB.Model(&models.Document{}).Where("status = ?", models.StatusScheduled).Count(&scheduled).Error)
-	chk(a.DB.Model(&models.User{}).Count(&userCount).Error)
-	chk(a.DB.Model(&models.Comment{}).Count(&comments).Error)
-	chk(a.DB.Model(&models.Like{}).Count(&likes).Error)
-	chk(a.DB.Model(&models.Favorite{}).Count(&favorites).Error)
-	chk(a.DB.Model(&models.Message{}).Count(&messages).Error)
-	chk(a.DB.Model(&models.Document{}).Where("status = ?", models.StatusPublished).
+	var totalViews int64
+	chk(a.DB.Model(&models.Document{}).Where("kind IN ?", models.ContentKinds()).Where("status = ?", models.StatusPublished).
 		Select("COALESCE(SUM(view_count), 0)").Scan(&totalViews).Error)
-
-	var todayLogins int64
-	chk(a.DB.Model(&models.OperationLog{}).Where("action = ? AND created_at >= ?", "登录", startOfLocalDay(now)).Count(&todayLogins).Error)
-
-	var imageCount int64
-	var uploadBytes int64
-	chk(a.DB.Model(&models.Image{}).Count(&imageCount).Error)
-	chk(a.DB.Model(&models.Image{}).Select("COALESCE(SUM(size), 0)").Scan(&uploadBytes).Error)
 
 	var top []models.Document
 	topQuery := a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 	}).Preload("Category").
-		Where("status = ?", models.StatusPublished)
+		Where("kind IN ?", models.ContentKinds()).Where("status = ?", models.StatusPublished)
 	if hidden := a.hiddenDocIDs(currentUser(c)); len(hidden) > 0 {
 		topQuery = topQuery.Where("id NOT IN ?", hidden)
 	}
@@ -126,42 +102,50 @@ func (a *API) AdminDashboard(c *gin.Context) {
 		})
 	}
 
-	// 操作日志含 IP、UA 与审计细节，完整列表在 /admin/logs 是 SuperAdminOnly。
-	// 看板只给相同权限的人看原始记录，其他 staff 只拿脱敏摘要。
-	var activity []models.OperationLog
-	chk(a.DB.Where("created_at >= ?", start).Order("id DESC").Limit(8).Find(&activity).Error)
-	superAdmin := isSuperAdmin(currentUser(c))
-	activityItems := make([]gin.H, 0, len(activity))
-	for _, entry := range activity {
-		if superAdmin {
-			activityItems = append(activityItems, gin.H{
-				"id":         entry.ID,
-				"action":     entry.Action,
-				"targetType": entry.TargetType,
-				"targetID":   entry.TargetID,
-				"detail":     entry.Detail,
-				"username":   entry.Username,
-				"ip":         entry.IP,
-				"userAgent":  entry.UserAgent,
-				"createdAt":  entry.CreatedAt,
-			})
-			continue
-		}
-		activityItems = append(activityItems, gin.H{
-			"id":         entry.ID,
-			"action":     entry.Action,
-			"targetType": entry.TargetType,
-			"targetID":   entry.TargetID,
-			"createdAt":  entry.CreatedAt,
-		})
-	}
-
 	if loadErr != nil {
 		log.Printf("看板数据加载失败: %v", loadErr)
 		fail(c, http.StatusServiceUnavailable, "看板数据加载失败，请稍后重试")
 		return
 	}
 
+	c.JSON(http.StatusOK, gin.H{
+		"range": days,
+		"summary": gin.H{
+			"views":      totalViews,
+			"viewsRange": sumInts(views),
+			"newUsers":   sumInts(users),
+			"newContent": sumInts(content),
+		},
+		"trend": gin.H{
+			"dates":   dates,
+			"views":   views,
+			"content": content,
+			"users":   users,
+		},
+		"top":         topItems,
+		"generatedAt": now,
+	})
+}
+
+// sumInts 求整数切片之和。
+func sumInts(values []int) int {
+	total := 0
+	for _, value := range values {
+		total += value
+	}
+	return total
+}
+
+func (a *API) AdminSystem(c *gin.Context) {
+	var imageCount, uploadBytes int64
+	if err := a.DB.Model(&models.Image{}).Count(&imageCount).Error; err != nil {
+		fail(c, 500, "读取图片数量失败")
+		return
+	}
+	if err := a.DB.Model(&models.Image{}).Select("COALESCE(SUM(size), 0)").Scan(&uploadBytes).Error; err != nil {
+		fail(c, 500, "读取存储占用失败")
+		return
+	}
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 	redisStatus := "off"
@@ -172,35 +156,7 @@ func (a *API) AdminDashboard(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"range": days,
-		"summary": gin.H{
-			"articles":    articles,
-			"docs":        docs,
-			"drafts":      drafts,
-			"scheduled":   scheduled,
-			"users":       userCount,
-			"comments":    comments,
-			"likes":       likes,
-			"favorites":   favorites,
-			"messages":    messages,
-			"views":       totalViews,
-			"viewsRange":  sumInts(views),
-			"newUsers":    sumInts(users),
-			"newContent":  sumInts(content),
-			"todayLogins": todayLogins,
-			"images":      imageCount,
-			"uploadBytes": uploadBytes,
-		},
-		"trend": gin.H{
-			"dates":   dates,
-			"views":   views,
-			"content": content,
-			"users":   users,
-			"logins":  logins,
-		},
-		"top":      topItems,
-		"activity": activityItems,
+	c.JSON(http.StatusOK, gin.H{"images": imageCount, "uploadBytes": uploadBytes,
 		"system": gin.H{
 			"db":          a.Cfg.DBDriver,
 			"redis":       redisStatus,
@@ -210,14 +166,5 @@ func (a *API) AdminDashboard(c *gin.Context) {
 			"memoryBytes": mem.Alloc,
 			"uptimeSec":   int64(time.Since(serverStartedAt).Seconds()),
 		},
-		"generatedAt": now,
 	})
-}
-
-func sumInts(values []int) int {
-	total := 0
-	for _, value := range values {
-		total += value
-	}
-	return total
 }

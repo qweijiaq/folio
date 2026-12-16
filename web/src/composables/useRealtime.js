@@ -28,23 +28,13 @@ export function dispatchRealtimeEvent(data) {
   window.dispatchEvent(new CustomEvent('folio:ws', { detail: data }))
 }
 
-// 通过主连接发送一条 JSON 消息（如 presence.view）。未连接时静默丢弃：
-// 共读状态是best-effort，不该因为 socket 没开就报错。
-export function sendRealtime(payload) {
-  if (!socket || socket.readyState !== 1) return false
-  try {
-    socket.send(JSON.stringify(payload))
-    return true
-  } catch {
-    return false
-  }
-}
-
+// realtimeURL 生成 WebSocket 连接地址。
 function realtimeURL() {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
   return `${protocol}://${window.location.host}/api/ws`
 }
 
+// clearReconnect 清除重连定时器。
 function clearReconnect() {
   if (reconnectTimer) {
     window.clearTimeout(reconnectTimer)
@@ -52,6 +42,7 @@ function clearReconnect() {
   }
 }
 
+// scheduleReconnect 按退避策略安排重连。
 function scheduleReconnect() {
   if (reconnectTimer || refCount === 0) return
   const delay = nextReconnectDelay(attempt)
@@ -62,6 +53,7 @@ function scheduleReconnect() {
   }, delay)
 }
 
+// openSocket 建立连接并分发实时事件。
 function openSocket() {
   if (socket || refCount === 0) return
   const ws = new WebSocket(realtimeURL())
@@ -88,6 +80,7 @@ function openSocket() {
   ws.onerror = () => {}
 }
 
+// onOnline 在网络恢复时重新建立连接。
 function onOnline() {
   if (refCount === 0 || socket) return
   attempt = 0
@@ -95,12 +88,14 @@ function onOnline() {
   openSocket()
 }
 
+// bindOnline 监听浏览器网络恢复事件。
 function bindOnline() {
   if (onlineBound) return
   onlineBound = true
   window.addEventListener('online', onOnline)
 }
 
+// unbindOnline 移除网络恢复监听。
 function unbindOnline() {
   if (!onlineBound) return
   onlineBound = false
@@ -114,6 +109,7 @@ export function connectRealtime() {
   openSocket()
 }
 
+// disconnectRealtime 主动断开连接并停止重连。
 export function disconnectRealtime() {
   refCount = Math.max(0, refCount - 1)
   if (refCount > 0) return

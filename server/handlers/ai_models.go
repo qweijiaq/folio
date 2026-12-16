@@ -134,6 +134,7 @@ func (a *API) AIListModels(c *gin.Context) {
 	c.JSON(http.StatusOK, modelsListResponse{Models: models, Note: note})
 }
 
+// fetchProviderModels 向服务商查询可用模型列表。
 func (a *API) fetchProviderModels(ctx context.Context, provider qaProviderDef, apiKey string) ([]string, string, error) {
 	endpoint := modelsEndpoint(provider)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
@@ -206,11 +207,13 @@ func (a *API) fetchProviderModels(ctx context.Context, provider qaProviderDef, a
 	return uniq, note, nil
 }
 
+// readCapped 读取响应体并限制最大字节数。
 func readCapped(r io.Reader, max int64) string {
 	b, _ := io.ReadAll(io.LimitReader(r, max))
 	return strings.TrimSpace(string(b))
 }
 
+// readCappedTruncated 读取响应体并报告是否被截断。
 func readCappedTruncated(r io.Reader, max int64) (string, bool) {
 	b, err := io.ReadAll(io.LimitReader(r, max+1))
 	if err != nil {
@@ -223,6 +226,7 @@ func readCappedTruncated(r io.Reader, max int64) (string, bool) {
 	return string(b), truncated
 }
 
+// detailSuffix 提取上游响应中的错误详情片段。
 func detailSuffix(detail string) string {
 	detail = strings.Join(strings.Fields(detail), " ")
 	if detail == "" {

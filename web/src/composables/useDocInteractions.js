@@ -19,12 +19,14 @@ export function useDocInteractions(docRef, { requireLogin } = {}) {
   const likeReq = shallowRef(null)
   const favReq = shallowRef(null)
 
+  // setInteractions 更新文档的点赞与收藏状态。
   function setInteractions(payload) {
     gen.value += 1
     liked.value = Boolean(payload?.liked)
     favorited.value = Boolean(payload?.favorited)
   }
 
+  // allowed 判断当前用户是否已登录并可交互。
   function allowed() {
     return docRef.value?.id != null && (!requireLogin || requireLogin())
   }
@@ -38,10 +40,12 @@ export function useDocInteractions(docRef, { requireLogin } = {}) {
   const pendingLike = computed(() => isPending(likeReq))
   const pendingFav = computed(() => isPending(favReq))
 
+  // sameDoc 判断目标文档是否与当前文档一致。
   function sameDoc(req) {
     return req.id === docRef.value?.id && req.gen === gen.value
   }
 
+  // toggleLike 切换文档点赞并同步计数。
   async function toggleLike() {
     if (!allowed() || isPending(likeReq)) return
     const req = { id: docRef.value.id, gen: gen.value }
@@ -59,6 +63,7 @@ export function useDocInteractions(docRef, { requireLogin } = {}) {
     }
   }
 
+  // toggleFavorite 切换文档收藏状态。
   async function toggleFavorite() {
     if (!allowed() || isPending(favReq)) return
     const req = { id: docRef.value.id, gen: gen.value }
@@ -67,7 +72,6 @@ export function useDocInteractions(docRef, { requireLogin } = {}) {
       const data = await api.post(`/docs/${req.id}/favorite`)
       if (sameDoc(req)) {
         favorited.value = data.favorited
-        docRef.value.favoriteCount = data.favoriteCount
         toast(data.favorited ? '已收藏，可在「我的」中查看' : '已取消收藏')
       }
     } catch (err) {

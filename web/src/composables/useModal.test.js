@@ -33,12 +33,12 @@ describe('createScrollLock 滚动锁栈', () => {
   it('两层 open 一层 close 仍保持锁定，全关才恢复原值', () => {
     const style = { overflow: '' }
     const lock = createScrollLock()
-    lock.lock(style) // ShareCard 开
+    lock.lock(style) // RevisionHistory 开
     lock.lock(style) // 其上的图片灯箱开
     lock.unlock(style) // 灯箱关
     expect(style.overflow).toBe('hidden')
     expect(lock.depth).toBe(1)
-    lock.unlock(style) // ShareCard 关
+    lock.unlock(style) // RevisionHistory 关
     expect(style.overflow).toBe('')
     expect(lock.depth).toBe(0)
   })

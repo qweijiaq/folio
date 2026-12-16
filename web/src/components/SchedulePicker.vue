@@ -14,7 +14,9 @@ const date = ref(new Date())
 const hour = ref(0)
 const minute = ref(0)
 const now = ref(Date.now())
+// pad 将数字补零为两位字符串。
 const pad = n => String(n).padStart(2, '0')
+// units 获取日期时间选择器的各输入单元。
 const units = (count, suffix) => Array.from({ length: count }, (_, value) => ({ value, label: pad(value) + suffix }))
 const hours = units(24, '时')
 const minutes = units(60, '分')
@@ -28,6 +30,7 @@ const valid = computed(() => {
   return d.getTime() > now.value && d.getHours() === hour.value
 })
 
+// toggle 打开或关闭日期时间选择器。
 function toggle() {
   if (open.value) return close()
   now.value = Date.now()
@@ -37,19 +40,23 @@ function toggle() {
   open.value = true
   focusDay()
 }
+// focusDay 聚焦日期输入。
 function focusDay() {
   nextTick(() => panel.value?.querySelector('[aria-pressed=true]')?.focus())
 }
+// shift 调整日期时间并触发变更。
 function shift(days) {
   const target = new Date(year.value, month.value, date.value.getDate() + days)
   if (target < new Date(now.value).setHours(0, 0, 0, 0)) return
   date.value = target
   focusDay()
 }
+// close 关闭选择器并恢复触发按钮焦点。
 function close() {
   open.value = false
   trigger.value?.focus({ preventScroll: true })
 }
+// save 确认当前选择的日期时间。
 function save() {
   now.value = Date.now()
   if (!valid.value) return

@@ -43,11 +43,13 @@ const redirect = computed(() => {
 // QQ 登录是整页跳转，授权回跳后 ?redirect= 查询参数会丢失（服务端授权 URL 不携带），
 // 开跳前把回跳目标放进 sessionStorage 桥接。再校验一次协议相对地址（'//' 开头）防外跳。
 const QQ_REDIRECT_KEY = 'folio.login.redirect'
+// safeQQRedirect 校验 QQ 登录回跳地址，避免开放重定向。
 function safeQQRedirect() {
   const value = redirect.value
   return value.startsWith('/') && !value.startsWith('//') ? value : ''
 }
 
+// finishQQLogin 用 QQ 回调票据完成登录。
 async function finishQQLogin(ticket) {
   submitting.value = true
   const stored = String(sessionStorage.getItem(QQ_REDIRECT_KEY) || '')
@@ -66,6 +68,7 @@ async function finishQQLogin(ticket) {
   }
 }
 
+// startQQ 发起 QQ 授权登录。
 async function startQQ() {
   qqLoading.value = true
   error.value = ''
@@ -103,12 +106,14 @@ onMounted(async () => {
   }
 })
 
+// switchMode 切换登录方式。
 function switchMode(value) {
   if (mode.value === value) return
   mode.value = value
   error.value = ''
 }
 
+// submit 提交登录表单。
 async function submit() {
   error.value = ''
   if (mode.value === 'email') {
@@ -149,6 +154,7 @@ async function submit() {
   }
 }
 
+// fillDemo 填入演示账号便于体验。
 function fillDemo() {
   username.value = 'weijia'
   password.value = 'folio1234'
@@ -160,9 +166,9 @@ function fillDemo() {
     <div class="auth-layout container">
       <aside class="auth-art">
         <div class="auth-art-inner">
-          <span class="eyebrow">知微 · 个人知识花园</span>
-          <blockquote>写作不是为了被看见，<br />而是为了看清自己。</blockquote>
-          <p>文章与文档共用一套账号与互动。登录后可以评论、收藏、关注和私信。</p>
+          <span class="eyebrow">知微 · 文章与手册</span>
+          <blockquote>长文章、速查手册，<br />还有一些没想清楚的问题。</blockquote>
+          <p>文章与文档共用一套账号与互动。登录后可以评论、收藏和私信。</p>
         </div>
       </aside>
 

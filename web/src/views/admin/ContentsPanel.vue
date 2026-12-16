@@ -1,19 +1,23 @@
 <script setup>
+import { useRoute } from 'vue-router'
+import SelectBox from '../../components/SelectBox.vue'
+import { categories, loadCategories, invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api/client'
 import { auth } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
 import { confirmDialog } from '../../stores/confirm'
-import { invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
 import { invalidateDocLinks } from '../../composables/useDocLinks'
 import { timeAgo, dateTimeShort } from '../../utils/format'
-import { KIND_META, WRITABLE_KINDS, kindDetailPath, kindLabel } from '../../utils/kinds'
+import { KIND_META, SEARCHABLE_KINDS, kindDetailPath, kindLabel } from '../../utils/kinds'
 import { useGuardedAsync } from '../../composables/useRequest'
 import EmptyState from '../../components/EmptyState.vue'
 import Icon from '../../components/Icon.vue'
 import Pagination from '../../components/Pagination.vue'
 import { LIST_PAGE_SIZE, reloadAfterRemove } from './shared'
 
+const props = defineProps({ requests: { type: Array, default: () => [] } })
+const grantedDocs = computed(() => new Set(props.requests.map(item => item.doc?.id)))
 const emit = defineEmits(['loaded'])
 
 const { run: guardedRun } = useGuardedAsync()
@@ -22,12 +26,21 @@ const loading = ref(true)
 const exporting = ref(false)
 const docs = ref([])
 const statusFilter = ref('')
-const kindFilter = ref('')
+const route = useRoute()
+const kindFilter = ref(SEARCHABLE_KINDS.includes(route.query.kind) ? route.query.kind : '')
+const mine = ref(route.query.mine === '1')
+const keyword = ref('')
+const category = ref('')
+const categoryOptions = computed(() => [
+  { value: '', label: '全部分类' },
+  ...categories.value.map(item => ({ value: String(item.id), label: item.name }))
+])
 const docPage = ref(1)
 const docTotal = ref(0)
 
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 
+// loadDocs 加载后台文档列表。
 async function loadDocs(page = docPage.value) {
   docPage.value = page
   const { stale, value, error } = await guardedRun(({ signal }) =>
@@ -37,6 +50,9 @@ async function loadDocs(page = docPage.value) {
         page,
         pageSize: LIST_PAGE_SIZE,
         status: statusFilter.value || undefined,
+        mine: mine.value ? '1' : undefined,
+        q: keyword.value.trim() || undefined,
+        categoryID: category.value || undefined,
         kind: kindFilter.value || undefined
       },
       { signal }
@@ -53,11 +69,13 @@ async function loadDocs(page = docPage.value) {
   emit('loaded')
 }
 
+// applyDocFilter 应用文档筛选并重置分页。
 async function applyDocFilter() {
   docPage.value = 1
   await loadDocs(1)
 }
 
+// exportContent 导出全部内容归档。
 async function exportContent() {
   exporting.value = true
   try {
@@ -97,6 +115,7 @@ async function exportContent() {
   }
 }
 
+// removeDoc 删除指定文档。
 async function removeDoc(doc) {
   if (!(await confirmDialog({ title: '删除内容', message: `删除「${doc.title}」？文档的子文档和所有互动也会一并删除。`, confirmText: '删除', danger: true }))) return
   try {
@@ -111,11 +130,15 @@ async function removeDoc(doc) {
   }
 }
 
+// docHref 生成后台文档的查看或编辑地址。
 function docHref(doc) {
   return kindDetailPath(doc.kind, doc.id)
 }
 
-onMounted(() => loadDocs(1))
+onMounted(() => {
+  loadCategories().catch(toastError)
+  loadDocs(1)
+})
 </script>
 
 <template>
@@ -123,14 +146,14 @@ onMounted(() => loadDocs(1))
     <header class="panel-head panel-head--row">
       <div>
         <h2>内容管理</h2>
-        <p>{{ isSuper ? '全站内容都在这里，可以编辑或删除。' : '这里只显示你创建的内容。' }}</p>
+        <p>{{ isSuper && !mine ? '管理全站文章与文档。' : '这里只显示你创建的内容。' }}</p>
       </div>
       <div class="admin-actions">
         <button
           class="btn btn-ghost btn-sm"
           type="button"
           :disabled="exporting"
-          title="导出全站归档（zip）：所有内容 Markdown + 策展合集 + 项目 + 媒体清单；媒体二进制需另行备份 uploads/"
+          title="导出全站归档（zip）：正文、项目和历史归档，上传文件需另行备份"
           @click="exportContent"
         >
           {{ exporting ? '导出中…' : '导出全站归档（zip）' }}
@@ -140,6 +163,13 @@ onMounted(() => loadDocs(1))
       </div>
     </header>
 
+    <form class="admin-search content-search" @submit.prevent="applyDocFilter">
+      <input v-model="keyword" type="search" aria-label="搜索标题" placeholder="搜索标题" />
+      <SelectBox v-if="isSuper" v-model="mine" aria-label="内容范围"
+        :options="[{ value: false, label: '全站内容' }, { value: true, label: '我的内容' }]" @update:model-value="applyDocFilter" />
+      <SelectBox v-if="!kindFilter || kindFilter === 'article'" v-model="category" :options="categoryOptions" aria-label="内容分类" @update:model-value="applyDocFilter" />
+      <button type="submit" class="btn btn-ghost btn-sm">搜索</button>
+    </form>
     <div class="admin-filters">
       <div class="tag-row">
         <button class="tag" :aria-pressed="statusFilter === ''" :class="{ 'tag--active': statusFilter === '' }" type="button" @click="statusFilter = ''; applyDocFilter()">全部状态</button>
@@ -150,12 +180,12 @@ onMounted(() => loadDocs(1))
       <div class="tag-row">
         <button class="tag" :aria-pressed="kindFilter === ''" :class="{ 'tag--active': kindFilter === '' }" type="button" @click="kindFilter = ''; applyDocFilter()">全部类型</button>
         <button
-          v-for="kind in WRITABLE_KINDS"
+          v-for="kind in SEARCHABLE_KINDS"
           :key="kind"
           class="tag"
           :aria-pressed="kindFilter === kind" :class="{ 'tag--active': kindFilter === kind }"
           type="button"
-          @click="kindFilter = kind; applyDocFilter()"
+          @click="kindFilter = kind; category = ''; applyDocFilter()"
         >
           {{ KIND_META[kind].label }}
         </button>
@@ -185,6 +215,7 @@ onMounted(() => loadDocs(1))
           </div>
         </div>
         <div class="content-row-actions">
+          <RouterLink v-if="doc.kind === 'doc' && grantedDocs.has(doc.id)" :to="{ name: 'admin', query: { tab: 'requests', doc: doc.id } }" class="text-link">阅读授权</RouterLink>
           <RouterLink :to="`/write/${doc.id}`" class="btn btn-ghost btn-sm">编辑</RouterLink>
           <button class="icon-btn danger" type="button" aria-label="删除" @click="removeDoc(doc)">
             <Icon name="trash" :size="17" />
@@ -195,3 +226,9 @@ onMounted(() => loadDocs(1))
     <Pagination v-if="!loading" :page="docPage" :total="docTotal" :page-size="LIST_PAGE_SIZE" @change="loadDocs" />
   </div>
 </template>
+
+<style scoped>
+.content-search { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.content-search input { flex: 1 1 14em; min-width: 0; }
+.content-search .select-box { width: auto; max-width: 100%; }
+</style>

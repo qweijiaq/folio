@@ -52,6 +52,28 @@ test.describe('AI 多服务商', () => {
     // 本地服务免 Key：Key 输入框消失，出现「本地推理」说明。
     await expect(page.locator('#ask-key')).toHaveCount(0)
     await expect(page.getByText('本地服务不需要 API Key')).toBeVisible()
-    await expect(page.getByRole('button', { name: /拉取模型列表/ })).toBeVisible()
+    await expect(page.locator('.ask-mode')).toHaveCount(0)
+    await page.getByText('高级模型设置').click()
+    const selector = page.locator('#ask-model')
+    await selector.focus()
+    await selector.press('Enter')
+    await expect(selector).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(selector).toBeFocused()
+    const fetchButton = page.locator('.ask-fetch-models')
+    let unblock
+    const gate = new Promise(resolve => { unblock = resolve })
+    await page.route('**/api/ai/models?*', async route => {
+      await gate
+      await route.fulfill({ json: { models: ['mock-local'] } })
+    })
+    await fetchButton.click()
+    try {
+      await expect(fetchButton).toBeDisabled()
+    } finally {
+      unblock()
+    }
+    await expect(fetchButton).toBeEnabled()
+    await expect(selector).toContainText('mock-local')
   })
 })

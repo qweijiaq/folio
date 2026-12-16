@@ -4,15 +4,8 @@ import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { mergeSite } from '../../stores/site'
 
-// 站点设置：按「站点信息 / 关于我 / 关于页强化 / 登录」拆成四张独立保存的卡片。
-//
-// 第 30 条（用户 12-06 为此炸过）：旧实现是一整张大表单，一次 PUT 40+ 字段、
-// 删一处返回 400 整表失败只给一条 toast，切 tab 直接丢草稿。现在：
-//   - 每张卡各存各的（后端指针字段支持部分提交，nil 表示"这次不关心"）；
-//   - 每卡自带"未保存 / 保存中 / 已保存 / 保存失败"状态行，失败原因就地显示；
-//   - 离开页面或切到其它后台 tab 时有脏值拦截，不会静默丢修改；
-//   - 已保存的自定义值保留在表单里显示，不因选项里没有就被清空。
 
+// 站点信息和首页链接分别保存，登录开关统一在用户管理的注册设置中维护。
 const emit = defineEmits(['loaded'])
 
 const loading = ref(true)
@@ -23,12 +16,7 @@ const settingsForm = reactive({
   siteName: '',
   siteDesc: '',
   siteOwner: '',
-  ownerBio: '',
   ownerGithub: '',
-  ownerEmail: '',
-  ownerTwitter: '',
-  ownerSince: '',
-  loginCaptcha: false,
   icpBeian: '',
   policeBeian: ''
 })
@@ -36,7 +24,6 @@ const settingsForm = reactive({
 const cardState = reactive({
   site: { status: 'idle', message: '' },
   owner: { status: 'idle', message: '' },
-  login: { status: 'idle', message: '' }
 })
 
 // snapshot 生成卡片当前值，用于脏检测与「是否改过」判断。
@@ -52,14 +39,9 @@ function cardPayload(card) {
   }
   if (card === 'owner') {
     return {
-      ownerBio: settingsForm.ownerBio.trim(),
-      ownerGithub: settingsForm.ownerGithub.trim(),
-      ownerEmail: settingsForm.ownerEmail.trim(),
-      ownerTwitter: settingsForm.ownerTwitter.trim(),
-      ownerSince: Number(settingsForm.ownerSince) || 0
+      ownerGithub: settingsForm.ownerGithub.trim()
     }
   }
-  return { loginCaptcha: settingsForm.loginCaptcha }
 }
 
 // 脏检测：逐卡与基线快照比较（JSON 比较足够，字段都是标量/小数组）。
@@ -68,20 +50,15 @@ function isDirty(card) {
   return JSON.stringify(cardPayload(card)) !== JSON.stringify(baseline[card])
 }
 const anyDirty = computed(
-  () => isDirty('site') || isDirty('owner') || isDirty('login')
+  () => isDirty('site') || isDirty('owner')
 )
 
+// applySettings 将服务端设置填入表单。
 function applySettings(setting) {
   settingsForm.siteName = setting.siteName || ''
   settingsForm.siteDesc = setting.siteDesc || ''
   settingsForm.siteOwner = setting.siteOwner || ''
-  settingsForm.ownerBio = setting.ownerBio || ''
   settingsForm.ownerGithub = setting.ownerGithub || ''
-  settingsForm.ownerEmail = setting.ownerEmail || ''
-  settingsForm.ownerTwitter = setting.ownerTwitter || ''
-  // ownerSince 是数字：0 视为未设置，表单里保留空串而不是 "0"。
-  settingsForm.ownerSince = setting.ownerSince ? String(setting.ownerSince) : ''
-  settingsForm.loginCaptcha = Boolean(setting.loginCaptcha)
   settingsForm.icpBeian = setting.icpBeian || ''
   settingsForm.policeBeian = setting.policeBeian || ''
 }
@@ -89,13 +66,14 @@ function applySettings(setting) {
 // 重设基线：保存成功后与服务端回显对齐，脏标记自然清零。
 function resetBaseline(data) {
   if (data?.settings) applySettings(data.settings)
-  for (const card of ['site', 'owner', 'login']) {
+  for (const card of ['site', 'owner']) {
     baseline[card] = cardPayload(card)
   }
   if (data?.site) mergeSite(data.site)
 }
 
 let loadController = null
+// loadSettings 加载站点设置。
 async function loadSettings() {
   loading.value = true
   loadFailed.value = false
@@ -148,14 +126,7 @@ function mergeServerCard(card, setting) {
     settingsForm.icpBeian = setting.icpBeian || ''
     settingsForm.policeBeian = setting.policeBeian || ''
   } else if (card === 'owner') {
-    settingsForm.ownerBio = setting.ownerBio || ''
     settingsForm.ownerGithub = setting.ownerGithub || ''
-    settingsForm.ownerEmail = setting.ownerEmail || ''
-    settingsForm.ownerTwitter = setting.ownerTwitter || ''
-    // 服务端保留已保存的自定义值；这里同样回显，不因下拉/数字框为空就清零。
-    settingsForm.ownerSince = setting.ownerSince ? String(setting.ownerSince) : ''
-  } else {
-    settingsForm.loginCaptcha = Boolean(setting.loginCaptcha)
   }
 }
 
@@ -174,6 +145,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', beforeUnload)
 })
 
+// statusText 返回功能启用状态的展示文案。
 const statusText = (card) => {
   const state = cardState[card]
   if (state.status === 'saving') return '保存中…'
@@ -196,7 +168,6 @@ const statusText = (card) => {
         设置加载失败，请刷新后重试。为避免把已有设置覆盖成空，保存已暂时禁用。
       </p>
 
-      <!-- ── 卡片：站点信息 ── -->
       <section class="settings-card">
         <header class="settings-card-head">
           <div>
@@ -245,72 +216,26 @@ const statusText = (card) => {
         </div>
       </section>
 
-      <!-- ── 卡片：关于我（一句话） ── -->
       <section class="settings-card">
         <header class="settings-card-head">
           <div>
-            <h3>关于我</h3>
-            <p class="hint">首页身份行的一句话，以及外链与联系方式。</p>
+            <h3>首页链接</h3>
+            <p class="hint">设置首页的 GitHub 链接。</p>
           </div>
           <span class="settings-card-status" :data-state="cardState.owner.status">{{ statusText('owner') }}</span>
         </header>
         <div class="field">
-          <label for="setting-owner-bio">关于我</label>
-          <textarea id="setting-owner-bio" v-model="settingsForm.ownerBio" rows="3" maxlength="500" placeholder="例如：独立开发者，用 Go 和 Vue 做自托管的小工具。"></textarea>
-          <span class="hint">{{ settingsForm.ownerBio.length }} / 500</span>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label for="setting-owner-github">GitHub <span class="hint">可选</span></label>
-            <input id="setting-owner-github" v-model="settingsForm.ownerGithub" maxlength="200" placeholder="https://github.com/…" />
-          </div>
-          <div class="field">
-            <label for="setting-owner-twitter">X / Twitter <span class="hint">可选</span></label>
-            <input id="setting-owner-twitter" v-model="settingsForm.ownerTwitter" maxlength="200" placeholder="https://x.com/…" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label for="setting-owner-email">联系邮箱 <span class="hint">可选</span></label>
-            <input id="setting-owner-email" v-model="settingsForm.ownerEmail" maxlength="128" placeholder="hi@example.com" />
-          </div>
-          <div class="field">
-            <label for="setting-owner-since">开始写作年份 <span class="hint">可选</span></label>
-            <input id="setting-owner-since" v-model="settingsForm.ownerSince" type="number" min="1900" max="2100" placeholder="留空按最早内容推断" />
-          </div>
+          <label for="setting-owner-github">GitHub <span class="hint">可选</span></label>
+          <input id="setting-owner-github" v-model="settingsForm.ownerGithub" maxlength="200" placeholder="https://github.com/…" />
         </div>
         <p class="hint">链接只接受 http:// 或 https:// 开头，其他协议保存时会自动清空。</p>
         <div class="settings-card-actions">
           <button class="btn btn-primary btn-sm" type="button" :disabled="cardState.owner.status === 'saving' || loadFailed" @click="saveCard('owner')">
-            保存关于我
+            保存首页链接
           </button>
         </div>
       </section>
 
-      <!-- ── 卡片：关于页强化 ── -->
-
-      <!-- ── 卡片：登录 ── -->
-      <section class="settings-card">
-        <header class="settings-card-head">
-          <div>
-            <h3>登录</h3>
-            <p class="hint">登录保护相关开关。</p>
-          </div>
-          <span class="settings-card-status" :data-state="cardState.login.status">{{ statusText('login') }}</span>
-        </header>
-        <label class="switch-row">
-          <input v-model="settingsForm.loginCaptcha" type="checkbox" />
-          <span>
-            <strong>登录图形验证码</strong>
-            <small>开启后密码登录和发送邮箱验证码都需要输入图片字符。环境变量只作为首次启动的默认值。</small>
-          </span>
-        </label>
-        <div class="settings-card-actions">
-          <button class="btn btn-primary btn-sm" type="button" :disabled="cardState.login.status === 'saving' || loadFailed" @click="saveCard('login')">
-            保存登录设置
-          </button>
-        </div>
-      </section>
     </template>
   </div>
 </template>

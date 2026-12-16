@@ -69,6 +69,7 @@ type qaProviderInfo struct {
 	Models     []qaModelInfo `json:"models"`
 }
 
+// aiProviders 返回内置 AI 服务商定义列表。
 func (a *API) aiProviders() []qaProviderDef {
 	base := func(override, fallback string) string {
 		if value := strings.TrimSpace(override); value != "" {
@@ -229,6 +230,7 @@ func (a *API) aiProviders() []qaProviderDef {
 	}
 }
 
+// aiProviderByID 按标识查找服务商定义。
 func (a *API) aiProviderByID(id string) (qaProviderDef, bool) {
 	id = strings.ToLower(strings.TrimSpace(id))
 	if id == "" {
@@ -242,6 +244,7 @@ func (a *API) aiProviderByID(id string) (qaProviderDef, bool) {
 	return qaProviderDef{}, false
 }
 
+// aiProviderInfos 汇总各服务商对外的可用配置信息。
 func (a *API) aiProviderInfos() []qaProviderInfo {
 	defs := a.aiProviders()
 	items := make([]qaProviderInfo, 0, len(defs))
@@ -258,10 +261,12 @@ func (a *API) aiProviderInfos() []qaProviderInfo {
 	return items
 }
 
+// AIProviders 返回可用 AI 服务商及模型配置。
 func (a *API) AIProviders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"providers": a.aiProviderInfos()})
 }
 
+// qaModelValid 校验请求的模型名是否在白名单内。
 func qaModelValid(model string) bool {
 	runes := []rune(model)
 	if len(runes) == 0 || len(runes) > 100 {
@@ -279,10 +284,12 @@ type qaStatusError struct {
 	status int
 }
 
+// Error 返回上游状态错误信息。
 func (e qaStatusError) Error() string {
 	return fmt.Sprintf("upstream HTTP %d: %s", e.status, qaUpstreamError(e.status))
 }
 
+// qaUpstreamError 将上游 HTTP 状态码转换为可读错误。
 func qaUpstreamError(status int) string {
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden:
@@ -304,6 +311,7 @@ type qaHistoryMessage struct {
 	Content string `json:"content"`
 }
 
+// normalizeQAHistory 清理历史消息并限制条数与长度。
 func normalizeQAHistory(items []qaHistoryMessage) []qaHistoryMessage {
 	out := make([]qaHistoryMessage, 0, len(items))
 	lastRole := ""
@@ -334,6 +342,7 @@ func normalizeQAHistory(items []qaHistoryMessage) []qaHistoryMessage {
 	return out
 }
 
+// qaCleanSearchText 提取用于检索的纯文本内容。
 func qaCleanSearchText(text string) string {
 	text = strings.TrimSpace(text)
 	for _, prefix := range []string{"第一个问题", "第二个问题", "第三个问题", "问个问题", "问一下", "我想问", "想请教", "请问", "帮我看看", "帮我"} {
@@ -344,6 +353,7 @@ func qaCleanSearchText(text string) string {
 	return text
 }
 
+// qaSearchQuestion 结合历史上下文生成检索问题。
 func qaSearchQuestion(question string, history []qaHistoryMessage) string {
 	parts := []string{qaCleanSearchText(question)}
 	added := 0
@@ -357,6 +367,7 @@ func qaSearchQuestion(question string, history []qaHistoryMessage) string {
 	return strings.Join(parts, " ")
 }
 
+// qaSystemPrompt 根据问答模式返回系统提示词。
 func qaSystemPrompt(mode string) string {
 	common := `你是「知微」个人知识库的问答助手。
 - 使用中文回答，先给直接结论，再给必要的步骤或解释。
@@ -375,10 +386,12 @@ func qaSystemPrompt(mode string) string {
 - 如果资料不足以回答，直接说明「站内资料里没有找到足够的信息」。`
 }
 
+// callAnthropicQA 使用默认 token 上限调用 Anthropic 问答接口。
 func (a *API) callAnthropicQA(ctx context.Context, provider qaProviderDef, apiKey, model, systemPrompt, userPrompt string, history []qaHistoryMessage) (string, error) {
 	return a.callAnthropicQAMax(ctx, provider, apiKey, model, systemPrompt, userPrompt, history, 4096)
 }
 
+// callAnthropicQAMax 调用 Anthropic 问答接口并限制输出 token。
 func (a *API) callAnthropicQAMax(ctx context.Context, provider qaProviderDef, apiKey, model, systemPrompt, userPrompt string, history []qaHistoryMessage, maxTokens int) (string, error) {
 	options := []option.RequestOption{option.WithAPIKey(apiKey)}
 	if provider.BaseURL != "" {
@@ -419,10 +432,12 @@ func (a *API) callAnthropicQAMax(ctx context.Context, provider qaProviderDef, ap
 	return text, nil
 }
 
+// callOpenAICompatQA 使用默认参数调用兼容 OpenAI 的问答接口。
 func (a *API) callOpenAICompatQA(ctx context.Context, provider qaProviderDef, apiKey, model, systemPrompt, userPrompt string, history []qaHistoryMessage) (string, error) {
 	return a.callOpenAICompatQAMax(ctx, provider, apiKey, model, systemPrompt, userPrompt, history, 4096, false)
 }
 
+// callOpenAICompatQAMax 调用兼容 OpenAI 的问答接口并限制输出 token。
 func (a *API) callOpenAICompatQAMax(ctx context.Context, provider qaProviderDef, apiKey, model, systemPrompt, userPrompt string, history []qaHistoryMessage, maxTokens int, jsonMode bool) (string, error) {
 	messages := make([]map[string]string, 0, len(history)+2)
 	messages = append(messages, map[string]string{"role": "system", "content": systemPrompt})
@@ -490,6 +505,7 @@ func (a *API) callOpenAICompatQAMax(ctx context.Context, provider qaProviderDef,
 	return text, nil
 }
 
+// qaContextBlock 将检索来源格式化为上下文块。
 func qaContextBlock(sources []qaSource) string {
 	var b strings.Builder
 	if len(sources) == 0 {
@@ -541,10 +557,12 @@ type qaPrepared struct {
 	SystemPrompt string
 }
 
+// qaStrictNoSourceAnswer 返回无可靠来源时的固定答复。
 func qaStrictNoSourceAnswer() string {
 	return "站内资料里没有找到足够的信息。可以换一个问法，或者切换到「通用知识」模式让我补充回答。"
 }
 
+// prepareQA 校验请求、检索来源并准备问答上下文。
 func (a *API) prepareQA(c *gin.Context, in qaAskInput) (qaPrepared, int, string) {
 	in.Question = strings.TrimSpace(in.Question)
 	in.APIKey = strings.TrimSpace(in.APIKey)
@@ -641,6 +659,7 @@ func (a *API) prepareQA(c *gin.Context, in qaAskInput) (qaPrepared, int, string)
 	}, 0, ""
 }
 
+// AIAsk 处理站点问答请求，支持流式输出。
 func (a *API) AIAsk(c *gin.Context) {
 	// 问答会触发整站检索和上游模型调用，按用户限流兜底（路由在 authed 组内，me 必非空）。
 	me := currentUser(c)
@@ -703,6 +722,7 @@ func (a *API) AIAsk(c *gin.Context) {
 	})
 }
 
+// AIMeta 返回 AI 问答页所需的元数据。
 func (a *API) AIMeta(c *gin.Context) {
 	user := currentUser(c)
 	var articles, docs, categories int64

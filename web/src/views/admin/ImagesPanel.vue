@@ -25,6 +25,7 @@ const imageTotal = ref(0)
 
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 
+// loadImages 加载图片资源列表。
 async function loadImages(page = imagePage.value) {
   imagePage.value = page
   const { stale, value, error } = await guardedRun(({ signal }) =>
@@ -49,11 +50,13 @@ async function loadImages(page = imagePage.value) {
   emit('loaded')
 }
 
+// searchImages 按关键词筛选图片。
 function searchImages() {
   imagePage.value = 1
   loadImages(1)
 }
 
+// onImagePick 上传选中的图片文件。
 async function onImagePick(event) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
@@ -72,6 +75,7 @@ async function onImagePick(event) {
   }
 }
 
+// copyImage 复制图片地址。
 async function copyImage(image) {
   try {
     await navigator.clipboard.writeText(new URL(image.url, window.location.origin).href)
@@ -81,8 +85,9 @@ async function copyImage(image) {
   }
 }
 
+// removeImage 删除指定图片。
 async function removeImage(image) {
-  if (!(await confirmDialog({ title: '删除图片', message: `删除图片「${image.filename}」？引用它的文章可能显示失败。`, confirmText: '删除', danger: true }))) return
+  if (!(await confirmDialog({ title: '删除图片', message: `删除图片「${image.filename}」？仍有引用时将保留图片。`, confirmText: '删除', danger: true }))) return
   try {
     await api.del(`/images/${image.id}`)
     await reloadAfterRemove(images, imagePage, loadImages)
@@ -99,7 +104,7 @@ onMounted(() => loadImages(1))
   <div class="panel">
     <header class="panel-head panel-head--row">
       <div>
-        <h2>图片管理</h2>
+        <h2>图片列表</h2>
         <p>{{ isSuper ? '全站上传的图片，可以复制链接、下载或删除。' : '你上传的图片，可以复制链接、下载或删除。' }}</p>
       </div>
       <div class="admin-actions">

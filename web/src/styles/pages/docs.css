@@ -135,112 +135,6 @@
   font-size: 12px;
 }
 
-/* ---------- 文档树迷你地图：浮在正文右侧，默认收起 ---------- */
-.doc-minimap {
-  position: fixed;
-  right: 18px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: calc(var(--z-drawer) - 10);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.doc-minimap-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border: var(--line-width) solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: var(--ink-soft);
-  font-size: 12px;
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-}
-
-.doc-minimap-toggle:hover,
-.doc-minimap-toggle:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  color: var(--accent);
-  box-shadow: var(--shadow-md);
-}
-
-.doc-minimap-panel {
-  width: 228px;
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: var(--space-2);
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-}
-
-.doc-minimap-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.doc-minimap-depth {
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.doc-minimap-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.doc-minimap-list li {
-  overflow: hidden;
-  padding: 2px 0;
-  font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.doc-minimap-list li.is-sibling {
-  opacity: 0.55;
-}
-
-.doc-minimap-current {
-  color: var(--accent);
-  font-weight: 600;
-  border-left: 2px solid var(--accent);
-  padding-left: 6px;
-}
-
-.doc-minimap-link {
-  color: var(--ink-soft);
-  text-decoration: none;
-}
-
-.doc-minimap-link:hover {
-  color: var(--accent);
-}
-
-.doc-minimap-hint {
-  margin: 6px 0 0;
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-@media (max-width: 1024px) {
-  .doc-minimap {
-    display: none;
-  }
-}
-
 .docs-layout--overview .docs-side-head {
   justify-content: center;
   border-bottom: var(--rule);
@@ -252,4 +146,10 @@
 .doc-tree:not(.doc-tree--nested) > .doc-tree-item > .doc-tree-row .tree-link {
   font-family: var(--serif);
   font-weight: 600;
+}
+
+.docs-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
 }

@@ -1,0 +1,26 @@
+.comment-quote {
+  margin: 8px 0 4px;
+  padding: 6px 10px;
+  line-height: 1.8;
+  color: var(--ink-soft);
+  font-size: 13px;
+  background: var(--paper-soft, transparent);
+}
+/* 回复只回前 50 条：显式说明总数，避免读者以为讨论就到这 50 条为止。 */
+.comment-replies-more {
+  margin: 6px 0 0 0;
+  padding-left: 48px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+/* 文章底部：返回列表 + 订阅，并排放在正文末尾（12px 弱化，不与正文竞争） */
+.article-back-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 30px;
+  font-size: 12px;
+}

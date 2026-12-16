@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"folio/server/models"
 	"io"
 	"net/http"
 	"strings"
@@ -47,7 +48,7 @@ func mustPrefix(files map[string][]byte, prefix string) []string {
 // 所有内容型 kind + 策展 + 项目 + 媒体清单 + manifest 都要在包里，条数与库一致，非 staff 403。
 func TestExportFullArchive(t *testing.T) {
 	s := newTestAPI(t)
-	ownerToken, _ := s.register(t, "expowner")
+	ownerToken, ownerID := s.register(t, "expowner")
 	adminToken := s.promoteAdmin(t, ownerToken, "expwriter")
 	readerToken, _ := s.register(t, "expreaDer")
 
@@ -57,7 +58,7 @@ func TestExportFullArchive(t *testing.T) {
 			t.Fatalf("创建内容失败: %d %v", status, out)
 		}
 	}
-	// 五类内容各至少一条，带上分类与标签，验证 frontmatter 一并写出。
+	// 四类内容各至少一条，带上分类与标签，验证 frontmatter 一并写出。
 	create(adminToken, map[string]any{
 		"kind": "article", "title": "归档文章", "abstract": "摘要", "content": "文章正文",
 		"status": "published", "tags": []string{"go", "备份"},
@@ -65,27 +66,13 @@ func TestExportFullArchive(t *testing.T) {
 	create(adminToken, map[string]any{
 		"kind": "doc", "title": "归档文档", "content": "文档正文", "status": "published",
 	})
-	create(adminToken, map[string]any{
-		"kind": "faq", "title": "如何部署？", "content": "跑 docker compose 即可。", "status": "published",
-	})
-	create(adminToken, map[string]any{
-		"kind": "reading", "title": "《置身事内》", "content": "好书", "status": "published",
-		"tags": []string{"type:book"},
-	})
-	create(adminToken, map[string]any{
-		"kind": "report", "title": "2026 年 12 月报告", "content": "月报正文", "status": "published",
-	})
-
-	// 策展：官方公开合集，引用刚建的文章。
+	legacyFAQ(t, s, ownerID, "如何部署？", "跑 docker compose 即可。", "published")
 	_, articleList := s.do(t, "GET", "/api/admin/docs?kind=article", adminToken, nil)
 	articleID := uint(number(list(articleList, "items")[0].(map[string]any)["id"]))
-	status, created := s.do(t, "POST", "/api/collections", adminToken, map[string]any{
-		"title": "备份精选", "official": true, "visibility": "public",
-		"items": []map[string]any{{"kind": "article", "id": articleID, "note": "必读"}},
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("建策展失败: %d %v", status, created)
+	for _, kind := range []string{models.KindReading, models.KindReport} {
+		legacyRow(t, s, &models.Document{Kind: kind, AuthorID: ownerID, Title: "历史内容", Content: "历史正文", Status: models.StatusPublished})
 	}
+	legacyRow(t, s, &models.Collection{OwnerID: ownerID, Title: "备份精选", Official: true, Items: []models.CollectionItem{{Kind: "article", ID: articleID, Note: "必读"}}})
 
 	// 项目：一条可见项目。
 	if status, out := s.do(t, "POST", "/api/admin/projects", adminToken, map[string]any{
@@ -129,8 +116,8 @@ func TestExportFullArchive(t *testing.T) {
 
 	files := readZip(t, []byte(body))
 
-	// 目录齐全：五类内容 + 策展。
-	for _, prefix := range []string{"articles/", "docs/", "faq/", "reading/", "reports/", "collections/"} {
+	// 目录齐全：四类内容 + 策展。
+	for _, prefix := range []string{"articles/", "docs/", "reading/", "reports/", "collections/"} {
 		if names := mustPrefix(files, prefix); len(names) == 0 {
 			t.Fatalf("归档缺少 %s 目录，实有文件: %v", prefix, mapKeys(files))
 		}
@@ -173,7 +160,7 @@ func TestExportFullArchive(t *testing.T) {
 	if manifest.Site == "" {
 		t.Fatalf("manifest 应带站点名")
 	}
-	wantCounts := map[string]int{"article": 1, "doc": 1, "faq": 1, "reading": 1, "report": 1}
+	wantCounts := map[string]int{"article": 1, "doc": 2, "reading": 1, "report": 1}
 	for kind, want := range wantCounts {
 		if manifest.Counts[kind] != want {
 			t.Fatalf("manifest 中 %s 条数应为 %d, 实际 %d (%v)", kind, want, manifest.Counts[kind], manifest.Counts)

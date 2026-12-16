@@ -1,4 +1,5 @@
 export class ApiError extends Error {
+  // constructor 创建带状态码的 API 错误。
   constructor(message, status = 0) {
     super(message)
     this.name = 'ApiError'
@@ -15,6 +16,7 @@ const UNAUTHORIZED_DEDUP_MS = 1000
 
 let lastUnauthorizedDispatchAt = 0
 
+// handleUnauthorized 去重后派发未授权事件。
 export function handleUnauthorized() {
   const now = Date.now()
   if (now - lastUnauthorizedDispatchAt < UNAUTHORIZED_DEDUP_MS) return
@@ -37,11 +39,13 @@ function linkSignal(external, controller) {
       /* 组合失败时退回手动转发 */
     }
   }
+  // listener 将外部取消信号转发给内部控制器。
   const listener = () => controller.abort(external.reason)
   external.addEventListener('abort', listener, { once: true })
   return { combined: controller.signal, listener, source: external }
 }
 
+// abortError 构造表示请求被取消的错误。
 function abortError() {
   const err = new ApiError('请求已取消', 0)
   err.aborted = true
@@ -94,6 +98,7 @@ async function send(url, { method = 'GET', headers, body, signal, timeout = DEFA
   }
 }
 
+// buildUrl 拼接 API 基础路径与查询参数。
 function buildUrl(path, query) {
   const url = new URL('/api' + path, window.location.origin)
   if (query) {
@@ -106,6 +111,7 @@ function buildUrl(path, query) {
   return url
 }
 
+// request 发送 JSON 请求并返回解析后的响应。
 async function request(path, { method = 'GET', body, query, signal, timeout } = {}) {
   const options = { method, signal, fallback: '请求失败' }
   if (Number.isFinite(timeout)) options.timeout = timeout
@@ -119,34 +125,18 @@ async function request(path, { method = 'GET', body, query, signal, timeout } = 
 }
 
 export const api = {
+  // get 发起 GET 请求。
   get: (path, query, extra) => request(path, { query, ...extra }),
+  // post 发起 POST 请求。
   post: (path, body, extra) => request(path, { method: 'POST', body, ...extra }),
+  // put 发起 PUT 请求。
   put: (path, body, extra) => request(path, { method: 'PUT', body, ...extra }),
+  // del 发起 DELETE 请求。
   del: (path, extra) => request(path, { method: 'DELETE', ...extra }),
+  // uploadImage 上传图片文件。
   uploadImage: (file, extra) => uploadFile('/api/images', file, '图片上传失败', 'image', extra),
+  // uploadAttachment 上传附件文件。
   uploadAttachment: (file, extra) => uploadFile('/api/attachments', file, '附件上传失败', 'attachment', extra),
-  // 媒体上传：multipart，assetType 必填，其余字段（title/tags/extra…）随文件一起提交。
-  // 返回完整响应体（含 deduped），后台需要据此提示「已存在同一文件」。
-  uploadMedia: (file, fields = {}) => uploadMultipart('/api/media', file, '媒体上传失败', fields),
-  // 下载计数 +1 并拿回真实 fileURL，前台「下载原文件」先打这个接口。
-  mediaDownload: (id) => request(`/media/${id}/download`, { method: 'POST', body: {} })
-}
-
-// uploadMultipart 与 uploadFile 同内核，额外把 fields 作为表单字段一起发。
-async function uploadMultipart(endpoint, file, fallbackMessage, fields = {}) {
-  const form = new FormData()
-  form.append('file', file)
-  Object.entries(fields).forEach(([key, value]) => {
-    if (value === undefined || value === null || value === '') return
-    form.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value))
-  })
-  return send(new URL(endpoint, window.location.origin), {
-    method: 'POST',
-    headers: { Accept: 'application/json' },
-    body: form,
-    fallback: fallbackMessage,
-    timeout: 180000
-  })
 }
 
 // 上传走同一内核，只放宽默认超时（大文件 20 秒容易误伤）。

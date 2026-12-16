@@ -4,7 +4,7 @@ import { api } from '../api/client'
 export const auth = reactive({
   user: null,
   ready: false,
-  unread: { messages: 0, notifications: 0, notices: 0 }
+  unread: { messages: 0, notifications: 0 }
 })
 
 // 登录状态由服务端会话（httpOnly Cookie）驱动：refreshMe 探活成功即已登录，
@@ -25,6 +25,7 @@ export function refreshMe() {
   return meInFlight
 }
 
+// loadMe 探活当前会话并同步用户与未读状态。
 async function loadMe() {
   try {
     // 用 /session 而不是 /me 探活：未登录时它返回 200 + user:null。
@@ -36,7 +37,7 @@ async function loadMe() {
     if (auth.user) {
       await refreshInbox()
     } else {
-      auth.unread = { messages: 0, notifications: 0, notices: 0 }
+      auth.unread = { messages: 0, notifications: 0 }
     }
   } catch (err) {
     // 网络抖动、超时、503（数据库瞬断）都不该把人踢下线：那只是这一次探活失败，
@@ -50,6 +51,7 @@ async function loadMe() {
   return auth.user
 }
 
+// refreshInbox 刷新私信与通知未读数。
 export async function refreshInbox() {
   if (!loggedIn()) return
   try {
@@ -59,6 +61,7 @@ export async function refreshInbox() {
   }
 }
 
+// login 使用账号密码登录。
 export async function login(username, password, captcha = {}) {
   const data = await api.post('/auth/login', { username, password, ...captcha })
   auth.user = data.user
@@ -66,6 +69,7 @@ export async function login(username, password, captcha = {}) {
   return data.user
 }
 
+// loginWithEmail 使用邮箱验证码登录。
 export async function loginWithEmail(email, code) {
   const data = await api.post('/auth/email/login', { email, code })
   auth.user = data.user
@@ -73,6 +77,7 @@ export async function loginWithEmail(email, code) {
   return data.user
 }
 
+// loginWithQQTicket 使用 QQ 登录票据换取会话。
 export async function loginWithQQTicket(ticket) {
   const data = await api.post('/auth/qq/exchange', { ticket })
   auth.user = data.user
@@ -80,6 +85,7 @@ export async function loginWithQQTicket(ticket) {
   return data.user
 }
 
+// register 注册账号并自动登录。
 export async function register(payload) {
   const data = await api.post('/auth/register', payload)
   auth.user = data.user
@@ -87,6 +93,7 @@ export async function register(payload) {
   return data.user
 }
 
+// logout 调用服务端登出并清理本地用户状态。
 export async function logout() {
   try {
     await api.post('/auth/logout')
@@ -96,10 +103,11 @@ export async function logout() {
   logoutLocal()
 }
 
+// logoutLocal 清理本地登录状态与用户缓存。
 export function logoutLocal() {
   clearUserData(auth.user?.id)
   auth.user = null
-  auth.unread = { messages: 0, notifications: 0, notices: 0 }
+  auth.unread = { messages: 0, notifications: 0 }
 }
 
 // 登出时清掉该用户在本机的数据缓存（base64 图片、草稿、搜索历史）与 AI 密钥；

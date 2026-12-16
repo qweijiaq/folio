@@ -1,4 +1,3 @@
-// 发布助手的章节/上级文档纯逻辑：自然序排序、逐章审校目标、上级状态校验。
 // 抽成独立模块便于 vitest 覆盖（插件面板与壳层共用）。
 
 // 把文件名拆成「文本 / 数字」片段，用于自然序比较。
@@ -42,19 +41,6 @@ export function sortChapterEntries(entries) {
   return [...(entries || [])].sort((a, b) => compareChapterNames(a?.name, b?.name))
 }
 
-// 审校目标：多章节时逐章返回，单篇时返回一条。
-// 之前只把 rawMarkdown（= 第一章正文）送去审校，其余章节从未被检查过。
-export function reviewTargets(chapters, rawMarkdown) {
-  if (Array.isArray(chapters) && chapters.length > 1) {
-    return chapters.map((chapter, index) => ({
-      index,
-      title: String(chapter?.title || `第 ${index + 1} 章`),
-      content: String(chapter?.content || '')
-    }))
-  }
-  return [{ index: -1, title: '', content: String(rawMarkdown || '') }]
-}
-
 // 上级文档未发布时返回该文档，否则 null。
 // 子文档挂在草稿父节点下，读者既看不到父也点不进子，发布就是一次静默失败。
 export function unpublishedParent(docs, { autoTree, parentID, rootTitle, sectionTitle }) {
@@ -81,6 +67,7 @@ export function unpublishedParent(docs, { autoTree, parentID, rootTitle, section
   return target && !isPublished(target) ? target : null
 }
 
+// sameTitleLoose 宽松比较两个章节标题是否相同。
 function sameTitleLoose(a, b) {
   return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
 }

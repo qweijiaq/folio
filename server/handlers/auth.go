@@ -11,7 +11,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]{2,20}$`)
@@ -25,6 +24,7 @@ type userBrief struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+// toBrief 将用户模型转为对外精简信息，避免泄露敏感字段。
 func toBrief(u models.User) userBrief {
 	return userBrief{
 		ID:        u.ID,
@@ -36,46 +36,63 @@ func toBrief(u models.User) userBrief {
 	}
 }
 
+// countsFor 汇总用户的文章、文档与私人收藏计数。
 func (a *API) countsFor(u *models.User) gin.H {
 	return a.countsForUser(u, true, nil)
 }
 
-// countsForUser 对访客隐藏私密文档及其收藏数量；作者本人和超管仍然看到完整计数。
+// countsForUser 只为本人或管理视角统计私密文档，公开主页不返回收藏数。
 // 非本人视角除了直接私密的文档，还要按列表页同款的 hiddenDocIDs 口径排除
 // "挂在私密父级下继承不可见"的公开子文档；可见性索引失败时 hiddenDocIDs
 // 返回全部文档（fail-closed），计数相应归零——宁可少报也不泄漏私密规模。
 func (a *API) countsForUser(u *models.User, includePrivate bool, viewer *models.User) gin.H {
-	var articles, docs, favorites, followers, following int64
+	// 本人视角（/api/session、/api/me 的高频路径）不涉及可见性过滤：
+	// 三个计数合并到一条 SQL。
+	if includePrivate {
+		var row struct {
+			Articles  int64
+			Docs      int64
+			Favorites int64
+		}
+		err := a.DB.Raw(`SELECT
+			(SELECT COUNT(*) FROM documents WHERE author_id = ? AND kind = ? AND status = ?) AS articles,
+			(SELECT COUNT(*) FROM documents WHERE author_id = ? AND kind = ? AND status = ?) AS docs,
+			(SELECT COUNT(*) FROM favorites WHERE user_id = ?) AS favorites`,
+			u.ID, models.KindArticle, models.StatusPublished,
+			u.ID, models.KindDoc, models.StatusPublished,
+			u.ID).Scan(&row).Error
+		if err == nil {
+			return gin.H{
+				"articles":  row.Articles,
+				"docs":      row.Docs,
+				"favorites": row.Favorites,
+			}
+		}
+	}
+	var articles, docs int64
 	a.DB.Model(&models.Document{}).Where("author_id = ? AND kind = ? AND status = ?", u.ID, models.KindArticle, models.StatusPublished).Count(&articles)
 	docQuery := a.DB.Model(&models.Document{}).Where("author_id = ? AND kind = ? AND status = ?", u.ID, models.KindDoc, models.StatusPublished)
-	favQuery := a.DB.Model(&models.Favorite{}).Where("user_id = ?", u.ID)
 	if !includePrivate {
 		hidden := a.hiddenDocIDs(viewer)
 		docQuery = docQuery.Where("private = ?", false)
-		// 收藏计数与公开收藏列表（PublicFavorites）同口径：列表 JOIN documents 时要求
-		// status = published，这里用同样的 IN 子查询收窄，避免"收藏了但已转草稿/下架"的
-		// 文档让主页角标数大于访客实际能看到的条数。
-		favQuery = favQuery.Where("doc_id IN (?)", a.DB.Model(&models.Document{}).Select("id").Where("status = ?", models.StatusPublished))
 		if len(hidden) > 0 {
 			docQuery = docQuery.Where("id NOT IN ?", hidden)
-			favQuery = favQuery.Where("doc_id NOT IN ?", hidden)
 		}
-		// 索引彻底失败到 hidden 为空时，仍要挡住直接私密的收藏对象。
-		favQuery = favQuery.Where("doc_id NOT IN (?)", a.DB.Model(&models.Document{}).Select("id").Where("private = ?", true))
 	}
 	docQuery.Count(&docs)
-	favQuery.Count(&favorites)
-	a.DB.Model(&models.Follow{}).Where("followee_id = ?", u.ID).Count(&followers)
-	a.DB.Model(&models.Follow{}).Where("follower_id = ?", u.ID).Count(&following)
-	return gin.H{
-		"articles":  articles,
-		"docs":      docs,
-		"favorites": favorites,
-		"followers": followers,
-		"following": following,
+	counts := gin.H{
+		"articles": articles,
+		"docs":     docs,
 	}
+	if includePrivate {
+		var favorites int64
+		a.DB.Model(&models.Favorite{}).Where("user_id = ?", u.ID).Count(&favorites)
+		counts["favorites"] = favorites
+	}
+	return counts
 }
 
+// mePayload 组装当前登录用户的信息与计数。
 func (a *API) mePayload(u *models.User) gin.H {
 	return gin.H{
 		"id":        u.ID,
@@ -89,6 +106,7 @@ func (a *API) mePayload(u *models.User) gin.H {
 	}
 }
 
+// Register 处理账号注册并签发登录会话。
 func (a *API) Register(c *gin.Context) {
 	var in struct {
 		Username    string `json:"username"`
@@ -232,7 +250,6 @@ func (a *API) Register(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "注册失败")
 		return
 	}
-	_, _ = a.ensureDefaultFolder(u.ID)
 	method := map[bool]string{true: "邮箱验证码", false: "用户名密码"}[a.emailEnabled()]
 	if invite != nil {
 		method = "邀请码"
@@ -247,6 +264,7 @@ func (a *API) Register(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"token": token, "user": a.mePayload(&u)})
 }
 
+// Login 校验凭证与验证码后登录。
 func (a *API) Login(c *gin.Context) {
 	var in struct {
 		Username    string `json:"username"`
@@ -297,6 +315,7 @@ func (a *API) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"token": token, "user": a.mePayload(&u)})
 }
 
+// Logout 注销当前会话并清理 Cookie。
 func (a *API) Logout(c *gin.Context) {
 	if claims := currentClaims(c); claims != nil {
 		if me := currentUser(c); me != nil {
@@ -313,8 +332,17 @@ func (a *API) Logout(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+// Me 返回当前登录用户信息。
 func (a *API) Me(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"user": a.mePayload(currentUser(c))})
+	u := currentUser(c)
+	var count int64
+	if err := a.DB.Model(&models.DocAccessRequest{}).Where("requester_id = ?", u.ID).Count(&count).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取授权失败")
+		return
+	}
+	user := a.mePayload(u)
+	user["hasAccessHistory"] = count > 0
+	c.JSON(http.StatusOK, gin.H{"user": user})
 }
 
 // Session 是前端首屏探活用的可选鉴权接口：未登录返回 200 + user:null。
@@ -325,9 +353,10 @@ func (a *API) Session(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"user": nil})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"user": a.mePayload(u)})
+	a.Me(c)
 }
 
+// MeUpdate 更新当前用户资料。
 func (a *API) MeUpdate(c *gin.Context) {
 	u := currentUser(c)
 	var in struct {
@@ -359,6 +388,7 @@ func (a *API) MeUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"user": a.mePayload(u)})
 }
 
+// MePassword 校验旧密码并更新密码。
 func (a *API) MePassword(c *gin.Context) {
 	u := currentUser(c)
 	var in struct {
@@ -399,6 +429,7 @@ func (a *API) MePassword(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+// UserSearch 按关键词搜索用户。
 func (a *API) UserSearch(c *gin.Context) {
 	q := trim(c.Query("q"))
 	if q == "" {
@@ -417,6 +448,7 @@ func (a *API) UserSearch(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// UserProfile 返回指定用户的公开主页信息。
 func (a *API) UserProfile(c *gin.Context) {
 	username := c.Param("username")
 	var u models.User
@@ -426,196 +458,17 @@ func (a *API) UserProfile(c *gin.Context) {
 	}
 	viewer := currentUser(c)
 	isSelf := viewer != nil && viewer.ID == u.ID
-	isFollowing := false
-	if viewer != nil && !isSelf {
-		var n int64
-		a.DB.Model(&models.Follow{}).Where("follower_id = ? AND followee_id = ?", viewer.ID, u.ID).Count(&n)
-		isFollowing = n > 0
-	}
 	setting := a.userSetting(u.ID)
 	counts := a.countsForUser(&u, isSelf || isSuperAdmin(viewer), viewer)
-	if !isSelf && !isSuperAdmin(viewer) {
-		if !setting.OpenFollow {
-			counts["following"] = int64(0)
-		}
-		if !setting.OpenFans {
-			counts["followers"] = int64(0)
-		}
-		if !setting.OpenCollect {
-			counts["favorites"] = int64(0)
-		}
-	}
-	var topDoc *models.Document
-	if setting.FeaturedDocID != nil {
-		var doc models.Document
-		if err := a.DB.Preload("Category").Preload("Author", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("id = ? AND author_id = ? AND kind = ? AND status = ?",
-			*setting.FeaturedDocID, u.ID, models.KindArticle, models.StatusPublished).First(&doc).Error; err == nil {
-			doc.Content = ""
-			topDoc = &doc
-		}
-	}
+	delete(counts, "favorites")
 	payload := gin.H{
-		"user":        toBrief(u),
-		"counts":      counts,
-		"settings":    publicUserSettings(setting),
-		"identity":    identitySettings(setting),
-		"isSelf":      isSelf,
-		"isFollowing": isFollowing,
-		"topDoc":      topDoc,
+		"user":     toBrief(u),
+		"counts":   counts,
+		"settings": publicUserSettings(setting),
+		"isSelf":   isSelf,
 	}
 	if isSelf || isSuperAdmin(viewer) {
 		payload["email"] = u.Email
 	}
 	c.JSON(http.StatusOK, payload)
-}
-
-// peopleList 渲染一页用户关系列表。ids 已由调用方按页从数据库取出，
-// 这里用三次批量查询补齐用户、文档数与关注状态，不再逐个用户发 SQL。
-func (a *API) peopleList(c *gin.Context, ids []uint, total int64) {
-	page, size := pageParams(c)
-	viewer := currentUser(c)
-	items := make([]gin.H, 0, len(ids))
-	if len(ids) == 0 {
-		c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
-		return
-	}
-	var users []models.User
-	if err := a.DB.Select("id", "username", "nickname", "bio", "role", "created_at").Where("id IN ?", ids).
-		Find(&users).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "读取失败")
-		return
-	}
-	usersByID := make(map[uint]models.User, len(users))
-	for _, u := range users {
-		usersByID[u.ID] = u
-	}
-	var countRows []struct {
-		AuthorID uint
-		Total    int64
-	}
-	a.DB.Model(&models.Document{}).Select("author_id, COUNT(*) AS total").
-		Where("author_id IN ? AND status = ? AND private = ? AND kind IN ?", ids, models.StatusPublished, false, models.CoreKinds()).
-		Group("author_id").Scan(&countRows)
-	docCounts := make(map[uint]int64, len(countRows))
-	for _, row := range countRows {
-		docCounts[row.AuthorID] = row.Total
-	}
-	following := map[uint]bool{}
-	if viewer != nil {
-		var followeeIDs []uint
-		a.DB.Model(&models.Follow{}).Where("follower_id = ? AND followee_id IN ?", viewer.ID, ids).
-			Pluck("followee_id", &followeeIDs)
-		for _, id := range followeeIDs {
-			following[id] = true
-		}
-	}
-	for _, id := range ids {
-		u, ok := usersByID[id]
-		if !ok {
-			continue
-		}
-		isFollowing := false
-		if viewer != nil && viewer.ID != u.ID {
-			isFollowing = following[u.ID]
-		}
-		items = append(items, gin.H{
-			"user":        toBrief(u),
-			"docCount":    docCounts[u.ID],
-			"isFollowing": isFollowing,
-		})
-	}
-	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
-}
-
-func (a *API) Followers(c *gin.Context) {
-	var u models.User
-	if err := a.DB.Where("lower(username) = lower(?)", c.Param("username")).First(&u).Error; err != nil {
-		fail(c, http.StatusNotFound, "用户不存在")
-		return
-	}
-	viewer := currentUser(c)
-	if (viewer == nil || (viewer.ID != u.ID && !isSuperAdmin(viewer))) && !a.userSetting(u.ID).OpenFans {
-		page, size := pageParams(c)
-		c.JSON(http.StatusOK, gin.H{"items": []gin.H{}, "total": 0, "page": page, "pageSize": size, "hidden": true})
-		return
-	}
-	// 分页与 total 交给数据库，避免把大 V 的全部关系行读进内存。
-	page, size := pageParams(c)
-	var total int64
-	if err := a.DB.Model(&models.Follow{}).Where("followee_id = ?", u.ID).Count(&total).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "读取失败")
-		return
-	}
-	var ids []uint
-	if err := a.DB.Model(&models.Follow{}).Where("followee_id = ?", u.ID).
-		Order("id DESC").Offset((page-1)*size).Limit(size).Pluck("follower_id", &ids).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "读取失败")
-		return
-	}
-	a.peopleList(c, ids, total)
-}
-
-func (a *API) Following(c *gin.Context) {
-	var u models.User
-	if err := a.DB.Where("lower(username) = lower(?)", c.Param("username")).First(&u).Error; err != nil {
-		fail(c, http.StatusNotFound, "用户不存在")
-		return
-	}
-	viewer := currentUser(c)
-	if (viewer == nil || (viewer.ID != u.ID && !isSuperAdmin(viewer))) && !a.userSetting(u.ID).OpenFollow {
-		page, size := pageParams(c)
-		c.JSON(http.StatusOK, gin.H{"items": []gin.H{}, "total": 0, "page": page, "pageSize": size, "hidden": true})
-		return
-	}
-	page, size := pageParams(c)
-	var total int64
-	if err := a.DB.Model(&models.Follow{}).Where("follower_id = ?", u.ID).Count(&total).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "读取失败")
-		return
-	}
-	var ids []uint
-	if err := a.DB.Model(&models.Follow{}).Where("follower_id = ?", u.ID).
-		Order("id DESC").Offset((page-1)*size).Limit(size).Pluck("followee_id", &ids).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "读取失败")
-		return
-	}
-	a.peopleList(c, ids, total)
-}
-
-func (a *API) FollowUser(c *gin.Context)   { a.follow(c, true) }
-func (a *API) UnfollowUser(c *gin.Context) { a.follow(c, false) }
-
-func (a *API) follow(c *gin.Context, on bool) {
-	me := currentUser(c)
-	var target models.User
-	if err := a.DB.Where("lower(username) = lower(?)", c.Param("username")).First(&target).Error; err != nil {
-		fail(c, http.StatusNotFound, "用户不存在")
-		return
-	}
-	if target.ID == me.ID {
-		bad(c, "不能关注自己")
-		return
-	}
-	if on {
-		// 幂等写入：重复关注不报错、也不重复发通知；真正的写库失败必须让用户看到。
-		res := a.DB.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "follower_id"}, {Name: "followee_id"}},
-			DoNothing: true,
-		}).Create(&models.Follow{FollowerID: me.ID, FolloweeID: target.ID})
-		if res.Error != nil {
-			fail(c, http.StatusInternalServerError, "关注失败")
-			return
-		}
-		if res.RowsAffected > 0 {
-			a.notify(c, target.ID, me.ID, models.NotifyFollow, nil, "")
-		}
-	} else {
-		a.DB.Where("follower_id = ? AND followee_id = ?", me.ID, target.ID).Delete(&models.Follow{})
-		a.DB.Where("user_id = ? AND actor_id = ? AND type = ?", target.ID, me.ID, models.NotifyFollow).Delete(&models.Notification{})
-	}
-	var followers int64
-	a.DB.Model(&models.Follow{}).Where("followee_id = ?", target.ID).Count(&followers)
-	c.JSON(http.StatusOK, gin.H{"following": on, "followers": followers})
 }

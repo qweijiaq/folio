@@ -3,14 +3,17 @@ package handlers
 import (
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-// 全站搜索：文章类（documents）之外，把资源库、项目、合集、策展、外链作品也纳入。
+// 全站搜索：文章类（documents）之外，把项目和合集也纳入。
 // 与 /api/search 的区别：/api/search 是「内容检索」的评分+分页长列表，
 // 这里返回按资源类型分组的「一眼看清命中哪些类型」的小结，供搜索页分组展示。
 //
@@ -24,7 +27,7 @@ const (
 // globalSearchResult 是一组统一形状的结果，避免前端为每种资源写一套卡片。
 type globalSearchResult struct {
 	ID       uint     `json:"id"`
-	Kind     string   `json:"kind"` // document/media/project/series/collection/work
+	Kind     string   `json:"kind"` // document/project/series
 	Title    string   `json:"title"`
 	Summary  string   `json:"summary"`
 	URL      string   `json:"url"`      // 站内地址或外链
@@ -50,9 +53,12 @@ func (a *API) GlobalSearch(c *gin.Context) {
 		return
 	}
 
-	like := likePattern(keyword)
-	groups := make([]gin.H, 0, 6)
+	groups := make([]gin.H, 0, 3)
 	total := 0
+	matchQuery := func(query *gorm.DB, cols ...string) *gorm.DB {
+		cond, args := likeMatchWhere([]string{keyword}, cols...)
+		return query.Where(cond, args...)
+	}
 
 	addGroup := func(key, label string, items []globalSearchResult, count int) {
 		if count == 0 {
@@ -67,66 +73,56 @@ func (a *API) GlobalSearch(c *gin.Context) {
 		})
 	}
 
-	// 1) 文章/文档/问答/书单/报告：复用现有语料口径，按相关度简单排序取前 N。
-	var docs []models.Document
-	docQuery := a.DB.Model(&models.Document{}).
-		Where("status = ? AND search_hidden = ?", models.StatusPublished, false).
-		Where("kind IN ?", models.ContentKinds()).
-		Where("(title LIKE ? ESCAPE '!' OR abstract LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')", like, like, like)
-	if hidden := a.hiddenDocIDs(currentUser(c)); len(hidden) > 0 {
-		docQuery = docQuery.Where("id NOT IN ?", hidden)
+	// 完整搜索页另用 /search 获取按相关度排序的正文，避免重复查询。
+	if c.Query("resources") != "1" {
+		var docs []models.Document
+		docQuery := matchQuery(a.DB.Model(&models.Document{}).
+			Where("status = ? AND search_hidden = ?", models.StatusPublished, false).
+			Where("kind IN ?", models.ContentKinds()), "title", "abstract", "tags")
+		if hidden := a.hiddenDocIDs(currentUser(c)); len(hidden) > 0 {
+			docQuery = docQuery.Where("id NOT IN ?", hidden)
+		}
+		var docCount int64
+		if err := docQuery.Count(&docCount).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "搜索失败")
+			return
+		}
+		if err := docQuery.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(globalGroupLimit).Find(&docs).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "搜索失败")
+			return
+		}
+		docItems := make([]globalSearchResult, 0, len(docs))
+		for _, d := range docs {
+			docItems = append(docItems, globalSearchResult{
+				ID:      d.ID,
+				Kind:    "document",
+				Title:   d.Title,
+				Summary: clipRunesStr(d.Abstract, 120),
+				URL:     contentPath(d.Kind, d.ID),
+				Badge:   kindLabelCN(d.Kind),
+				Tags:    d.Tags,
+			})
+		}
+		addGroup("document", "文章与文档", docItems, int(docCount))
 	}
-	var docCount int64
-	docQuery.Count(&docCount)
-	if err := docQuery.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(globalGroupLimit).Find(&docs).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "搜索失败")
-		return
+	page, _ := pageParams(c)
+	offset := func(kind string) int {
+		if c.Query("group") == kind {
+			return (page - 1) * globalGroupLimit
+		}
+		return 0
 	}
-	docItems := make([]globalSearchResult, 0, len(docs))
-	for _, d := range docs {
-		docItems = append(docItems, globalSearchResult{
-			ID:      d.ID,
-			Kind:    "document",
-			Title:   d.Title,
-			Summary: clipRunesStr(d.Abstract, 120),
-			URL:     contentPath(d.Kind, d.ID),
-			Badge:   kindLabelCN(d.Kind),
-			Tags:    d.Tags,
-		})
-	}
-	addGroup("document", "文章与文档", docItems, int(docCount))
 
-	// 2) 资源库媒体：标题/描述/标签命中，已发布。
-	var assets []models.MediaAsset
-	assetQuery := a.DB.Model(&models.MediaAsset{}).Where("status = ?", models.MediaStatusPublished).
-		Where("(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')", like, like, like)
-	var assetCount int64
-	assetQuery.Count(&assetCount)
-	if err := assetQuery.Order("sort DESC, created_at DESC, id DESC").Limit(globalGroupLimit).Find(&assets).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "搜索失败")
-		return
-	}
-	assetItems := make([]globalSearchResult, 0, len(assets))
-	for _, m := range assets {
-		assetItems = append(assetItems, globalSearchResult{
-			ID:      m.ID,
-			Kind:    "media",
-			Title:   m.Title,
-			Summary: clipRunesStr(m.Description, 120),
-			URL:     "/media/" + m.AssetType,
-			Badge:   mediaTypeLabels[m.AssetType],
-			Tags:    m.Tags,
-		})
-	}
-	addGroup("media", "资源库", assetItems, int(assetCount))
-
-	// 3) 项目：标题/简介/结果/标签命中，已公开。
+	// 2) 项目：标题/简介/结果/标签命中，已公开。
 	var projects []models.Project
-	projectQuery := a.DB.Model(&models.Project{}).Where("visible = ?", true).
-		Where("(title LIKE ? ESCAPE '!' OR summary LIKE ? ESCAPE '!' OR outcome LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')", like, like, like, like)
+	projectQuery := matchQuery(a.DB.Model(&models.Project{}).Where("visible = ?", true),
+		"title", "summary", "outcome", "tags")
 	var projectCount int64
-	projectQuery.Count(&projectCount)
-	if err := projectQuery.Order(projectOrder).Limit(globalGroupLimit).Find(&projects).Error; err != nil {
+	if err := projectQuery.Count(&projectCount).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "搜索失败")
+		return
+	}
+	if err := projectQuery.Order(projectOrder).Offset(offset("project")).Limit(globalGroupLimit).Find(&projects).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "搜索失败")
 		return
 	}
@@ -136,7 +132,7 @@ func (a *API) GlobalSearch(c *gin.Context) {
 		external := false
 		if url == "" {
 			// 没有外链的项目落到项目墙（卡片本身也在那页可看）。
-			url = "/projects"
+			url = "/#projects"
 		} else {
 			external = true
 		}
@@ -153,13 +149,15 @@ func (a *API) GlobalSearch(c *gin.Context) {
 	}
 	addGroup("project", "项目", projectItems, int(projectCount))
 
-	// 4) 合集（系列）：标题/简介/标签命中。
+	// 3) 合集（系列）：标题/简介/标签命中。
 	var seriesList []models.Series
-	seriesQuery := a.DB.Model(&models.Series{}).
-		Where("(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')", like, like, like)
+	seriesQuery := matchQuery(a.DB.Model(&models.Series{}), "title", "description", "tags")
 	var seriesCount int64
-	seriesQuery.Count(&seriesCount)
-	if err := seriesQuery.Order("created_at DESC, id DESC").Limit(globalGroupLimit).Find(&seriesList).Error; err != nil {
+	if err := seriesQuery.Count(&seriesCount).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "搜索失败")
+		return
+	}
+	if err := seriesQuery.Order("created_at DESC, id DESC").Offset(offset("series")).Limit(globalGroupLimit).Find(&seriesList).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "搜索失败")
 		return
 	}
@@ -170,74 +168,18 @@ func (a *API) GlobalSearch(c *gin.Context) {
 			Kind:    "series",
 			Title:   s.Title,
 			Summary: clipRunesStr(s.Description, 120),
-			URL:     "/series/" + itoaUint(s.ID),
+			URL:     "/series/" + strconv.FormatUint(uint64(s.ID), 10),
 			Badge:   "合集",
 			Tags:    s.Tags,
 		})
 	}
 	addGroup("series", "合集", seriesItems, int(seriesCount))
 
-	// 5) 策展：只搜已过审的公开合集，标题/简介/标签命中。
-	var collections []models.Collection
-	colQuery := a.DB.Model(&models.Collection{}).
-		Where("visibility = ? AND status = ?", "public", models.ModerationApproved).
-		Where("(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')", like, like, like)
-	var colCount int64
-	colQuery.Count(&colCount)
-	if err := colQuery.Order("official DESC, updated_at DESC, id DESC").Limit(globalGroupLimit).Find(&collections).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "搜索失败")
-		return
-	}
-	colItems := make([]globalSearchResult, 0, len(collections))
-	for _, col := range collections {
-		colItems = append(colItems, globalSearchResult{
-			ID:      col.ID,
-			Kind:    "collection",
-			Title:   col.Title,
-			Summary: clipRunesStr(col.Description, 120),
-			URL:     "/collections/" + itoaUint(col.ID),
-			Badge:   "策展",
-			Tags:    col.Tags,
-		})
-	}
-	addGroup("collection", "策展", colItems, int(colCount))
-
-	// 6) 外链作品（人生轨迹 / 影音观止）：标题/摘要/标签命中，点开是七牛外链。
-	var works []models.ExternalWork
-	workQuery := a.DB.Model(&models.ExternalWork{}).Where("visible = ?", true).
-		Where("(title LIKE ? ESCAPE '!' OR summary LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')", like, like, like)
-	var workCount int64
-	workQuery.Count(&workCount)
-	// 作品组读失败不该让整站搜索 500：退回该组为空，其它类型照常返回。
-	// 失败多半是某行 tags 不是合法 JSON（历史写入用 map 更新未走 serializer）。
-	if err := workQuery.Order("sort ASC, COALESCE(published_at, created_at) DESC, id DESC").Limit(globalGroupLimit).Find(&works).Error; err != nil {
-		works = nil
-		workCount = 0
-	}
-	workItems := make([]globalSearchResult, 0, len(works))
-	for _, w := range works {
-		badge := "人生轨迹"
-		if w.Channel == models.WorkChannelWatch {
-			badge = "影音观止"
-		}
-		workItems = append(workItems, globalSearchResult{
-			ID:       w.ID,
-			Kind:     "work",
-			Title:    w.Title,
-			Summary:  clipRunesStr(w.Summary, 120),
-			URL:      w.SourceURL,
-			External: true,
-			Badge:    badge,
-			Tags:     w.Tags,
-		})
-	}
-	addGroup("work", "人生轨迹 / 影音观止", workItems, int(workCount))
-
 	// 分组按命中数从多到少，让「最相关的类型」排在最前。
 	sort.SliceStable(groups, func(i, j int) bool {
 		return groups[i]["total"].(int) > groups[j]["total"].(int)
 	})
-	c.JSON(http.StatusOK, gin.H{"groups": groups, "total": total})
+	c.JSON(http.StatusOK, gin.H{"groups": groups, "total": total, "pageSize": globalGroupLimit})
 }
 
 // kindLabelCN 给文档 kind 一个中文名，用作搜索结果徽标（与前端 kindLabel 同口径）。
@@ -247,12 +189,13 @@ func kindLabelCN(kind string) string {
 		return "文章"
 	case models.KindDoc:
 		return "文档"
-	case models.KindFAQ:
-		return "问答"
-	case models.KindReading:
-		return "书单"
-	case models.KindReport:
-		return "报告"
 	}
 	return strings.ToUpper(kind)
+}
+
+func clipRunesStr(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
 }

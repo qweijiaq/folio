@@ -58,15 +58,20 @@ Open <http://localhost:5173> and sign in with the demo account `weijia / folio12
 ## What it does
 
 - **One admin for posts and docs**: articles and documentation share users, comments, favourites, search, notifications and the admin console.
-- **Reading** — adjust type size and line width, browse the timeline or draw a random article. The tag filter collapses to fit the screen.
-- **Real interaction**: two-level comments, comment likes, content likes, collections, follows, direct messages, notifications, @mentions.
-- **Knowledge-base features**: documentation tree, private subtrees with read requests, wiki links and backlinks, a hand-drawn knowledge graph, version diffs, scheduled publishing.
+- **Reading** — adjust type size and line width. The tag filter collapses to fit the screen.
+- **Real interaction**: two-level comments, comment likes, content likes, favourites, text messages, in-app notifications.
+- **Knowledge-base features**: documentation tree, private subtrees with existing access grants, wiki links and backlinks, version diffs, scheduled publishing.
 - **Writing** — edit Markdown with a live preview, complete tags with the keyboard and schedule publication using a calendar.
-- **Media library**: thirteen asset kinds (images, galleries, video, audio, slides, downloads…) with an admin panel, download counts and a public gallery.
-- **AI Q&A with your own key**: chunked retrieval over your own content, strict or general mode, follow-up turns, streaming answers, cited sources.
+- **AI Q&A with your own key**: chunked retrieval over your own content, site-grounded answers, follow-up turns, streaming answers, cited sources.
 - **Fast by default**: Go-rendered home shell, gzip and immutable caching, route-split CSS, scroll restoration.
 - **SEO and syndication**: RSS 2.0, sitemap.xml, robots.txt, server-injected OG and JSON-LD share metadata for every section.
-- **Four themes** — light, dark, terminal and paper. The interface supports keyboard navigation and reduced motion.
+- **Three themes** — light, dark and paper. The interface supports keyboard navigation and reduced motion.
+
+The main menu links to articles and documentation. Expand projects on the homepage. Find series under Articles and AI answers under Search. Authors can import Markdown or ZIP files in the editor and manage drafts and published work in Content Management. RSS is in the footer.
+
+Personal Space groups favourites and history under My Reading. Login sessions and API tokens can be revoked separately under Security. In the admin console, Content Management includes categories, series and existing reading grants. File Management lists images and article attachments. Manage invitations and registration from Users. Super admins can find system status under Site Settings. Other admins retain direct access to system status.
+
+Existing FAQ entries migrate to documents on startup with their IDs, visibility and history intact. Only staff can create API tokens. Readers can list and revoke existing tokens. New content is limited to articles and documents. Email subscriptions and new access requests are closed. Old unsubscribe links and existing document permissions still work.
 
 ## Three ways to run it
 

@@ -29,6 +29,7 @@ watch(
   }
 )
 
+// startCooldown 启动验证码重发倒计时。
 function startCooldown() {
   cooldown.value = 60
   if (timer) clearInterval(timer)
@@ -41,6 +42,7 @@ function startCooldown() {
   }, 1000)
 }
 
+// send 请求发送邮箱验证码。
 async function send() {
   const email = props.email.trim()
   if (!email) {

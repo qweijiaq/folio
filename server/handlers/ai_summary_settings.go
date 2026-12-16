@@ -19,6 +19,7 @@ type aiSummaryConfig struct {
 	Source   string
 }
 
+// aiSummaryStatus 返回摘要模型配置状态。
 func (a *API) aiSummaryStatus() gin.H {
 	var row models.AISummarySetting
 	err := a.DB.First(&row, 1).Error
@@ -56,6 +57,7 @@ func (a *API) aiSummaryStatus() gin.H {
 	return status
 }
 
+// aiSummaryConfig 加载并校验摘要模型配置。
 func (a *API) aiSummaryConfig() (aiSummaryConfig, error) {
 	var row models.AISummarySetting
 	err := a.DB.First(&row, 1).Error
@@ -94,10 +96,12 @@ func (a *API) aiSummaryConfig() (aiSummaryConfig, error) {
 	return aiSummaryConfig{}, errors.New("AI 摘要未配置，请超级管理员在后台设置")
 }
 
+// AdminAISummary 返回后台摘要模型设置。
 func (a *API) AdminAISummary(c *gin.Context) {
 	c.JSON(http.StatusOK, a.aiSummaryStatus())
 }
 
+// AdminAISummaryUpdate 更新摘要模型设置。
 func (a *API) AdminAISummaryUpdate(c *gin.Context) {
 	var in struct {
 		Enabled  bool   `json:"enabled"`
@@ -165,6 +169,7 @@ func (a *API) AdminAISummaryUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, a.aiSummaryStatus())
 }
 
+// AdminAISummaryDelete 清除摘要模型设置。
 func (a *API) AdminAISummaryDelete(c *gin.Context) {
 	if err := a.DB.Where("id = ?", 1).Delete(&models.AISummarySetting{}).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "清除 AI 摘要设置失败")

@@ -7,8 +7,10 @@ export function shouldRegisterServiceWorker(env = {}) {
   return isProd && hasSW && !automated
 }
 
+// registerServiceWorker 注册站点 Service Worker。
 export function registerServiceWorker() {
   if (!shouldRegisterServiceWorker(import.meta.env)) return Promise.resolve(null)
+  // register 在支持的环境中加载并注册脚本。
   const register = () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       /* 注册失败不影响站点 */
@@ -18,12 +20,4 @@ export function registerServiceWorker() {
   if (document.readyState === 'complete') register()
   else window.addEventListener('load', register, { once: true })
   return Promise.resolve(true)
-}
-
-// 清理离线缓存：设置面板提供入口。
-export async function clearOfflineCaches() {
-  if (typeof caches === 'undefined') return false
-  const keys = await caches.keys()
-  await Promise.all(keys.map((key) => caches.delete(key)))
-  return true
 }

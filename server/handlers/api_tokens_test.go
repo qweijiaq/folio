@@ -27,13 +27,17 @@ func TestAPITokenCreateUseAndRevoke(t *testing.T) {
 		t.Fatalf("令牌记录应带 label: %v", record)
 	}
 
-	// 用令牌 Bearer 调一个 staff 接口（推送作品），应成功。
-	status, pub := s.do(t, "POST", "/api/admin/works-publish", token, map[string]any{
-		"channel": "trajectory", "title": "令牌推送的作品",
-		"sourceURL": "https://cdn.example.com/trajectory/1/index.html",
-		"dedupeKey": "trajectory:1",
-	})
-	if status != http.StatusCreated {
+	if code, _ := s.do(t, "POST", "/api/me/sessions/revoke-others", adminToken, nil); code != 200 {
+		t.Fatal(code)
+	}
+	_, devices := s.do(t, "GET", "/api/me/sessions", adminToken, nil)
+	for _, r := range list(devices, "items") {
+		if r.(map[string]any)["kind"] == "api" {
+			t.Fatal("令牌不应作为设备展示")
+		}
+	}
+	status, pub := s.do(t, "GET", "/api/admin/projects", token, nil)
+	if status != http.StatusOK {
 		t.Fatalf("用令牌调 staff 接口应成功（管理员令牌）: %d %v", status, pub)
 	}
 
@@ -51,5 +55,38 @@ func TestAPITokenCreateUseAndRevoke(t *testing.T) {
 	status, _ = s.do(t, "GET", "/api/me/api-tokens", token, nil)
 	if status != http.StatusUnauthorized {
 		t.Fatalf("吊销后令牌应失效（401），实际 %d", status)
+	}
+}
+
+func TestReaderCanOnlyManageExistingTokens(t *testing.T) {
+	s := newTestAPI(t)
+	owner, _ := s.register(t, "tokenowner")
+	reader, id := s.register(t, "tokenreader")
+	path := "/api/me/api-tokens"
+	payload := map[string]any{"label": "old", "expiresInDays": 30}
+	if code, _ := s.do(t, "POST", path, reader, payload); code != 403 {
+		t.Fatal(code)
+	}
+	rolePath := "/api/admin/users/" + itoa(id) + "/role"
+	change := func(role string) {
+		if code, _ := s.do(t, "PUT", rolePath, owner, map[string]any{"role": role}); code != 200 {
+			t.Fatal(code)
+		}
+	}
+	change("admin")
+	code, created := s.do(t, "POST", path, reader, payload)
+	if code != 201 {
+		t.Fatal(code)
+	}
+	change("user")
+	if code, _ := s.do(t, "POST", path, reader, payload); code != 403 {
+		t.Fatal(code)
+	}
+	code, rows := s.do(t, "GET", path, reader, nil)
+	if code != 200 || len(list(rows, "items")) != 1 {
+		t.Fatal(code)
+	}
+	if code, _ := s.do(t, "DELETE", path+"/"+itoa(uint(number(obj(created, "record")["id"]))), reader, nil); code != 200 {
+		t.Fatal(code)
 	}
 }

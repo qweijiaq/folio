@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// storedAIKey 读取用户为指定服务商保存的密钥。
 func (a *API) storedAIKey(userID uint, provider string) (string, bool, error) {
 	var row models.AIProviderKey
 	if err := a.DB.Where("user_id = ? AND provider = ?", userID, provider).First(&row).Error; err != nil {
@@ -27,6 +28,7 @@ func (a *API) storedAIKey(userID uint, provider string) (string, bool, error) {
 	return key, true, nil
 }
 
+// AIKeys 返回当前用户已配置密钥的服务商列表。
 func (a *API) AIKeys(c *gin.Context) {
 	user := currentUser(c)
 	var rows []models.AIProviderKey
@@ -41,6 +43,7 @@ func (a *API) AIKeys(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"saved": saved})
 }
 
+// AISaveKey 保存或更新用户的 AI 服务密钥。
 func (a *API) AISaveKey(c *gin.Context) {
 	var in struct {
 		Provider string `json:"provider"`
@@ -95,6 +98,7 @@ func (a *API) AISaveKey(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"provider": in.Provider, "saved": true})
 }
 
+// AIDeleteKey 删除用户的 AI 服务密钥。
 func (a *API) AIDeleteKey(c *gin.Context) {
 	provider := strings.ToLower(strings.TrimSpace(c.Param("provider")))
 	// 空 provider 会被 aiProviderByID 兜底成 anthropic，但删除条件用的仍是空串，

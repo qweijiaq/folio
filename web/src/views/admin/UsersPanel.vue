@@ -30,6 +30,7 @@ const roleOptions = [
   { value: 'admin', label: '管理员' }
 ]
 
+// loadUsers 加载后台用户列表。
 async function loadUsers(page = userPage.value) {
   userPage.value = page
   const { stale, value, error } = await guardedRun(({ signal }) =>
@@ -54,11 +55,13 @@ async function loadUsers(page = userPage.value) {
   emit('loaded')
 }
 
+// searchUsers 按关键词筛选用户。
 function searchUsers() {
   userPage.value = 1
   loadUsers(1)
 }
 
+// createUser 由管理员创建用户。
 async function createUser() {
   const username = newUser.username.trim()
   if (!/^[A-Za-z0-9_]{2,20}$/.test(username)) {
@@ -92,6 +95,7 @@ async function createUser() {
   }
 }
 
+// updateRole 修改指定用户的角色。
 async function updateRole(user, role) {
   const next = role
   if (!next || next === user.role) return
@@ -108,6 +112,7 @@ async function updateRole(user, role) {
   }
 }
 
+// removeUser 删除指定用户。
 async function removeUser(user) {
   if (!(await confirmDialog({ title: '删除用户', message: `删除用户 @${user.username} 及其全部内容？这个操作不可撤销。`, confirmText: '永久删除', danger: true }))) return
   try {
@@ -126,7 +131,7 @@ onMounted(() => loadUsers(1))
   <div class="panel">
     <header class="panel-head panel-head--row">
       <div>
-        <h2>用户与权限</h2>
+        <h2>用户列表</h2>
         <p>超级管理员可以设置管理员。管理员可以发布内容，但不能管理用户。</p>
       </div>
       <form class="admin-search" @submit.prevent="searchUsers">

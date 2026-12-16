@@ -1,4 +1,5 @@
 <script setup>
+import SectionSwitch from '../components/SectionSwitch.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 import { onMounted, ref } from 'vue'
 import { api } from '../api/client'
@@ -11,7 +12,7 @@ import '../styles/pages/site-misc.css'
 
 usePageMeta(() => ({
   title: '合集',
-  description: '按系列阅读知微的文章合集。',
+  description: '按合集顺序阅读知微的文章。',
   image: '/api/art/cover.png?seed=series&kind=site',
   url: '/series'
 }))
@@ -33,7 +34,8 @@ onMounted(async () => {
 
 <template>
   <div class="page series-page">
-    <SectionHeading title="合集" seal="成卷" motif="plum" />
+    <SectionHeading title="文章" seal="文集" />
+    <SectionSwitch />
 
     <div class="container">
       <p v-if="loading" class="muted loading-line">正在整理合集…</p>

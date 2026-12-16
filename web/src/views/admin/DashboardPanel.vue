@@ -1,13 +1,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api/client'
-import { auth } from '../../stores/auth'
 import { toastError } from '../../stores/toast'
 import { useGuardedAsync } from '../../composables/useRequest'
-import { formatBytes, timeAgo, dateTimeShort } from '../../utils/format'
+import { formatBytes } from '../../utils/format'
 import EmptyState from '../../components/EmptyState.vue'
 import TrendChart from '../../components/TrendChart.vue'
 
+const props = defineProps({ system: Boolean })
 const emit = defineEmits(['loaded'])
 
 const { run: guardedRun } = useGuardedAsync()
@@ -17,7 +17,6 @@ const dashboard = ref(null)
 const dashboardRange = ref(7)
 const dashboardMetric = ref('views')
 
-const isSuper = computed(() => auth.user?.role === 'super_admin')
 const dashboardSummary = computed(() => dashboard.value?.summary || {})
 const dashboardSystem = computed(() => dashboard.value?.system || {})
 const dashboardTrendLabels = computed(() => dashboard.value?.trend?.dates || [])
@@ -26,12 +25,12 @@ const dashboardMetrics = [
   { key: 'views', label: '阅读' },
   { key: 'content', label: '内容' },
   { key: 'users', label: '读者' },
-  { key: 'logins', label: '登录' }
 ]
 
+// loadDashboard 加载仪表盘统计数据。
 async function loadDashboard() {
   const { stale, value, error } = await guardedRun(({ signal }) =>
-    api.get('/admin/dashboard', { range: dashboardRange.value }, { signal })
+    props.system ? api.get('/admin/system', undefined, { signal }) : api.get('/admin/dashboard', { range: dashboardRange.value }, { signal })
   )
   if (stale) return
   if (error) toastError(error)
@@ -40,12 +39,14 @@ async function loadDashboard() {
   emit('loaded')
 }
 
+// setDashboardRange 切换统计时间范围。
 function setDashboardRange(range) {
   if (dashboardRange.value === range) return
   dashboardRange.value = range
   loadDashboard()
 }
 
+// uptimeLabel 将运行秒数格式化为可读时长。
 function uptimeLabel(seconds) {
   const total = Number(seconds) || 0
   const days = Math.floor(total / 86400)
@@ -63,10 +64,10 @@ onMounted(loadDashboard)
   <div class="panel dashboard-panel">
     <header class="panel-head panel-head--row">
       <div>
-        <h2>数据看板</h2>
-        <p>阅读、内容、读者与登录趋势；每日阅读从当前版本开始累计。</p>
+        <h2>{{ system ? '系统状态' : '阅读统计' }}</h2>
+        <p v-if="!system">阅读、内容与读者趋势。每日阅读从当前版本开始累计。</p>
       </div>
-      <div class="dashboard-range">
+      <div v-if="!system" class="dashboard-range">
         <button v-for="range in [7, 30, 90]" :key="range" type="button" :class="{ active: dashboardRange === range }" @click="setDashboardRange(range)">
           {{ range }} 天
         </button>
@@ -74,10 +75,10 @@ onMounted(loadDashboard)
     </header>
 
     <p v-if="loading" class="muted loading-line">正在计算数据…</p>
-    <EmptyState v-else-if="!dashboard" icon="chart" title="暂无数据" description="产生阅读、内容或登录后，这里会显示趋势。">
+    <EmptyState v-else-if="!dashboard" icon="chart" title="暂无数据" description="产生阅读、内容后，这里会显示趋势。">
       <button class="btn btn-ghost btn-sm" type="button" @click="loadDashboard">重新加载</button>
     </EmptyState>
-    <template v-else>
+    <template v-else-if="!system">
       <div class="admin-stat-grid dashboard-stat-grid">
         <div class="admin-stat">
           <span>{{ dashboardRange }} 天阅读</span>
@@ -94,14 +95,6 @@ onMounted(loadDashboard)
         <div class="admin-stat">
           <span>新增读者</span>
           <strong>{{ dashboardSummary.newUsers || 0 }}</strong>
-        </div>
-        <div class="admin-stat">
-          <span>今日登录</span>
-          <strong>{{ dashboardSummary.todayLogins || 0 }}</strong>
-        </div>
-        <div class="admin-stat">
-          <span>图片 / 存储</span>
-          <strong>{{ dashboardSummary.images || 0 }} <small>{{ formatBytes(dashboardSummary.uploadBytes || 0) }}</small></strong>
         </div>
       </div>
 
@@ -127,7 +120,6 @@ onMounted(loadDashboard)
         <TrendChart :labels="dashboardTrendLabels" :values="dashboardTrendValues" />
       </section>
 
-      <div class="dashboard-columns">
         <section class="dashboard-card">
           <header class="dashboard-card-head">
             <div>
@@ -153,30 +145,10 @@ onMounted(loadDashboard)
             </RouterLink>
           </div>
         </section>
-
-        <section class="dashboard-card">
-          <header class="dashboard-card-head">
-            <div>
-              <h3>最近动态</h3>
-              <p>登录、发布与管理动作</p>
-            </div>
-            <RouterLink v-if="isSuper" :to="{ path: '/admin', query: { tab: 'logs' } }" class="text-link">全部日志</RouterLink>
-          </header>
-          <p v-if="!dashboard.activity?.length" class="empty-inline">这段时间还没有记录。</p>
-          <div v-else class="dashboard-activity-list">
-            <div v-for="entry in dashboard.activity" :key="entry.id" class="dashboard-activity">
-              <span class="badge">{{ entry.action }}</span>
-              <span class="dashboard-activity-main">
-                <strong>@{{ entry.username || '匿名' }}</strong>
-                <span>{{ entry.detail || '—' }}</span>
-              </span>
-              <time :datetime="entry.createdAt" :title="dateTimeShort(entry.createdAt)">{{ timeAgo(entry.createdAt) }}</time>
-            </div>
-          </div>
-        </section>
-      </div>
-
+    </template>
+    <template v-else>
       <div class="dashboard-system">
+        <span>图片 {{ dashboard.images }} 张 · {{ formatBytes(dashboard.uploadBytes) }}</span>
         <span>数据库 {{ dashboardSystem.db || '—' }}</span>
         <span>Redis {{ dashboardSystem.redis || 'off' }}</span>
         <span>图片存储 {{ dashboardSystem.storage || 'local' }}</span>

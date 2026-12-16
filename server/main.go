@@ -25,6 +25,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// main 初始化配置、数据库与服务并启动 HTTP 服务。
 func main() {
 	// 时区显式用东八区：镜像不再带 /usr/share/zoneinfo，time.Local 会退回 UTC。
 	// 嵌入的 time/tzdata 保证即便容器里没有时区文件也能解析 Asia/Shanghai。
@@ -77,9 +78,6 @@ func main() {
 			log.Printf("演示阅读统计初始化失败: %v", err)
 		}
 	}
-	if err := db.EnsureFavoriteFolders(gdb); err != nil {
-		log.Printf("收藏夹初始化失败: %v", err)
-	}
 	if err := db.EnsureSiteSetting(gdb, cfg); err != nil {
 		log.Printf("站点设置初始化失败: %v", err)
 	}
@@ -128,7 +126,6 @@ func main() {
 	defer rcache.Close()
 
 	api := handlers.New(gdb, cfg, rcache)
-	api.StartPresenceBroadcast(rootCtx.Done())
 	log.Printf("图片存储: %s", api.Storage.Provider())
 	// .webmanifest / .ico 的 MIME 依赖扩展名表，必须在 http.Server 起来之前注册。
 	handlers.EnsureStaticMIMETypes()
@@ -144,7 +141,7 @@ func main() {
 		gin.Recovery(),
 		handlers.SecurityHeaders(cfg),
 		handlers.Gzip(),
-		handlers.BodyLimit(cfg.MaxUploadMB, cfg.MaxMediaMB()),
+		handlers.BodyLimit(cfg.MaxUploadMB),
 		handlers.CORS(cfg),
 	)
 	api.Routes(r)

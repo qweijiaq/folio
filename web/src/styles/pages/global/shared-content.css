@@ -1,0 +1,256 @@
+/* ---------- 基础版式（原在页面文件里、先于全局响应式段）：保留顺序，响应式与手绘覆盖仍在其后 ---------- */
+
+.filter-bar {
+  align-items: center;
+}
+
+/* 线预算：正文纸卡是全站唯一重线容器；其余分隔一律细线（--line）。
+/* 正文主列 67rem：容纳最宽行档（60rem 文字 + 纸边 52px×2），行宽三档全部可见。+ 目录 220px。
+   有作者批注时（.has-annotations）多出一列批注栏，放在正文与目录之间——
+   这样大括号贴在正文右侧，而不会压到目录。 */
+.article-layout {
+  grid-template-columns: minmax(0, 67rem) 220px;
+  gap: 56px;
+  justify-content: center;
+}
+
+.article-layout.has-annotations {
+  grid-template-columns: minmax(0, 64rem) 200px 220px;
+  gap: 28px 44px;
+}
+
+/* 批注大括号要贴着纸卡右缘：把批注列向左压回 28px（列 gap 44 → 视觉 16）。 */
+.article-layout.has-annotations > .article-annotations {
+  margin-left: -28px;
+}
+
+/* 三列只在足够宽的屏上启用；1280 以下改回两列（正文+目录），隐藏批注列，
+   免得正文被三列挤到只剩 700 出头。 */
+@media (max-width: 1240px) {
+  .article-layout.has-annotations {
+    grid-template-columns: minmax(0, 67rem) 220px;
+  }
+
+  .article-layout.has-annotations > .article-annotations {
+    display: none;
+  }
+}
+
+/* 窄屏排不下三列：隐藏独立的批注列（手机上没有「页边」，正文里的红色竖线提示
+   仍在，读者也能看到被注段落的标记）。断点与下方「正文单列」的 1100 对齐，
+   否则 has-annotations 的两列模板会覆盖 1100 的单列，正文被挤成窄条。 */
+@media (max-width: 1100px) {
+  .article-layout.has-annotations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .article-layout.has-annotations > .article-annotations {
+    display: none;
+  }
+}
+
+/* .action-btn / .action-count 基础盒型：DocActions 组件被 ArticleDetail 与 DocDetail
+   共用，后者只引 docs+site-misc，放在这里才对两条路由同时成立。
+   articles.css 只保留列表页/详情页特有的间距部分。 */
+/* 动作按钮去框：点赞/收藏/分享是辅助功能，描边大按钮让它们比正文还抢眼。
+   无框 + hover 底色足够表达可点。 */
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 13px;
+  cursor: pointer;
+  background: transparent;
+  transition:
+    color var(--dur-base) var(--ease-out),
+    background var(--dur-base) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.action-btn svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.action-btn:hover:not(:disabled) {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+
+.action-btn:hover:not(:disabled) svg {
+  transform: scale(1.08);
+}
+
+.action-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.action-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.action-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.action-btn.active svg {
+  fill: currentColor;
+}
+
+.action-count {
+  display: inline-block;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.article-aside {
+  display: flex;
+}
+
+.docs-side-toggle {
+  display: none;
+}
+
+.docs-layout {
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 56px;
+}
+
+.docs-layout--overview {
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+
+/* 知识库两栏：左树导航 + 正文纸卡。页内目录由浮动 TocDrawer 承担。 */
+.docs-layout--toc {
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 44px;
+}
+
+.docs-side {
+  position: sticky;
+  max-height: calc(100vh - 120px);
+}
+
+.docs-side .docs-side-close {
+  display: none;
+}
+
+.docs-article {
+  max-width: 960px;
+}
+
+.profile-head {
+  margin-top: -58px;
+}
+
+.profile-stats {
+  display: flex;
+  gap: 48px;
+}
+
+.auth-layout {
+  grid-template-columns: 1fr 1fr;
+  gap: 70px;
+  min-height: 640px;
+}
+
+.auth-art {
+  display: flex;
+}
+
+.auth-panel {
+  max-width: 440px;
+}
+
+.editor-head {
+  align-items: center;
+}
+
+.editor-shell {
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 44px;
+}
+
+.editor-fields {
+  position: sticky;
+}
+
+.editor-shell.fields-collapsed {
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 22px;
+}
+
+.editor-fields.collapsed {
+  align-items: center;
+}
+
+.editor-fields.collapsed .editor-fields-toggle {
+  flex-direction: column;
+  padding: 12px 6px;
+}
+
+.editor-fields.collapsed .editor-fields-toggle span {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.14em;
+}.editor-split {
+  grid-template-columns: 1fr 1fr;
+  min-height: 560px;
+}
+
+.editor-input {
+  min-height: 560px;
+}
+
+.editor-preview {
+  max-height: 760px;
+}
+
+.messages-layout {
+  grid-template-columns: 320px minmax(0, 1fr);
+}
+
+.thread-body {
+  min-height: 380px;
+  max-height: 560px;
+  padding: 24px 24px 12px;
+}
+
+.message {
+  max-width: 75%;
+}
+
+.thread-back {
+  display: none;
+}
+
+.notif-filters {
+  align-items: center;
+}
+
+.notif-item {
+  padding: 18px 24px;
+}
+
+.profile-setting {
+  gap: 40px;
+}
+
+.profile-setting-avatar {
+  flex-direction: column;
+  width: 110px;
+}
+
+.content-row {
+  align-items: center;
+}
+
+.admin-search {
+  min-width: 260px;
+}

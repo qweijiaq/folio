@@ -37,6 +37,7 @@ type searchScoredDoc struct {
 	score float64
 }
 
+// searchPlainText 将 Markdown 转为用于检索和摘要的纯文本。
 func searchPlainText(md string) string {
 	s := reFence.ReplaceAllString(md, " ")
 	s = reImage.ReplaceAllString(s, " ")
@@ -46,6 +47,7 @@ func searchPlainText(md string) string {
 	return strings.TrimSpace(reSpaces.ReplaceAllString(s, " "))
 }
 
+// searchSnippet 围绕命中词生成搜索结果摘要。
 func searchSnippet(content string, terms []string, limit int) string {
 	text := searchPlainText(content)
 	if text == "" {
@@ -81,6 +83,7 @@ func searchSnippet(content string, terms []string, limit int) string {
 	return snippet
 }
 
+// searchTermScore 按命中次数计算字段得分。
 func searchTermScore(text string, terms []string, weight float64) float64 {
 	if text == "" {
 		return 0
@@ -88,24 +91,28 @@ func searchTermScore(text string, terms []string, weight float64) float64 {
 	lower := strings.ToLower(text)
 	score := 0.0
 	for _, term := range terms {
+		if term == "" {
+			continue
+		}
+		// ASCII 词做边界判断，避免 go 命中 good 这类情况；词性只判断一次。
+		ascii := true
+		for _, r := range term {
+			if r < 'a' || r > 'z' {
+				ascii = false
+				break
+			}
+		}
 		count := 0
 		for offset := 0; offset < len(lower); {
 			idx := strings.Index(lower[offset:], term)
 			if idx < 0 {
 				break
 			}
-			// ASCII 词做边界判断，避免 go 命中 good 这类情况。
-			ascii := true
-			for _, r := range term {
-				if r < 'a' || r > 'z' {
-					ascii = false
-					break
-				}
-			}
 			start := offset + idx
 			end := start + len(term)
-			if !ascii || (start == 0 || lower[start-1] < 'a' || lower[start-1] > 'z') &&
-				(end == len(lower) || lower[end] < 'a' || lower[end] > 'z') {
+			beforeOK := start == 0 || lower[start-1] < 'a' || lower[start-1] > 'z'
+			afterOK := end == len(lower) || lower[end] < 'a' || lower[end] > 'z'
+			if !ascii || (beforeOK && afterOK) {
 				count++
 			}
 			offset = start + len(term)
@@ -117,6 +124,7 @@ func searchTermScore(text string, terms []string, weight float64) float64 {
 	return score
 }
 
+// searchTagsFrom 汇总文档标签并按热度排序。
 func searchTagsFrom(docs []models.Document, limit int) []tagCount {
 	counts := map[string]int{}
 	for _, doc := range docs {
@@ -156,8 +164,6 @@ func (a *API) Search(c *gin.Context) {
 		}
 	}
 	kind := strings.ToLower(trim(c.Query("kind")))
-	// 搜索覆盖全部内容型 kind（文章/文档/问答/书单/报告）：IA 扩了资源页之后，
-	// 搜索只搜文章+文档会让 FAQ、书单、报告整类搜不到，读者以为站里没有。
 	// 未指定时收敛到 ContentKinds；不允许只有列表页的 show 类 kind 混进来。
 	if !models.IsContentKind(kind) {
 		kind = ""
@@ -197,17 +203,10 @@ func (a *API) Search(c *gin.Context) {
 			query = query.Where(`tags LIKE ? ESCAPE '!'`, tagPattern(tag))
 		}
 		if len(terms) > 0 {
-			parts := make([]string, 0, len(terms))
-			args := make([]any, 0, len(terms)*4)
-			for _, term := range terms {
-				like := likePattern(term)
-				parts = append(parts, `(title LIKE ? ESCAPE '!' OR abstract LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')`)
-				args = append(args, like, like, like, like)
-			}
-			// 外层必须再包一层括号（与 ai_retrieval.go / logs.go 立规一致）：
-			// 多个 AND 之间若夹着裸 OR，按 SQL 优先级后面的 OR 分支会绕过
-			// status/search_hidden/kind 过滤，把资源 kind 或私密内容泄进结果。
-			query = query.Where("("+strings.Join(parts, " OR ")+")", args...)
+			// 外层必须再包一层括号（与 logs.go 立规一致）：多个 AND 之间若夹着裸 OR，
+			// 按 SQL 优先级后面的 OR 分支会绕过 status/search_hidden/kind 过滤。
+			cond, args := likeMatchWhere(terms, "title", "abstract", "content", "tags")
+			query = query.Where(cond, args...)
 		}
 		if withKind != "" {
 			query = query.Where("kind = ?", withKind)
@@ -218,19 +217,24 @@ func (a *API) Search(c *gin.Context) {
 	}
 
 	// 按 kind 取计数：前端据此渲染「全部 / 文章 / 文档 / 问答 …」页签。
-	// count 失败不能伪装成“没有搜索结果”。
-	kindCounts := map[string]int64{}
-	for _, k := range models.ContentKinds() {
-		var n int64
-		if err := build(k).Count(&n).Error; err != nil {
-			fail(c, http.StatusInternalServerError, "搜索失败")
-			return
-		}
-		kindCounts[k] = n
+	// 一次 GROUP BY 查完全部分类，替代按 kind 逐个 COUNT；count 失败不能伪装成“没有搜索结果”。
+	kinds := models.ContentKinds()
+	kindCounts := make(map[string]int64, len(kinds))
+	for _, k := range kinds {
+		kindCounts[k] = 0
+	}
+	var countRows []struct {
+		Kind  string
+		Count int64
+	}
+	if err := build("").Select("kind, COUNT(*) AS count").Group("kind").Scan(&countRows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "搜索失败")
+		return
 	}
 	allCount := int64(0)
-	for _, n := range kindCounts {
-		allCount += n
+	for _, row := range countRows {
+		kindCounts[row.Kind] = row.Count
+		allCount += row.Count
 	}
 
 	var candidates []models.Document
@@ -259,15 +263,16 @@ func (a *API) Search(c *gin.Context) {
 	for _, doc := range candidates {
 		score := 0.0
 		if keyword != "" {
+			tagsText := strings.Join(doc.Tags, " ")
 			score += searchTermScore(doc.Title, terms, 10)
-			score += searchTermScore(strings.Join(doc.Tags, " "), terms, 7)
+			score += searchTermScore(tagsText, terms, 7)
 			score += searchTermScore(doc.Abstract, terms, 4)
 			score += searchTermScore(doc.Content, terms, 1)
 			if phrase != "" {
 				if strings.Contains(qaNormalize(doc.Title), phrase) {
 					score += 32
 				}
-				if strings.Contains(qaNormalize(strings.Join(doc.Tags, " ")), phrase) {
+				if strings.Contains(qaNormalize(tagsText), phrase) {
 					score += 16
 				}
 				if strings.Contains(qaNormalize(doc.Abstract), phrase) {
@@ -275,12 +280,6 @@ func (a *API) Search(c *gin.Context) {
 				}
 			}
 		}
-		if keyword != "" {
-			if snippet := searchSnippet(doc.Content+"\n\n"+doc.Abstract, terms, 150); snippet != "" {
-				doc.Abstract = snippet
-			}
-		}
-		doc.Content = ""
 		scored = append(scored, searchScoredDoc{doc: doc, score: score})
 	}
 	if keyword != "" {
@@ -309,7 +308,15 @@ func (a *API) Search(c *gin.Context) {
 	}
 	items := make([]models.Document, 0, end-start)
 	for _, item := range scored[start:end] {
-		items = append(items, item.doc)
+		doc := item.doc
+		if keyword != "" {
+			// 摘要只服务当前页，排序分页后再生成，避免为未返回的候选做全量纯文本转换。
+			if snippet := searchSnippet(doc.Content+"\n\n"+doc.Abstract, terms, 150); snippet != "" {
+				doc.Abstract = snippet
+			}
+		}
+		doc.Content = ""
+		items = append(items, doc)
 	}
 	counts := gin.H{"all": allCount}
 	for k, n := range kindCounts {

@@ -25,6 +25,7 @@ const list = computed(() => {
   return out
 })
 
+// go 跳转到指定页码。
 function go(p) {
   if (p < 1 || p > pageCount.value || p === props.page) return
   emit('change', p)

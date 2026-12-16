@@ -1,0 +1,152 @@
+/* ---------- 页脚 ---------- */
+
+/* 页脚就是一行落款：不再为几条链接铺出整屏高度的空白。 */
+.site-footer {
+  margin-top: 0;
+  padding: 14px 0;
+  border-top: var(--line-width) solid var(--line);
+  background: transparent;
+}
+
+.footer-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 60px;
+  padding-bottom: 36px;
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.footer-brand {
+  max-width: 360px;
+}
+
+.footer-brand p {
+  margin-top: 12px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.footer-cols {
+  display: flex;
+  gap: 64px;
+}
+
+.footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.footer-col h4 {
+  margin-bottom: 2px;
+  color: var(--ink-faint);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.footer-col a {
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.footer-col a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding-top: 22px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.footer-filings {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.footer-filings a {
+  color: var(--ink-faint);
+  text-decoration: none;
+}
+
+.footer-filings a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* 页脚只做「落款」：一行品牌 + 少量必要链接，不承担站点地图。 */
+.footer-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.footer-quiet-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.footer-quiet-links a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.footer-quiet-links a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.footer-quiet-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .footer-quiet-links {
+    gap: var(--space-1);
+  }
+}
+
+/* ---------- 过渡 ---------- */
+
+.dropdown-enter-from,
+.dropdown-leave-to {
+  opacity: 0;
+  translate: 0 calc(-1 * var(--space-half));
+}
+
+/* 单独过渡 translate，保留资源菜单的水平居中与下拉选项的锚点。 */
+.dropdown-enter-active,
+.dropdown-leave-active,
+.search-slide-enter-active,
+.search-slide-leave-active {
+  transition: opacity var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out);
+}
+
+.dropdown-leave-active,
+.search-slide-leave-active { pointer-events: none; }
+
+.search-slide-enter-from,
+.search-slide-leave-to {
+  opacity: 0;
+  translate: 0 calc(-1 * var(--space-half));
+}

@@ -18,6 +18,7 @@ import (
 // 归档 schema 版本：以后调整目录/字段口径时递增，恢复脚本可据此分支。
 const exportSchemaVersion = 1
 
+// yamlQuote 为 YAML 字符串添加必要的引号与转义。
 func yamlQuote(value string) string {
 	value = strings.ReplaceAll(value, "\\", "\\\\")
 	value = strings.ReplaceAll(value, `"`, `\"`)
@@ -25,6 +26,7 @@ func yamlQuote(value string) string {
 	return `"` + value + `"`
 }
 
+// exportFilename 生成安全的导出文件名。
 func exportFilename(title string) string {
 	title = strings.TrimSpace(title)
 	if title == "" {
@@ -39,16 +41,16 @@ func exportFilename(title string) string {
 	return strings.Trim(title, " .")
 }
 
-// exportSection 把 kind 映射到归档目录。资源型内容（faq/reading/report）各有自己的目录，
+// exportSection 把 kind 映射到归档目录。资源型内容（reading/report）各有自己的目录，
 // 未知 kind 退回「kind+s」，宁可多一个目录也不要把它混进 articles。
 var exportSections = map[string]string{
 	models.KindArticle: "articles",
 	models.KindDoc:     "docs",
-	models.KindFAQ:     "faq",
 	models.KindReading: "reading",
 	models.KindReport:  "reports",
 }
 
+// exportSection 将文档类型映射为导出目录名。
 func exportSection(kind string) string {
 	if section, ok := exportSections[kind]; ok {
 		return section
@@ -152,7 +154,7 @@ func (a *API) ExportContent(c *gin.Context) {
 	fmt.Fprintf(readme, "# %s 全站归档\n\n", siteName)
 	fmt.Fprintf(readme, "生成时间：%s\n\n", exportedAt.Format(time.RFC3339))
 	fmt.Fprintf(readme, "## 包含\n\n")
-	fmt.Fprintf(readme, "- `articles/` `docs/` `faq/` `reading/` `reports/`：各 kind 的正文 Markdown（含 frontmatter：标题、分类、标签、状态、作者、时间）\n")
+	fmt.Fprintf(readme, "- `articles/` `docs/` `reading/` `reports/`：各 kind 的正文 Markdown（含 frontmatter：标题、分类、标签、状态、作者、时间）\n")
 	fmt.Fprintf(readme, "- `collections/*.json`：策展合集（含条目）、`projects.json`：项目墙、`manifest.json`：本次导出的条数与 schema 版本\n")
 	fmt.Fprintf(readme, "- `media_manifest.json`：媒体资产清单（类型、标题、URL/存储 key、大小）\n\n")
 	fmt.Fprintf(readme, "## 不包含（重要）\n\n")
@@ -308,4 +310,16 @@ func writeZipJSON(writer *zip.Writer, name string, payload any) error {
 	}
 	_, err = entry.Write(append(data, '\n'))
 	return err
+}
+func (a *API) mediaURL(provider, key, storedURL string) string {
+	if provider == "qiniu" {
+		if a.Storage.QiniuConfigured() {
+			return a.Storage.For("qiniu").URL(key)
+		}
+		return storedURL
+	}
+	if storedURL != "" {
+		return storedURL
+	}
+	return imageURL(key)
 }

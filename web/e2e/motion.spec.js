@@ -66,6 +66,7 @@ test('筛选文章时保留旧卡片直到新结果可用', async ({ page }) => 
     await gate
     await route.continue()
   })
+  await page.getByRole('button', {name:'更多筛选'}).click()
   await page.locator('.filter-tags .tag').nth(1).click()
   try {
     await expect(page.locator('.doc-grid')).toHaveAttribute('aria-busy', 'true')
@@ -74,4 +75,29 @@ test('筛选文章时保留旧卡片直到新结果可用', async ({ page }) => 
     release()
   }
   await expect(page.locator('.doc-grid')).toHaveAttribute('aria-busy', 'false')
+})
+
+test('快捷搜索和搜索页忽略旧记录，访问内容后不再追加历史', async ({ page }) => {
+  await page.goto('/articles')
+  await page.evaluate(() => {
+    localStorage.setItem('folio.recentVisits', JSON.stringify([{ title: '旧访问记录', path: '/articles/2' }]))
+    localStorage.setItem('folio.search.history.anon', JSON.stringify(['旧搜索词']))
+  })
+  await page.goto('/articles/1')
+  await expect(page.locator('.sheet-actions')).toBeVisible()
+  await page.keyboard.press('/')
+  const panel = page.locator('.quick-search')
+  await expect(panel.getByRole('textbox')).toBeFocused()
+  await expect(panel).not.toContainText(/最近打开|旧访问记录/)
+  await page.keyboard.press('Escape')
+  await page.goto('/search')
+  await expect(page.locator('.search-form')).toBeVisible()
+  await expect(page.locator('.search-page')).not.toContainText(/旧搜索词|热门标签|最近更新/)
+  const input = page.locator('.search-form input')
+  await input.fill('Go')
+  await input.press('Enter')
+  await expect(page.locator('.search-summary')).toContainText('Go')
+  await expect(page.locator('.search-results .loading-line, .search-results .skeleton')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('folio.search.history.anon')))).toEqual(['旧搜索词'])
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('folio.recentVisits')))).toHaveLength(1)
 })

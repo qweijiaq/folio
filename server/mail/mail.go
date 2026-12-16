@@ -44,6 +44,7 @@ func New(cfg config.Config) Mailer {
 	}
 }
 
+// firstNonEmpty 返回第一个非空白的字符串。
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if strings.TrimSpace(value) != "" {
@@ -55,8 +56,10 @@ func firstNonEmpty(values ...string) string {
 
 type disabledMailer struct{}
 
+// Enabled 报告当前邮件发送器是否可用。
 func (disabledMailer) Enabled() bool { return false }
 
+// Send 发送纯文本邮件。
 func (disabledMailer) Send(context.Context, string, string, string) error {
 	return fmt.Errorf("邮件服务未配置")
 }
@@ -65,8 +68,10 @@ type debugMailer struct {
 	from string
 }
 
+// Enabled 报告调试邮件器可用（仅将邮件写入日志）。
 func (d *debugMailer) Enabled() bool { return true }
 
+// Send 将邮件内容输出到调试日志。
 func (d *debugMailer) Send(_ context.Context, to, subject, body string) error {
 	log.Printf("[mail:debug] from=%s to=%s subject=%s\n%s", d.from, to, subject, body)
 	return nil
@@ -82,6 +87,7 @@ type smtpMailer struct {
 	ImplicitTLS bool
 }
 
+// Enabled 报告 SMTP 配置是否完整。
 func (m *smtpMailer) Enabled() bool {
 	return m.Host != "" && m.From != ""
 }
@@ -95,6 +101,7 @@ func (m *smtpMailer) isLocalHost() bool {
 	return false
 }
 
+// Send 通过 SMTP 投递邮件并处理发送错误。
 func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
 	addr := net.JoinHostPort(m.Host, strconv.Itoa(m.Port))
 	dialer := &net.Dialer{Timeout: 12 * time.Second}
@@ -173,6 +180,7 @@ func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
 	return nil
 }
 
+// message 组装带 MIME 头的完整邮件内容。
 func (m *smtpMailer) message(to, subject, body string) string {
 	var b strings.Builder
 	b.WriteString("From: " + formatAddress(m.FromName, m.From) + "\r\n")
@@ -192,6 +200,7 @@ func (m *smtpMailer) message(to, subject, body string) string {
 	return b.String()
 }
 
+// formatAddress 按 RFC 2047 编码发件人名称并拼接地址。
 func formatAddress(name, address string) string {
 	if strings.TrimSpace(name) == "" {
 		return address

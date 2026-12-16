@@ -17,6 +17,7 @@ const reduceMotion = typeof window !== 'undefined' && window.matchMedia
   ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
   : false
 
+// render 绘制站点品牌印章图案。
 function render() {
   const tree = instance?.subTree
   const wrapper = tree && tree.el && tree.el.nodeType === 1 ? tree.el : null

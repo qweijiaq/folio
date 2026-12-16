@@ -8,8 +8,6 @@ const ROUTE_MAP = {
   Home: '/',
   Articles: '/articles',
   ArticleDetail: '/articles/:id',
-  Timeline: '/timeline',
-  Projects: '/projects',
   SeriesList: '/series',
   SeriesDetail: '/series/:id',
   Docs: '/docs',
@@ -21,9 +19,9 @@ const ROUTE_MAP = {
   Register: '/register',
   Forgot: '/forgot',
   Write: '/write',
-  Publish: '/publish',
+  WriteImport: '/write?import=1',
   Messages: '/messages',
-  Ask: '/ask',
+  Ask: '/search/ask',
   Me: '/me',
   Admin: '/admin',
   NotFound: '404'
@@ -52,6 +50,7 @@ export function parseStaticImports(code) {
   return Array.from(found)
 }
 
+// kbOf 将字节数换算为 KB。
 export function kbOf(bytes) {
   return Math.round((Number(bytes) || 0) / 1024)
 }
@@ -113,6 +112,7 @@ export function firstVisitBytes(htmlGzip, assets, chunks) {
   return total
 }
 
+// formatChunk 格式化构建产物中各分块的大小。
 export function formatChunk(chunk) {
   return {
     ...chunk,

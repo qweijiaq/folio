@@ -1,0 +1,110 @@
+/* 气泡只有这一份定义。messages.css 曾有第二份（14px 对称圆角 + 1px 实线），
+   因 global.css 在 index.css 里后导入而胜出，那份的边框/圆角/底色一直被覆盖，
+   只剩 padding 与字号在生效——现在把两边的声明合并到这里，删掉 messages.css 那份。 */
+.message-bubble {
+  padding: 11px 15px;
+  border: var(--line-width) solid var(--line);
+  border-radius: 16px 16px 16px 5px;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message.mine .message-bubble {
+  border-color: transparent;
+  border-radius: 16px 16px 5px 16px;
+  background: var(--accent);
+  color: var(--paper);
+  box-shadow: var(--shadow-xs);
+}
+
+.thread-compose {
+  border-top: var(--line-width) solid var(--line-strong);
+}
+
+.notif-item {
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.notif-item.unread {
+  background: var(--accent-soft);
+}
+
+.thread-head--simple {
+  font-family: var(--sans);
+  font-weight: 500;
+}
+
+.me-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.me-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--space-12);
+  z-index: -1;
+  background: var(--landscape);
+  mask: url('../../../assets/mountains.webp') right 72% / cover no-repeat;
+  opacity: .16;
+  content: "";
+}
+
+.me-card h2 {
+  font-weight: 600;
+}
+
+.me-nav {
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.me-nav button {
+  border-radius: var(--radius-sm);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.me-nav button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.panel {
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.panel-head {
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.panel-head h2 {
+  letter-spacing: .045em;
+  font-weight: 600;
+}
+
+.content-row {
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.content-row-title {
+  font-family: var(--serif);
+  font-weight: 500;
+}
+
+.admin-table-head,
+.admin-table-row {
+  border-bottom: var(--line-width) solid var(--line);
+}

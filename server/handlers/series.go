@@ -16,6 +16,7 @@ type seriesInput struct {
 	Tags        []string `json:"tags"`
 }
 
+// seriesPayload 组装系列对外字段。
 func (a *API) seriesPayload(series models.Series, count int64) gin.H {
 	return gin.H{
 		"id":          series.ID,
@@ -30,6 +31,7 @@ func (a *API) seriesPayload(series models.Series, count int64) gin.H {
 	}
 }
 
+// seriesCount 统计系列中已发布的文档数。
 func (a *API) seriesCount(seriesID uint) int64 {
 	var count int64
 	a.DB.Model(&models.Document{}).
@@ -60,6 +62,7 @@ func (a *API) seriesCounts(ids []uint) (map[uint]int64, error) {
 	return counts, nil
 }
 
+// SeriesList 返回系列列表。
 func (a *API) SeriesList(c *gin.Context) {
 	var series []models.Series
 	if err := a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
@@ -84,6 +87,7 @@ func (a *API) SeriesList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// SeriesDetail 返回系列详情及文档目录。
 func (a *API) SeriesDetail(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -111,6 +115,7 @@ func (a *API) SeriesDetail(c *gin.Context) {
 	})
 }
 
+// MySeries 返回当前用户可管理的系列。
 func (a *API) MySeries(c *gin.Context) {
 	me := currentUser(c)
 	var series []models.Series
@@ -140,6 +145,7 @@ func (a *API) MySeries(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// validateSeriesInput 解析并校验系列输入。
 func (a *API) validateSeriesInput(c *gin.Context) (seriesInput, bool) {
 	var in seriesInput
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -159,6 +165,7 @@ func (a *API) validateSeriesInput(c *gin.Context) (seriesInput, bool) {
 	return in, true
 }
 
+// SeriesCreate 创建系列。
 func (a *API) SeriesCreate(c *gin.Context) {
 	in, ok := a.validateSeriesInput(c)
 	if !ok {
@@ -182,6 +189,7 @@ func (a *API) SeriesCreate(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"series": a.seriesPayload(series, 0)})
 }
 
+// SeriesUpdate 更新系列信息。
 func (a *API) SeriesUpdate(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -224,6 +232,7 @@ func (a *API) SeriesUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"series": a.seriesPayload(series, a.seriesCount(series.ID))})
 }
 
+// SeriesDelete 删除系列并解除文档关联。
 func (a *API) SeriesDelete(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {

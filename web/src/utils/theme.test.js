@@ -4,7 +4,7 @@ import { isTheme, nextTheme, resolveTheme, themeColor, themeLabel, THEMES } from
 describe('resolveTheme', () => {
   it('显式存储值优先', () => {
     expect(resolveTheme('dark', false)).toBe('dark')
-    expect(resolveTheme('terminal', false)).toBe('terminal')
+    expect(resolveTheme('terminal', false)).toBe('dark')
     expect(resolveTheme('paper', true)).toBe('paper')
   })
 
@@ -17,10 +17,10 @@ describe('resolveTheme', () => {
 })
 
 describe('nextTheme', () => {
-  it('四态循环 light → dark → terminal → paper → light', () => {
+  it('三态循环 light → dark → paper → light', () => {
     expect(nextTheme('light')).toBe('dark')
-    expect(nextTheme('dark')).toBe('terminal')
-    expect(nextTheme('terminal')).toBe('paper')
+    expect(nextTheme('dark')).toBe('paper')
+    expect(isTheme('terminal')).toBe(false)
     expect(nextTheme('paper')).toBe('light')
   })
 

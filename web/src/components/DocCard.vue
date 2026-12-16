@@ -11,9 +11,7 @@ const props = defineProps({
   highlight: { type: String, default: '' }
 })
 
-const href = computed(() => props.doc.kind === 'faq'
-  ? { name: 'search', query: { q: props.doc.title } }
-  : kindDetailPath(props.doc.kind, props.doc.id))
+const href = computed(() => kindDetailPath(props.doc.kind, props.doc.id))
 const stamp = computed(() => props.doc.publishedAt || props.doc.createdAt)
 </script>
 

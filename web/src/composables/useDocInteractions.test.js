@@ -8,7 +8,7 @@ vi.mock('../api/client', () => ({ api: { post: vi.fn() } }))
 vi.mock('../stores/toast', () => ({ toast: vi.fn(), toastError: vi.fn() }))
 
 function makeDoc(overrides = {}) {
-  return ref({ id: 7, likeCount: 3, favoriteCount: 1, ...overrides })
+  return ref({ id: 7, likeCount: 3, ...overrides })
 }
 
 beforeEach(() => {
@@ -53,14 +53,13 @@ describe('useDocInteractions', () => {
   it('收藏成功更新计数并统一中文 toast，取消收藏换文案', async () => {
     const doc = makeDoc()
     const { favorited, toggleFavorite } = useDocInteractions(doc)
-    api.post.mockResolvedValue({ favorited: true, favoriteCount: 2 })
+    api.post.mockResolvedValue({ favorited: true })
     await toggleFavorite()
     expect(api.post).toHaveBeenCalledWith('/docs/7/favorite')
     expect(favorited.value).toBe(true)
-    expect(doc.value.favoriteCount).toBe(2)
     expect(toast).toHaveBeenCalledWith('已收藏，可在「我的」中查看')
 
-    api.post.mockResolvedValue({ favorited: false, favoriteCount: 1 })
+    api.post.mockResolvedValue({ favorited: false })
     await toggleFavorite()
     expect(favorited.value).toBe(false)
     expect(toast).toHaveBeenLastCalledWith('已取消收藏')
@@ -150,7 +149,7 @@ describe('useDocInteractions', () => {
     const first = toggleLike() // A 在途
     doc.value = { id: 8, likeCount: 0, favoriteCount: 0 }
     setInteractions({ liked: false, favorited: false }) // B
-    doc.value = { id: 7, likeCount: 3, favoriteCount: 1 }
+    doc.value = { id: 7, likeCount: 3 }
     setInteractions({ liked: false, favorited: false }) // 回到 A，新 GET 落地
     expect(pendingLike.value).toBe(false) // 旧 A 请求不锁回跳后的 A
     const second = toggleLike() // 新 A 请求应放行

@@ -29,11 +29,13 @@ const loadingDetail = ref(false)
 const restoring = ref(false)
 const diff = computed(() => buildLineDiff(selected.value?.content || '', currentDoc.value?.content || ''))
 
+// formatTime 格式化修订时间。
 function formatTime(value) {
   // 展示口径由「M月D日 HH:MM」改为相对时间（审计低12），超 30 天回落 shortDate。
   return timeAgo(value)
 }
 
+// load 加载文档的历史版本列表。
 async function load() {
   loading.value = true
   try {
@@ -51,6 +53,7 @@ async function load() {
   }
 }
 
+// selectRevision 加载并预览选中的历史版本。
 async function selectRevision(item) {
   loadingDetail.value = true
   const { stale, value, error } = await detail.run(({ signal }) =>
@@ -62,6 +65,7 @@ async function selectRevision(item) {
   selected.value = value.revision
 }
 
+// restore 将文档恢复到选中版本。
 async function restore() {
   if (!selected.value || restoring.value || loadingDetail.value) return
   if (!(await confirmDialog({ title: '恢复历史版本', message: '恢复到这一版？当前内容会先保存为一条历史版本。', confirmText: '恢复' }))) return

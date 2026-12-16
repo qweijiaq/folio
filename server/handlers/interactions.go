@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// notify 创建站内通知并按需发送提醒邮件。
 func (a *API) notify(c *gin.Context, userID, actorID uint, typ string, doc *models.Document, content string) {
 	a.notifyWithComment(c, userID, actorID, typ, doc, content, 0)
 }
@@ -26,13 +27,7 @@ func (a *API) notifyWithComment(c *gin.Context, userID, actorID uint, typ string
 	if typ == models.NotifyLike && !setting.OpenDiggMessage {
 		return
 	}
-	if (typ == models.NotifyComment || typ == models.NotifyMention) && !setting.OpenCommentMessage {
-		return
-	}
-	if typ == models.NotifyFollow && !setting.OpenFollowMessage {
-		return
-	}
-	if (typ == models.NotifyAccessRequest || typ == models.NotifyAccessResult) && !setting.OpenAccessMessage {
+	if typ == models.NotifyComment && !setting.OpenCommentMessage {
 		return
 	}
 	n := models.Notification{
@@ -75,35 +70,9 @@ func (a *API) notifyWithComment(c *gin.Context, userID, actorID uint, typ string
 			"createdAt": n.CreatedAt,
 		},
 	})
-	if setting.EmailNotify {
-		a.queueNotificationEmail(c, userID, actorID, typ, doc, content)
-	}
 }
 
-// recalcCounter 按模型重新统计 docID 的互动数并回写 documents 上的冗余计数。
-func (a *API) recalcCounter(model any, column string, docID uint) (int64, error) {
-	var n int64
-	if err := a.DB.Model(model).Where("doc_id = ?", docID).Count(&n).Error; err != nil {
-		return 0, err
-	}
-	if err := a.DB.Model(&models.Document{}).Where("id = ?", docID).UpdateColumn(column, n).Error; err != nil {
-		return n, err
-	}
-	return n, nil
-}
-
-func (a *API) recalcLikes(docID uint) (int64, error) {
-	return a.recalcCounter(&models.Like{}, "like_count", docID)
-}
-
-func (a *API) recalcFavorites(docID uint) (int64, error) {
-	return a.recalcCounter(&models.Favorite{}, "favorite_count", docID)
-}
-
-func (a *API) recalcComments(docID uint) (int64, error) {
-	return a.recalcCounter(&models.Comment{}, "comment_count", docID)
-}
-
+// visibleDoc 加载当前用户可见的文档。
 func (a *API) visibleDoc(c *gin.Context, id uint) (*models.Document, bool) {
 	var doc models.Document
 	if err := a.DB.First(&doc, id).Error; err != nil {
@@ -122,6 +91,7 @@ func (a *API) visibleDoc(c *gin.Context, id uint) (*models.Document, bool) {
 	return &doc, true
 }
 
+// DocLike 切换文档点赞状态并更新计数。
 func (a *API) DocLike(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -190,6 +160,7 @@ func (a *API) DocLike(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"liked": liked, "likeCount": count})
 }
 
+// DocFavorite 切换文档收藏状态。
 func (a *API) DocFavorite(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -200,45 +171,33 @@ func (a *API) DocFavorite(c *gin.Context) {
 		return
 	}
 	viewer := currentUser(c)
-	var in struct {
-		FolderID *uint `json:"folderID"`
-	}
-	// 只有“没有请求体”才当作 toggle 取消收藏；body 损坏时不能默默当成 nil，
-	// 否则一次写错的“移动到收藏夹”请求会静默删掉已有收藏。
+	// 旧版移动收藏的请求不能误触发取消收藏。
+	var in map[string]any
 	if err := c.ShouldBindJSON(&in); err != nil && !errors.Is(err, io.EOF) {
 		bad(c, "请求参数格式错误")
 		return
 	}
-	defaultFolder, err := a.ensureDefaultFolder(viewer.ID)
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "收藏夹不可用")
+	desired, explicit := in["favorited"].(bool)
+	if len(in) != 0 && (!explicit || len(in) != 1) {
+		bad(c, "请求参数格式错误")
 		return
 	}
-	folderID := defaultFolder.ID
-	if in.FolderID != nil && *in.FolderID > 0 {
-		var folder models.FavoriteFolder
-		if err := a.DB.Where("id = ? AND user_id = ?", *in.FolderID, viewer.ID).First(&folder).Error; err != nil {
-			bad(c, "收藏夹不存在")
-			return
-		}
-		folderID = folder.ID
-	}
-
 	favorited := false
-	moved := false
-	var count int
-	err = a.DB.Transaction(func(tx *gorm.DB) error {
+	err := a.DB.Transaction(func(tx *gorm.DB) error {
 		var existing models.Favorite
 		err := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).First(&existing).Error
 		switch {
 		case errors.Is(err, gorm.ErrRecordNotFound):
+			if explicit && !desired {
+				return nil
+			}
+			favorited = true
 			res := tx.Clauses(clause.OnConflict{DoNothing: true}).
-				Create(&models.Favorite{UserID: viewer.ID, DocID: doc.ID, FolderID: folderID})
+				Create(&models.Favorite{UserID: viewer.ID, DocID: doc.ID})
 			if res.Error != nil {
 				return res.Error
 			}
 			if res.RowsAffected > 0 {
-				favorited = true
 				if err := tx.Model(&models.Document{}).Where("id = ?", doc.ID).
 					UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error; err != nil {
 					return err
@@ -246,14 +205,11 @@ func (a *API) DocFavorite(c *gin.Context) {
 			}
 		case err != nil:
 			return err
-		case in.FolderID != nil:
-			// 已有收藏只是换文件夹：收藏数不变，不该再动计数。
-			if err := tx.Model(&existing).UpdateColumn("folder_id", folderID).Error; err != nil {
-				return err
-			}
-			favorited = true
-			moved = true
 		default:
+			if explicit && desired {
+				favorited = true
+				return nil
+			}
 			res := tx.Where("user_id = ? AND doc_id = ?", viewer.ID, doc.ID).Delete(&models.Favorite{})
 			if res.Error != nil {
 				return res.Error
@@ -265,11 +221,7 @@ func (a *API) DocFavorite(c *gin.Context) {
 				}
 			}
 		}
-		var row models.Document
-		if err := tx.Select("id", "favorite_count").First(&row, doc.ID).Error; err != nil {
-			return err
-		}
-		count = row.FavoriteCount
+
 		return nil
 	})
 	if err != nil {
@@ -277,9 +229,6 @@ func (a *API) DocFavorite(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"favorited":     favorited,
-		"favoriteCount": count,
-		"folderID":      folderID,
-		"moved":         moved,
+		"favorited": favorited,
 	})
 }

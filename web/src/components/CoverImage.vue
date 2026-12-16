@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { coverTintOffset, ui } from '../stores/ui'
+import { ui } from '../stores/ui'
 import { computeCoverSize, drawCover } from '../utils/sketch'
 
 const props = defineProps({
@@ -50,12 +50,14 @@ const alt = computed(() => {
   return title ? `《${title}》的手绘封面` : '手绘封面'
 })
 
+// signatureFor 生成用于绘制封面的稳定签名。
 function signatureFor(el) {
   const cssWidth = el.clientWidth || el.getBoundingClientRect().width || 0
   const { w, h } = computeCoverSize(cssWidth, globalThis.devicePixelRatio || 1)
   return `${w}x${h}`
 }
 
+// render 将封面图案绘制到画布。
 function render() {
   const el = canvas.value
   if (!el || !visible) return
@@ -72,11 +74,10 @@ function render() {
     tags: coverTags.value,
     category: categoryName.value,
     textless: props.textless,
-    // 动态封面开启时按当前时段微调底色；关闭时为 0，行为与原来一致。
-    tintOffset: coverTintOffset()
   })
 }
 
+// scheduleRender 在视口尺寸变化时合并重绘请求。
 function scheduleRender() {
   if (resizeTimer) clearTimeout(resizeTimer)
   resizeTimer = setTimeout(() => {
@@ -85,30 +86,7 @@ function scheduleRender() {
   }, 150)
 }
 
-// 导出分享卡时直接从预览画布取图，保证导出的封面与用户看到的是同一张。
-// 画布还没绘制（懒绘制未触发）时先补画一次；仍拿不到就返回 null，由调用方回退服务端封面。
-function toBlob(type = 'image/png') {
-  const el = canvas.value
-  if (!el || typeof el.toBlob !== 'function') return Promise.resolve(null)
-  if (!visible) {
-    visible = true
-    if (intersectionObserver) {
-      intersectionObserver.disconnect()
-      intersectionObserver = null
-    }
-    render()
-  }
-  return new Promise((resolve) => {
-    try {
-      el.toBlob((blob) => resolve(blob || null), type)
-    } catch {
-      resolve(null)
-    }
-  })
-}
-
-defineExpose({ toBlob })
-
+// reveal 在封面绘制完成后显示画布。
 function reveal() {
   if (visible) return
   visible = true

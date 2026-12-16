@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// sseEvent 向客户端发送一条 SSE 事件。
 func sseEvent(c *gin.Context, event string, payload any) {
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -26,6 +27,7 @@ func sseEvent(c *gin.Context, event string, payload any) {
 	c.Writer.Flush()
 }
 
+// qaErrorMessage 将问答错误转换为面向用户的提示。
 func qaErrorMessage(prepared qaPrepared, err error) string {
 	message := prepared.Provider.Name + " 请求失败，请检查你的 API Key、额度和网络"
 	var statusErr qaStatusError
@@ -114,6 +116,7 @@ func (a *API) AIAskStream(c *gin.Context) {
 	sseEvent(c, "done", gin.H{"answer": strings.TrimSpace(answer), "retrieved": len(prepared.Sources)})
 }
 
+// streamAnthropicQA 调用 Anthropic 流式接口并转发 SSE 事件。
 func (a *API) streamAnthropicQA(ctx context.Context, c *gin.Context, prepared qaPrepared) (string, error) {
 	options := []option.RequestOption{option.WithAPIKey(prepared.APIKey)}
 	if prepared.Provider.BaseURL != "" {
@@ -162,6 +165,7 @@ func (a *API) streamAnthropicQA(ctx context.Context, c *gin.Context, prepared qa
 	return answer.String(), nil
 }
 
+// streamOpenAICompatQA 调用兼容 OpenAI 的流式接口并转发 SSE 事件。
 func (a *API) streamOpenAICompatQA(ctx context.Context, c *gin.Context, prepared qaPrepared) (string, error) {
 	messages := make([]map[string]string, 0, len(prepared.History)+2)
 	messages = append(messages, map[string]string{"role": "system", "content": prepared.SystemPrompt})

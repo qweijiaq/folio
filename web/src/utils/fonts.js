@@ -14,7 +14,7 @@ export const HAND_FONT_STACK =
 
 // 衬线（h3-h6 / 正文长文）：Mac 先拿 Songti，Windows 落到 SimSun 同属宋体家族。
 export const SERIF_FONT_STACK =
-  '"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif'
+  '"Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "SimSun", Georgia, serif'
 
 // 无衬线（正文 / 表单 / 注脚）：PingFang → 冬青 → Noto 系（Linux/Android）→ 雅黑（Windows）。
 export const SANS_FONT_STACK =

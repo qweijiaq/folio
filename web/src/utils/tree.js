@@ -1,3 +1,10 @@
+// sortNodes 按排序字段整理树节点。
+function sortNodes(nodes) {
+  nodes.sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.id - b.id)
+  nodes.forEach((node) => sortNodes(node.children))
+}
+
+// buildTree 将扁平文档列表构建为树结构。
 export function buildTree(items = []) {
   const map = new Map()
   items.forEach((item) => map.set(item.id, { ...item, children: [] }))
@@ -9,14 +16,11 @@ export function buildTree(items = []) {
       roots.push(node)
     }
   })
-  const sortNodes = (nodes) => {
-    nodes.sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.id - b.id)
-    nodes.forEach((node) => sortNodes(node.children))
-  }
   sortNodes(roots)
   return roots
 }
 
+// flattenTree 将文档树展开为扁平列表。
 export function flattenTree(nodes = [], depth = 0, out = []) {
   nodes.forEach((node) => {
     out.push({ ...node, depth })

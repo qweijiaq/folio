@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// findValidInvite 查找并校验可用邀请码。
 func (a *API) findValidInvite(code string) (*models.InviteCode, error) {
 	var invite models.InviteCode
 	err := a.DB.Where("lower(code) = lower(?)", trim(code)).First(&invite).Error
@@ -32,6 +33,7 @@ func (a *API) findValidInvite(code string) (*models.InviteCode, error) {
 	return &invite, nil
 }
 
+// inviteStatus 返回邀请码当前状态。
 func inviteStatus(invite models.InviteCode) string {
 	if invite.UsedAt != nil {
 		return "used"
@@ -42,6 +44,7 @@ func inviteStatus(invite models.InviteCode) string {
 	return "active"
 }
 
+// AdminInvites 列出邀请码及其使用情况。
 func (a *API) AdminInvites(c *gin.Context) {
 	var invites []models.InviteCode
 	if err := a.DB.Order("id DESC").Limit(100).Find(&invites).Error; err != nil {
@@ -95,6 +98,7 @@ func (a *API) AdminInvites(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// AdminInviteCreate 创建新的邀请码。
 func (a *API) AdminInviteCreate(c *gin.Context) {
 	var in struct {
 		Note          string `json:"note"`
@@ -157,6 +161,7 @@ func (a *API) AdminInviteCreate(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"invite": invite})
 }
 
+// AdminInviteDelete 删除邀请码。
 func (a *API) AdminInviteDelete(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -179,6 +184,7 @@ func (a *API) AdminInviteDelete(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+// AdminCreateUser 由管理员直接创建用户。
 func (a *API) AdminCreateUser(c *gin.Context) {
 	var in struct {
 		Username string `json:"username"`
@@ -253,7 +259,6 @@ func (a *API) AdminCreateUser(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "创建用户失败")
 		return
 	}
-	_, _ = a.ensureDefaultFolder(user.ID)
 	a.logAction(c, "创建用户", "user", user.ID, user.Username+"（"+user.Role+"）")
 	c.JSON(http.StatusCreated, gin.H{"user": a.mePayload(&user)})
 }

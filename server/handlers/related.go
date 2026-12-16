@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"sort"
 	"strings"
@@ -18,7 +19,12 @@ func (a *API) RelatedDocs(c *gin.Context) {
 		return
 	}
 	var current models.Document
-	if err := a.DB.First(&current, id).Error; err != nil || current.Status != models.StatusPublished {
+	err := a.DB.First(&current, id).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		fail(c, http.StatusInternalServerError, "读取文档失败")
+		return
+	}
+	if err != nil || current.Kind != models.KindDoc || current.Status != models.StatusPublished {
 		fail(c, http.StatusNotFound, "内容不存在")
 		return
 	}

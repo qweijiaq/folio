@@ -1,0 +1,352 @@
+/* ---------- 项目墙 ---------- */
+
+/* 三个分组小节：代表作 / 在做 / 归档。空组由模板直接不渲染。 */
+.project-section {
+  padding-bottom: 8px;
+}
+
+.project-section + .project-section {
+  margin-top: 44px;
+  padding-top: 34px;
+  border-top: var(--line-width) solid var(--line);
+}
+
+.project-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+/* 分组标题与页面 h1 同属"章节标题 → 页标题"两级，跟随 heading 档；
+   固定 1.5rem(24px) 在 375 档与 h1(25.6px) 只差 1.6px，等于同层。 */
+.project-section-head h2 {
+  margin: 0;
+  font-family: var(--serif); /* 分组标题：非页级标题，显式走衬线 */
+  font-size: var(--fs-heading);
+  font-weight: 500;
+}
+
+.project-section--archived .project-section-head h2 {
+  color: var(--ink-soft);
+}
+
+/* 每个分组自带下边距，整页留白由最后一组收尾（原先的 padding-bottom 会叠三层）。 */
+.project-section:last-child .project-grid {
+  padding-bottom: var(--space-10);
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  align-items: stretch;
+  gap: 26px;
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+}
+
+.project-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.project-card:hover .project-cover img {
+  transform: scale(1.03);
+}
+
+.project-cover {
+  position: relative;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
+  border-bottom: var(--line-width) solid var(--line);
+  background: var(--tint-1);
+}
+
+.project-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.project-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 22px;
+}
+
+.project-card:nth-child(4n + 1) .project-fallback {
+  background: var(--tint-1);
+}
+
+.project-card:nth-child(4n + 2) .project-fallback {
+  background: var(--tint-2);
+}
+
+.project-card:nth-child(4n + 3) .project-fallback {
+  background: var(--tint-3);
+}
+
+/* 四档 tint 里 --tint-4 是唯一的紫调，和"单墨蓝 + 中性纸面"的色域冲突；
+   第四张卡回到 --tint-1，与第一张同色，靠 index 数字区分即可。 */
+.project-card:nth-child(4n + 4) .project-fallback {
+  background: var(--tint-1);
+}
+
+.project-index {
+  color: var(--accent);
+  font-family: var(--serif);
+  font-size: 3.6rem;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.82;
+}
+
+.project-cover-line {
+  width: 48px;
+  height: 3px;
+  background: var(--accent);
+}
+
+/* 内容多为中文标签（"PROJECT" 只是兜底），字距放开会让中文松散且与相邻的
+   project-index 数字对不齐。 */
+.project-cover-note {
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.project-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 26px 24px;
+}
+
+.project-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.project-head h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
+  line-height: 1.36;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.project-number {
+  flex: 0 0 auto;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.project-outcome {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.78;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.project-meta-line {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.project-details {
+  margin-top: 2px;
+}
+
+.project-details summary {
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.project-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.project-details summary::after {
+  content: ' +';
+  font-size: 12px;
+}
+
+.project-details[open] summary::after {
+  content: ' −';
+}
+
+.project-details p {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.78;
+}
+
+/* 无链项目：卡片内给一枚「整理中」徽标，整卡同时压一档，视觉上排在末位。 */
+.project-card--shelved .project-cover {
+  opacity: 0.86;
+}
+
+.project-badge {
+  padding: 1px 8px;
+  border: var(--line-width) solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+/* 卡片底部双链靠底：长短不一的说明不会把按钮顶到不同高度。
+   与下面的 .project-links 合并：margin-top: auto 覆盖原来的 4px。 */
+.project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.project-tags span {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.project-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.project-admin-form {
+  margin-bottom: 24px;
+}
+
+.project-admin-form .sort-input {
+  max-width: 100px;
+}
+
+/* 字段组的小标题：与 .field label 同字号、同为无衬线，但不与某个 input 绑定
+   （下面的 checkbox / 输入框自己有 label）。用 h3 是为了让分组进文档大纲且不带 for，
+   裸 <label> 没有可关联控件是语义错误。 */
+.field-caption {
+  margin: 0 0 2px;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+.project-admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.project-admin-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.project-admin-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.project-admin-main strong {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.project-admin-main p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.project-admin-main span {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.project-admin-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.project-admin-links a {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.project-admin-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+}
+
+.project-admin-actions .text-link {
+  font-size: 12px;
+}
+
+@media (max-width: 640px) { /* 断点收敛：原 680 */
+  .project-admin-row {
+    flex-wrap: wrap;
+  }
+
+  .project-admin-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 640px) { /* 断点收敛：原 680 */
+  .project-grid {
+    grid-template-columns: 1fr;
+  }
+}

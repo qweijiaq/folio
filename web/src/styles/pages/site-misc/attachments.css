@@ -1,0 +1,203 @@
+/* ---------- 附件 ---------- */
+
+.attachment-section {
+  margin-top: 48px;
+  padding-top: 26px;
+  border-top: var(--line-width) solid var(--line);
+}
+
+.attachment-head h2 {
+  margin: 6px 0 4px;
+  font-family: var(--serif); /* 附件区标题：同上 */
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.attachment-head p {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.attachment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.attachment-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.attachment-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.attachment-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.attachment-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.attachment-main strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-main small {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.attachment-action {
+  flex: 0 0 auto;
+  color: var(--ink-faint);
+}
+
+.attachment-field {
+  padding-top: 2px;
+}
+
+.attachment-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.attachment-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: var(--line-width) solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+
+.attachment-editor-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.attachment-editor-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.attachment-editor-main strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-editor-main small {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.attachment-editor-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 1px;
+}
+
+.attachment-editor-actions button {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.attachment-editor-actions button:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.attachment-editor-actions button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  /* 触控目标补足：附件图片操作小按钮视觉仍 22px，伪元素把命中区纵向撑到 44px 高。
+     横向以"不越界到相邻按钮"为准：中部钮仅向 1px gap 各扩 1px（后画兄弟会整体盖先画兄弟，
+     横向对扩会让 ↑/↓ 的右半命中区被 × 吞掉，制造误删路径）；
+     组左缘 first 向左、组右缘 last 向右（远离兄弟方向）横向补到 44px 等效命中。 */
+  .attachment-editor-actions button::after {
+    content: "";
+    position: absolute;
+    inset: -11px -1px;
+    border-radius: 4px;
+  }
+  .attachment-editor-actions button:first-child::after {
+    inset: -11px -1px -11px -22px;
+  }
+  .attachment-editor-actions button:last-child::after {
+    inset: -11px -21px -11px -1px;
+  }
+}
+
+.attachment-editor-actions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.attachment-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px;
+  border: var(--line-width) solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.attachment-link-form input {
+  font-size: 12px;
+}

@@ -129,6 +129,7 @@ func (a *API) tagStats(limit int, kind string, hidden []uint) ([]tagCount, error
 	return items, nil
 }
 
+// Tags 返回站点标签及使用次数。
 func (a *API) Tags(c *gin.Context) {
 	kind := strings.ToLower(strings.TrimSpace(c.Query("kind")))
 	if kind != models.KindArticle && kind != models.KindDoc {
@@ -158,6 +159,7 @@ type homeCache struct {
 	now func() time.Time
 }
 
+// clock 返回首页缓存判断过期所用的当前时间。
 func (h *homeCache) clock() time.Time {
 	if h.now != nil {
 		return h.now()
@@ -336,8 +338,8 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 		"recent":   recentCards,
 		"curated":  curatedCards,
 		"projects": homeProjects,
-		"docs":    recentDocs,
-		"tags":    tags,
+		"docs":     recentDocs,
+		"tags":     tags,
 	}
 	if featured.ID != 0 {
 		payload["featured"] = homeDocCard(featured)
@@ -391,6 +393,7 @@ func (a *API) homeTimeRange(hiddenDocs []uint) (int, any, error) {
 	return year, at.UTC().Format(time.RFC3339), nil
 }
 
+// SiteHome 汇总首页所需内容并缓存结果。
 func (a *API) SiteHome(c *gin.Context) {
 	payload, err := a.homeData(nil)
 	// 数据库故障不能渲染成“站点没有内容”：关键查询失败直接 5xx。

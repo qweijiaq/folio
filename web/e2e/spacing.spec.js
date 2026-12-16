@@ -3,7 +3,7 @@ import { apiLogin, login, loginHeadersWithIP } from './helpers'
 
 // 间距与封面残留守卫（2026-12-09 复盘）：
 // ① 文章页头部各块必须保持呼吸间距——负 margin 曾把「收录于合集」顶到 byline 上；
-// ② 站内封面已整体下线（分享卡/盲盒/编辑器/列表卡），cover-img 不得回流。
+// ② 站内封面已整体下线（分享卡/编辑器/列表卡），cover-img 不得回流。
 
 test.describe('间距与封面残留守卫', () => {
   test('文章页头部链保持 ≥12px 间距', async ({ page }) => {
@@ -43,25 +43,22 @@ test.describe('间距与封面残留守卫', () => {
   })
 
   test('站内不再渲染封面画布', async ({ page, request }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto('/articles/1?from=search')
+    await page.locator('.sheet-actions').getByRole('button', {name:'更多'}).click()
+    await page.locator('.sheet-actions button').filter({ hasText: '复制链接' }).click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/articles/1', page.url()).href)
+    await expect(page.locator('.share-card')).toHaveCount(0)
     // 列表页与详情页
     for (const path of ['/articles', '/docs', '/articles/1']) {
       await page.goto(path)
       await page.waitForSelector('.page')
       await expect(page.locator('.cover-img'), `${path} 不应再出现封面画布`).toHaveCount(0)
     }
-    // 分享卡
-    await page.goto('/articles/1')
-    await page.locator('.sheet-actions button').nth(2).click()
-    await expect(page.locator('.share-card-poster')).toBeVisible()
-    await expect(page.locator('.cover-img')).toHaveCount(0)
-    await page.keyboard.press('Escape')
-    // 随机盲盒
     await page.goto('/articles')
-    await page.locator('.random-wander').click()
-    await page.waitForSelector('.blind-card')
-    await page.locator('.blind-front').click()
-    await expect(page.locator('.blind-back h3')).toBeVisible()
-    await expect(page.locator('.cover-img')).toHaveCount(0)
+    await expect(page.locator('.filter-bar')).toBeVisible()
+    await expect(page.getByText('最多点赞')).toHaveCount(0)
+    await expect(page.locator('.random-wander')).toHaveCount(0)
   })
 
   test('编辑器不再带自动封面面板', async ({ page, request }) => {

@@ -17,6 +17,7 @@ const attachmentUploading = ref(false)
 const attachmentLinkOpen = ref(false)
 const attachmentLink = reactive({ title: '', url: '' })
 
+// uploadAttachments 上传选中的附件列表。
 async function uploadAttachments(files) {
   if (!files.length || attachmentUploading.value) return
   if (props.form.attachments.length + files.length > 12) {
@@ -40,12 +41,14 @@ async function uploadAttachments(files) {
   }
 }
 
+// onAttachmentPick 响应附件文件选择。
 function onAttachmentPick(event) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
   uploadAttachments(files)
 }
 
+// addAttachmentLink 将已有附件以链接形式插入正文。
 function addAttachmentLink() {
   const url = attachmentLink.url.trim()
   if (!url) {
@@ -75,10 +78,12 @@ function addAttachmentLink() {
   toast('已添加链接附件')
 }
 
+// removeAttachment 从文档移除指定附件。
 function removeAttachment(index) {
   props.form.attachments.splice(index, 1)
 }
 
+// moveAttachment 调整附件在列表中的顺序。
 function moveAttachment(index, delta) {
   const target = index + delta
   if (target < 0 || target >= props.form.attachments.length) return

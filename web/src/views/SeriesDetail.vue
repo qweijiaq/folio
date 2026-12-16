@@ -1,11 +1,11 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { formatNumber, shortDate } from '../utils/format'
 import EmptyState from '../components/EmptyState.vue'
-import LearningPath from '../components/LearningPath.vue'
+import { seriesProgress } from '../utils/seriesProgress'
 import { auth } from '../stores/auth'
 import Icon from '../components/Icon.vue'
 import TagPill from '../components/TagPill.vue'
@@ -18,16 +18,11 @@ const series = ref(null)
 const items = ref([])
 const loading = ref(true)
 const notFound = ref(false)
-// 视图切换：默认保持现有列表，路径是可选项。localStorage 记住上次选择。
-const view = ref(localStorage.getItem('folio.series.view') === 'path' ? 'path' : 'list')
 const history = ref([])
+const progress = computed(() => seriesProgress(items.value, history.value))
+const progressPct = computed(() => (progress.value.total ? Math.round((progress.value.read / progress.value.total) * 100) : 0))
 
-function setView(next) {
-  view.value = next
-  localStorage.setItem('folio.series.view', next)
-  if (next === 'path' && auth.user) loadHistory()
-}
-
+// loadHistory 加载系列阅读进度。
 async function loadHistory() {
   if (!auth.user) return
   try {
@@ -52,6 +47,7 @@ usePageMeta(() => {
   }
 })
 
+// load 加载系列详情及文档列表。
 async function load() {
   loading.value = true
   notFound.value = false
@@ -69,7 +65,10 @@ async function load() {
 
 onMounted(() => {
   load()
-  if (view.value === 'path') loadHistory()
+  if (auth.user) loadHistory()
+})
+watch(() => auth.user, (user) => {
+  if (user) loadHistory()
 })
 watch(() => route.params.id, load)
 </script>
@@ -87,10 +86,6 @@ watch(() => route.params.id, load)
         <RouterLink to="/series" class="eyebrow"><Icon name="arrowLeft" :size="13" /> 全部合集</RouterLink>
         <h1>{{ series.title }}</h1>
         <p class="series-lede">{{ series.description || '这个合集还没有写介绍。' }}</p>
-        <div class="series-view-toggle" role="tablist" aria-label="合集视图">
-          <button type="button" role="tab" class="series-view-btn" :class="{ 'is-active': view === 'list' }" :aria-selected="view === 'list'" @click="setView('list')">列表</button>
-          <button type="button" role="tab" class="series-view-btn" :class="{ 'is-active': view === 'path' }" :aria-selected="view === 'path'" @click="setView('path')">路径</button>
-        </div>
         <div class="series-meta">
           <RouterLink :to="`/u/${series.author?.username}`" class="byline-author">
             <span>{{ series.author?.nickname }}</span>
@@ -100,12 +95,22 @@ watch(() => route.params.id, load)
           <span>·</span>
           <span>更新于 {{ shortDate(series.updatedAt) }}</span>
         </div>
+        <div v-if="items.length" class="series-progress">
+          <div class="series-progress-main">
+            <span class="series-progress-label">已读 {{ progress.read }} / {{ progress.total }}</span>
+            <span class="series-progress-track" role="progressbar" :aria-valuenow="progress.read" aria-valuemin="0" :aria-valuemax="progress.total" :aria-label="`合集阅读进度：已读 ${progress.read} / ${progress.total}`">
+              <span class="series-progress-fill" :style="{ width: `${progressPct}%` }"></span>
+            </span>
+          </div>
+          <RouterLink :to="`/articles/${progress.nextId}`" class="btn btn-primary btn-sm series-progress-cta">
+            {{ progress.allRead ? '从头再读' : progress.read > 0 ? '继续阅读' : '开始阅读' }}
+            <Icon name="arrowRight" :size="14" />
+          </RouterLink>
+        </div>
       </header>
 
       <div class="container series-article-list">
-        <EmptyState v-if="!items.length && view === 'list'" icon="edit" title="合集还是空的" description="把文章归入这个合集后，会按合集内排序显示。" />
-        <LearningPath v-if="view === 'path' && items.length" :items="items" :history="history" />
-        <template v-if="view === 'list'">
+        <EmptyState v-if="!items.length" icon="edit" title="合集还是空的" description="把文章归入这个合集后，会按合集内排序显示。" />
         <RouterLink v-for="(item, index) in items" :key="item.id" :to="`/articles/${item.id}`" class="series-article">
           <span class="series-index">{{ String(index + 1).padStart(2, '0') }}</span>
           <div class="series-article-main">
@@ -119,7 +124,6 @@ watch(() => route.params.id, load)
           </div>
           <Icon name="arrowRight" :size="18" />
         </RouterLink>
-        </template>
       </div>
     </template>
   </div>

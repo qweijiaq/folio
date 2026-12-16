@@ -23,6 +23,7 @@ const root = ref(null)
 let observer = null
 let raf = 0
 
+// resolveTarget 根据批注 ID 查找对应的正文块。
 function resolveTarget() {
   return document.querySelector(props.targetSelector)
 }
@@ -53,6 +54,7 @@ function measure() {
   items.value = next
 }
 
+// schedule 合并短时间内的多次批注位置重算。
 function schedule() {
   if (raf) return
   raf = window.requestAnimationFrame(() => {

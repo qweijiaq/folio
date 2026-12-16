@@ -46,6 +46,7 @@ type migrateRequest struct {
 	Scope string `json:"scope"`
 }
 
+// migrateJob 返回当前迁移任务状态。
 func (a *API) migrateJob() *migrationJob {
 	a.migrateMu.Lock()
 	defer a.migrateMu.Unlock()
@@ -105,6 +106,7 @@ func (a *API) AdminStorageMigrateStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"job": jobSnapshot(job)})
 }
 
+// jobSnapshot 生成迁移任务的对外快照。
 func jobSnapshot(job *migrationJob) gin.H {
 	return gin.H{
 		"running":   job.Running,
@@ -374,18 +376,21 @@ func (a *API) RedirectUploads(c *gin.Context) {
 	c.Redirect(http.StatusFound, url)
 }
 
+// jobTick 更新迁移任务心跳时间。
 func (a *API) jobTick(job *migrationJob) {
 	job.mu.Lock()
 	job.Done++
 	job.mu.Unlock()
 }
 
+// jobOK 将迁移任务标记为完成。
 func (a *API) jobOK(job *migrationJob) {
 	job.mu.Lock()
 	job.Migrated++
 	job.mu.Unlock()
 }
 
+// jobFail 将迁移任务标记为失败并记录原因。
 func (a *API) jobFail(job *migrationJob, msg string) {
 	job.mu.Lock()
 	job.Failed++

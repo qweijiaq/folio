@@ -57,12 +57,14 @@ type siteHelpEntry struct {
 
 var siteHelpData siteHelpCatalog
 
+// init 初始化站点帮助内容的缓存。
 func init() {
 	if err := json.Unmarshal(siteHelpRaw, &siteHelpData); err != nil {
 		log.Printf("站点帮助目录解析失败: %v", err)
 	}
 }
 
+// SiteFeatures 返回站点功能与使用说明。
 func (a *API) SiteFeatures(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"catalog": publicSiteHelpCatalog(siteHelpData)})
@@ -130,6 +132,7 @@ func publicImpl(impl *siteHelpImpl) *siteHelpImpl {
 	return impl
 }
 
+// siteHelpEntries 根据权限返回可见的帮助条目。
 func siteHelpEntries(staff bool) []siteHelpEntry {
 	entries := make([]siteHelpEntry, 0, 48)
 	for _, category := range siteHelpData.Categories {

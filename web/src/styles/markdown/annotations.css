@@ -1,0 +1,82 @@
+/* ============================================================
+   作者页边批注：右侧一栏，用大括号括住被注段落，旁边红字说明
+   ============================================================ */
+
+/* 被批注的正文块：左侧一条极细的红线提示「这里有一处旁注」。
+   不用整块底色，避免和「选中」「评论高亮」撞色。 */
+.prose [data-annotated] {
+  position: relative;
+}
+
+.prose [data-annotated]::before {
+  content: "";
+  position: absolute;
+  top: 0.15em;
+  bottom: 0.15em;
+  left: -0.9em;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--annotation, #c0392b);
+  opacity: 0.55;
+}
+
+.article-annotations {
+  /* 作为 grid 的独立列：与正文列同起点，内部按量出的段落偏移绝对定位。
+     不设宽度——由 .article-layout 的列宽决定（见 global.css 的三列规则）。 */
+  position: relative;
+  align-self: start;
+  /* 栏本身不拦截点击：批注只读，避免挡住正文交互。 */
+  pointer-events: none;
+  font-family: var(--sans);
+}
+
+/* 窄屏放不下三列时整栏由布局隐藏（见 global.css），这里不再重复做静态降级。 */
+
+.annotation {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  /* 高度由 JS 量出的被注段落决定（绝对定位，top/height 内联）。 */
+}
+
+.annotation-brace {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 100%;
+  overflow: visible;
+}
+
+.annotation-brace path {
+  fill: none;
+  stroke: var(--annotation, #c0392b);
+  stroke-width: 2;
+  /* 手绘感：非等比拉伸 + 圆头，括号随块高伸缩也不失真。 */
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.annotation-text {
+  margin: 0;
+  color: var(--annotation, #c0392b);
+  font-size: 13px;
+  line-height: 1.6;
+  /* 红字比正文略收紧字距，像铅笔旁注写在纸边。 */
+  letter-spacing: 0.01em;
+}
+
+/* 批注色：沿用站点「单一强调色」的习惯之外，单独开一个记号笔红。
+   深色主题下提亮一点，保证红字可读。 */
+:root { --annotation: #c0392b; }
+html[data-theme="dark"] { --annotation: #e08173; }
+html[data-theme="paper"] { --annotation: #a63a24; }
+
+
+/* 触屏上阅读工具是主要操作：命中区抬到 36px+。 */
+@media (pointer: coarse) {
+  .reading-tools button {
+    padding-block: 8px;
+  }
+}

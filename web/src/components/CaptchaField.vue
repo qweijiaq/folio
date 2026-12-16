@@ -11,6 +11,7 @@ const image = ref('')
 const loading = ref(false)
 const debugCode = ref('')
 
+// refresh 重新获取验证码并重置输入。
 async function refresh() {
   loading.value = true
   captchaCode.value = ''

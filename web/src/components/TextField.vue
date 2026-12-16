@@ -6,7 +6,9 @@ defineOptions({ inheritAttrs: false })
 defineProps({ clearable: Boolean, disabled: Boolean, readonly: Boolean })
 const model = defineModel({ default: '' })
 const input = ref(null)
+// focus 聚焦输入框。
 function focus() { input.value?.focus() }
+// clear 清空输入框内容。
 function clear() {
   model.value = ''
   focus()

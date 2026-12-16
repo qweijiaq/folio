@@ -2,10 +2,7 @@ package handlers
 
 import (
 	"errors"
-	"log"
 	"net/http"
-	"regexp"
-	"strings"
 	"time"
 
 	"folio/server/models"
@@ -15,23 +12,6 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-var mentionPattern = regexp.MustCompile(`(?:^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{2,20})`)
-
-func commentMentionNames(content string) []string {
-	matches := mentionPattern.FindAllStringSubmatch(content, -1)
-	seen := map[string]bool{}
-	names := make([]string, 0, len(matches))
-	for _, match := range matches {
-		name := strings.ToLower(match[1])
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		names = append(names, name)
-	}
-	return names
-}
-
 type commentOut struct {
 	ID          uint         `json:"id"`
 	CreatedAt   time.Time    `json:"createdAt"`
@@ -40,30 +20,11 @@ type commentOut struct {
 	LikeCount   int          `json:"likeCount"`
 	Liked       bool         `json:"liked"`
 	ReplyToName string       `json:"replyToName"`
-	Anchor      string       `json:"anchor,omitempty"`
 	Quote       string       `json:"quote,omitempty"`
 	Replies     []commentOut `json:"replies"`
 	// ReplyTotal 是这条根评论下的全部回复数（Replies 只含前 50 条），
 	// 前端据此提示"还有 N 条未展示"。
 	ReplyTotal int64 `json:"replyTotal"`
-}
-
-// normalizeAnchor / normalizeQuote 服务端校验选区评论：anchor 截断到 120、quote 到 200，
-// 不信任前端。anchor 为空即文章级评论（与旧行为一致）。
-func normalizeAnchor(raw string) string {
-	raw = strings.TrimSpace(raw)
-	raw = truncateRunes(raw, 120)
-	// 只允许安全字符集（hash 十六进制或 heading id 形如 h-1）。
-	for _, r := range raw {
-		if !(r == '-' || r == '_' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
-			return ""
-		}
-	}
-	return raw
-}
-
-func normalizeQuote(raw string) string {
-	return truncateRunes(strings.TrimSpace(raw), 200)
 }
 
 // commentReplyLimit 给单页回复总量一个上限：根评论分页了，但每条根评论的回复
@@ -74,6 +35,7 @@ const commentReplyLimit = 2000
 // 前排的热门根会把额度吃光，后面的根评论整段没有回复；改为取数后逐根分桶截断。
 const commentReplyPerRoot = 50
 
+// CommentList 分页返回文档评论。
 func (a *API) CommentList(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -88,27 +50,20 @@ func (a *API) CommentList(c *gin.Context) {
 	}
 	viewer := currentUser(c)
 
-	// ?anchor= 只取某段的根评论；缺省取全部（文章级 + 各段落）。
-	anchorFilter := normalizeAnchor(c.Query("anchor"))
-	rootQuery := func() *gorm.DB {
-		q := a.DB.Model(&models.Comment{}).Where("doc_id = ? AND parent_id IS NULL", id)
-		if anchorFilter != "" {
-			q = q.Where("anchor = ?", anchorFilter)
-		}
-		return q
-	}
-
 	var total int64
-	rootQuery().Count(&total)
+	if err := a.DB.Model(&models.Comment{}).Where("doc_id = ? AND parent_id IS NULL", id).Count(&total).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取评论失败")
+		return
+	}
 
 	var roots []models.Comment
 	rootsQ := a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 	}).Where("doc_id = ? AND parent_id IS NULL", id)
-	if anchorFilter != "" {
-		rootsQ = rootsQ.Where("anchor = ?", anchorFilter)
+	if err := rootsQ.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&roots).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取评论失败")
+		return
 	}
-	rootsQ.Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&roots)
 
 	rootIDs := make([]uint, 0, len(roots))
 	for _, r := range roots {
@@ -125,9 +80,12 @@ func (a *API) CommentList(c *gin.Context) {
 			fetchLimit = commentReplyLimit
 		}
 		var replies []models.Comment
-		a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
+		if err := a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "username", "nickname", "bio", "role", "created_at")
-		}).Where("parent_id IN ?", rootIDs).Order("id ASC").Limit(fetchLimit).Find(&replies)
+		}).Where("parent_id IN ?", rootIDs).Order("id ASC").Limit(fetchLimit).Find(&replies).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "读取评论失败")
+			return
+		}
 		for _, r := range replies {
 			if len(repliesByRoot[*r.ParentID]) >= commentReplyPerRoot {
 				continue
@@ -156,7 +114,10 @@ func (a *API) CommentList(c *gin.Context) {
 	likedSet := map[uint]bool{}
 	if viewer != nil && len(allIDs) > 0 {
 		var rows []models.CommentLike
-		a.DB.Where("user_id = ? AND comment_id IN ?", viewer.ID, allIDs).Find(&rows)
+		if err := a.DB.Where("user_id = ? AND comment_id IN ?", viewer.ID, allIDs).Find(&rows).Error; err != nil {
+			fail(c, http.StatusInternalServerError, "读取评论失败")
+			return
+		}
 		for _, r := range rows {
 			likedSet[r.CommentID] = true
 		}
@@ -171,7 +132,6 @@ func (a *API) CommentList(c *gin.Context) {
 			LikeCount:   cm.LikeCount,
 			Liked:       likedSet[cm.ID],
 			ReplyToName: cm.ReplyToName,
-			Anchor:      cm.Anchor,
 			Quote:       cm.Quote,
 			Replies:     []commentOut{},
 			ReplyTotal:  replyTotals[cm.ID],
@@ -187,30 +147,12 @@ func (a *API) CommentList(c *gin.Context) {
 		}
 		items = append(items, out)
 	}
-	// 分组视图：文章级评论 + 各段落评论（按 anchor）。旧前端仍可用 items。
-	articleLevel := make([]commentOut, 0)
-	anchorGroups := make([]gin.H, 0)
-	index := map[string]int{}
-	for _, item := range items {
-		if item.Anchor == "" {
-			articleLevel = append(articleLevel, item)
-			continue
-		}
-		pos, ok := index[item.Anchor]
-		if !ok {
-			pos = len(anchorGroups)
-			index[item.Anchor] = pos
-			anchorGroups = append(anchorGroups, gin.H{"anchor": item.Anchor, "quote": item.Quote, "comments": []commentOut{}})
-		}
-		group := anchorGroups[pos]
-		group["comments"] = append(group["comments"].([]commentOut), item)
-	}
 	c.JSON(http.StatusOK, gin.H{
 		"items": items, "total": total, "page": page, "pageSize": size,
-		"articleLevel": articleLevel, "anchors": anchorGroups,
 	})
 }
 
+// CommentCreate 创建评论并通知作者或被回复者。
 func (a *API) CommentCreate(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -227,8 +169,6 @@ func (a *API) CommentCreate(c *gin.Context) {
 	var in struct {
 		Content  string `json:"content"`
 		ParentID *uint  `json:"parentID"`
-		Anchor   string `json:"anchor"`
-		Quote    string `json:"quote"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "请求格式错误")
@@ -245,11 +185,6 @@ func (a *API) CommentCreate(c *gin.Context) {
 		return
 	}
 	cm := models.Comment{DocID: doc.ID, UserID: u.ID, Content: in.Content}
-	// 段落级评论只允许挂在根评论上（回复继承父评论的段落）。
-	if in.ParentID == nil {
-		cm.Anchor = normalizeAnchor(in.Anchor)
-		cm.Quote = normalizeQuote(in.Quote)
-	}
 	recipient := doc.AuthorID
 	if in.ParentID != nil {
 		var parent models.Comment
@@ -263,17 +198,6 @@ func (a *API) CommentCreate(c *gin.Context) {
 		}
 		cm.ParentID = &rootID
 		cm.ReplyToName = parent.User.Nickname
-		// 回复继承根评论的段落归属，保证同一段的讨论聚在一起。
-		if parent.ParentID == nil {
-			cm.Anchor = parent.Anchor
-			cm.Quote = parent.Quote
-		} else {
-			var rootComment models.Comment
-			if err := a.DB.First(&rootComment, rootID).Error; err == nil {
-				cm.Anchor = rootComment.Anchor
-				cm.Quote = rootComment.Quote
-			}
-		}
 		recipient = parent.UserID
 	}
 	if err := a.DB.Create(&cm).Error; err != nil {
@@ -287,28 +211,8 @@ func (a *API) CommentCreate(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "评论失败")
 		return
 	}
-	// 评论/提及通知带上 comment_id：删评论时可精确清理，不必按"最后一条"猜测。
+	// 评论通知带上 comment_id：删评论时可精确清理，不必按"最后一条"猜测。
 	a.notifyWithComment(c, recipient, u.ID, models.NotifyComment, doc, ellipsisRunes(in.Content, 80), cm.ID)
-	names := commentMentionNames(in.Content)
-	if len(names) > 0 {
-		if len(names) > 10 {
-			names = names[:10]
-		}
-		var mentioned []models.User
-		if err := a.DB.Select("id", "username").Where("lower(username) IN ?", names).Find(&mentioned).Error; err != nil {
-			log.Printf("读取 @ 提及用户失败: %v", err)
-		}
-		for _, target := range mentioned {
-			if target.ID == u.ID || target.ID == recipient {
-				continue
-			}
-			// 被 @ 的人不一定能看这篇文档：没有阅读权限就不该收到含标题与摘要的通知。
-			if !a.canViewDocument(&target, doc) {
-				continue
-			}
-			a.notifyWithComment(c, target.ID, u.ID, models.NotifyMention, doc, ellipsisRunes(in.Content, 80), cm.ID)
-		}
-	}
 	a.DB.Preload("User", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id", "username", "nickname", "bio", "role", "created_at")
 	}).First(&cm, cm.ID)
@@ -318,12 +222,11 @@ func (a *API) CommentCreate(c *gin.Context) {
 		Content:     cm.Content,
 		User:        toBrief(cm.User),
 		ReplyToName: cm.ReplyToName,
-		Anchor:      cm.Anchor,
-		Quote:       cm.Quote,
 		Replies:     []commentOut{},
 	}})
 }
 
+// CommentDelete 删除评论，允许作者或管理员操作。
 func (a *API) CommentDelete(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -371,6 +274,7 @@ func (a *API) CommentDelete(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+// CommentLike 切换评论点赞状态。
 func (a *API) CommentLike(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -434,6 +338,7 @@ func (a *API) CommentLike(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"liked": liked, "likeCount": count})
 }
 
+// ellipsisRunes 按字符数截断文本并追加省略号。
 func ellipsisRunes(s string, n int) string {
 	r := []rune(s)
 	if len(r) <= n {

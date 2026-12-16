@@ -1,0 +1,119 @@
+/* 设置拆卡（第 30 条）：每卡独立保存 + 状态行 */
+.settings-card {
+  margin: 18px 0;
+  padding: 18px 20px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.settings-card-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.settings-card-status {
+  flex-shrink: 0;
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.settings-card-status[data-state="saved"] {
+  color: var(--accent);
+}
+
+.settings-card-status[data-state="error"] {
+  color: var(--danger, #b4452e);
+}
+
+.settings-card-status[data-state="saving"] {
+  color: var(--ink-soft);
+}
+
+.settings-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.settings-subcard {
+  padding: 12px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm, 8px);
+  margin: 10px 0;
+}
+
+/* 存储面板：本地磁盘的不备份代价显式提示（第 33 条） */
+.storage-warning {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--danger, #b4452e);
+  background: rgba(180, 69, 46, 0.06);
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.admin-log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-action-filter {
+  min-width: 132px;
+}
+
+/* 存储面板：历史资源迁移卡片 */
+.storage-migrate {
+  margin-top: 22px;
+  padding: 18px 20px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.storage-migrate-head h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.storage-migrate-hint {
+  margin: 4px 0 10px;
+}
+
+.storage-migrate-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.storage-migrate-progress {
+  margin-top: 8px;
+}
+
+.storage-migrate-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.storage-migrate-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--dur-slow) var(--ease-in-out);
+}

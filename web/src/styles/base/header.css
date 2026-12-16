@@ -1,0 +1,371 @@
+/* ---------- 顶栏 ---------- */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  border-bottom: var(--line-width) solid var(--line);
+  background: var(--paper);
+  transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
+}
+
+.site-header.is-scrolled {
+  border-bottom-color: var(--line);
+  box-shadow: 0 4px 20px -6px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: var(--header-h);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  font-size: var(--fs-brand);
+  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: .09em;
+  color: var(--ink);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.brand:hover {
+  color: var(--ink);
+  opacity: 0.84;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+
+.primary-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: var(--space-3);
+  white-space: nowrap;
+}
+
+@media (min-width: 901px) and (max-width: 1160px) {
+  .header-inner { gap: var(--space-2); }
+  .primary-nav {
+    gap: var(--space-2);
+    margin-left: 0;
+  }
+}
+
+
+@media (max-width: 359px) {
+  .header-actions { gap: var(--space-half); }
+}
+
+.nav-link {
+  position: relative;
+  padding: 6px 0;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  letter-spacing: .055em;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.nav-link::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--line-width-heavy);
+  border-radius: var(--radius-xs);
+  background: var(--seal);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.nav-link:hover {
+  color: var(--ink);
+}
+
+.nav-link:hover::after,
+.nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+.nav-link.is-active {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+@media (hover: none) {
+  .nav-link:hover::after {
+    transform: scaleX(0);
+  }
+  .nav-link.is-active:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+/* 全站可点卡片（文章卡 / 项目卡 / 合集 / 媒体 / 资源…）共 11 个类，各自在页面 CSS
+   里写了 hover 抬升与封面缩放。触屏上这些悬停态会在点完后一直粘着：卡片保持抬起、
+   封面保持放大，看起来像没点中。这里用「html body」把特异性提到页面规则之上，
+   一次性关掉位移与缩放，按压反馈交给各自的 :active。 */
+@media (hover: none) {
+  html body [class*="-card"]:hover,
+  html body .doc-card:hover {
+    transform: none;
+    box-shadow: var(--shadow-sm);
+  }
+
+  html body .doc-card:hover .cover-img,
+  html body .project-card:hover .project-cover img,
+  html body .image-card:hover .image-thumb img {
+    transform: none;
+  }
+}
+
+/* 触屏命中区：目录折叠箭头 21×21、图标按钮 34×34、小标签 26 高，手指都很难点准。
+   只对粗指针把「纯图标/极小控件」撑到 36–40 的可点范围，不影响桌面排版密度。
+   用透明内边距扩热区而不是放大可见元素，避免视觉变重。 */
+@media (pointer: coarse) {
+  .tree-toggle,
+  .tree-dot {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .doc-tree-row {
+    min-height: 44px;
+  }
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.nav-login {
+  padding: var(--space-half) var(--space-2);
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.nav-login:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-xs);
+}
+
+.badge-holder {
+  position: relative;
+}
+
+.nav-badge {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: var(--line-width) solid var(--paper);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--paper);
+  /* 数字角标不能再压到 10px 这种不可读档：把圆点撑到 18px、字号留 12px，
+     既读得清又不会撑破角标。 */
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.mobile-toggle {
+  display: none;
+}
+
+.user-menu {
+  position: relative;
+  margin-left: 4px;
+}
+
+.avatar-button {
+  display: flex;
+  padding: 0;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 228px;
+  padding: 8px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.dropdown-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 5px;
+  padding: 9px 11px 11px;
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.dropdown-head strong {
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.dropdown-head span {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dropdown-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dropdown-item--danger {
+  margin-top: 4px;
+  padding-top: 11px;
+  border-top: var(--line-width) solid var(--line);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  color: var(--danger);
+}
+
+.inline-badge {
+  margin-left: auto;
+  padding: 0 6px;
+  border: var(--line-width) solid var(--accent);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.header-search {
+  border-top: var(--line-width) solid var(--line-strong);
+  background: var(--surface);
+}
+
+.header-search-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  color: var(--ink-faint);
+}
+
+.header-search-inner input {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  box-shadow: none;
+}
+
+.header-search-inner input:focus {
+  box-shadow: none;
+}
+
+.mobile-nav {
+  position: absolute;
+  inset: 100% 0 auto;
+  box-shadow: var(--shadow-md);
+  display: none;
+  padding: 10px 0 16px;
+  border-top: var(--line-width) solid var(--line-strong);
+  background: var(--paper);
+  /* 菜单条目在 390px 宽下总高 1062px（匿名）/ 1304px（staff），远超一屏：
+     不设上限时「工具」「参与」两组整组落到视口外，且 header 因为自身比视口
+     还高而吸不住，往下滚会把关闭按钮顶出屏幕。这里限高到「视口 − 吸顶栏」
+     并在菜单内部滚动；body 由 App 加锁（见 lockBodyScroll），页面不跟着动。 */
+  max-height: calc(100dvh - var(--header-h));
+  overflow-y: auto;
+  /* 滚到菜单两端时不再把滚动传给 body，避免 iOS 上的橡皮筋与「越滚越乱」。 */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-link {
+  display: block;
+  padding: 10px 0;
+  border-bottom: var(--line-width) solid var(--line);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 17px;
+}
+
+.mobile-link:last-child {
+  border-bottom: 0;
+}
+
+/* 搜索项是 <button>（不导航，只开浮层）：抹掉按钮默认外观（含三边边框），
+   只保留与 .mobile-link 一致的下虚线分隔，才能和链接同高同色。 */
+.mobile-link--button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-bottom: var(--line-width) solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 17px;
+  /* 按钮的默认 line-height 是 normal，链接继承 body 的 1.75；
+     不显式对齐会让「搜索」那一行比其它行矮 6px。 */
+  line-height: 1.75;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 移动菜单没有下划线条，当前页只靠颜色区分；与 .nav-link.is-active 同色。 */
+.mobile-link.is-active {
+  color: var(--accent);
+}

@@ -1,0 +1,204 @@
+/* ---------- 表单 ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.field--narrow {
+  flex: 0 0 auto;
+}
+
+.input-short {
+  max-width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+
+.form-row--aside {
+  grid-template-columns: minmax(0, 1fr) 108px;
+  align-items: end;
+}
+
+.form-row--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  padding: var(--space-field) var(--space-control);
+  border: var(--line-width) solid var(--line-input);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs-field);
+  line-height: 1.6;
+  outline: none;
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-faint);
+  opacity: 0.78;
+}
+
+input:hover:not(:disabled):not(:focus),
+textarea:hover:not(:disabled):not(:focus),
+select:hover:not(:disabled):not(:focus) {
+  border-color: color-mix(in srgb, var(--ink-soft) 55%, var(--line-input));
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+input:disabled {
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+/* iOS Safari 在输入框字号 <16px 时会于聚焦时强制放大页面，且放不回去。
+   桌面保持 14.5px 的紧凑排布，触屏（粗指针）一律抬到 16px，避免一点输入就
+   整页缩放、退出后布局错位。 */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.75;
+}
+
+/* Chrome 自动填充会强制刷成浅黄底 + 黑字，深色/终端/纸张主题下割裂得像另一个页面。
+   用 inset 阴影把底色换回当前 surface；-webkit-text-fill-color 才能改文字色。
+   聚焦态要把「盖黄底」与「焦点环」两个阴影一起写，否则后写的这条会吃掉 focus 环。 */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: 0 0 0 100px var(--surface) inset;
+  caret-color: var(--ink);
+}
+
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow:
+    0 0 0 100px var(--surface) inset,
+    0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  caret-color: var(--ink);
+}
+
+select {
+  cursor: pointer;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-field);
+  margin-top: 8px;
+}
+
+.form-error {
+  padding: 9px 12px;
+  border: var(--line-width) solid var(--danger);
+  border-radius: var(--radius-sm);
+  color: var(--danger);
+  font-size: var(--fs-meta);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-soft);
+  font-size: var(--fs-control);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.segmented {
+  display: inline-flex;
+  width: fit-content;
+  padding: 3px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.segmented button {
+  padding: calc(var(--space-compact) / 2) var(--space-2);
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  font-weight: 450;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.segmented button:hover:not(.active) {
+  color: var(--ink);
+}
+
+.segmented button.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: var(--shadow-xs);
+}
+
+.segmented.disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* 五个类型按钮在 240px 宽的设置栏里放不下一行：允许换行，宽度铺满侧栏。 */
+.segmented--wrap {
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.segmented--wrap button {
+  flex: 1 1 auto;
+  padding: 6px 10px;
+}

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
@@ -10,13 +10,13 @@ import { invalidateDocLinks } from '../composables/useDocLinks'
 import { buildTree, flattenTree } from '../utils/tree'
 import { WRITABLE_KINDS, kindDetailPath, kindLabel, kindListPath } from '../utils/kinds'
 import Icon from '../components/Icon.vue'
-import RevisionHistory from '../components/RevisionHistory.vue'
+const RevisionHistory = defineAsyncComponent(() => import('../components/RevisionHistory.vue'))
 import { dateTimeShort, timeAgo } from '../utils/format'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
 import EditorPane from './write/EditorPane.vue'
 import SettingsSidebar from './write/SettingsSidebar.vue'
-import { flushTagInput, toLocalInput } from './write/shared'
+import { contentError, contentFields, flushTagInput, toLocalInput } from './write/shared'
 import '../styles/pages/write.css'
 import '../styles/pages/site-misc.css'
 import '../styles/pages/admin.css'
@@ -44,9 +44,30 @@ const form = reactive({
   searchHidden: false,
   pinned: false,
   openComment: true,
-  liveDoc: false,
   sort: 0
 })
+
+const WriteImport = defineAsyncComponent(() => import('./WriteImport.vue'))
+const importing = ref(route.query.import === '1' && !route.params.id)
+const importPanel = ref(null)
+const importTrigger = ref(null)
+
+function closeImport() {
+  importing.value = false
+  if (route.query.import) {
+    const query = { ...route.query }
+    delete query.import
+    router.replace({ query })
+  }
+  nextTick(() => importTrigger.value?.focus())
+}
+
+function insertImport(data) {
+  Object.assign(form, data)
+  tagsUI.input = ''
+  closeImport()
+  nextTick(() => document.querySelector('.editor-input')?.focus())
+}
 
 const tagsUI = reactive({ input: '' })
 const doc = ref(null)
@@ -62,6 +83,7 @@ const draftSavedAt = ref(0)
 const fieldsCollapsed = ref(readStoredFlag('folio.editor.fieldsCollapsed'))
 let autoSaveTimer = null
 
+// readStoredFlag 读取本地保存的开关状态。
 function readStoredFlag(key) {
   try {
     return localStorage.getItem(key) === '1'
@@ -70,6 +92,7 @@ function readStoredFlag(key) {
   }
 }
 
+// toggleFields 切换写作辅助字段的显示。
 function toggleFields() {
   fieldsCollapsed.value = !fieldsCollapsed.value
   try {
@@ -100,6 +123,7 @@ const publishLabel = computed(() => {
   if (form.publishAt && form.status !== 'published') return form.status === 'scheduled' ? '更新定时' : '定时发布'
   return form.status === 'published' ? '更新并发布' : '发布'
 })
+// snapshot 生成当前草稿用于变更比较。
 function snapshot() {
   return JSON.stringify({
     kind: form.kind,
@@ -118,7 +142,6 @@ function snapshot() {
     searchHidden: form.searchHidden,
     pinned: form.pinned,
     openComment: form.openComment,
-    liveDoc: form.liveDoc,
     sort: form.sort
   })
 }
@@ -127,11 +150,13 @@ const dirty = computed(() => !loading.value && snapshot() !== savedSnapshot.valu
 const draftTime = computed(() => timeAgo(draftAvailable.value?.savedAt))
 const autoSavedTime = computed(() => timeAgo(draftSavedAt.value))
 
+// draftKey 生成当前草稿的本地存储键。
 function draftKey() {
   const owner = auth.user?.id || 0
   return editingId.value ? `folio.draft:${owner}:${editingId.value}` : `folio.draft:${owner}:new:${form.kind}`
 }
 
+// draftFields 收集需要写入本地草稿的字段。
 function draftFields(source) {
   return {
     kind: source.kind,
@@ -150,11 +175,11 @@ function draftFields(source) {
     searchHidden: Boolean(source.searchHidden),
     pinned: Boolean(source.pinned),
     openComment: source.openComment !== false,
-    liveDoc: Boolean(source.liveDoc),
     sort: Number(source.sort) || 0
   }
 }
 
+// loadLocalDraft 读取并解析本地暂存草稿。
 function loadLocalDraft() {
   try {
     const raw = localStorage.getItem(draftKey())
@@ -181,13 +206,16 @@ function loadLocalDraft() {
   }
 }
 
+// restoreLocalDraft 将本地草稿恢复到编辑器。
 function restoreLocalDraft() {
+  if (importing.value) closeImport()
   if (!draftAvailable.value) return
   Object.assign(form, draftFields(draftAvailable.value))
   draftAvailable.value = null
   toast('已恢复本地草稿，记得保存')
 }
 
+// discardLocalDraft 丢弃本地暂存草稿。
 function discardLocalDraft() {
   draftAvailable.value = null
   try {
@@ -198,6 +226,7 @@ function discardLocalDraft() {
   toast('已丢弃本地草稿')
 }
 
+// autoSaveLocalDraft 在编辑过程中自动保存本地草稿。
 function autoSaveLocalDraft() {
   try {
     const key = draftKey()
@@ -214,6 +243,7 @@ function autoSaveLocalDraft() {
   }
 }
 
+// load 加载待编辑文档或初始化新文档。
 async function load({ signal } = {}) {
   loading.value = true
   try {
@@ -256,7 +286,6 @@ async function load({ signal } = {}) {
       form.searchHidden = Boolean(data.doc.searchHidden)
       form.pinned = data.doc.pinned
       form.openComment = data.doc.openComment !== false
-      form.liveDoc = Boolean(data.doc.liveDoc)
       form.sort = data.doc.sort || 0
       // 已发布内容若存在未发布的改稿缓冲：默认把缓冲放回编辑器继续编辑，
       // 线上正文不受影响；同样用编辑器里的「更新并发布」才会真正上线。
@@ -285,26 +314,30 @@ async function load({ signal } = {}) {
       loading.value = false
       savedSnapshot.value = snapshot()
       loadLocalDraft()
+      if (route.query.attachments === '1' && isEdit.value) {
+        fieldsCollapsed.value = false
+        await nextTick()
+        document.querySelector('.attachment-field button')?.focus()
+      }
     }
   }
 }
 
 // editingId 快速切换时防止旧响应覆盖表单与 savedSnapshot。
 const { run: guardedRun } = useGuardedAsync()
+// reload 重新加载当前文档内容。
 function reload() {
   return guardedRun(({ signal }) => load({ signal }))
 }
 
 
+// save 保存文档并处理发布状态。
 async function save(status = 'draft') {
   if (saving.value) return
   const title = form.title.trim()
-  if (!title) {
-    toast('请先填写标题')
-    return
-  }
-  if ((status === 'published' || status === 'scheduled') && !form.content.trim()) {
-    toast('发布前请先写正文')
+  const problem = contentError(form, status)
+  if (problem) {
+    toast(problem)
     return
   }
   if (status === 'scheduled') {
@@ -325,24 +358,16 @@ async function save(status = 'draft') {
   flushTagInput(form, tagsUI)
   saving.value = status
   const payload = {
-    kind: form.kind,
+    ...contentFields(form, status),
     title,
-    abstract: form.abstract.trim(),
     content: form.content,
-    tags: form.tags,
     attachments: form.attachments,
-    status,
     publishAt: status === 'scheduled' && form.publishAt ? new Date(form.publishAt).toISOString() : null,
-    parentID: form.kind === 'doc' && form.parentID ? Number(form.parentID) : null,
-    categoryID: form.kind === 'article' && form.categoryID ? Number(form.categoryID) : null,
     seriesID: form.kind === 'article' && form.seriesID ? Number(form.seriesID) : null,
     seriesOrder: form.kind === 'article' ? Number(form.seriesOrder) || 0 : 0,
     private: form.kind === 'doc' ? form.private : false,
-    searchHidden: form.kind === 'doc' ? form.searchHidden : false,
     pinned: form.pinned,
     openComment: form.openComment,
-    // 活文档只对文章与文档有意义；其它 kind 一律传 false，避免写进无渲染面的内容。
-    liveDoc: form.kind === 'article' || form.kind === 'doc' ? form.liveDoc : false,
     sort: Number(form.sort) || 0,
     // 已发布的已有内容：传回打开时的版本，服务端不一致直接 409，不静默覆盖别人。
     expectedUpdatedAt: isEdit.value ? baselineUpdatedAt.value || undefined : undefined
@@ -399,10 +424,10 @@ async function save(status = 'draft') {
       draftSavedAt.value = 0
       toast(form.status === 'scheduled' ? `已安排在 ${dateTimeShort(form.publishAt)} 发布` : form.status === 'published' ? '已发布' : '草稿已保存')
       if (form.status === 'published') {
-        // 发布后跳该 kind 的落地面：文章/文档去详情，问答/书单/报告去各自列表页。
+        // 发布后跳该 kind 的落地面：文章/文档去详情，问答去各自列表页。
         router.push(kindDetailPath(form.kind, data.doc.id))
       } else if (form.kind === 'article' || form.kind === 'doc') {
-        router.push({ path: '/me', query: { tab: form.kind === 'doc' ? 'docs' : 'articles' } })
+        router.push({ name: 'admin', query: { tab: 'content', mine: '1', kind: form.kind } })
       } else {
         // 资源型的草稿在公开列表里看不到，回后台内容管理（按 kind 可筛）继续编辑。
         router.push({ path: '/admin', query: { tab: 'content' } })
@@ -422,10 +447,12 @@ async function save(status = 'draft') {
   }
 }
 
+// onSeriesCreated 将新建系列选入当前文档。
 function onSeriesCreated(series) {
   seriesOptions.value.unshift(series)
 }
 
+// onRevisionRestored 恢复历史版本后刷新编辑状态。
 function onRevisionRestored(restored) {
   doc.value = restored
   form.kind = restored.kind
@@ -443,7 +470,6 @@ function onRevisionRestored(restored) {
   form.searchHidden = Boolean(restored.searchHidden)
   form.pinned = restored.pinned
   form.openComment = restored.openComment !== false
-  form.liveDoc = Boolean(restored.liveDoc)
   form.sort = restored.sort || 0
   savedSnapshot.value = snapshot()
   draftAvailable.value = null
@@ -456,6 +482,7 @@ function onRevisionRestored(restored) {
   toast('已恢复历史版本')
 }
 
+// goBack 返回写作前的页面。
 function goBack() {
   // 资源型 kind 没有单篇地址：编辑完退出回它的列表页，别落到 /articles/:id 上被守卫弹走。
   if (isEdit.value) router.push(kindDetailPath(form.kind, editingId.value))
@@ -463,19 +490,23 @@ function goBack() {
 }
 
 onBeforeRouteLeave(() => {
+  if (importPanel.value?.busy) return false
   if (!dirty.value) return true
   return confirmDialog({ title: '离开编辑器？', message: '这篇内容还有未保存的修改，确定离开吗？', confirmText: '离开', cancelText: '继续编辑', danger: true })
 })
 
+// onBeforeUnload 在离开页面前提示未保存修改。
 function onBeforeUnload(event) {
   if (!dirty.value) return
   event.preventDefault()
   event.returnValue = ''
 }
 
+// onKeydown 处理写作页的保存等快捷键。
 function onKeydown(event) {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
     event.preventDefault()
+    if (importing.value) return
     const next = form.status === 'scheduled' && form.publishAt ? 'scheduled' : form.status === 'published' ? 'published' : 'draft'
     save(next)
   }
@@ -500,7 +531,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="page editor-page">
     <div class="container">
-      <header class="editor-head">
+      <header v-show="!importing || draftAvailable || loading" class="editor-head">
         <div class="editor-head-left">
           <button class="icon-btn" type="button" aria-label="返回" @click="goBack">
             <Icon name="arrowLeft" :size="18" />
@@ -511,6 +542,9 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="editor-actions">
+          <button v-if="!isEdit" ref="importTrigger" class="btn btn-ghost btn-sm" type="button"
+            :disabled="loading || Boolean(saving) || dirty || Boolean(draftAvailable)"
+            :title="dirty || draftAvailable ? '请先处理当前草稿' : '导入 Markdown 或 ZIP'" @click="importing = true">导入</button>
           <span class="editor-status" :class="[form.status, { dirty }]">{{ statusLabel }}</span>
           <button v-if="isEdit" class="btn btn-ghost btn-sm" type="button" @click="revisionOpen = true">历史版本</button>
           <button class="btn btn-ghost btn-sm" type="button" :disabled="Boolean(saving)" @click="save('draft')">
@@ -537,6 +571,7 @@ onBeforeUnmount(() => {
 
       <p v-if="loading" class="muted loading-line">正在准备编辑器…</p>
 
+      <WriteImport v-else-if="importing && !draftAvailable" ref="importPanel" :docs="parentItems" :kind="form.kind" :parent-i-d="form.parentID" @insert="insertImport" @close="closeImport" />
       <div v-else class="editor-shell" :class="{ 'fields-collapsed': fieldsCollapsed }">
         <SettingsSidebar
           :form="form"

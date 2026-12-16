@@ -13,17 +13,12 @@ import (
 func TestPurgeUserRemovesOwnedContent(t *testing.T) {
 	s := newTestAPI(t)
 	adminToken, _ := s.register(t, "purgeadmin")
-	readerToken, readerID := s.register(t, "purgerreader")
+	_, readerID := s.register(t, "purgerreader")
 
 	// 留言、提问、勘误（对作者的一篇文章）、策展。
-	status, _ := s.do(t, "POST", "/api/shouts", readerToken, map[string]any{"content": "路过留一句"})
-	if status != http.StatusCreated {
-		t.Fatalf("留言失败: %d", status)
-	}
-	status, _ = s.do(t, "POST", "/api/questions", readerToken, map[string]any{"content": "一个提问"})
-	if status != http.StatusCreated {
-		t.Fatalf("提问失败: %d", status)
-	}
+	legacyRow(t, s, &models.Shout{UserID: readerID, Content: "历史留言"})
+	legacyRow(t, s, &models.Question{UserID: readerID, Content: "历史提问"})
+	legacyRow(t, s, &models.Collection{OwnerID: readerID, Title: "历史策展"})
 	status, created := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
 		"kind": "article", "title": "被勘误的文章", "content": "x", "status": "published",
 	})
@@ -31,18 +26,7 @@ func TestPurgeUserRemovesOwnedContent(t *testing.T) {
 		t.Fatalf("创建文章失败: %d", status)
 	}
 	docID := uint(number(obj(created, "doc")["id"]))
-	status, _ = s.do(t, "POST", "/api/errata", readerToken, map[string]any{
-		"documentID": docID, "content": "这里有错", "excerpt": "x",
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("提交勘误失败: %d", status)
-	}
-	status, _ = s.do(t, "POST", "/api/collections", readerToken, map[string]any{
-		"title": "读者的策展", "visibility": "public", "items": []map[string]any{{"kind": "article", "id": docID}},
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("创建策展失败: %d", status)
-	}
+	legacyRow(t, s, &models.Erratum{UserID: readerID, DocumentID: docID, Content: "旧勘误"})
 
 	// 直接落一条媒体资产记录（上传走 multipart，这里只验证清理口径）。
 	asset := models.MediaAsset{AssetType: models.AssetImage, Title: "孤图", FileURL: "/uploads/x.png", AuthorID: readerID, Provider: "local", Path: "2026/12/x.png"}
@@ -81,8 +65,8 @@ func TestPurgeUserRemovesOwnedContent(t *testing.T) {
 // 否则公开策展页会留下点进去 404 的死条目。
 func TestDeleteDocPrunesErrataAndCollections(t *testing.T) {
 	s := newTestAPI(t)
-	ownerToken, _ := s.register(t, "pruneowner")
-	readerToken, _ := s.register(t, "prunereader")
+	ownerToken, ownerID := s.register(t, "pruneowner")
+	_, readerID := s.register(t, "prunereader")
 
 	mk := func(title string) uint {
 		status, created := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
@@ -96,34 +80,14 @@ func TestDeleteDocPrunesErrataAndCollections(t *testing.T) {
 	keepID := mk("保留的文章")
 	dropID := mk("要删的文章")
 
-	status, _ := s.do(t, "POST", "/api/errata", readerToken, map[string]any{
-		"documentID": dropID, "content": "这页有错", "excerpt": "x",
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("提交勘误失败: %d", status)
-	}
+	legacyRow(t, s, &models.Erratum{UserID: readerID, DocumentID: dropID, Content: "旧勘误"})
 
-	status, colWithMore := s.do(t, "POST", "/api/collections", ownerToken, map[string]any{
-		"title": "混合策展", "visibility": "public", "official": true,
-		"items": []map[string]any{
-			{"kind": "article", "id": keepID},
-			{"kind": "article", "id": dropID},
-		},
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("创建混合策展失败: %d", status)
-	}
-	mixedID := uint(number(obj(colWithMore, "collection")["id"]))
-	status, onlyDropped := s.do(t, "POST", "/api/collections", ownerToken, map[string]any{
-		"title": "只为死链而生", "visibility": "public", "official": true,
-		"items": []map[string]any{{"kind": "article", "id": dropID}},
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("创建单条策展失败: %d", status)
-	}
-	deadID := uint(number(obj(onlyDropped, "collection")["id"]))
-
-	status, _ = s.do(t, "DELETE", "/api/docs/"+itoa(dropID), ownerToken, nil)
+	fixture := models.Collection{OwnerID: ownerID, Title: "混合策展", Items: []models.CollectionItem{{Kind: "article", ID: keepID}, {Kind: "article", ID: dropID}}}
+	dead := models.Collection{OwnerID: ownerID, Title: "旧策展", Items: []models.CollectionItem{{Kind: "article", ID: dropID}}}
+	legacyRow(t, s, &fixture)
+	legacyRow(t, s, &dead)
+	mixedID, deadID := fixture.ID, dead.ID
+	status, _ := s.do(t, "DELETE", "/api/docs/"+itoa(dropID), ownerToken, nil)
 	if status != http.StatusOK {
 		t.Fatalf("删除文章失败: %d", status)
 	}

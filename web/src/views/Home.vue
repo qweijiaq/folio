@@ -1,12 +1,13 @@
 <script setup>
-import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { computed, defineAsyncComponent } from 'vue'
 import { mergeSite, takeBoot, site } from '../stores/site'
 import HomePathArt from '../components/HomePathArt.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 
-// 首页是「门面」而不是内容聚合页：一句标语 + 一幅山水插画 + 三个出口，
-// 桌面端一屏不滚动。作者介绍交给文章与项目本身说话。
+const route = useRoute()
+const HomeProjects = defineAsyncComponent(() => import('../components/HomeProjects.vue'))
 const boot = takeBoot()
 if (boot?.site) mergeSite(boot.site)
 
@@ -37,19 +38,20 @@ usePageMeta(() => ({
       <div class="hero-inner">
         <p class="hero-kicker">
           <span class="hero-kicker-line" aria-hidden="true"></span>
-          <span>{{ site.name || '知微' }} · 思考、笔记与知识库</span>
+          <span>{{ site.name || '知微' }} · 文章与手册</span>
         </p>
         <h1 class="hero-title">
-          把零散的思考<br />
-          整理成<span class="hero-accent">可重访</span>的路径。
+          读到的、写下的，<br />
+          都留在这里。
         </h1>
         <HomePathArt />
         <div class="hero-actions">
           <RouterLink to="/articles" class="btn btn-primary hero-btn-primary">
-            开始阅读
+            读文章
             <Icon name="arrowRight" :size="16" />
           </RouterLink>
-          <RouterLink to="/docs" class="btn btn-ghost">查看文档</RouterLink>
+          <RouterLink to="/docs" class="btn btn-ghost">翻手册</RouterLink>
+          <RouterLink to="/#projects" class="btn btn-ghost">看项目</RouterLink>
           <a
             v-if="github"
             class="btn btn-ghost hero-github"
@@ -62,6 +64,9 @@ usePageMeta(() => ({
           </a>
         </div>
       </div>
+    </section>
+    <section v-if="route.hash === '#projects'" id="projects" aria-label="项目">
+      <HomeProjects />
     </section>
   </div>
 </template>

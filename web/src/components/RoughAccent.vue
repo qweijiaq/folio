@@ -19,11 +19,13 @@ const boxes = {
   arrow: '0 0 200 24'
 }
 
+// rootElement 查找组件挂载的根元素。
 function rootElement() {
   const tree = instance?.subTree
   return tree && tree.el && tree.el.nodeType === 1 ? tree.el : null
 }
 
+// render 绘制手绘质感装饰线。
 function render() {
   const wrapper = rootElement()
   if (!wrapper) return

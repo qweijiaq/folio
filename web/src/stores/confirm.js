@@ -10,6 +10,7 @@ export const confirmState = reactive({
   resolve: null
 })
 
+// confirmDialog 打开确认框并等待用户选择。
 export function confirmDialog(options = {}) {
   const config = typeof options === 'string' ? { message: options } : options || {}
   return new Promise((resolve) => {
@@ -26,6 +27,7 @@ export function confirmDialog(options = {}) {
   })
 }
 
+// resolveConfirm 结束当前确认框并返回结果。
 export function resolveConfirm(value) {
   const resolver = confirmState.resolve
   confirmState.open = false

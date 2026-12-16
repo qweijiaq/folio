@@ -1,0 +1,382 @@
+/* ============================================================
+   知微 · 正文排版与代码高亮
+   ============================================================ */
+
+/* 正文行宽标准档放宽到 54rem：17.5px 字号下约 49 字/行，接近中文长文的舒适上限；
+   正文是博客的核心，列宽必须一眼占大头。阅读工具的三档宽度以这里为基准同步。 */
+/* 正文独立成「一张纸」：纸面包住正文与标签行（标签在纸内，省一条分隔线），
+   评论区/作者卡等页面模块留在纸上，视线自然聚焦纸内。
+   卡片内边距不计进行宽——max-width 为文字宽 + 纸边。 */
+.article-body .prose-sheet,
+.docs-article .prose-sheet {
+  max-width: calc(var(--reading-width, 54rem) + 104px);
+  padding: 48px 52px 44px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.article-body .prose,
+.docs-article .prose {
+  max-width: var(--reading-width, 54rem);
+  font-size: var(--reading-font-size, 17.5px);
+}
+
+.prose-sheet .article-tags {
+  margin-top: 40px;
+  padding-top: 0;
+  border-top: none;
+}
+
+.prose {
+  max-width: 46rem;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 17.5px;
+  line-height: 1.92;
+  letter-spacing: 0.012em;
+  line-break: strict;
+  text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
+  text-align: left;
+}
+
+/* 垂直节奏：用一条「相邻兄弟」规则统一撑开块间距，再对标题单独加权。
+   旧实现把这条写成 `.prose > * + *`（特异性 0,1,0），却被 `.prose p { margin: 0 }`
+   （0,1,1）盖掉——段落之间恒为 0 间距、全挤成一坨。这里把段落自身也纳入同一套
+   margin-top 规则，且不再单独清零，特异性和后者对齐。 */
+.prose > :first-child {
+  margin-top: 0;
+}
+
+/* 段与段、段与块的基准间距：1.4em ≈ 24px，约三分之二行高，段落分明又不松散。 */
+.prose > * + * {
+  margin-top: 1.4em;
+}
+
+/* 相邻段落之间与基准一致，读起来不粘。 */
+.prose > p + p {
+  margin-top: 1.4em;
+}
+
+/* 标题：上方留大空、下方留小空，让标题「领起」下面那段而不是悬在两块中间。
+   h2 既带下划线，又要和上文明显分开，给最大的一档；h3/h4 递减。 */
+.prose > h2 {
+  margin-top: 2.7em;
+}
+
+.prose > h3 {
+  margin-top: 2.2em;
+}
+
+.prose > h4 {
+  margin-top: 1.8em;
+}
+
+.prose > h1,
+.prose > h2,
+.prose > h3,
+.prose > h4 {
+  margin-bottom: 0;
+}
+
+/* 标题到正文的间距：比段落间距更小，形成「标题领起」的紧凑感。 */
+.prose > h1 + *,
+.prose > h2 + *,
+.prose > h3 + *,
+.prose > h4 + * {
+  margin-top: 0.7em;
+}
+
+/* 列表、引用、代码块、表格这类「块」：上下都留出比段落更大的空隙，
+   把它们从正文里衬托出来。 */
+.prose > ul,
+.prose > ol,
+.prose > blockquote,
+.prose > table,
+.prose > .code-block,
+.prose > pre {
+  margin-top: 1.7em;
+}
+
+.prose > *:has(+ ul),
+.prose > *:has(+ ol),
+.prose > *:has(+ blockquote),
+.prose > *:has(+ table),
+.prose > *:has(+ .code-block),
+.prose > *:has(+ pre) {
+  margin-bottom: 0;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  position: relative;
+  scroll-margin-top: 100px;
+  line-height: 1.35;
+}
+
+.prose .heading-anchor {
+  position: absolute;
+  left: -1.15em;
+  top: 0.08em;
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 0.72em;
+  text-decoration: none;
+  opacity: 0.55; /* hover 兜底：无 hover 设备上默认常显（与窄屏断点内的淡显值一致） */
+  transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+/* 默认隐藏、靠悬停浮现的形态只保留给真正有 hover 的设备 */
+@media (hover: hover) {
+  .prose .heading-anchor {
+    opacity: 0;
+  }
+}
+
+.prose h1:hover .heading-anchor,
+.prose h2:hover .heading-anchor,
+.prose h3:hover .heading-anchor,
+.prose h4:hover .heading-anchor,
+.prose .heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+.prose .heading-anchor:hover {
+  color: var(--accent);
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  letter-spacing: .03em;
+}
+
+/* 字号归这里；上下间距统一由上方 `> h1..h4` 的邻接规则控制，避免两处 margin-top 打架。 */
+.prose h1 {
+  font-size: 2.05rem;
+}
+
+.prose h2 {
+  padding-bottom: 0.45em;
+  border-bottom: var(--line-width) solid var(--line);
+  font-size: 1.58rem;
+}
+
+.prose h3 {
+  font-size: var(--fs-subtitle);
+}
+
+.prose h4 {
+  font-size: var(--fs-body);
+}
+
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  text-decoration-thickness: 1.2px;
+  text-underline-offset: 3px;
+}
+
+.prose a:hover {
+  text-decoration-color: var(--accent);
+}
+
+.prose a.wiki-link {
+  color: var(--accent);
+  text-decoration-style: solid;
+  text-underline-offset: 3px;
+}
+
+.prose .wiki-link--missing {
+  color: var(--ink-faint);
+  border-bottom: var(--line-width) solid var(--line-strong);
+  text-decoration: none;
+}
+
+/* 引用标号 [1]：指向正文下方证据列表的锚点。
+   用上标 + 结构色，避免和普通链接混成一片蓝色下划线。 */
+.prose a.cite {
+  padding: 0 2px;
+  color: var(--accent);
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  vertical-align: super;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+}
+
+.prose a.cite:hover {
+  color: var(--accent-strong);
+  text-decoration: none;
+}
+
+/* 引用目标：锚点跳转后的落点要有可见提示（:target 高亮）。 */
+.cite-target:target,
+.prose :target {
+  scroll-margin-top: 90px;
+}
+
+.prose strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* 列表保持正常的 block 流：display:flex 会让 Safari 丢掉 ::marker 与 <ol> 序号
+   （只在 Chromium 里正常，读者用 Safari 就看到没有圆点的列表）。项间距用
+   li + li 表达，效果与 flex gap 相同，且不破坏标记。 */
+.prose ul,
+.prose ol {
+  /* 垂直间距交给上方 `> ul/ol` 邻接规则；这里只管左右不缩进到正文外。 */
+  padding-left: 1.4em;
+}
+
+.prose li + li {
+  margin-top: 0.55em;
+}
+
+.prose li > p {
+  margin: 0;
+}
+
+.prose li > ul,
+.prose li > ol {
+  margin: 0.45em 0 0.2em;
+}
+
+.prose li::marker {
+  color: var(--accent);
+}
+
+.prose blockquote {
+  padding: var(--space-2) var(--space-3);
+  border-left: var(--line-width-heavy) solid var(--line-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--accent-wash);
+  color: var(--ink-soft);
+  font-family: var(--serif);
+  font-size: 1.01em;
+  line-height: 1.85;
+}
+
+.prose blockquote p {
+  margin: 0;
+}
+
+.prose blockquote p + p {
+  margin-top: 0.8em;
+}
+
+.prose code {
+  padding: 0.14em 0.42em;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+.prose img {
+  max-width: 100%;
+  height: auto;
+  margin: 2em 0;
+  border: var(--line-width) solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.prose p.md-image {
+  text-align: center;
+}
+
+.prose p.md-image img {
+  margin-bottom: 0.45em;
+}
+
+.prose p.md-caption {
+  margin-top: 0;
+  margin-bottom: 2.4em;
+  color: var(--ink-faint);
+  font-size: 13px;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.prose hr {
+  width: 64px;
+  margin: 3.4em auto;
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.7;
+  /* 全站隐藏了滚动条：宽表在窄屏上可横向拖动但没有任何视觉提示，读者会以为被裁掉。
+     用 sticky 的首列 + 右缘渐隐暗示「还能往右滑」。纯装饰，不影响表格结构。 */
+  background-image: linear-gradient(to left, var(--paper) 30%, transparent);
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 22px 100%;
+}
+
+.prose pre {
+  margin: 0;
+  padding: 18px 20px;
+  overflow-x: auto;
+  border-radius: 0;
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-size: 13px;
+  line-height: 1.75;
+  /* 同上：代码块横向溢出时给右缘一点渐隐，提示还有内容。 */
+  background-image: linear-gradient(to left, var(--code-bg) 40%, transparent);
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 28px 100%;
+  background-attachment: local;
+}
+
+/* 表格：去掉所有竖线，只保留表头底线与行间横线（更接近排版书刊的简洁感），
+   内边距放宽一档，表头加一点字距把它和正文区分开。 */
+.prose th,
+.prose td {
+  padding: 11px 16px;
+  border: 0;
+  border-bottom: var(--line-width) solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.prose th {
+  border-bottom: var(--line-width-strong) solid var(--line-strong);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.prose tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.prose tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+}
+
+.prose del {
+  color: var(--ink-faint);
+}

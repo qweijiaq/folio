@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +20,7 @@ type conversationOut struct {
 	Unread      int       `json:"unread"`
 }
 
+// Conversations 返回当前用户的私信会话列表。
 func (a *API) Conversations(c *gin.Context) {
 	me := currentUser(c)
 	// 每个会话取自己的最近一条消息，而不是全局最近 1000 条：
@@ -124,6 +124,7 @@ func (a *API) Conversations(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// MessageThread 返回与指定用户的私信记录并标记已读。
 func (a *API) MessageThread(c *gin.Context) {
 	me := currentUser(c)
 	peer, err := a.userByName(c.Param("username"))
@@ -163,6 +164,7 @@ func (a *API) MessageThread(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"peer": toBrief(*peer), "items": msgs, "hasMore": hasMore})
 }
 
+// MessageSend 发送私信并更新会话状态。
 func (a *API) MessageSend(c *gin.Context) {
 	me := currentUser(c)
 	if ok, retry := a.Limiter.Allow(userRateKey("message", me.ID), 120, time.Minute); !ok {
@@ -195,58 +197,20 @@ func (a *API) MessageSend(c *gin.Context) {
 	if messageType == "" {
 		messageType = models.MessageText
 	}
-	if messageType != models.MessageText && messageType != models.MessageImage {
-		bad(c, "消息类型不正确")
+	if messageType != models.MessageText || trim(in.ImageURL) != "" {
+		bad(c, "仅支持文字私信")
 		return
 	}
 	in.Content = trim(in.Content)
-	in.ImageURL = trim(in.ImageURL)
-	if messageType == models.MessageText {
-		if runeLen(in.Content) < 1 || runeLen(in.Content) > 1000 {
-			bad(c, "消息长度需在 1-1000 个字符之间")
-			return
-		}
-	} else {
-		if runeLen(in.Content) > 500 {
-			bad(c, "图片说明最多 500 个字符")
-			return
-		}
-		if in.ImageURL == "" || strings.Contains(in.ImageURL, "..") || runeLen(in.ImageURL) > 512 {
-			bad(c, "图片地址不正确")
-			return
-		}
-		// 本地存储返回 /uploads/...，七牛存储返回完整 URL；两种都要能发。
-		query := a.DB.Where("user_id = ?", me.ID)
-		switch {
-		case strings.HasPrefix(in.ImageURL, "/uploads/"):
-			query = query.Where("path = ?", strings.TrimPrefix(in.ImageURL, "/uploads/"))
-		case strings.HasPrefix(in.ImageURL, "http://"), strings.HasPrefix(in.ImageURL, "https://"):
-			parsed, err := url.Parse(in.ImageURL)
-			if err != nil || parsed.Host == "" {
-				bad(c, "图片地址不正确")
-				return
-			}
-			// 同时按对象键匹配，切换七牛绑定域名后旧图仍可发送。
-			query = query.Where("(url = ? OR path = ?)", in.ImageURL, strings.TrimPrefix(parsed.Path, "/"))
-		default:
-			bad(c, "图片地址不正确")
-			return
-		}
-		var image models.Image
-		if err := query.First(&image).Error; err != nil {
-			bad(c, "图片不存在或不属于你")
-			return
-		}
-		// 归属校验只比对对象键，落库要换成服务端认可的地址，
-		// 否则客户端可以用同一个 path 指向任意第三方主机。
-		in.ImageURL = a.imageURLFor(image)
+	if runeLen(in.Content) < 1 || runeLen(in.Content) > 1000 {
+		bad(c, "消息长度需在 1-1000 个字符之间")
+		return
 	}
 	m := models.Message{
 		SenderID:   me.ID,
 		ReceiverID: peer.ID,
 		Type:       messageType,
 		Content:    in.Content,
-		ImageURL:   in.ImageURL,
 	}
 	if err := a.DB.Create(&m).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "发送失败")
@@ -256,18 +220,29 @@ func (a *API) MessageSend(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": m})
 }
 
+// Inbox 汇总未读私信、通知与提醒数量。
 func (a *API) Inbox(c *gin.Context) {
 	me := currentUser(c)
-	var messages, notifications int64
-	a.DB.Model(&models.Message{}).Where("receiver_id = ? AND read_at IS NULL", me.ID).Count(&messages)
-	a.DB.Model(&models.Notification{}).Where("user_id = ? AND `read` = ?", me.ID, false).Count(&notifications)
+	// 两个未读计数合并成一条 SQL：Inbox 在登录态下每次路由切换都会被调用。
+	var row struct {
+		Messages      int64
+		Notifications int64
+	}
+	err := a.DB.Raw(`SELECT
+		(SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND read_at IS NULL) AS messages,
+		(SELECT COUNT(*) FROM notifications WHERE user_id = ? AND `+"`read`"+` = ?) AS notifications`,
+		me.ID, me.ID, false).Scan(&row).Error
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "读取未读数失败")
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"messages":      messages,
-		"notifications": notifications,
-		"notices":       a.unreadNoticeCount(me.ID),
+		"messages":      row.Messages,
+		"notifications": row.Notifications,
 	})
 }
 
+// Notifications 分页返回当前用户的通知。
 func (a *API) Notifications(c *gin.Context) {
 	me := currentUser(c)
 	q := a.DB.Model(&models.Notification{}).Where("user_id = ?", me.ID)
@@ -307,16 +282,14 @@ func (a *API) Notifications(c *gin.Context) {
 		counts["all"] += row.Count
 	}
 
-	notices, noticeUnread := a.noticesFor(me.ID, 5)
 	c.JSON(http.StatusOK, gin.H{
-		"items":        items,
-		"unread":       unread,
-		"counts":       counts,
-		"notices":      notices,
-		"noticeUnread": noticeUnread,
+		"items":  items,
+		"unread": unread,
+		"counts": counts,
 	})
 }
 
+// NotificationRead 将单条通知标记为已读。
 func (a *API) NotificationRead(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -336,6 +309,7 @@ func (a *API) NotificationRead(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "unread": unread})
 }
 
+// NotificationsRead 将当前用户通知全部标记为已读。
 func (a *API) NotificationsRead(c *gin.Context) {
 	me := currentUser(c)
 	a.DB.Model(&models.Notification{}).Where("user_id = ? AND `read` = ?", me.ID, false).UpdateColumn("`read`", true)

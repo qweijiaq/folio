@@ -17,6 +17,7 @@ type Cache struct {
 	client *redis.Client
 }
 
+// New 根据地址创建缓存客户端；地址为空时返回未启用实例。
 func New(addr, password string, db int) *Cache {
 	if addr == "" {
 		log.Println("未配置 FOLIO_REDIS_ADDR，Redis 功能关闭")
@@ -58,10 +59,12 @@ func (c *Cache) conn() *redis.Client {
 	return c.client
 }
 
+// Enabled 报告缓存客户端是否已启用。
 func (c *Cache) Enabled() bool {
 	return c.conn() != nil
 }
 
+// Ping 检查缓存服务连通性。
 func (c *Cache) Ping(ctx context.Context) error {
 	client := c.conn()
 	if client == nil {
@@ -98,6 +101,7 @@ func (c *Cache) Blacklist(ctx context.Context, jti string, ttl time.Duration) er
 	return err
 }
 
+// IsBlacklisted 判断会话标识是否已被加入黑名单。
 func (c *Cache) IsBlacklisted(ctx context.Context, jti string) bool {
 	client := c.conn()
 	if client == nil || jti == "" {

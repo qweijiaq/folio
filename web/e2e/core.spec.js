@@ -42,7 +42,9 @@ test('resets scroll between pages and restores it on back', async ({ page }) => 
 test('login, open the user menu and log out', async ({ page }) => {
   await loginFresh(page)
   await page.locator('.avatar-button').click()
-  await expect(page.getByRole('link', { name: /创作与设置/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /个人空间/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: '消息', exact: true })).toHaveCount(1)
+  await expect(page.locator('.badge-holder[href="/messages"]')).toBeVisible()
   await page.getByRole('button', { name: '退出登录' }).click()
   await expect(page.locator('.nav-login')).toBeVisible()
 })
@@ -70,39 +72,23 @@ test('write, publish and clean up an article', async ({ page, request }) => {
   }
 })
 
-// Task 7：资源类创作入口。编辑器里选「问答」发布后应落到搜索页（问答独立列表页已下线），
-// 而不是被当成文章打开 /articles/:id（那会以文章样式渲染并写进浏览记录）。
-test('writes a FAQ from the editor and lands on /search', async ({ page, request }) => {
-  const ownerToken = await apiLoginFresh(request)
-  const title = `E2E 问答 ${Date.now()}`
-  let docID = 0
-  try {
-    await loginFresh(page)
-    await page.goto('/write')
-    await expect(page.locator('#editor-title')).toBeVisible()
-    await page.locator('.segmented--wrap').getByRole('button', { name: '问答', exact: true }).click()
-    await page.fill('#editor-title', title)
-    await page.fill('.editor-input', '这是端到端写入的问答答案。')
-    await page.getByRole('button', { name: '发布', exact: true }).click()
-    await page.waitForURL(/\/search/)
-
-    // 详情守卫：拿 FAQ 的 id 走文章地址应被送回问答页。
-    const res = await request.get(`/api/faq?pageSize=50`)
-    const items = (await res.json()).items || []
-    const written = items.find((item) => item.title === title)
-    expect(written, 'FAQ 应出现在公开问答接口').toBeTruthy()
-    docID = written.id
-    await page.goto(`/articles/${docID}`)
-    await page.waitForURL(/\/search/)
-  } finally {
-    if (docID) {
-      const res = await request.delete(`/api/docs/${docID}`, { headers: authHeader(ownerToken) })
-      expect(res.ok()).toBeTruthy()
-    }
-  }
+test('新建仅开放文章和文档，旧站点资料不再展示', async ({ page }) => {
+  await loginFresh(page)
+  await page.goto('/write?kind=faq')
+  await expect(page.locator('.segmented--wrap button')).toHaveText(['文章', '文档'])
+  await page.goto('/admin?tab=settings')
+  await expect(page.locator('#setting-owner-github')).toBeVisible()
+  await expect(page.locator('#setting-owner-bio, #setting-owner-email, #setting-owner-twitter, #setting-owner-since')).toHaveCount(0)
+  await page.locator('#setting-owner-github').focus()
+  await expect(page.locator('#setting-owner-github')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.getByRole('heading', { name: '站点设置', exact: true }).first().click()
+  await page.keyboard.press('?')
+  const dialog = page.getByRole('dialog', { name: '快捷键' })
+  await expect(dialog).toBeHidden()
 })
 
-test('request access to a private document', async ({ page, request }) => {
+test('private documents do not accept new access requests', async ({ page, request }) => {
   const ownerToken = await apiLoginFresh(request)
   const title = `E2E 私密文档 ${Date.now()}`
   const created = await request.post('/api/docs', {
@@ -115,9 +101,8 @@ test('request access to a private document', async ({ page, request }) => {
     await loginFresh(page, 'chen')
     await page.goto(`/docs/${docID}`)
     await expect(page.locator('.private-access-card')).toBeVisible()
-    await page.locator('.private-access-note textarea').fill('希望阅读这篇文档，谢谢。')
-    await page.getByRole('button', { name: '申请阅读' }).click()
-    await expect(page.getByText('申请已提交', { exact: true })).toBeVisible()
+    await expect(page.locator('.private-access-card')).toContainText('仅限已获授权的读者')
+    await expect(page.getByRole('button', { name: '申请阅读' })).toHaveCount(0)
   } finally {
     const res = await request.delete(`/api/docs/${docID}`, { headers: authHeader(ownerToken) })
     expect(res.ok()).toBeTruthy()
@@ -223,6 +208,8 @@ test('adjusts reading tools', async ({ page, request }) => {
   const doc = (await created.json()).doc
   try {
     await page.goto(`/articles/${doc.id}`)
+    await expect(page.locator('.reading-tools')).toBeHidden()
+    await page.getByRole('button', { name: '阅读设置' }).click()
     await expect(page.locator('.reading-tools')).toBeVisible()
     await expect(page.locator('.heading-anchor').first()).toBeAttached()
     const before = await page.locator('.prose').evaluate((el) => getComputedStyle(el).fontSize)
@@ -270,6 +257,24 @@ test('uses the site confirmation dialog for destructive actions', async ({ page,
     await comment.getByRole('button', { name: '删除' }).click()
     await page.locator('.confirm-panel .confirm-danger').click()
     await expect(comment).toHaveCount(0)
+    const favorite = page.locator('.sheet-actions button').filter({ hasText: '收藏' })
+    await favorite.click()
+    await expect(favorite).toHaveAttribute('aria-pressed', 'true')
+    await page.goto('/me?tab=favorites')
+    const row = page.locator('.content-row').filter({ hasText: title })
+    await expect(row).toBeVisible()
+    await expect(page.locator('.folder-tools, .folder-select')).toHaveCount(0)
+    await row.getByRole('button', { name: '取消收藏' }).click()
+    await expect(page.locator('.confirm-panel')).toHaveCount(0)
+    await expect(page.locator('.content-list, .empty-state').first()).toBeVisible()
+    await expect(row).toHaveCount(0)
+    await page.getByRole('button', { name: '撤销', exact: true }).click()
+    await expect(row).toBeVisible()
+    await row.getByRole('button', { name: '取消收藏' }).click()
+    await expect(row).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: '我的收藏' })).toBeVisible()
+    await expect(row).toHaveCount(0)
   } finally {
     const res = await request.delete(`/api/docs/${doc.id}`, { headers: authHeader(ownerToken) })
     expect(res.ok()).toBeTruthy()
@@ -295,11 +300,20 @@ test('shows the current login session in account security', async ({ page }) => 
   await expect(page.getByText('当前设备', { exact: true })).toBeVisible()
 })
 
+async function openRealtimePage(page, path) {
+  await page.addInitScript(() => {
+    window.addEventListener('folio:ws', event => {
+      if (event.detail.type === 'ready') window.socketReady = true
+    })
+  })
+  await page.goto(path)
+  await page.waitForFunction(() => window.socketReady)
+}
+
 test('receives a new DM in real time over the app-level websocket', async ({ page, request }) => {
   await loginFresh(page, 'chen')
-  await page.goto('/messages?tab=messages&with=weijia')
-  // “实时连接”出现，说明 App 单例连接已建立、服务端 Hub 已登记这条连接。
-  await expect(page.locator('.compose-status')).toHaveText('实时连接', { timeout: 8000 })
+  await openRealtimePage(page, '/messages?tab=messages&with=weijia')
+  await expect(page.locator('.thread-compose textarea')).toBeVisible()
   const senderToken = await apiLoginFresh(request)
   const text = `实时私信 ${Date.now()}`
   const res = await request.post('/api/messages/with/chen', { headers: authHeader(senderToken), data: { content: text } })
@@ -321,12 +335,10 @@ test('increments the unread badge in real time when an article gets liked', asyn
     await request.get('/api/messages/with/weijia', { headers: authHeader(authorToken) })
     await request.post('/api/notifications/read', { headers: authHeader(authorToken) })
     const inbox = await (await request.get('/api/inbox', { headers: authHeader(authorToken) })).json()
-    expect(inbox.messages + inbox.notifications + inbox.notices).toBe(0)
+    expect(inbox.messages + inbox.notifications).toBe(0)
 
     await loginFresh(page, 'lin')
-    await page.goto('/messages?tab=messages&with=weijia')
-    await expect(page.locator('.compose-status')).toHaveText('实时连接', { timeout: 8000 })
-    await page.goto('/')
+    await openRealtimePage(page, '/')
     await expect(page.locator('.nav-badge')).toHaveCount(0)
 
     const weijiaToken = await apiLoginFresh(request)
@@ -341,14 +353,13 @@ test('increments the unread badge in real time when an article gets liked', asyn
 
 // T6 Step 5：404 是死路，但也是最需要「继续走」的一页。
 // 搜索框回车必须直接落到 /search?q=…（而不是回首页再找搜索框），
-// 次要链接给「项目 / 关于」两条，覆盖导航里的对外两个落点。
 test('the not found page offers search and lands on the search results', async ({ page }) => {
   await page.goto('/no-such-page-for-e2e')
   await expect(page.locator('.notfound-page')).toBeVisible()
   const box = page.locator('.notfound-page input[type="search"]')
   await expect(box).toBeVisible()
   await expect(page.locator('.notfound-page').getByRole('link', { name: '项目' })).toBeVisible()
-  await expect(page.locator('.notfound-page').getByRole('link', { name: '关于' })).toBeVisible()
+  await expect(page.locator('.notfound-page').getByRole('link', { name: '时间线' })).toHaveCount(0)
 
   await box.fill('手绘')
   await box.press('Enter')
@@ -358,24 +369,62 @@ test('the not found page offers search and lands on the search results', async (
   expect(url.searchParams.get('q')).toBe('手绘')
 })
 
-// 404 的三个次要链接在手机上曾挤成「两个一行 + 第三个孤零零」的参差：
-// .hero-actions .btn 的 flex:1 + min-width 在窄屏会把第三个挤到下一行。
-// 这里锁死「前两个并排、第三个通栏」两行，任何人改坏布局都要在 e2e 里看到。
 test.describe('404 移动端次要链接', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test('三个按钮排成整齐两行：前两个并排，第三个通栏', async ({ page }) => {
+  test('剩余两个按钮等宽并排', async ({ page }) => {
     await page.goto('/no-such-page-for-e2e')
     const buttons = page.locator('.notfound-page .hero-actions .btn')
-    await expect(buttons).toHaveCount(3)
+    await expect(buttons).toHaveCount(2)
 
     const boxes = []
-    for (let i = 0; i < 3; i += 1) boxes.push(await buttons.nth(i).boundingBox())
-    const [first, second, third] = boxes
-    // 前两个同一行、等宽；第三个在下一行且占满整行。
+    for (let i = 0; i < 2; i += 1) boxes.push(await buttons.nth(i).boundingBox())
+    const [first, second] = boxes
     expect(Math.abs(first.y - second.y)).toBeLessThan(2)
     expect(Math.abs(first.width - second.width)).toBeLessThan(2)
-    expect(third.y).toBeGreaterThan(first.y + first.height - 2)
-    expect(Math.abs(third.width - (first.width + second.width + 10))).toBeLessThan(4)
   })
+})
+
+test('个人主页、私人收藏和文字私信', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await loginFresh(page, 'chen')
+  await page.goto('/u/weijia')
+  await expect(page.locator('.profile-body .tabs button')).toHaveCount(2)
+  await expect(page.locator('.profile-page')).not.toContainText(/关注|粉丝列表|公开收藏夹/)
+  await page.locator('.profile-actions').getByText('私信').click()
+  const box = page.getByRole('textbox', { name: '私信内容' })
+  await expect(box).toBeVisible()
+  await expect(page.locator('.thread-compose input[type=file], .compose-emoji-wrap, .compose-status')).toHaveCount(0)
+  const send = page.locator('.thread-compose button[type=submit]')
+  await expect(send).toBeDisabled()
+  await box.focus()
+  await expect(box).toBeFocused()
+  await box.fill('文字私信')
+  await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+  await expect(box).toHaveValue('文字私信')
+  await box.press('Shift+Enter')
+  await box.pressSequentially('OK')
+  await expect(send).toBeEnabled()
+  await box.press('Enter')
+  await expect(box).toHaveValue('')
+  await expect(page.locator('.message-bubble').last()).toContainText('文字私信')
+  await page.goto('/me?tab=privacy')
+  await expect(page.getByText('允许接收私信')).toBeVisible()
+  await expect(page.locator('.settings-switches')).not.toContainText(/关注|粉丝|收藏夹|邮件通知/)
+  await page.goto('/me?tab=favorites')
+  await expect(page.getByRole('heading', { name: '我的收藏' })).toBeVisible()
+})
+
+test('旧终端偏好过渡到深色，快捷键不再触发彩蛋', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('folio.theme', 'terminal'))
+  await page.goto('/articles')
+  const root = page.locator('html')
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  for (const key of ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']) await page.keyboard.press(key)
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('.developer-card')).toHaveCount(0)
+  for (const theme of ['paper','light','dark']) {
+    await page.locator('.theme-toggle').click()
+    await expect(root).toHaveAttribute('data-theme', theme)
+  }
 })

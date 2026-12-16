@@ -13,10 +13,12 @@ const loading = ref(true)
 const outgoingRequests = ref([])
 const cancellingRequest = ref(0)
 
+// accessStatusLabel 返回访问申请状态的展示文案。
 function accessStatusLabel(status) {
   return { pending: '待处理', approved: '已通过', denied: '已拒绝', cancelled: '已撤回' }[status] || status
 }
 
+// loadRequests 加载用户发出的访问申请。
 async function loadRequests() {
   loading.value = true
   try {
@@ -30,6 +32,7 @@ async function loadRequests() {
   }
 }
 
+// cancelOutgoingRequest 取消自己发出的访问申请。
 async function cancelOutgoingRequest(item) {
   if (!(await confirmDialog({ title: '撤回阅读申请', message: '撤回这条阅读申请？', confirmText: '撤回' }))) return
   cancellingRequest.value = item.id
@@ -51,7 +54,7 @@ onMounted(loadRequests)
   <div class="panel">
     <header class="panel-head">
       <h2>我的阅读申请</h2>
-      <p>你向私密文档作者提交的阅读申请会显示在这里。待处理申请可以撤回。</p>
+      <p>这里保留以前的申请和授权。待处理的申请仍可撤回。</p>
     </header>
 
     <p v-if="loading" class="muted loading-line">正在加载…</p>
@@ -59,7 +62,7 @@ onMounted(loadRequests)
       v-else-if="!outgoingRequests.length"
       icon="lock"
       title="还没有阅读申请"
-      description="打开一篇私密文档链接并提交申请后，进度会显示在这里。"
+      description="没有历史阅读申请。"
     />
     <div v-else class="content-list">
       <article v-for="item in outgoingRequests" :key="item.id" class="content-row access-outgoing-row">
@@ -77,8 +80,7 @@ onMounted(loadRequests)
             {{ accessStatusLabel(item.status) }}
           </span>
           <RouterLink v-if="item.status === 'approved'" :to="`/docs/${item.docID}`" class="btn btn-ghost btn-sm">去阅读</RouterLink>
-          <RouterLink v-else-if="item.status === 'denied' || item.status === 'cancelled'" :to="`/docs/${item.docID}`" class="text-link">重新申请</RouterLink>
-          <button v-else class="text-link danger" type="button" :disabled="cancellingRequest === item.id" @click="cancelOutgoingRequest(item)">
+          <button v-else-if="item.status === 'pending'" class="text-link danger" type="button" :disabled="cancellingRequest === item.id" @click="cancelOutgoingRequest(item)">
             {{ cancellingRequest === item.id ? '撤回中…' : '撤回' }}
           </button>
         </div>

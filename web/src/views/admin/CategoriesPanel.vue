@@ -21,11 +21,13 @@ async function loadCategories() {
   emit('loaded')
 }
 
+// reloadCategories 刷新分类列表。
 async function reloadCategories() {
   invalidateTaxonomy()
   await loadCategories()
 }
 
+// createCategory 创建分类。
 async function createCategory() {
   const name = newCategory.value.name.trim()
   if (!name) {
@@ -42,14 +44,17 @@ async function createCategory() {
   }
 }
 
+// startEditCategory 进入分类编辑状态。
 function startEditCategory(category) {
   editingCategory.value = { id: category.id, name: category.name, sort: category.sort }
 }
 
+// cancelEditCategory 取消分类编辑。
 function cancelEditCategory() {
   editingCategory.value = { id: 0, name: '', sort: 0 }
 }
 
+// saveCategory 保存分类修改。
 async function saveCategory() {
   const current = editingCategory.value
   const name = current.name.trim()
@@ -67,6 +72,7 @@ async function saveCategory() {
   }
 }
 
+// removeCategory 删除指定分类。
 async function removeCategory(category) {
   if (!(await confirmDialog({ title: '删除分类', message: `删除分类「${category.name}」？该分类下的文章会变为未分类。`, confirmText: '删除', danger: true }))) return
   try {

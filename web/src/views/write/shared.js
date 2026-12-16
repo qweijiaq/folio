@@ -7,6 +7,7 @@ export function toLocalInput(value) {
   if (!value) return ''
   const date = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(date.getTime())) return ''
+  // pad 将数字补零为两位字符串。
   const pad = (n) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
@@ -42,4 +43,33 @@ export function flushTagInput(form, tagsUI) {
     // 全是重复标签时也给出反馈，避免用户以为没生效
     toast('这些标签已经添加过了')
   }
+}
+
+// submitInline 提交新建分类或系列。
+export function submitInline(event, submit) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  submit()
+}
+
+// 单篇与分章导入共用类型、摘要、标签、归属和发布状态映射。
+export function contentFields(form, status, parentID = form.parentID) {
+  const doc = form.kind === 'doc'
+  return {
+    kind: form.kind,
+    abstract: form.abstract.trim(),
+    tags: [...form.tags],
+    status,
+    parentID: doc && parentID ? Number(parentID) : null,
+    categoryID: !doc && form.categoryID ? Number(form.categoryID) : null,
+    searchHidden: doc && Boolean(form.searchHidden)
+  }
+}
+
+export function contentError({ title, content }, status) {
+  const trimmed = title.trim()
+  if (!trimmed) return '请先填写标题'
+  if (Array.from(trimmed).length > 120) return '标题不能超过 120 个字符'
+  if (status !== 'draft' && !content.trim()) return '发布前请先写正文'
+  return ''
 }

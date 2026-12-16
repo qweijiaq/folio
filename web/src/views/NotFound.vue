@@ -2,7 +2,6 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyState from '../components/EmptyState.vue'
-import LostAnimal from '../components/LostAnimal.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 
@@ -21,8 +20,7 @@ function submit() {
 
 <template>
   <div class="page notfound-page container">
-    <LostAnimal />
-    <EmptyState icon="info" title="这一页不存在" description="这页走丢了。要不回首页看看？链接也可能已经失效，或者内容被移到了别处。">
+    <EmptyState icon="info" title="这一页不存在" description="链接可能已经失效，或者内容被移到了别处。可以搜一下，或者回首页。">
       <!-- 搜索框复用搜索页的 .search-form；宽度由 global.css 的 .notfound-page 规则补足。 -->
       <form class="search-form" @submit.prevent="submit">
         <Icon name="search" :size="20" />
@@ -31,8 +29,7 @@ function submit() {
       </form>
       <div class="hero-actions">
         <RouterLink to="/" class="btn btn-ghost btn-sm">回到首页</RouterLink>
-        <RouterLink to="/projects" class="btn btn-ghost btn-sm">项目</RouterLink>
-        <RouterLink to="/about" class="btn btn-ghost btn-sm">关于</RouterLink>
+        <RouterLink to="/#projects" class="btn btn-ghost btn-sm">项目</RouterLink>
       </div>
     </EmptyState>
   </div>

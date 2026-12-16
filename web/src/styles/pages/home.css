@@ -31,7 +31,6 @@
   align-items: center;
   width: 100%;
   overflow: hidden;
-  background: radial-gradient(ellipse at 85% 46%, var(--accent-wash), transparent 57%);
 }
 
 .hero-inner {
@@ -92,10 +91,6 @@
   font-weight: 600;
   line-height: 1.43;
   letter-spacing: .035em;
-}
-
-.hero-inner .hero-accent {
-  color: var(--accent);
 }
 
 .hero-inner .hero-actions {
@@ -164,3 +159,8 @@
   from { transform: translateX(1%); }
   to { transform: translateX(-2%); }
 }
+
+.home-page:has(#projects) { flex-direction: column; }
+.home-page:has(#projects) .hero { min-height: calc(100svh - var(--header-h) - var(--space-10)); }
+.home-page #projects { min-height: calc(100svh - var(--header-h)); padding-block: var(--space-6); }
+.home-page .projects-title { font-family: var(--serif); font-size: var(--fs-heading); margin-bottom: var(--space-5); }

@@ -8,29 +8,23 @@ import { toast, toastError } from '../stores/toast'
 import { buildTree, flattenTree } from '../utils/tree'
 import { formatNumber, readingTime, shortDate } from '../utils/format'
 import DocTree from '../components/DocTree.vue'
-import DocMiniMap from '../components/DocMiniMap.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import CommentSection from '../components/CommentSection.vue'
 import Backlinks from '../components/Backlinks.vue'
-import DocTimeline from '../components/DocTimeline.vue'
-import ReadingTools from '../components/ReadingTools.vue'
+import RelatedDocs from '../components/RelatedDocs.vue'
 import ArticleSkeleton from '../components/ArticleSkeleton.vue'
 import TagPill from '../components/TagPill.vue'
 import AttachmentList from '../components/AttachmentList.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import ReadingBar from '../components/ReadingBar.vue'
-import { usePresence, presenceLabel } from '../composables/usePresence'
 import TocDrawer from '../components/TocDrawer.vue'
-import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { usePageMeta } from '../composables/usePageMeta'
-import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
-import LiveDocAsk from '../components/LiveDocAsk.vue'
 import { kindDetailPath } from '../utils/kinds'
 import '../styles/pages/docs.css'
 import '../styles/pages/site-misc.css'
@@ -42,21 +36,13 @@ const doc = ref(null)
 const treeItems = ref([])
 const tree = ref([])
 const flat = ref([])
-const recentViews = ref(0)
-const presence = usePresence(() => route.params.id, recentViews)
-const presenceText = computed(() => (doc.value ? presenceLabel(presence.count.value, recentViews.value) : ''))
 const toc = ref([])
-// 段落评论的 anchor 列表：由 CommentSection 上抛，正文据此高亮有讨论的段落。
-const commentAnchors = ref([])
 const loading = ref(true)
 const notFound = ref(false)
 const privateBlocked = ref(false)
 const accessInfo = ref(null)
-const accessNote = ref('')
-const requestingAccess = ref(false)
 const cancellingAccess = ref(false)
 const sideOpen = ref(false)
-const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
 const { level: temperatureLevel } = useReadingTemperature(progress)
 
@@ -135,6 +121,7 @@ usePageMeta(() => {
   }
 })
 
+// load 加载文档详情、目录与系列进度。
 async function load() {
   loading.value = true
   notFound.value = false
@@ -151,8 +138,6 @@ async function load() {
       return
     }
     doc.value = docData.doc
-    recordVisit({ path: `/docs/${docData.doc.id}`, title: docData.doc.title, kind: 'doc' })
-    recentViews.value = docData.recentViews || 0
     setInteractions(docData)
     treeItems.value = treeData.items
     tree.value = buildTree(treeData.items)
@@ -172,6 +157,7 @@ async function load() {
   }
 }
 
+// loadAccessInfo 加载当前用户对该文档的访问权限。
 async function loadAccessInfo() {
   try {
     accessInfo.value = await api.get(`/docs/${route.params.id}/access`)
@@ -181,21 +167,7 @@ async function loadAccessInfo() {
   }
 }
 
-async function requestAccess() {
-  if (!requireLogin()) return
-  requestingAccess.value = true
-  try {
-    const data = await api.post(`/docs/${route.params.id}/access-requests`, { note: accessNote.value.trim() })
-    accessInfo.value = { ...(accessInfo.value || {}), status: data.status || 'pending', requestID: data.id, canView: false }
-    accessNote.value = ''
-    toast('申请已提交，等待作者处理')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    requestingAccess.value = false
-  }
-}
-
+// cancelAccess 取消已提交的访问申请。
 async function cancelAccess() {
   const requestID = accessInfo.value?.requestID
   if (!requestID || cancellingAccess.value) return
@@ -212,6 +184,7 @@ async function cancelAccess() {
   }
 }
 
+// requireLogin 在未登录时提示并跳转登录页。
 function requireLogin() {
   if (auth.user) return true
   router.push({ path: '/login', query: { redirect: route.fullPath } })
@@ -221,12 +194,7 @@ function requireLogin() {
 const { liked, favorited, pendingLike, pendingFav, setInteractions, toggleLike, toggleFavorite } =
   useDocInteractions(doc, { requireLogin })
 
-const shareUrl = computed(() => (doc.value ? `${window.location.origin}/docs/${doc.value.id}` : ''))
-
-function share() {
-  shareOpen.value = true
-}
-
+// goDoc 跳转到指定文档或系列。
 function goDoc(id) {
   sideOpen.value = false
   router.push(`/docs/${id}`)
@@ -261,11 +229,11 @@ watch(
         <p class="private-access-owner" v-if="accessInfo?.owner">
           作者：<RouterLink :to="`/u/${accessInfo.owner.username}`">{{ accessInfo.owner.nickname }}</RouterLink>
         </p>
-        <p class="private-access-lede">如果你需要阅读，可以向作者申请访问权限。作者通过后，这篇文档及其私密范围下的子文档会对你开放。</p>
+        <p class="private-access-lede">此文档仅限已获授权的读者访问。</p>
 
         <p v-if="!accessInfo" class="muted loading-line">正在检查阅读权限…</p>
         <template v-else-if="!auth.user">
-          <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }" class="btn btn-primary btn-sm">登录后申请</RouterLink>
+          <RouterLink :to="{ path: '/login', query: { redirect: route.fullPath } }" class="btn btn-primary btn-sm">登录后查看权限</RouterLink>
         </template>
         <template v-else-if="accessInfo.status === 'pending'">
           <div class="private-access-status">
@@ -282,16 +250,6 @@ watch(
             <span>刷新页面即可开始阅读。</span>
           </div>
           <button class="btn btn-primary btn-sm" type="button" @click="load">刷新阅读</button>
-        </template>
-        <template v-else>
-          <p v-if="accessInfo.status === 'denied'" class="private-access-denied">上次申请未通过，可以补充说明后重新申请。</p>
-          <label class="field private-access-note">
-            <span>申请说明 <small>可选，最多 200 字</small></span>
-            <textarea v-model="accessNote" rows="3" maxlength="200" placeholder="简单说明你为什么需要阅读这篇文档。"></textarea>
-          </label>
-          <button class="btn btn-primary btn-sm" type="button" :disabled="requestingAccess" @click="requestAccess">
-            {{ requestingAccess ? '提交中…' : '申请阅读' }}
-          </button>
         </template>
 
         <RouterLink to="/docs" class="text-link private-access-back">返回知识库</RouterLink>
@@ -318,6 +276,7 @@ watch(
         class="container docs-layout docs-layout--toc"
       >
         <aside class="docs-side" :class="{ open: sideOpen }">
+          <div id="reading-side"></div>
           <div class="docs-side-head">
             <RouterLink to="/docs">文档目录</RouterLink>
             <button class="icon-btn docs-side-close" type="button" aria-label="关闭目录" @click="sideOpen = false">
@@ -353,18 +312,26 @@ watch(
               </RouterLink>
               <div class="byline-meta">
                 <span><Icon name="eye" :size="15" /> {{ formatNumber(doc.viewCount) }}</span>
-                <span v-if="presenceText" class="byline-presence">{{ presenceText }}</span>
                 <span><Icon name="clock" :size="15" /> {{ readingTime(doc.content) }} 分钟</span>
-                <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问 AI</RouterLink>
+                <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问这篇</RouterLink>
             <RouterLink v-if="canEdit" :to="`/write/${doc.id}`" class="text-link"><Icon name="edit" :size="14" /> 编辑</RouterLink>
               </div>
             </div>
           </header>
 
           <div class="prose-sheet">
-            <ReadingTools class="sheet-tools" />
+            <DocActions
+              :doc="doc"
+              :liked="liked"
+              :favorited="favorited"
+              :pending-like="pendingLike"
+              :pending-fav="pendingFav"
+              show-message
+              @like="toggleLike"
+              @favorite="toggleFavorite"
+            />
 
-            <MarkdownView :source="doc.content" :comment-anchors="commentAnchors" @toc="toc = $event" />
+            <MarkdownView :source="doc.content" @toc="toc = $event" />
 
             <div v-if="doc.tags?.length" class="article-tags">
               <Icon name="tag" :size="15" />
@@ -373,19 +340,6 @@ watch(
 
             <AttachmentList :attachments="doc.attachments || []" />
 
-            <DocActions
-              class="sheet-actions"
-              :doc="doc"
-              :liked="liked"
-              :favorited="favorited"
-              :pending-like="pendingLike"
-              :pending-fav="pendingFav"
-              layout="inline"
-              show-message
-              @like="toggleLike"
-              @favorite="toggleFavorite"
-              @share="share"
-            />
           </div>
 
           <nav v-if="prevDoc || nextDoc" class="docs-pager">
@@ -400,17 +354,13 @@ watch(
             </button>
           </nav>
 
-          <!-- 版本时间轴只给作者/管理员看：普通读者不关心谁改过标题摘要 -->
-          <DocTimeline v-if="canEdit" :doc-id="doc.id" :can-edit="canEdit" />
+          <RelatedDocs v-if="doc.status !== 'draft'" :doc-id="doc.id" />
           <Backlinks :doc-id="doc.id" />
 
-          <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" @anchors="commentAnchors = $event" />
-          <DocMiniMap v-if="doc && !loading" :items="treeItems" :active-id="doc.id" />
+          <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
         </article>
 
       </div>
-      <ShareCard v-if="shareOpen" :doc="doc" :url="shareUrl" @close="shareOpen = false" />
-      <LiveDocAsk v-if="doc.liveDoc" :doc-id="doc.id" :doc-title="doc.title" />
     </template>
   </div>
 </template>

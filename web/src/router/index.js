@@ -1,32 +1,24 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { auth, loggedIn, refreshMe } from '../stores/auth'
 import { toast } from '../stores/toast'
+import Home from '../views/Home.vue'
 
 const routes = [
-  { path: '/', name: 'home', component: () => import('../views/Home.vue'), meta: { title: '首页' } },
+  { path: '/', name: 'home', component: Home, meta: { title: '首页' } },
   { path: '/articles', name: 'articles', component: () => import('../views/Articles.vue'), meta: { title: '文章' } },
   { path: '/articles/:id', name: 'article', component: () => import('../views/ArticleDetail.vue'), meta: { title: '文章' } },
-  { path: '/timeline', name: 'timeline', component: () => import('../views/Timeline.vue'), meta: { title: '时间线' } },
-  { path: '/projects', name: 'projects', component: () => import('../views/Projects.vue'), meta: { title: '项目' } },
-  // 外链作品墙：两张入口卡，点开跳到七牛托管的图解长文 / 精读报告。
-  { path: '/trajectory', name: 'trajectory', component: () => import('../views/Works.vue'), meta: { title: '人生轨迹' } },
-  { path: '/watch', name: 'watch', component: () => import('../views/Works.vue'), meta: { title: '影音观止' } },
   { path: '/series', name: 'series', component: () => import('../views/SeriesList.vue'), meta: { title: '合集' } },
   { path: '/series/:id', name: 'series-detail', component: () => import('../views/SeriesDetail.vue'), meta: { title: '合集' } },
+  { path: '/projects', redirect: '/#projects' },
+  { path: '/faq/:id(\\d+)?', redirect: to => to.params.id ? '/docs/' + to.params.id : '/docs' },
   { path: '/docs', name: 'docs', component: () => import('../views/Docs.vue'), meta: { title: '知识库' } },
   { path: '/docs/:id', name: 'doc', component: () => import('../views/DocDetail.vue'), meta: { title: '文档' } },
-  { path: '/media', name: 'media', component: () => import('../views/Media.vue'), meta: { title: '资源库' } },
-  { path: '/media/:type', name: 'media-type', component: () => import('../views/Media.vue'), meta: { title: '资源库' } },
-  { path: '/reading', name: 'reading', component: () => import('../views/Reading.vue'), meta: { title: '书单影音' } },
-  { path: '/reports', name: 'reports', component: () => import('../views/Reports.vue'), meta: { title: '报告' } },
-  { path: '/shouts', name: 'shouts', component: () => import('../views/ShoutWall.vue'), meta: { title: '留言墙' } },
-  { path: '/questions', name: 'questions', component: () => import('../views/AskBox.vue'), meta: { title: '提问箱' } },
-  { path: '/collections', name: 'collections', component: () => import('../views/Collections.vue'), meta: { title: '策展' } },
-  { path: '/collections/:id', name: 'collection-detail', component: () => import('../views/CollectionDetail.vue'), meta: { title: '策展' } },
-  { path: '/links', name: 'links', component: () => import('../views/Links.vue'), meta: { title: '链接导航' } },
-  { path: '/changelog', name: 'changelog', component: () => import('../views/Changelog.vue'), meta: { title: '变更日志' } },
+  // 旧书签只转到仍在使用的栏目，不把私人查询参数传入目标页。
+  { path: '/collections/:id?', redirect: { path: '/series', query: {}, hash: '' } },
+  { path: '/media/:type?', redirect: { path: '/', query: {}, hash: '' } },
+  { path: '/:legacy(reading|reports)', redirect: { path: '/articles', query: {}, hash: '' } },
+  { path: '/:legacy(trajectory|watch|links|changelog|questions|shouts)', redirect: { path: '/', query: {}, hash: '' } },
   { path: '/search', name: 'search', component: () => import('../views/Search.vue'), meta: { title: '搜索' } },
-  { path: '/graph', name: 'graph', component: () => import('../views/Graph.vue'), meta: { title: '知识图谱' } },
   { path: '/u/:username', name: 'profile', component: () => import('../views/Profile.vue'), meta: { title: '主页' } },
   { path: '/login', name: 'login', component: () => import('../views/Login.vue'), meta: { title: '登录', guest: true } },
   { path: '/register', name: 'register', component: () => import('../views/Register.vue'), meta: { title: '注册', guest: true } },
@@ -37,14 +29,10 @@ const routes = [
     component: () => import('../views/Write.vue'),
     meta: { title: '写作', auth: true, staff: true }
   },
-  {
-    path: '/publish',
-    name: 'publish',
-    component: () => import('../views/Publish.vue'),
-    meta: { title: '发布助手', auth: true, staff: true }
-  },
+  { path: '/publish', redirect: { name: 'write', query: { import: '1' } } },
   { path: '/messages', name: 'messages', component: () => import('../views/Messages.vue'), meta: { title: '消息', auth: true } },
-  { path: '/ask', name: 'ask', component: () => import('../views/Ask.vue'), meta: { title: '问 AI', auth: true } },
+  { path: '/ask', redirect: to => ({ name: 'ask', query: to.query }) },
+  { path: '/search/ask', name: 'ask', component: () => import('../views/Ask.vue'), meta: { title: '问 AI', auth: true } },
   { path: '/me', name: 'me', component: () => import('../views/Me.vue'), meta: { title: '我的', auth: true } },
   {
     path: '/admin',
@@ -57,6 +45,7 @@ const routes = [
 
 // 内容异步挂载时，等页面足够高再恢复历史位置。用户主动滚动或再次导航即取消。
 let cancelRestore
+// restorePosition 等待内容撑开页面后恢复历史滚动位置。
 function restorePosition(top) {
   if (document.documentElement.scrollHeight >= top + window.innerHeight) return { top }
   return new Promise((resolve) => {
@@ -64,7 +53,9 @@ function restorePosition(top) {
     const observer = new ResizeObserver(() => {
       if (document.documentElement.scrollHeight >= top + window.innerHeight) finish({ top })
     })
+    // cancel 取消滚动位置恢复并清理监听。
     const cancel = () => finish(false)
+    // finish 结束等待并清理监听与定时器。
     function finish(position) {
       observer.disconnect()
       clearTimeout(timer)
@@ -82,6 +73,7 @@ function restorePosition(top) {
 const router = createRouter({
   history: createWebHistory(),
   routes,
+  // scrollBehavior 控制路由切换后的滚动位置与平滑行为。
   scrollBehavior(to, from, saved) {
     if (saved) return restorePosition(saved.top)
     if (to.hash) {
@@ -96,8 +88,35 @@ const STAFF_ROLES = ['super_admin', 'admin']
 
 router.beforeEach(async (to) => {
   cancelRestore?.()
+  if (to.name === 'admin' && to.query.tab === 'access') {
+    return { name: 'admin', query: { tab: 'users', dialog: 'access' }, replace: true }
+  }
+  if (to.name === 'articles') {
+    const q = String(to.query.q || '').trim()
+    const author = String(to.query.author || '').trim()
+    if (q) return { name: 'search', query: { q } }
+    if (author) return { name: 'profile', params: { username: author } }
+  }
   // 登录状态由服务端会话（httpOnly Cookie）驱动，首屏导航先探活一次再判断。
-  if (!auth.ready) await refreshMe()
+  if (!auth.ready) {
+    // 探活完成前先把目标路由的异步 chunk 拉起来，两个请求并行而不是串行等待。
+    for (const record of to.matched) {
+      for (const loader of Object.values(record.components || {})) {
+        if (typeof loader === 'function') {
+          try {
+            Promise.resolve(loader()).catch(() => {})
+          } catch {
+            /* 预取失败交给路由自身的加载流程报错 */
+          }
+        }
+      }
+    }
+    await refreshMe()
+  }
+  if (to.name === 'me' && ['articles', 'docs'].includes(to.query.tab)) {
+    const kind = to.query.tab === 'docs' ? 'doc' : 'article'
+    return { name: 'admin', query: { tab: 'content', kind, mine: '1' }, replace: true }
+  }
   if (to.meta.guest && loggedIn()) {
     return { path: '/' }
   }

@@ -8,7 +8,6 @@ import { apiLogin, authHeader, loginHeadersWithIP } from './helpers'
 // 阶梯里的 h 级取「视觉上真的在当层级用」的元素：
 // - 项目页：页标题 / 行标题
 // - 关于页：页标题 / 三块并排与精选代表作（同层两个选择器）/ 小节标题
-// - 时间线：页标题 / 年份 / 条目标题。月份标签是 12px 的日期注脚，已从 <h3> 改成
 //   <p>（否则大纲里出现"12px 的 h3 在 19.2px 的 h3 之上"的字号倒挂），不再参与阶梯。
 
 const ip = loginHeadersWithIP('10.9.5.7')
@@ -54,25 +53,11 @@ test.describe('页面内字号阶梯', () => {
     for (const vp of viewports) {
       await page.setViewportSize(vp)
       await page.goto('/projects')
-      await expect(page.locator('.page-hero h1')).toBeVisible()
+      await expect(page.locator('.projects-title')).toBeVisible()
       await assertLadder(
         page,
-        ['.page-hero h1', '.project-row h3'],
+        ['.projects-title', '.project-row h3'],
         `项目页 ${vp.width}px`
-      )
-    }
-  })
-
-  test('时间线：年份 > 条目标题', async ({ page }) => {
-    for (const vp of viewports) {
-      await page.setViewportSize(vp)
-      await page.goto('/timeline')
-      await expect(page.locator('.timeline-year h2').first()).toBeVisible()
-      await expect(page.locator('.timeline-body h3').first()).toBeVisible()
-      await assertLadder(
-        page,
-        ['.page-hero h1', '.timeline-year h2', '.timeline-body h3'],
-        `时间线 ${vp.width}px`
       )
     }
   })

@@ -1,13 +1,13 @@
 <script setup>
 // 编辑器主区：Markdown 工具栏、正文输入 + 实时预览、图片上传、
-// AI 摘要 / Markdown 排版。契约：form 是壳层的 reactive 表单引用，正文与
+// AI 摘要。契约：form 是壳层的 reactive 表单引用，正文与
 // 标题/摘要/标签就地修改；aiEnabled 由壳层 load() 拉取（保持原请求时机）；
 // autoSavedTime 是壳层派生展示值，只读。
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
-import { confirmDialog } from '../../stores/confirm'
-import MarkdownView from '../../components/MarkdownView.vue'
+// 预览区只在切换到预览时才挂载：渲染器 chunk 也等到那时再拉。
+const MarkdownView = defineAsyncComponent(() => import('../../components/MarkdownView.vue'))
 import { categories } from '../../stores/taxonomy'
 
 const props = defineProps({
@@ -21,8 +21,6 @@ const fileInput = ref(null)
 const preview = ref(true)
 const uploading = ref(false)
 const aiLoading = ref(false)
-const markdownFormatting = ref(false)
-const markdownBackup = ref('')
 
 const form = props.form
 const wordCount = computed(() => (form.content || '').replace(/\s/g, '').length)
@@ -36,6 +34,7 @@ const redoStack = ref([])
 let lastPushAt = 0
 let pushingSelf = false
 
+// pushUndo 保存当前编辑器快照用于撤销。
 function pushUndo(value) {
   const now = Date.now()
   const merged = now - lastPushAt < 500
@@ -61,6 +60,7 @@ watch(
 const canUndo = computed(() => undoStack.value.length > 0)
 const canRedo = computed(() => redoStack.value.length > 0)
 
+// undo 恢复上一个编辑快照。
 function undo() {
   if (!undoStack.value.length) return
   const prev = undoStack.value.pop()
@@ -72,6 +72,7 @@ function undo() {
   })
 }
 
+// redo 恢复被撤销的编辑快照。
 function redo() {
   if (!redoStack.value.length) return
   const next = redoStack.value.pop()
@@ -83,6 +84,7 @@ function redo() {
   })
 }
 
+// onEditorKeydown 处理 Markdown 编辑器快捷键。
 function onEditorKeydown(event) {
   const mod = event.metaKey || event.ctrlKey
   if (!mod) return
@@ -122,6 +124,7 @@ const coverCategory = computed(
   () => categories.value.find((item) => String(item.id) === String(form.categoryID))?.name || ''
 )
 
+// wrap 用成对标记包裹当前选区。
 function wrap(before, after = '', placeholder = '文字') {
   const el = textarea.value
   if (!el) return
@@ -135,6 +138,7 @@ function wrap(before, after = '', placeholder = '文字') {
   })
 }
 
+// prefix 为当前行或选区添加行首标记。
 function prefix(marker) {
   const el = textarea.value
   if (!el) return
@@ -147,6 +151,7 @@ function prefix(marker) {
   })
 }
 
+// insertAtPosition 在光标位置插入文本并更新光标。
 function insertAtPosition(snippet, position = null) {
   const el = textarea.value
   if (!el) return
@@ -160,14 +165,17 @@ function insertAtPosition(snippet, position = null) {
   })
 }
 
+// insertSnippet 插入预设的 Markdown 片段。
 function insertSnippet(snippet) {
   insertAtPosition(snippet)
 }
 
+// insertLink 在光标处插入链接语法。
 function insertLink() {
   wrap('[', '](https://)', '链接文字')
 }
 
+// uploadImages 上传图片并插入正文引用。
 async function uploadImages(fileList) {
   const images = Array.from(fileList || []).filter((file) => file.type.startsWith('image/'))
   if (!images.length || uploading.value) return
@@ -193,12 +201,14 @@ async function uploadImages(fileList) {
   }
 }
 
+// onFilePick 处理编辑器选择图片文件。
 function onFilePick(event) {
   const files = Array.from(event.target.files || [])
   event.target.value = ''
   uploadImages(files)
 }
 
+// onPaste 处理编辑器的粘贴内容与图片。
 function onPaste(event) {
   const files = Array.from(event.clipboardData?.files || []).filter((file) => file.type.startsWith('image/'))
   if (!files.length) return
@@ -206,6 +216,7 @@ function onPaste(event) {
   uploadImages(files)
 }
 
+// onDrop 处理拖入编辑器的文件。
 function onDrop(event) {
   const files = Array.from(event.dataTransfer?.files || []).filter((file) => file.type.startsWith('image/'))
   if (!files.length) return
@@ -213,47 +224,14 @@ function onDrop(event) {
   uploadImages(files)
 }
 
+// onDragOver 允许文件拖入编辑器。
 function onDragOver(event) {
   if (Array.from(event.dataTransfer?.types || []).includes('Files')) {
     event.preventDefault()
   }
 }
 
-async function formatMarkdown() {
-  if (!form.content.trim()) {
-    toast('先写一点正文，再让 AI 排版')
-    return
-  }
-  const ok = await confirmDialog({
-    title: 'Markdown 排版',
-    message: 'AI 会调整标题层级、空行、列表、代码围栏和链接语法，不改写正文。应用后可以点「撤销排版」恢复。',
-    confirmText: '开始排版'
-  })
-  if (!ok) return
-  markdownFormatting.value = true
-  try {
-    const data = await api.post('/admin/markdown/format', { content: form.content })
-    if (!data.markdown || data.markdown === form.content) {
-      toast('排版完成，没有需要调整的地方')
-      return
-    }
-    markdownBackup.value = form.content
-    form.content = data.markdown
-    toast('Markdown 已排版，可点「撤销排版」恢复')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    markdownFormatting.value = false
-  }
-}
-
-function undoMarkdownFormat() {
-  if (!markdownBackup.value) return
-  form.content = markdownBackup.value
-  markdownBackup.value = ''
-  toast('已撤销排版')
-}
-
+// aiAnalyze 请求 AI 生成摘要与标签建议。
 async function aiAnalyze() {
   if (!form.content.trim()) {
     toast('先写一点正文，再让 AI 提炼')
@@ -308,10 +286,6 @@ async function aiAnalyze() {
       <button v-if="aiEnabled" type="button" title="根据正文生成标题、摘要和标签" :disabled="aiLoading" @click="aiAnalyze">
         {{ aiLoading ? '思考中…' : 'AI 摘要' }}
       </button>
-      <button type="button" title="用 AI 整理 Markdown 语法和标题层级" :disabled="markdownFormatting" @click="formatMarkdown">
-        {{ markdownFormatting ? '排版中…' : 'Markdown 排版' }}
-      </button>
-      <button v-if="markdownBackup" type="button" class="preview-toggle" title="撤销上一次 AI 排版" @click="undoMarkdownFormat">撤销排版</button>
       <button type="button" title="无序列表" @click="prefix('- ')">列表</button>
       <button type="button" title="代码块" @click="insertSnippet('\n```go\n\n```\n')">代码块</button>
       <button type="button" title="分割线" @click="insertSnippet('\n\n---\n\n')">分割线</button>

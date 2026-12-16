@@ -5,7 +5,7 @@ export const site = reactive({
   name: '知微',
   description: '一个人的知识花园，存放文章、手册与零散的思考。',
   // owner 是站主身份对象（服务端 siteInfo 已改成结构），name 供页脚等旧位置取用。
-  owner: { name: 'weijia', bio: '', github: '', email: '', twitter: '', since: 0 },
+  owner: { name: 'weijia', github: '' },
   allowRegister: true,
   icpBeian: '',
   policeBeian: '',
@@ -45,6 +45,7 @@ export function readBoot() {
 // Vue 挂载容器的结构。
 let bootTaken = false
 
+// takeBoot 读取并消费首屏注入的站点数据。
 export function takeBoot() {
   if (bootTaken) return null
   const boot = readBoot()
@@ -61,6 +62,7 @@ export function takeBoot() {
 // 可能同时调用），loaded 后彻底短路。首页已静态化，不再有「回访刷新」需求。
 let inflight = null
 
+// loadSite 加载站点公开配置。
 export function loadSite() {
   if (site.loaded) return Promise.resolve(site)
   // 首屏已是 Go 直出：先吃引导数据，避免重复打一发 /site。
@@ -83,6 +85,7 @@ export function loadSite() {
   return inflight
 }
 
+// mergeSite 将接口返回的站点配置合并到当前状态。
 export function mergeSite(info) {
   if (!info) return
   Object.assign(site, info, { loaded: true })

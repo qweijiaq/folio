@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node ../scripts/build-metrics.mjs && node ../scripts/git-heatmap.mjs",
+    "build": "vite build && node ../scripts/build-metrics.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:budget": "node ../scripts/check-bundle-budget.mjs"
   },
   "dependencies": {
     "diff": "^9.0.0",

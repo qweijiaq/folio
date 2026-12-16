@@ -1,11 +1,15 @@
 package handlers_test
 
 import (
+	"bytes"
+	"compress/gzip"
+	"io"
 	"mime"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"folio/server/config"
@@ -13,6 +17,68 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+func TestStaticAssetsGzipCached(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	dir := filepath.Join(t.TempDir(), "assets")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("建目录失败: %v", err)
+	}
+	content := strings.Repeat("export const answer = 42;\n", 120)
+	if err := os.WriteFile(filepath.Join(dir, "app-abc123.js"), []byte(content), 0o644); err != nil {
+		t.Fatalf("写文件失败: %v", err)
+	}
+	engine := gin.New()
+	engine.Use(handlers.Gzip())
+	engine.GET("/assets/*filepath", handlers.StaticAssets(dir))
+
+	fetch := func(rangeHeader string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/assets/app-abc123.js", nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		if rangeHeader != "" {
+			req.Header.Set("Range", rangeHeader)
+		}
+		engine.ServeHTTP(rec, req)
+		return rec
+	}
+
+	for i := 0; i < 2; i++ {
+		rec := fetch("")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("第 %d 次请求应 200，实际 %d", i+1, rec.Code)
+		}
+		if got := rec.Header().Get("Content-Encoding"); got != "gzip" {
+			t.Fatalf("静态资源应走 gzip，实际 %q", got)
+		}
+		if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/javascript") {
+			t.Fatalf("Content-Type 应为 text/javascript，实际 %q", got)
+		}
+		if got := rec.Header().Get("Vary"); !strings.Contains(got, "Accept-Encoding") {
+			t.Fatalf("压缩响应应带 Vary: Accept-Encoding，实际 %q", got)
+		}
+		if got := rec.Header().Get("Cache-Control"); !strings.Contains(got, "immutable") {
+			t.Fatalf("静态资源应带 immutable，实际 %q", got)
+		}
+		zr, err := gzip.NewReader(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil {
+			t.Fatalf("响应体不是合法 gzip: %v", err)
+		}
+		raw, err := io.ReadAll(zr)
+		zr.Close()
+		if err != nil || string(raw) != content {
+			t.Fatalf("解压后内容不一致: err=%v len=%d", err, len(raw))
+		}
+	}
+
+	rec := fetch("bytes=0-9")
+	if got := rec.Header().Get("Content-Encoding"); got != "" {
+		t.Fatalf("Range 请求不应压缩，实际 %q", got)
+	}
+	if rec.Code != http.StatusPartialContent {
+		t.Fatalf("Range 请求应 206，实际 %d", rec.Code)
+	}
+}
 
 // TestStaticMIMETypes 锁定 §C6③：.webmanifest 必须是 application/manifest+json，
 // .ico 与常见图片类型不得回落成 octet-stream。缺这些注册时浏览器把 manifest

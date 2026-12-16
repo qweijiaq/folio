@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// clipText 按最大长度截断文本。
 func clipText(value string, max int) string {
 	runes := []rune(value)
 	if len(runes) <= max {
@@ -38,10 +39,12 @@ func (a *API) recordLog(c *gin.Context, actor *models.User, action, targetType s
 	}
 }
 
+// logAction 写入管理员操作日志。
 func (a *API) logAction(c *gin.Context, action, targetType string, targetID uint, detail string) {
 	a.recordLog(c, currentUser(c), action, targetType, targetID, detail)
 }
 
+// AdminLogs 分页返回操作日志。
 func (a *API) AdminLogs(c *gin.Context) {
 	page, size := pageParams(c)
 	query := a.DB.Model(&models.OperationLog{})

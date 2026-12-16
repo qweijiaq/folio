@@ -1,6 +1,6 @@
 // Folio 离线阅读 Service Worker。默认拒绝，只有显式白名单的公开 GET 才缓存。
 // 隐私红线：/api/me、/api/messages、/api/ai、/api/admin、/api/auth 等一律不进缓存。
-const VERSION = 'folio-v1'
+const VERSION = 'folio-v7'
 const STATIC_CACHE = `${VERSION}-static`
 const PAGE_CACHE = `${VERSION}-pages`
 const API_CACHE = `${VERSION}-api`
@@ -28,7 +28,7 @@ self.addEventListener('activate', (event) => {
     (async () => {
       // 清理旧版本缓存。
       const keys = await caches.keys()
-      await Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)))
+      await Promise.all(keys.filter((k) => k.startsWith('folio-v') && !k.startsWith(VERSION + '-')).map((k) => caches.delete(k)))
       await self.clients.claim()
     })()
   )

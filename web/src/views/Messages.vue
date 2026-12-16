@@ -1,27 +1,15 @@
 <script setup>
 import SectionHeading from '../components/SectionHeading.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../api/client'
 import { auth, refreshInbox } from '../stores/auth'
-import { toast, toastError } from '../stores/toast'
 import { timeAgo, shortDate } from '../utils/format'
 import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import { usePageMeta } from '../composables/usePageMeta'
-import { realtimeConnected } from '../composables/useRealtime'
-import { useGuardedAsync } from '../composables/useRequest'
-import {
-  createClickOutsideHandler,
-  createFailureGate,
-  mergeMessagesById,
-  isManualLoad,
-  isModerationNotification,
-  notificationIcon,
-  notificationTarget,
-  notificationText
-} from '../utils/messages'
+import { useMessageThread } from '../composables/useMessageThread'
+import { useNotificationsFeed } from '../composables/useNotificationsFeed'
 import '../styles/pages/messages.css'
 import '../styles/pages/admin.css'
 import '../styles/pages/ask.css'
@@ -33,304 +21,57 @@ usePageMeta(() => ({ title: '消息', description: '知微私信与通知', noin
 
 const tab = computed(() => (route.query.tab === 'notifications' ? 'notifications' : 'messages'))
 const withUser = computed(() => String(route.query.with || ''))
-// 审核通知的去向按角色分叉：staff 回后台审核队列，作者侧只看到结果文案。
-const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 
-const conversations = ref([])
-const notifications = ref([])
-const notices = ref([])
-const notifUnread = ref(0)
-const noticeUnread = ref(0)
-const notifCounts = ref({})
-const notifFilter = ref('all')
-const notifUnreadOnly = ref(false)
-const notifLoading = ref(false)
-const notifFilters = [
-  { key: 'all', label: '全部' },
-  { key: 'comment', label: '评论' },
-  { key: 'like', label: '点赞' },
-  { key: 'follow', label: '关注' },
-  { key: 'mention', label: '提及' },
-  { key: 'moderation', label: '审核' },
-  { key: 'access_request', label: '阅读申请' },
-  { key: 'access_result', label: '申请结果' }
-]
-const messages = ref([])
-const hasMore = ref(false)
-const loadingOlder = ref(false)
-const peer = ref(null)
-const draft = ref('')
-const sending = ref(false)
-const loadingConv = ref(true)
-const loadingThread = ref(false)
-const threadBody = ref(null)
-const userQuery = ref('')
-const userResults = ref([])
-const searchingUsers = ref(false)
-const composeTextarea = ref(null)
-const emojiOpen = ref(false)
-const imageInput = ref(null)
-const uploadingImage = ref(false)
-// 连接状态来自 App 级单例（useRealtime），本页不再自建 socket。
-const wsConnected = realtimeConnected
-const emojis = ['😀', '😄', '🙂', '😉', '😍', '🤔', '😎', '😢', '😡', '👍', '👏', '🙏', '🎉', '❤️', '🔥', '✨', '🌱', '☕', '📚', '💡', '✅', '👀', '😅', '🤝']
+const {
+  conversations,
+  messages,
+  hasMore,
+  loadingOlder,
+  peer,
+  draft,
+  sending,
+  loadingConv,
+  loadingThread,
+  threadBody,
+  userQuery,
+  userResults,
+  searchingUsers,
+  loadConversations,
+  loadThread,
+  loadOlder,
+  send,
+  selectPeer,
+  abortThreadRequests,
+  clearThreadView
+} = useMessageThread(withUser)
+
+const {
+  notifications,
+  notifUnread,
+  notifCounts,
+  notifFilter,
+  notifUnreadOnly,
+  notifLoading,
+  notifFilters,
+  loadNotifications,
+  setNotifFilter,
+  markNotificationRead,
+  markAllNotificationsRead,
+  notifLink,
+  notifText,
+  notifIcon,
+  isResultNotice
+} = useNotificationsFeed()
 
 let pollTimer = null
-let searchTimer = null
 
-// 竞态守卫：切人/切筛选/轮询交叠时，旧响应不得覆盖新状态，同时在途请求统一 abort。
-const threadGuard = useGuardedAsync()
-const olderGuard = useGuardedAsync()
-const convGuard = useGuardedAsync()
-const notifGuard = useGuardedAsync()
-// 轮询连续失败的门控：只在故障首次出现时提示一次，恢复后重新计数。
-const threadPollGate = createFailureGate()
-const notifPollGate = createFailureGate()
-// 最近一次 loadThread 的 auto 标志：manual 请求被轮询接管（stale）时据此收尾加载态。
-let threadLatestAuto = false
-
-async function loadConversations() {
-  const { stale, value: data, error: err } = await convGuard.run(({ signal }) =>
-    api.get('/messages/conversations', null, { signal })
-  )
-  if (stale) return
-  loadingConv.value = false
-  if (err) {
-    /* 静默保数据：未登录由路由拦截，轮询失败保留旧列表 */
-    return
-  }
-  conversations.value = data.items
+function onComposeEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  send()
 }
 
-async function loadThread(auto = false) {
-  // 调用方只应传布尔；归一化防御模板误绑事件对象时 event 恒真误判为轮询。
-  auto = auto === true
-  if (!withUser.value) {
-    threadGuard.abort()
-    peer.value = null
-    messages.value = []
-    hasMore.value = false
-    loadingThread.value = false
-    return
-  }
-  const el = threadBody.value
-  const atBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 90
-  const user = withUser.value
-  if (!auto) loadingThread.value = true
-  threadLatestAuto = auto
-  const { stale, value: data, error: err } = await threadGuard.run(({ signal }) =>
-    api.get(`/messages/with/${user}`, null, { signal })
-  )
-  if (stale) {
-    // 被更新的请求接管：同为手动加载时加载态归它清；
-    // 接管方是轮询（不会动这个标志）才在此兜底，避免加载态悬挂。
-    if (!auto && threadLatestAuto !== auto) loadingThread.value = false
-    return
-  }
-  if (!auto) loadingThread.value = false
-  if (err) {
-    // 清屏判定（审计高4）与提示门控：仅手动加载失败清空重开；
-    // 轮询/WS 触发的刷新失败保留 peer/messages，连续故障只弹首次提示。
-    if (!isManualLoad(auto)) {
-      if (threadPollGate.onFailure()) toastError(err)
-      return
-    }
-    toastError(err)
-    peer.value = null
-    messages.value = []
-    hasMore.value = false
-    return
-  }
-  threadPollGate.onSuccess()
-  peer.value = data.peer
-  if (auto && messages.value.length) {
-    // 增量合并按 message.id 判重（服务端为准、不丢已渲染条目），WS 刷新与 10 秒轮询交叠也不双份。
-    messages.value = mergeMessagesById(messages.value, data.items)
-  } else {
-    messages.value = data.items
-    hasMore.value = Boolean(data.hasMore)
-  }
-  if (!auto || atBottom) {
-    await nextTick()
-    scrollBottom()
-  }
-  const current = conversations.value.find((item) => item.user.username === withUser.value)
-  if (current) current.unread = 0
-  await Promise.all([loadConversations(), refreshInbox()])
-}
-
-async function loadOlder() {
-  if (!peer.value || loadingOlder.value || !messages.value.length || !hasMore.value) return
-  const el = threadBody.value
-  const previousHeight = el?.scrollHeight || 0
-  const previousTop = el?.scrollTop || 0
-  const user = peer.value.username
-  loadingOlder.value = true
-  const { stale, value: data, error: err } = await olderGuard.run(({ signal }) =>
-    api.get(`/messages/with/${user}`, { before: messages.value[0].id }, { signal })
-  )
-  loadingOlder.value = false
-  // 守卫之外再核对会话对象：切人后旧的分页响应不能拼进新会话。
-  if (stale || user !== withUser.value) return
-  if (err) {
-    toastError(err)
-    return
-  }
-  messages.value = mergeMessagesById(data.items, messages.value)
-  hasMore.value = Boolean(data.hasMore)
-  await nextTick()
-  if (el) el.scrollTop = previousTop + (el.scrollHeight - previousHeight)
-}
-
-async function loadNotifications(auto = false) {
-  auto = auto === true
-  notifLoading.value = true
-  const { stale, value: data, error: err } = await notifGuard.run(({ signal }) =>
-    api.get('/notifications', {
-      type: notifFilter.value === 'all' ? undefined : notifFilter.value,
-      unread: notifUnreadOnly.value ? '1' : undefined
-    }, { signal })
-  )
-  if (stale) return
-  notifLoading.value = false
-  if (err) {
-    // 轮询失败静默保数据（notifications/notices 不动），连续故障只弹首次；手动操作照常提示。
-    if (isManualLoad(auto)) {
-      toastError(err)
-    } else if (notifPollGate.onFailure()) {
-      toastError(err)
-    }
-    return
-  }
-  notifPollGate.onSuccess()
-  notifications.value = data.items || []
-  notices.value = data.notices || []
-  notifCounts.value = data.counts || {}
-  noticeUnread.value = data.noticeUnread || 0
-  notifUnread.value = (data.unread || 0) + noticeUnread.value
-}
-
-function setNotifFilter(key) {
-  if (notifFilter.value === key) return
-  notifFilter.value = key
-  loadNotifications()
-}
-
-async function markNotificationRead(item) {
-  if (item.read) return
-  item.read = true
-  notifUnread.value = Math.max(0, notifUnread.value - 1)
-  try {
-    const data = await api.post(`/notifications/${item.id}/read`)
-    if (typeof data.unread === 'number') {
-      notifUnread.value = data.unread + noticeUnread.value
-    }
-    await refreshInbox()
-  } catch {
-    item.read = false
-    notifUnread.value += 1
-  }
-}
-
-async function markAllNotificationsRead() {
-  try {
-    const hasUnreadNotice = notices.value.some((notice) => !notice.read)
-    await Promise.all([
-      api.post('/notifications/read'),
-      hasUnreadNotice ? api.post('/notices/read') : Promise.resolve()
-    ])
-    notifications.value = notifications.value.map((item) => ({ ...item, read: true }))
-    notices.value = notices.value.map((item) => ({ ...item, read: true }))
-    notifUnread.value = 0
-    noticeUnread.value = 0
-    await refreshInbox()
-    toast('通知已全部标为已读')
-  } catch (err) {
-    toastError(err)
-  }
-}
-
-function scrollBottom() {
-  const el = threadBody.value
-  if (el) el.scrollTop = el.scrollHeight
-}
-
-async function send() {
-  const text = draft.value.trim()
-  if (!text || !peer.value || sending.value) return
-  sending.value = true
-  try {
-    await api.post(`/messages/with/${peer.value.username}`, { content: text })
-    draft.value = ''
-    await loadThread()
-  } catch (err) {
-    toastError(err)
-  } finally {
-    sending.value = false
-  }
-}
-
-function insertEmoji(emoji) {
-  const el = composeTextarea.value
-  if (!el) {
-    draft.value += emoji
-    emojiOpen.value = false
-    return
-  }
-  const start = el.selectionStart ?? draft.value.length
-  const end = el.selectionEnd ?? start
-  draft.value = draft.value.slice(0, start) + emoji + draft.value.slice(end)
-  emojiOpen.value = false
-  nextTick(() => {
-    el.focus()
-    const pos = start + emoji.length
-    el.setSelectionRange(pos, pos)
-  })
-}
-
-// 表情面板外点/Esc 收起：文档级监听常驻，面板未开时处理器直接返回；
-// 触发按钮与面板都在 .compose-emoji-wrap 内，closest 命中不收起，
-// 不会误伤 insertEmoji 的 textarea 焦点恢复。
-const onDocClick = createClickOutsideHandler({
-  selector: '.compose-emoji-wrap',
-  isActive: () => emojiOpen.value,
-  close: () => {
-    emojiOpen.value = false
-  }
-})
-function onDocKeydown(event) {
-  if (event.key === 'Escape' && emojiOpen.value) emojiOpen.value = false
-}
-
-function onImagePick(event) {
-  const file = (event.target.files || [])[0]
-  event.target.value = ''
-  if (file) sendImage(file)
-}
-
-async function sendImage(file) {
-  if (!peer.value || uploadingImage.value) return
-  if (!file.type.startsWith('image/')) {
-    toast('只能发送图片文件')
-    return
-  }
-  uploadingImage.value = true
-  try {
-    const image = await api.uploadImage(file)
-    await api.post(`/messages/with/${peer.value.username}`, {
-      type: 'image',
-      imageURL: image.url,
-      content: draft.value.trim()
-    })
-    draft.value = ''
-    await loadThread()
-  } catch (err) {
-    toastError(err)
-  } finally {
-    uploadingImage.value = false
-  }
-}
-
+// handleRealtimeMessage 将实时私信事件合并到当前会话。
 function handleRealtimeMessage(message) {
   const me = auth.user?.id
   if (!me || (message.senderID !== me && message.receiverID !== me)) return
@@ -345,59 +86,17 @@ function handleRealtimeMessage(message) {
   refreshInbox()
 }
 
+// onRealtimeEvent 分发消息页收到的实时事件。
 function onRealtimeEvent(event) {
   const data = event.detail || {}
   if (data.type === 'message' && data.message) handleRealtimeMessage(data.message)
 }
 
-function selectPeer(username) {
-  userResults.value = []
-  userQuery.value = ''
-  router.push({ name: 'messages', query: { tab: 'messages', with: username } })
-}
-
+// switchTab 切换消息中心标签。
 function switchTab(value) {
   if (value === tab.value) return
   if (value === 'notifications') router.push({ name: 'messages', query: { tab: 'notifications' } })
   else router.push({ name: 'messages', query: withUser.value ? { tab: 'messages', with: withUser.value } : { tab: 'messages' } })
-}
-
-function onSearchInput() {
-  window.clearTimeout(searchTimer)
-  const q = userQuery.value.trim()
-  if (!q) {
-    userResults.value = []
-    return
-  }
-  searchTimer = window.setTimeout(async () => {
-    searchingUsers.value = true
-    try {
-      const data = await api.get('/users', { q })
-      userResults.value = data.items
-    } catch {
-      /* ignore */
-    } finally {
-      searchingUsers.value = false
-    }
-  }, 250)
-}
-
-function notifLink(item) {
-  // 无目标（作者侧审核通知）时回退到当前通知页，避免生成 /u/undefined 这类死链。
-  return notificationTarget(item, { staff: staff.value }) || '/messages?tab=notifications'
-}
-
-function notifText(item) {
-  return notificationText(item)
-}
-
-function notifIcon(item) {
-  return notificationIcon(item)
-}
-
-// 审核通知是纯文本结果，不展示 actor 头像与「评论了…」模板。
-function isResultNotice(item) {
-  return isModerationNotification(item)
 }
 
 watch(
@@ -405,10 +104,7 @@ watch(
   () => {
     if (tab.value === 'notifications') {
       // 切 tab 弃掉私信在途请求并收尾加载态，旧响应不得再回写会话。
-      threadGuard.abort()
-      olderGuard.abort()
-      loadingThread.value = false
-      loadingOlder.value = false
+      abortThreadRequests()
       loadNotifications()
     } else {
       loadThread()
@@ -418,8 +114,6 @@ watch(
   { immediate: true }
 )
 
-watch(userQuery, onSearchInput)
-
 onMounted(async () => {
   await refreshInbox()
   await loadConversations()
@@ -428,13 +122,11 @@ onMounted(async () => {
     !route.query.tab &&
     !withUser.value &&
     conversations.value.length === 0 &&
-    (auth.unread.notifications > 0 || auth.unread.notices > 0)
+    (auth.unread.notifications > 0)
   ) {
     await router.replace({ path: '/messages', query: { tab: 'notifications' } })
   }
   window.addEventListener('folio:ws', onRealtimeEvent)
-  document.addEventListener('click', onDocClick)
-  document.addEventListener('keydown', onDocKeydown)
   pollTimer = window.setInterval(() => {
     if (document.visibilityState === 'hidden') return
     if (tab.value === 'messages') {
@@ -448,10 +140,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('folio:ws', onRealtimeEvent)
-  document.removeEventListener('click', onDocClick)
-  document.removeEventListener('keydown', onDocKeydown)
   if (pollTimer) window.clearInterval(pollTimer)
-  if (searchTimer) window.clearTimeout(searchTimer)
+  clearThreadView()
 })
 </script>
 
@@ -569,47 +259,24 @@ onBeforeUnmount(() => {
               </div>
 
               <form class="thread-compose" @submit.prevent="send">
-                <div class="thread-compose-tools">
-                  <div class="compose-emoji-wrap">
-                    <button
-                      class="compose-tool"
-                      type="button"
-                      title="表情"
-                      :aria-expanded="emojiOpen ? 'true' : 'false'"
-                      @click="emojiOpen = !emojiOpen"
-                    >😊</button>
-                    <div v-if="emojiOpen" class="emoji-panel">
-                      <button v-for="emoji in emojis" :key="emoji" type="button" @click="insertEmoji(emoji)">{{ emoji }}</button>
-                    </div>
-                  </div>
-                  <button class="compose-tool" type="button" title="发送图片" :disabled="uploadingImage" @click="imageInput?.click()">
-                    <Icon name="image" :size="16" />
-                    {{ uploadingImage ? '上传中…' : '图片' }}
-                  </button>
-                  <span class="compose-status" :class="{ online: wsConnected }">
-                    {{ wsConnected ? '实时连接' : '每 10 秒同步' }}
-                  </span>
-                </div>
                 <textarea
-                  ref="composeTextarea"
                   v-model="draft"
                   rows="2"
                   maxlength="1000"
                   placeholder="写一条私信…（Enter 发送，Shift + Enter 换行）"
-                  @keydown.enter.exact.prevent="send"
+                  aria-label="私信内容"
+                  @keydown.enter.exact="onComposeEnter"
                 ></textarea>
                 <div class="thread-compose-foot">
-                  <span class="hint">{{ draft.length }} / 1000 · 支持图片和表情</span>
-                  <button class="btn btn-primary btn-sm" type="submit" :disabled="sending || uploadingImage">
+                  <span class="hint">{{ draft.length }} / 1000</span>
+                  <button class="btn btn-primary btn-sm" type="submit" :disabled="sending || !draft.trim()">
                     <Icon name="send" :size="15" />
                     {{ sending ? '发送中…' : '发送' }}
                   </button>
                 </div>
-                <input ref="imageInput" class="hidden-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp" @change="onImagePick" />
               </form>
             </template>
             <EmptyState v-else icon="message" title="选择一段对话" description="从左侧选择会话，或搜索用户开始新的私信。">
-              <RouterLink to="/u/weijia" class="btn btn-ghost btn-sm">去主页逛逛</RouterLink>
             </EmptyState>
           </template>
 
@@ -644,25 +311,9 @@ onBeforeUnmount(() => {
                 只看未读
               </label>
             </div>
-            <div class="notice-list">
-              <article v-for="notice in notices" :key="notice.id" class="notice-item" :class="{ unread: !notice.read }">
-                <header class="notice-head">
-                  <span class="notice-tag">全站通知</span>
-                  <strong>{{ notice.title }}</strong>
-                  <time>{{ shortDate(notice.createdAt) }}</time>
-                </header>
-                <p>{{ notice.content }}</p>
-                <div class="notice-foot">
-                  <span>由 {{ notice.createdByName }} 发布</span>
-                  <RouterLink v-if="notice.link?.startsWith('/')" :to="notice.link" class="text-link">查看详情</RouterLink>
-                  <a v-else-if="notice.link" :href="notice.link" target="_blank" rel="noopener" class="text-link">查看详情</a>
-                </div>
-              </article>
-            </div>
-
             <div class="notif-list">
               <p v-if="notifLoading" class="muted loading-line">正在加载通知…</p>
-              <p v-else-if="!notifications.length && !notices.length" class="empty-inline">
+              <p v-else-if="!notifications.length" class="empty-inline">
                 {{ notifUnreadOnly || notifFilter !== 'all' ? '没有符合条件的通知。' : '还没有新的通知。' }}
               </p>
               <RouterLink

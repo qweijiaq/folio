@@ -1,4 +1,5 @@
 <script setup>
+const props = defineProps({ invitesOnly: Boolean })
 import { onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
@@ -6,60 +7,66 @@ import { confirmDialog } from '../../stores/confirm'
 import { mergeSite } from '../../stores/site'
 import { dateTimeShort, formatCodeGroups, timeAgo } from '../../utils/format'
 import { useGuardedAsync } from '../../composables/useRequest'
-import SelectBox from '../../components/SelectBox.vue'
 
-const emit = defineEmits(['loaded'])
+const emit = defineEmits(['loaded', 'saved'])
 
-// loadAccess 与 loadInvites 并发跑，各自一个守卫实例，互不取消。
 const accessGuard = useGuardedAsync()
 const invitesGuard = useGuardedAsync()
 
 const loading = ref(true)
+const failed = ref(false)
 const invites = ref([])
-const inviteNote = ref('')
-const inviteDays = ref(7)
-const creatingInvite = ref(false)
 const accessForm = reactive({
   allowRegister: true,
+  loginCaptcha: false,
   qqLogin: false
 })
 const accessInfo = reactive({
   qqConfigured: false
 })
 const savingAccess = ref(false)
+defineExpose({ savingAccess })
 
-const inviteDayOptions = [1, 7, 30, 90].map((days) => ({ value: days, label: `${days} 天` }))
 
+// loadAccess 加载站点访问控制设置。
 async function loadAccess() {
   const { stale, value, error } = await accessGuard.run(({ signal }) => api.get('/admin/access', undefined, { signal }))
   if (stale) return
-  if (error) return toastError(error)
+  if (error) { failed.value = true; return toastError(error) }
   accessForm.allowRegister = Boolean(value.allowRegister)
+  accessForm.loginCaptcha = Boolean(value.loginCaptcha)
   accessForm.qqLogin = Boolean(value.qqLogin)
   accessInfo.qqConfigured = Boolean(value.qqConfigured)
 }
 
+// loadInvites 加载邀请码列表。
 async function loadInvites() {
   const { stale, value, error } = await invitesGuard.run(({ signal }) => api.get('/admin/invites', undefined, { signal }))
   if (stale) return
-  if (error) return toastError(error)
+  if (error) { failed.value = true; return toastError(error) }
   invites.value = value.items
 }
 
+// loadAll 按视图加载注册设置或邀请记录。
 async function loadAll() {
+  loading.value = true
+  failed.value = false
   try {
-    await Promise.all([loadAccess(), loadInvites()])
+    await (props.invitesOnly ? loadInvites() : loadAccess())
   } finally {
     loading.value = false
     emit('loaded')
   }
 }
 
+// saveAccess 保存访问控制设置。
 async function saveAccess() {
+  if (savingAccess.value) return
   savingAccess.value = true
   try {
     const data = await api.put('/admin/access', {
       allowRegister: accessForm.allowRegister,
+      loginCaptcha: accessForm.loginCaptcha,
       qqLogin: accessForm.qqLogin
     })
     accessForm.allowRegister = Boolean(data.access?.allowRegister)
@@ -67,6 +74,7 @@ async function saveAccess() {
     accessInfo.qqConfigured = Boolean(data.access?.qqConfigured)
     if (data.site) mergeSite(data.site)
     toast('注册设置已保存')
+    emit('saved')
   } catch (err) {
     toastError(err)
   } finally {
@@ -74,27 +82,12 @@ async function saveAccess() {
   }
 }
 
-async function createInvite() {
-  creatingInvite.value = true
-  try {
-    await api.post('/admin/invites', {
-      note: inviteNote.value.trim() || '邀请注册',
-      expiresInDays: Number(inviteDays.value) || 7
-    })
-    inviteNote.value = ''
-    await loadInvites()
-    toast('邀请链接已生成')
-  } catch (err) {
-    toastError(err)
-  } finally {
-    creatingInvite.value = false
-  }
-}
-
+// inviteLink 生成邀请码的注册链接。
 function inviteLink(code) {
   return `${window.location.origin}/register?invite=${code}`
 }
 
+// copyInvite 复制邀请码链接。
 async function copyInvite(invite) {
   try {
     await navigator.clipboard.writeText(inviteLink(invite.code))
@@ -104,6 +97,7 @@ async function copyInvite(invite) {
   }
 }
 
+// removeInvite 删除指定邀请码。
 async function removeInvite(invite) {
   if (!(await confirmDialog({ title: '撤销邀请码', message: `撤销这个邀请码？${invite.note || ''}`, confirmText: '撤销', danger: true }))) return
   try {
@@ -115,6 +109,7 @@ async function removeInvite(invite) {
   }
 }
 
+// inviteStatusLabel 返回邀请码状态的展示文案。
 function inviteStatusLabel(status) {
   return { active: '可邀请', used: '已使用', expired: '已过期' }[status] || status
 }
@@ -123,15 +118,15 @@ onMounted(loadAll)
 </script>
 
 <template>
-  <div class="panel">
-    <header class="panel-head">
-      <h2>注册与邀请</h2>
-      <p>控制谁能注册、是否显示 QQ 登录，并为特定的人生成一次性邀请链接。</p>
+  <div :class="{ panel: invitesOnly }">
+    <header v-if="invitesOnly" class="panel-head">
+      <h2>邀请记录</h2>
     </header>
 
-    <p v-if="loading" class="muted loading-line">正在加载注册设置…</p>
+    <p v-if="loading" class="muted loading-line">正在加载…</p>
+    <button v-else-if="failed" type="button" class="btn btn-ghost" @click="loadAll">重新加载</button>
     <template v-else>
-      <form class="settings-form" @submit.prevent="saveAccess">
+      <form v-if="!invitesOnly" class="settings-form" @submit.prevent="saveAccess">
         <div class="settings-switches">
           <label class="switch-row">
             <input v-model="accessForm.allowRegister" type="checkbox" />
@@ -148,29 +143,22 @@ onMounted(loadAll)
               <small v-else>尚未配置 QQ 互联凭据，暂时无法开启。申请并配置 FOLIO_QQ_APP_ID、FOLIO_QQ_APP_KEY、FOLIO_QQ_REDIRECT 后重启服务即可。</small>
             </span>
           </label>
+          <label class="switch-row">
+            <input v-model="accessForm.loginCaptcha" type="checkbox" />
+            <span>
+              <strong>登录图形验证码</strong>
+              <small>开启后，密码登录和发送邮箱验证码前都需输入图片字符。</small>
+            </span>
+          </label>
         </div>
         <div class="form-actions">
           <button class="btn btn-primary btn-sm" type="submit" :disabled="savingAccess">
-            {{ savingAccess ? '保存中…' : '保存开关' }}
+            {{ savingAccess ? '保存中…' : '保存注册设置' }}
           </button>
         </div>
       </form>
 
-      <p class="hint access-flow-hint">邀请流程：关闭公开注册 → 生成邀请码 → 复制链接发给对方。邀请码只能使用一次，过期后自动失效。</p>
-      <section class="admin-tool-card access-invite-card">
-        <header class="admin-tool-head">
-          <div>
-            <h3>生成邀请链接</h3>
-            <p>生成一次性邀请链接。适合关闭注册后只邀请朋友加入。</p>
-          </div>
-        </header>
-        <form class="invite-form" @submit.prevent="createInvite">
-          <input v-model="inviteNote" maxlength="100" placeholder="备注，例如「给阿林」" />
-          <SelectBox v-model="inviteDays" class="invite-days" :options="inviteDayOptions" aria-label="有效期" />
-          <button class="btn btn-primary btn-sm" type="submit" :disabled="creatingInvite">
-            {{ creatingInvite ? '生成中…' : '生成邀请' }}
-          </button>
-        </form>
+      <template v-else>
         <p v-if="!invites.length" class="hint">还没有邀请码。</p>
         <div v-else class="invite-list">
           <div v-for="invite in invites" :key="invite.id" class="invite-row">
@@ -191,8 +179,8 @@ onMounted(loadAll)
             </template>
           </div>
         </div>
-      </section>
 
+      </template>
     </template>
   </div>
 </template>

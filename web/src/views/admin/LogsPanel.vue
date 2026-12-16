@@ -23,6 +23,7 @@ const logAction = ref('')
 const actionOptions = ref([{ value: '', label: '全部动作' }])
 const logPageSize = 30
 
+// loadLogs 加载操作日志。
 async function loadLogs(page = logPage.value) {
   logPage.value = page
   const { stale, value, error } = await guardedRun(({ signal }) =>
@@ -56,20 +57,24 @@ async function loadLogs(page = logPage.value) {
   emit('loaded')
 }
 
+// searchLogs 按关键词筛选日志。
 function searchLogs() {
   logPage.value = 1
   loadLogs(1)
 }
 
+// setAction 按操作类型筛选日志。
 function setAction(value) {
   logAction.value = value
   searchLogs()
 }
 
+// logPages 生成日志分页列表。
 function logPages() {
   return Math.max(1, Math.ceil(logTotal.value / logPageSize))
 }
 
+// targetLabel 返回日志目标对象的展示文案。
 function targetLabel(type) {
   return {
     article: '文章', doc: '文档', user: '用户', category: '分类', image: '图片', site: '站点',
@@ -77,6 +82,7 @@ function targetLabel(type) {
   }[type] || type
 }
 
+// logTime 格式化日志时间。
 function logTime(value) {
   return timeAgo(value)
 }

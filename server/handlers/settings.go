@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"folio/server/models"
@@ -12,6 +13,59 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
+
+// 站点设置几乎每个请求都要读（注册开关、验证码、页脚/SEO 文案），
+// 后台写入会显式失效，因此可以放心缓存稍久一点。
+const siteSettingCacheTTL = 30 * time.Second
+
+// siteSettingCache 缓存已落库的站点设置行。只缓存「库里真实存在」的行：
+// 老库还没有记录时回退默认值，但默认值不缓存，避免 EnsureSiteSetting 建行后
+// 仍读到缓存里的老默认值。返回的结构体是只读共享的，调用方不得改写其中的切片。
+type siteSettingCache struct {
+	mu      sync.Mutex
+	setting models.SiteSetting
+	at      time.Time
+	valid   bool
+	// now 仅供测试注入时钟，nil 时使用 time.Now。
+	now func() time.Time
+}
+
+// clock 返回缓存过期判断所用的当前时间。
+func (c *siteSettingCache) clock() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+	return time.Now()
+}
+
+// get 读取站点设置缓存。
+func (c *siteSettingCache) get() (models.SiteSetting, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.valid {
+		return models.SiteSetting{}, false
+	}
+	if c.clock().Sub(c.at) >= siteSettingCacheTTL {
+		return models.SiteSetting{}, false
+	}
+	return c.setting, true
+}
+
+// put 写入站点设置缓存。
+func (c *siteSettingCache) put(setting models.SiteSetting) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.setting = setting
+	c.at = c.clock()
+	c.valid = true
+}
+
+// invalidate 使站点设置缓存失效。
+func (c *siteSettingCache) invalidate() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.valid = false
+}
 
 // defaultSiteSetting 是老库还没有设置行时使用的默认值。
 func (a *API) defaultSiteSetting() models.SiteSetting {
@@ -25,23 +79,34 @@ func (a *API) defaultSiteSetting() models.SiteSetting {
 	}
 }
 
-// siteSettingRow 读取设置行用于回写：只有“记录不存在”才回退默认值，
-// 其余读取错误原样返回，避免调用方拿零值结构体整行覆盖库里的开关。
-func (a *API) siteSettingRow() (models.SiteSetting, error) {
+// readSiteSettingRow 直接从库里读设置行，并告诉调用方这一行是否真实存在。
+// 只有“记录不存在”才回退默认值，其余读取错误原样返回。
+func (a *API) readSiteSettingRow() (models.SiteSetting, bool, error) {
 	var setting models.SiteSetting
 	err := a.DB.First(&setting, 1).Error
 	if err == nil && setting.ID != 0 {
-		return setting, nil
+		return setting, true, nil
 	}
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return models.SiteSetting{}, err
+		return models.SiteSetting{}, false, err
 	}
-	return a.defaultSiteSetting(), nil
+	return a.defaultSiteSetting(), false, nil
+}
+
+// siteSettingRow 读取设置行用于回写：只有“记录不存在”才回退默认值，
+// 其余读取错误原样返回，避免调用方拿零值结构体整行覆盖库里的开关。
+// 回写基线始终直读数据库，不经过短 TTL 缓存。
+func (a *API) siteSettingRow() (models.SiteSetting, error) {
+	setting, _, err := a.readSiteSettingRow()
+	return setting, err
 }
 
 // siteSetting 返回当前站点设置；老库还没有记录时回退到环境变量。
 func (a *API) siteSetting() models.SiteSetting {
-	setting, err := a.siteSettingRow()
+	if cached, ok := a.settings.get(); ok {
+		return cached
+	}
+	setting, found, err := a.readSiteSettingRow()
 	if err != nil {
 		// 读不到设置不等于“没有设置”：这里是注册开关与图形验证码的唯一真相源，
 		// 瞬时故障不能把已经关闭的公开注册重新放开（fail-closed）。
@@ -50,9 +115,13 @@ func (a *API) siteSetting() models.SiteSetting {
 		fallback.AllowRegister = false
 		return fallback
 	}
+	if found {
+		a.settings.put(setting)
+	}
 	return setting
 }
 
+// settingText 返回去除空白的设置值，为空时使用回退值。
 func settingText(value, fallback string) string {
 	if strings.TrimSpace(value) == "" {
 		return fallback
@@ -60,6 +129,7 @@ func settingText(value, fallback string) string {
 	return value
 }
 
+// loginCaptchaEnabled 报告登录是否启用验证码。
 func (a *API) loginCaptchaEnabled() bool {
 	return a.siteSetting().LoginCaptcha
 }
@@ -77,36 +147,20 @@ func (a *API) qqLoginEnabled() bool {
 	return *setting.QQLogin
 }
 
+// allowRegistration 报告是否开放注册。
 func (a *API) allowRegistration() bool {
 	return a.siteSetting().AllowRegister
 }
 
+// siteInfo 返回站点公开配置信息。
 func (a *API) siteInfo() gin.H {
 	setting := a.siteSetting()
 	return gin.H{
 		"name":        settingText(setting.SiteName, a.Cfg.SiteName),
 		"description": settingText(setting.SiteDesc, a.Cfg.SiteDesc),
-		// owner 是站主身份对象（不再是一个名字字符串）：首页身份行与关于页
-		// 都需要 bio/社交链接，name 仍保留供页脚等旧位置使用。
 		"owner": gin.H{
-			"name":    settingText(setting.SiteOwner, a.Cfg.SiteOwner),
-			"bio":     setting.OwnerBio,
-			"github":  settingText(setting.OwnerGithub, a.Cfg.SiteGithub),
-			"email":   setting.OwnerEmail,
-			"twitter": setting.OwnerTwitter,
-			"since":   setting.OwnerSince,
-		},
-		// about 是「关于我」强化区：渲染端按 section 判空逐段跳过，
-		// 所以切片必须输出 [] 而不是 null——null 在 Vue 里不能直接 .length。
-		"about": gin.H{
-			"intro":      setting.OwnerIntro,
-			"status":     setting.OwnerStatus,
-			"qa":         aboutQAOut(setting.AboutQA),
-			"milestones": aboutMilestonesOut(setting.AboutMilestones),
-			"now": gin.H{
-				"items":   aboutNowOut(setting.AboutNow),
-				"updated": setting.NowUpdated,
-			},
+			"name":   settingText(setting.SiteOwner, a.Cfg.SiteOwner),
+			"github": settingText(setting.OwnerGithub, a.Cfg.SiteGithub),
 		},
 		"year":          time.Now().Year(),
 		"allowRegister": setting.AllowRegister,
@@ -117,59 +171,38 @@ func (a *API) siteInfo() gin.H {
 	}
 }
 
-// aboutQAOut 保证未填写时输出空数组：历史库里的 NULL 列与 nil 切片都归一成 []。
-func aboutQAOut(items []models.AboutQAItem) []models.AboutQAItem {
-	if items == nil {
-		return []models.AboutQAItem{}
-	}
-	return items
-}
-
-func aboutMilestonesOut(items []models.AboutMilestone) []models.AboutMilestone {
-	if items == nil {
-		return []models.AboutMilestone{}
-	}
-	return items
-}
-
-func aboutNowOut(items []string) []string {
-	if items == nil {
-		return []string{}
-	}
-	return items
-}
-
+// AdminSettings 返回后台站点设置。
 func (a *API) AdminSettings(c *gin.Context) {
 	setting := a.siteSetting()
 	c.JSON(http.StatusOK, gin.H{
 		// 管理端回显同样把切片归一成 []：后台表单直接绑定列表，null 会让循环报错。
-		"settings":     withAboutArrays(setting),
+		"settings":     setting,
 		"qqConfigured": a.Cfg.QQEnabled(),
 		"qqLogin":      a.qqLoginEnabled(),
 	})
 }
 
-// withAboutArrays 让管理端回显的三个切片也输出 []，前端表单不必区分 null 与空。
-func withAboutArrays(setting models.SiteSetting) models.SiteSetting {
-	setting.AboutQA = aboutQAOut(setting.AboutQA)
-	setting.AboutMilestones = aboutMilestonesOut(setting.AboutMilestones)
-	setting.AboutNow = aboutNowOut(setting.AboutNow)
-	return setting
-}
-
+// AdminAccess 返回站点访问控制设置。
 func (a *API) AdminAccess(c *gin.Context) {
-	setting := a.siteSetting()
+	setting, err := a.siteSettingRow()
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "读取站点设置失败")
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"allowRegister": setting.AllowRegister,
-		"qqLogin":       a.qqLoginEnabled(),
+		"loginCaptcha":  setting.LoginCaptcha,
+		"qqLogin":       a.Cfg.QQEnabled() && (setting.QQLogin == nil || *setting.QQLogin),
 		"qqConfigured":  a.Cfg.QQEnabled(),
 	})
 }
 
+// AdminAccessUpdate 更新站点访问控制设置。
 func (a *API) AdminAccessUpdate(c *gin.Context) {
 	var in struct {
-		AllowRegister bool `json:"allowRegister"`
-		QQLogin       bool `json:"qqLogin"`
+		AllowRegister bool  `json:"allowRegister"`
+		LoginCaptcha  *bool `json:"loginCaptcha"`
+		QQLogin       bool  `json:"qqLogin"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "请求格式错误")
@@ -185,46 +218,44 @@ func (a *API) AdminAccessUpdate(c *gin.Context) {
 		return
 	}
 	setting.AllowRegister = in.AllowRegister
-	setting.QQLogin = &in.QQLogin
+	if a.Cfg.QQEnabled() {
+		setting.QQLogin = &in.QQLogin
+	}
+	if in.LoginCaptcha != nil {
+		setting.LoginCaptcha = *in.LoginCaptcha
+	}
 	if err := a.DB.Save(&setting).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "保存注册设置失败")
 		return
 	}
-	a.logAction(c, "更新注册设置", "site", setting.ID, "更新公开注册与 QQ 登录开关")
+	a.logAction(c, "更新注册设置", "site", setting.ID, "更新公开注册、QQ 登录与登录验证码")
+	a.settings.invalidate()
 	// allowRegister 也随站点信息进首页 payload，开关变更要让首页立刻跟上。
 	a.home.invalidate()
 	c.JSON(http.StatusOK, gin.H{
 		"access": gin.H{
 			"allowRegister": setting.AllowRegister,
-			"qqLogin":       a.qqLoginEnabled(),
+			"loginCaptcha":  setting.LoginCaptcha,
+			"qqLogin":       a.Cfg.QQEnabled() && (setting.QQLogin == nil || *setting.QQLogin),
 			"qqConfigured":  a.Cfg.QQEnabled(),
 		},
 		"site": a.siteInfo(),
 	})
 }
 
+// AdminSettingsUpdate 更新站点设置并清理缓存。
 func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	var in struct {
 		// 三个站点字段改为指针：前端按卡片分次保存，只提交本卡字段时，
 		// nil 表示「这次不改」，不能被零值覆盖成空串（站点名清空会让前台标题消失）。
-		SiteName        *string                  `json:"siteName"`
-		SiteDesc        *string                  `json:"siteDesc"`
-		SiteOwner       *string                  `json:"siteOwner"`
-		AllowRegister   *bool                    `json:"allowRegister"`
-		LoginCaptcha    *bool                    `json:"loginCaptcha"`
-		ICPBeian        *string                  `json:"icpBeian"`
-		PoliceBeian     *string                  `json:"policeBeian"`
-		OwnerBio        *string                  `json:"ownerBio"`
-		OwnerGithub     *string                  `json:"ownerGithub"`
-		OwnerEmail      *string                  `json:"ownerEmail"`
-		OwnerTwitter    *string                  `json:"ownerTwitter"`
-		OwnerSince      *int                     `json:"ownerSince"`
-		OwnerIntro      *string                  `json:"ownerIntro"`
-		OwnerStatus     *string                  `json:"ownerStatus"`
-		AboutQA         *[]models.AboutQAItem    `json:"aboutQA"`
-		AboutMilestones *[]models.AboutMilestone `json:"aboutMilestones"`
-		AboutNow        *[]string                `json:"aboutNow"`
-		NowUpdated      *string                  `json:"nowUpdated"`
+		SiteName      *string `json:"siteName"`
+		SiteDesc      *string `json:"siteDesc"`
+		SiteOwner     *string `json:"siteOwner"`
+		AllowRegister *bool   `json:"allowRegister"`
+		LoginCaptcha  *bool   `json:"loginCaptcha"`
+		ICPBeian      *string `json:"icpBeian"`
+		PoliceBeian   *string `json:"policeBeian"`
+		OwnerGithub   *string `json:"ownerGithub"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "请求格式错误")
@@ -265,15 +296,6 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 			return
 		}
 	}
-	// 指针字段：nil 表示本接口不关心（旧客户端只提交原有字段），
-	// 与 siteName 那种"整表单必填"的语义区分开，避免保存站点名时清空身份。
-	if in.OwnerBio != nil {
-		*in.OwnerBio = trim(*in.OwnerBio)
-		if !validIdentityText(*in.OwnerBio, 500) {
-			bad(c, "关于我最多 500 个字符")
-			return
-		}
-	}
 	// 长度上限先于 cleanLink 判定：319 字符的合法 https 链接同样要拦成 400，
 	// 而不是先被协议清洗成空串再"成功"保存。
 	if in.OwnerGithub != nil {
@@ -284,73 +306,6 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		}
 		*in.OwnerGithub = cleanLink(*in.OwnerGithub)
 	}
-	if in.OwnerTwitter != nil {
-		*in.OwnerTwitter = trim(*in.OwnerTwitter)
-		if !validIdentityText(*in.OwnerTwitter, identityLinkLimit) {
-			bad(c, "X / Twitter 链接最多 200 个字符")
-			return
-		}
-		*in.OwnerTwitter = cleanLink(*in.OwnerTwitter)
-	}
-	if in.OwnerEmail != nil {
-		*in.OwnerEmail = trim(*in.OwnerEmail)
-		if !validIdentityText(*in.OwnerEmail, identityEmailLimit) {
-			bad(c, "邮箱最多 128 个字符")
-			return
-		}
-		if !validEmail(*in.OwnerEmail) {
-			bad(c, "联系邮箱格式不正确")
-			return
-		}
-	}
-	if in.OwnerSince != nil && !validOwnerSince(*in.OwnerSince) {
-		bad(c, "开始写作年份不正确")
-		return
-	}
-	// 关于我强化字段：文本超限 400，切片超条数/超长也 400；链接与日期是"清洗"
-	// 而非拒绝（作者多半只是手误，整表单不该为它失败）。
-	if in.OwnerIntro != nil {
-		*in.OwnerIntro = trim(*in.OwnerIntro)
-		if !validIdentityText(*in.OwnerIntro, aboutIntroLimit) {
-			bad(c, "关于我长介绍最多 3000 个字符")
-			return
-		}
-	}
-	if in.OwnerStatus != nil {
-		*in.OwnerStatus = trim(*in.OwnerStatus)
-		if !validIdentityText(*in.OwnerStatus, aboutStatusLimit) {
-			bad(c, "状态行最多 200 个字符")
-			return
-		}
-	}
-	var qa []models.AboutQAItem
-	if in.AboutQA != nil {
-		cleaned, msg := cleanAboutQA(*in.AboutQA)
-		if msg != "" {
-			bad(c, msg)
-			return
-		}
-		qa = cleaned
-	}
-	var milestones []models.AboutMilestone
-	if in.AboutMilestones != nil {
-		cleaned, msg := cleanAboutMilestones(*in.AboutMilestones)
-		if msg != "" {
-			bad(c, msg)
-			return
-		}
-		milestones = cleaned
-	}
-	var nowItems []string
-	if in.AboutNow != nil {
-		cleaned, msg := cleanAboutNow(*in.AboutNow)
-		if msg != "" {
-			bad(c, msg)
-			return
-		}
-		nowItems = cleaned
-	}
-
 	// 用库里的基线行回写，避免 First 失败时拿零值结构体把 qq_login 等本接口不管辖的列清空。
 	setting, err := a.siteSettingRow()
 	if err != nil {
@@ -378,48 +333,17 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	if in.PoliceBeian != nil {
 		setting.PoliceBeian = *in.PoliceBeian
 	}
-	if in.OwnerBio != nil {
-		setting.OwnerBio = *in.OwnerBio
-	}
 	if in.OwnerGithub != nil {
 		setting.OwnerGithub = *in.OwnerGithub
-	}
-	if in.OwnerEmail != nil {
-		setting.OwnerEmail = *in.OwnerEmail
-	}
-	if in.OwnerTwitter != nil {
-		setting.OwnerTwitter = *in.OwnerTwitter
-	}
-	if in.OwnerSince != nil {
-		setting.OwnerSince = *in.OwnerSince
-	}
-	if in.OwnerIntro != nil {
-		setting.OwnerIntro = *in.OwnerIntro
-	}
-	if in.OwnerStatus != nil {
-		setting.OwnerStatus = *in.OwnerStatus
-	}
-	// 切片用 nil 区分"本接口不关心"与"清空"：前端删掉最后一行时会提交 []，
-	// 保存成空切片而不是保留旧值。
-	if in.AboutQA != nil {
-		setting.AboutQA = qa
-	}
-	if in.AboutMilestones != nil {
-		setting.AboutMilestones = milestones
-	}
-	if in.AboutNow != nil {
-		setting.AboutNow = nowItems
-	}
-	if in.NowUpdated != nil {
-		setting.NowUpdated = cleanAboutDate(*in.NowUpdated)
 	}
 	if err := a.DB.Save(&setting).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "保存站点设置失败")
 		return
 	}
-	a.logAction(c, "更新设置", "site", setting.ID, "更新站点名称、站主身份、关于我与注册开关")
+	a.logAction(c, "更新设置", "site", setting.ID, "更新站点名称、维护者、GitHub与注册开关")
+	a.settings.invalidate()
 	// 站点设置会出现在首页 payload 的 site 里：管理员改名/关注册后期望立刻看到，
 	// 不能等 10 秒 TTL 自然过期。内容写入不失效（个人站可接受 10 秒内的陈旧）。
 	a.home.invalidate()
-	c.JSON(http.StatusOK, gin.H{"settings": withAboutArrays(setting), "site": a.siteInfo()})
+	c.JSON(http.StatusOK, gin.H{"settings": setting, "site": a.siteInfo()})
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -26,10 +27,12 @@ var allowedImageTypes = map[string]string{
 	"image/webp": ".webp",
 }
 
+// imageURL 将图片存储路径转换为公开地址。
 func imageURL(path string) string {
 	return "/uploads/" + strings.TrimLeft(filepath.ToSlash(path), "/")
 }
 
+// imageURLFor 按图片所属存储生成访问地址。
 func (a *API) imageURLFor(img models.Image) string {
 	if img.Provider == "qiniu" {
 		if a.Storage.QiniuConfigured() {
@@ -43,6 +46,7 @@ func (a *API) imageURLFor(img models.Image) string {
 	return imageURL(img.Path)
 }
 
+// imagePayload 组装图片对外返回字段。
 func (a *API) imagePayload(img models.Image) gin.H {
 	provider := img.Provider
 	if provider == "" {
@@ -60,6 +64,7 @@ func (a *API) imagePayload(img models.Image) gin.H {
 	}
 }
 
+// safeImageName 生成不含路径字符的安全图片文件名。
 func safeImageName(name, ext string) string {
 	name = strings.TrimSpace(filepath.Base(name))
 	if name == "" || name == "." {
@@ -71,6 +76,7 @@ func safeImageName(name, ext string) string {
 	return name
 }
 
+// ImageUpload 校验并保存上传的图片。
 func (a *API) ImageUpload(c *gin.Context) {
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
@@ -163,6 +169,7 @@ func (a *API) ImageUpload(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"image": a.imagePayload(img), "url": a.imageURLFor(img)})
 }
 
+// ImageList 分页返回当前用户的图片。
 func (a *API) ImageList(c *gin.Context) {
 	viewer := currentUser(c)
 	page, size := pageParams(c)
@@ -192,11 +199,15 @@ func (a *API) ImageList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
 }
 
+// removeImageIfUnused 在图片不再被引用时删除存储对象。
 func (a *API) removeImageIfUnused(ctx context.Context, provider, path string) {
 	// 对象键只由“月份+内容哈希”决定，local 与 qiniu 可能同 path，
 	// 计数必须带上 provider，否则另一个存储上的记录会挡住清理导致对象泄漏。
 	var count int64
-	a.DB.Model(&models.Image{}).Where("provider = ? AND path = ?", provider, path).Count(&count)
+	if err := a.DB.Model(&models.Image{}).Where("provider = ? AND path = ?", provider, path).Count(&count).Error; err != nil {
+		log.Printf("检查图片副本失败: %v", err)
+		return
+	}
 	if count > 0 {
 		return
 	}
@@ -205,6 +216,7 @@ func (a *API) removeImageIfUnused(ctx context.Context, provider, path string) {
 	}
 }
 
+// ImageDelete 删除图片及其存储文件。
 func (a *API) ImageDelete(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -212,6 +224,10 @@ func (a *API) ImageDelete(c *gin.Context) {
 	}
 	var img models.Image
 	if err := a.DB.First(&img, id).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(c, 500, "读取图片失败")
+			return
+		}
 		fail(c, http.StatusNotFound, "图片不存在")
 		return
 	}
@@ -219,6 +235,29 @@ func (a *API) ImageDelete(c *gin.Context) {
 	if img.UserID != u.ID && !isSuperAdmin(u) {
 		fail(c, http.StatusForbidden, "没有删除权限")
 		return
+	}
+	// 存储迁移可能改变域名，按对象路径同时检查正文、改稿、附件与旧版本。
+	key := img.Path
+	if key == "" {
+		key = img.URL
+	}
+	if key != "" {
+		pattern := likePattern(key)
+		for _, query := range []*gorm.DB{
+			a.DB.Model(&models.Document{}).Where("content LIKE ? ESCAPE '!' OR draft_content LIKE ? ESCAPE '!' OR attachments LIKE ? ESCAPE '!'", pattern, pattern, pattern),
+			a.DB.Model(&models.DocumentRevision{}).Where("content LIKE ? ESCAPE '!'", pattern),
+			a.DB.Model(&models.Project{}).Where("cover_url LIKE ? ESCAPE '!' OR url LIKE ? ESCAPE '!'", pattern, pattern),
+		} {
+			var count int64
+			if err := query.Count(&count).Error; err != nil {
+				fail(c, 500, "检查图片引用失败")
+				return
+			}
+			if count > 0 {
+				fail(c, http.StatusConflict, "图片仍被内容或历史版本引用，已保留原图")
+				return
+			}
+		}
 	}
 	provider, path := img.Provider, img.Path
 	if err := a.DB.Delete(&img).Error; err != nil {

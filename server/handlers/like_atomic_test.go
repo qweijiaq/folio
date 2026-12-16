@@ -9,6 +9,7 @@ import (
 // 点赞/收藏的计数必须是原子增减：
 //   - 重复点赞（并发或双击）只应记 1，不能因为唯一键冲突变成 500，也不能把计数叠上去；
 //   - 取消后计数回到 0，且不会因为历史漂移减成负数。
+//
 // 这是第 5 条（MySQL RR 下 COUNT 回写读到旧快照）的黑盒守卫。
 func TestDocLikeIdempotentAndAtomic(t *testing.T) {
 	s := newTestAPI(t)
@@ -85,17 +86,16 @@ func TestDocFavoriteMovesWithoutDoubleCount(t *testing.T) {
 	readerToken, _ := s.register(t, "favreader")
 
 	status, fav := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/favorite", readerToken, nil)
-	if status != http.StatusOK || number(fav["favoriteCount"]) != 1 {
+	if status != http.StatusOK || fav["favorited"] != true || fav["favoriteCount"] != nil {
 		t.Fatalf("首次收藏应计数 1: %d %v", status, fav)
 	}
-	// 换个收藏夹：仍是同一条收藏，计数保持 1（旧实现会重新 COUNT，这里主要防重复插）。
 	status, mv := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/favorite", readerToken, map[string]any{"folderID": 0})
-	if status != http.StatusOK || number(mv["favoriteCount"]) != 1 {
-		t.Fatalf("重复收藏不应叠加计数: %d %v", status, mv)
+	if status != http.StatusBadRequest {
+		t.Fatalf("旧版移动收藏请求应拒绝: %d %v", status, mv)
 	}
 	// 取消 → 0。
 	status, unfav := s.do(t, "POST", "/api/docs/"+itoa(docID)+"/favorite", readerToken, nil)
-	if status != http.StatusOK || number(unfav["favoriteCount"]) != 0 {
+	if status != http.StatusOK || unfav["favorited"] != false || unfav["favoriteCount"] != nil {
 		t.Fatalf("取消收藏后应为 0: %d %v", status, unfav)
 	}
 }

@@ -1,0 +1,252 @@
+/* ---------- 目录 ---------- */
+
+.toc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: var(--line-width) solid var(--line);
+  font-size: 13px;
+}
+
+.toc a {
+  margin-left: -1px;
+  padding: 5px 0 5px 14px;
+  border-left: 2px solid transparent;
+  color: var(--ink-faint);
+  line-height: 1.5;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.toc a:hover {
+  border-left-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--ink);
+}
+
+.toc-level-3 {
+  padding-left: 22px !important;
+  font-size: 12px;
+}
+
+.toc-level-4 {
+  padding-left: 32px !important;
+  font-size: 12px;
+}
+
+.aside-sticky {
+  position: sticky;
+  top: 96px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.aside-sticky h4 {
+  margin-bottom: 12px;
+  color: var(--ink-faint);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* ---------- 评论 ---------- */
+
+.comment-section {
+  margin-top: 70px;
+  padding-top: 34px;
+  border-top: var(--line-width) solid var(--line-strong);
+}
+
+.comment-section .count {
+  margin-left: 5px;
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.comment-form {
+  display: flex;
+  gap: 13px;
+  margin: 24px 0 32px;
+}
+
+.comment-form-main {
+  flex: 1;
+  overflow: hidden;
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.comment-form-main:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.comment-form-main textarea {
+  min-height: 86px;
+  padding: 13px 15px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  resize: vertical;
+  box-shadow: none !important;
+}
+
+.reply-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-bottom: var(--line-width) solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.reply-banner button {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.comment-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-top: var(--line-width) solid var(--line);
+}
+
+/* 登录引导降为一行轻提示：描边大框把「不能评论」渲染成了一个模块。 */
+.comment-login {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 22px 0 28px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.comment-login p {
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+.comment {
+  display: flex;
+  gap: 13px;
+  padding: 22px 0;
+  border-top: var(--line-width) solid var(--line);
+}
+
+.comment:first-child {
+  border-top: 0;
+}
+
+.comment--reply {
+  gap: 10px;
+  padding: 14px 0 0;
+  border-top: 0;
+}
+
+.comment-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.comment-author {
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.comment-author:hover {
+  color: var(--accent);
+}
+
+.comment-time {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.reply-to {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.comment-body {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 15px;
+  margin-top: 8px;
+}
+
+.comment-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.comment-actions button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.comment-actions button:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.comment-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.comment-actions button.active {
+  color: var(--accent);
+}
+
+.comment-actions button.active svg {
+  fill: currentColor;
+}
+
+.comment-actions .danger:hover {
+  color: var(--danger);
+}
+
+.comment-replies {
+  margin-top: 14px;
+  padding-left: 14px;
+  border-left: var(--line-width-strong) solid var(--line-strong);
+}

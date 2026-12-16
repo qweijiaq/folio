@@ -1,0 +1,333 @@
+/* ============================================================
+   知微 · 山水书斋
+   素纸、松烟与朱砂
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+  accent-color: var(--accent);
+  --paper: #f7f6f2;
+  --paper-deep: #efede7;
+  --paper-soft: #f2f0ea;
+  --surface: #fffefa;
+  --surface-2: #efefe8;
+  --surface-3: #e8e5dd;
+  --surface-glass: rgba(247, 246, 242, 0.82);
+  --ink: #1c2e2b;
+  --ink-soft: #465753;
+  --ink-faint: #606b65;
+  --line: #e1e4dc;
+  --line-strong: #c3cec6;
+  /* 表单控件边框对 surface 实测 ≥3:1（WCAG 1.4.11），清晰又不笨重 */
+  --line-input: #858e86;
+  --ghost: #8a867b;
+  --selection: #c3dfd6;
+  --accent: #205f53;
+  --accent-strong: #134439;
+  --accent-soft: #e2efe9;
+  --accent-wash: rgba(32, 95, 83, 0.055);
+  --success: #2f6c52;
+  --danger: #b54032;
+  --tint-1: #edf1f8;
+  --tint-2: #eef2eb;
+  --tint-3: #f2efe8;
+  /* 柔焦自然光影，取代旧版硬偏移阴影 */
+  --shadow-xs: 0 1px 2px rgba(24, 24, 22, 0.04);
+  --shadow-sm: 0 2px 10px -2px rgba(24, 24, 22, 0.055), 0 1px 3px rgba(24, 24, 22, 0.03);
+  --shadow-md: 0 12px 32px -8px rgba(24, 24, 22, 0.1), 0 4px 12px -2px rgba(24, 24, 22, 0.045);
+  --shadow-lg: 0 24px 64px -12px rgba(24, 24, 22, 0.16), 0 8px 24px -4px rgba(24, 24, 22, 0.06);
+  --shadow-accent: 0 8px 22px -6px rgba(32, 95, 83, 0.34);
+  --shadow-soft: var(--shadow-md);
+  /* 规整建筑圆角阶梯 */
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-lg: 14px;
+  --radius-xs: 4px;
+  /* 精细发丝线标尺：常规与卡片一律 1px，仅强调指示线用 2px */
+  --line-width: 1px;
+  --line-width-strong: 1px;
+  --line-width-heavy: 2px;
+  /* 字体栈双写约定：--hand / --serif / --sans 与 web/src/utils/fonts.js 逐字同序。
+     题头与品牌改走 --display（典雅书刊衬线），彻底告别幼稚手写体。 */
+  --hand: "Hannotate SC", "HanziPen SC", "Kaiti SC", "STKaiti", "KaiTi", "Kaiti", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "SimSun", Georgia, serif;
+  --display: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --max: 1220px;
+  --gutter: clamp(18px, 3vw, 28px);
+  --seal: #bf5037;
+  --landscape: #154943;
+  --space-half: 4px;
+  --rule: var(--line-width) solid var(--line);
+  --space-compact: 12px;
+  --space-inset: 20px;
+  --space-field: 10px;
+  --space-control: 14px;
+  --size-control: 42px;
+  --size-icon-btn: 36px;
+  --fs-field: .90625rem;
+  --fs-control: .84375rem;
+  --fs-brand: 1.45rem;
+  --fs-small: .875rem;
+  --fs-mobile-hero: clamp(1.5rem, 8.35vw, 3rem);
+  --z-header: 100;
+  --z-drawer: 200;
+  --z-modal: 1000;
+  --z-lightbox: 1100;
+  --z-toast: 1200;
+  /* 字号阶梯：舒展大气，相邻层级落差鲜明 */
+  --fs-display: clamp(2rem, 4.15vw, 3.625rem);
+  --fs-title: clamp(1.75rem, 1.35rem + 1.3vw, 2.4rem);
+  --fs-heading: clamp(1.4rem, 1.25rem + 0.7vw, 1.75rem);
+  --fs-subtitle: 1.2rem;
+  --fs-body: 1.0625rem;
+  --fs-meta: 0.8125rem;
+  --header-h: 68px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-7: 56px;
+  --space-8: 64px;
+  --space-9: 72px;
+  --space-10: 80px;
+  --space-11: 88px;
+  --space-12: 96px;
+  /* 丝滑克制的缓动曲线与三档时长 */
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+  --dur-loop: 1.8s;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --card-tilt: 0deg;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --seal: #ef967b;
+  --landscape: #8ab4ab;
+  --paper: #111918;
+  --paper-deep: #0d0e0d;
+  --paper-soft: #171817;
+  --surface: #192321;
+  --surface-2: #212f2c;
+  --surface-3: #293936;
+  --surface-glass: rgba(17, 25, 24, 0.82);
+  --ink: #efece6;
+  --ink-soft: #bac8c1;
+  --ink-faint: #a0aea7;
+  --line: #303d39;
+  --line-strong: #465a53;
+  --line-input: #798983;
+  --ghost: #7b786e;
+  --selection: #285548;
+  --accent: #90cdbb;
+  --accent-strong: #b6e3d5;
+  --accent-soft: rgba(144, 205, 187, 0.14);
+  --accent-wash: rgba(144, 205, 187, 0.08);
+  --success: #79bc9f;
+  --danger: #e47d70;
+  --tint-1: #1c2028;
+  --tint-2: #1b221d;
+  --tint-3: #21201b;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 12px -2px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-md: 0 14px 36px -8px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-lg: 0 28px 72px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-accent: 0 8px 24px -6px rgba(144, 205, 187, 0.28);
+}
+
+/* ---------- 纸张主题：温润典藏宣纸 + 朱砂印泥强调色，久读极度舒适 ---------- */
+html[data-theme="paper"] {
+  color-scheme: light;
+  --landscape: #604530;
+  --paper: #f5efe4;
+  --paper-deep: #ece3d3;
+  --paper-soft: #f0e8da;
+  --surface: #fbf7f0;
+  --surface-2: #f1e8d9;
+  --surface-3: #e7dbc7;
+  --surface-glass: rgba(245, 239, 228, 0.84);
+  --ink: #2e241b;
+  --ink-soft: #5f4e3d;
+  --ink-faint: #6c5b49;
+  --line: #e2d6c2;
+  --line-strong: #c8b79e;
+  --line-input: #9a876f;
+  --ghost: #8f7e67;
+  --selection: #e3c2ae;
+  --accent: #9a3420;
+  --accent-strong: #7b2716;
+  --accent-soft: #f2dfd5;
+  --accent-wash: rgba(154, 52, 32, 0.06);
+  --success: #356650;
+  --danger: #a63a24;
+  --tint-1: #f2e7d7;
+  --tint-2: #efe8d4;
+  --tint-3: #ece0cc;
+  --shadow-xs: 0 1px 2px rgba(46, 36, 27, 0.045);
+  --shadow-sm: 0 2px 10px -2px rgba(46, 36, 27, 0.06), 0 1px 3px rgba(46, 36, 27, 0.035);
+  --shadow-md: 0 12px 32px -8px rgba(46, 36, 27, 0.11), 0 4px 12px -2px rgba(46, 36, 27, 0.05);
+  --shadow-lg: 0 24px 64px -12px rgba(46, 36, 27, 0.18), 0 8px 24px -4px rgba(46, 36, 27, 0.07);
+  --shadow-accent: 0 8px 22px -6px rgba(154, 52, 32, 0.3);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-lg: 14px;
+  --hand: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "SimSun", Georgia, serif;
+  --display: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Iowan Old Style", Georgia, serif;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "SimSun", Georgia, serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scrollbar-width: none;
+}
+
+/* 全局隐藏滚动条，保留滚动能力 */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.8;
+  color: var(--ink);
+  background-color: var(--paper);
+  font-feature-settings: "kern" 1, "liga" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 中英混排的断行：标题用 balance 避免末行孤字（「可重/访」这种），
+   正文段落在支持的浏览器上走 pretty，避免最后一行只剩标点。 */
+h1,
+h2,
+h3,
+.doc-card-title,
+.hero-title {
+  text-wrap: balance;
+}
+
+p,
+.prose p,
+.article-abstract,
+.doc-card-abstract {
+  text-wrap: pretty;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--ink);
+}
+
+/* 键盘焦点：虚线环是站点的「铅笔」签名。offset 从 3 收到 2，避免紧贴容器裁切；
+   输入类控件不用 outline，改用 3px 半透明 accent 环 + 实边，聚焦前后都够醒目
+   （旧写法只有 2px 2px 0 accent-soft，对纸面 ≈1.1:1，等于没有焦点提示）。 */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* 题头与大标题统一走典雅书刊衬线 --display，告别幼稚手写体。 */
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+/* 全站标题只有两档：首页 hero 用 display，其余页首/详情标题用 title。
+   页面级 h1 覆盖统一改用 var(--fs-title)，不再各写一套 clamp。 */
+h1 {
+  font-size: var(--fs-title);
+}
+
+h2 {
+  font-size: var(--fs-heading);
+}
+
+h3 {
+  font-size: var(--fs-subtitle);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--dur-base) var(--ease-out);
+}
+
+a:hover {
+  color: var(--accent);
+}
+
+button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--sans);
+}
+
+button.text-link { padding: 0; cursor: pointer; }
+
+img,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--mono);
+}

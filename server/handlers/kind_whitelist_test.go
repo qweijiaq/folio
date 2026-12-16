@@ -31,11 +31,9 @@ func (s *testAPI) promoteAdmin(t *testing.T, ownerToken, username string) string
 
 // TestResourceKindsDoNotLeak 锁定 kind 收敛：
 //   - 混合列表（文章/知识库/首页/时间线/sitemap/RSS）只收 article/doc，资源型 kind 不得漏进来；
-//   - 但「搜索」是刻意覆盖全部内容型 kind 的（第 11 条）：FAQ/书单/报告必须搜得到，
-//     否则 IA 扩了资源页之后这些内容在站内根本没法被找到。
 func TestResourceKindsDoNotLeak(t *testing.T) {
 	s := newTestAPI(t)
-	ownerToken, _ := s.register(t, "root")
+	ownerToken, ownerID := s.register(t, "root")
 	adminToken := s.promoteAdmin(t, ownerToken, "writer")
 
 	// 各 seed 的词两两不共享任何双字组合（qaTerms 会做 bigram 切分），
@@ -45,9 +43,6 @@ func TestResourceKindsDoNotLeak(t *testing.T) {
 	}{
 		{"article", "普通文章", "甲乙丙"},
 		{"doc", "普通文档", "丁戊己"},
-		{"faq", "常见问答", "庚辛壬"},
-		{"reading", "读书清单", "癸子丑"},
-		{"report", "月度报告", "寅卯辰"},
 	}
 	for _, seed := range seeds {
 		status, created := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
@@ -89,21 +84,16 @@ func TestResourceKindsDoNotLeak(t *testing.T) {
 	assertKindsOnly(t, "home.recent", map[string]any{"items": home["recent"]}, "article")
 	assertKindsOnly(t, "home.docs", map[string]any{"items": home["docs"]}, "doc")
 
-	_, timeline := s.do(t, "GET", "/api/timeline", "", nil)
-	assertKindsOnly(t, "GET /api/timeline", timeline, "article", "doc")
-
-	// 标签云：只存在于 FAQ 上的标签不得出现。
-	if status, _ := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
-		"kind": "faq", "title": "带专属标签的问答", "content": "x",
-		"tags": []string{"仅FAQ标签"}, "status": "published",
-	}); status != http.StatusCreated {
-		t.Fatalf("创建带标签 FAQ 失败")
-	}
+	legacyFAQ(t, s, ownerID, "常见问答", "庚辛壬", "published", "仅FAQ标签")
 	_, tags := s.do(t, "GET", "/api/tags", "", nil)
+	found := false
 	for _, item := range list(tags, "items") {
-		if m, ok := item.(map[string]any); ok && m["name"] == "仅FAQ标签" {
-			t.Errorf("标签云泄露了资源 kind 的标签「仅FAQ标签」")
+		if item.(map[string]any)["name"] == "仅FAQ标签" {
+			found = true
 		}
+	}
+	if !found {
+		t.Error("迁移后的文档应保留标签")
 	}
 
 	// RSS 与 sitemap：资源 kind 的标题不得出现。

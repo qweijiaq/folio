@@ -35,6 +35,7 @@ const projectStatusOptions = [
 const editingProject = ref(0)
 const savingProject = ref(false)
 
+// loadProjectsAdmin 加载后台项目列表。
 async function loadProjectsAdmin() {
   const { stale, value, error } = await guardedRun(({ signal }) => api.get('/admin/projects', undefined, { signal }))
   if (stale) return
@@ -44,6 +45,7 @@ async function loadProjectsAdmin() {
   emit('loaded')
 }
 
+// resetProjectForm 重置项目编辑表单。
 function resetProjectForm() {
   editingProject.value = 0
   projectForm.title = ''
@@ -61,6 +63,7 @@ function resetProjectForm() {
   projectForm.sort = 0
 }
 
+// editProject 将项目信息填入编辑表单。
 function editProject(item) {
   editingProject.value = item.id
   projectForm.title = item.title || ''
@@ -78,6 +81,7 @@ function editProject(item) {
   projectForm.sort = item.sort || 0
 }
 
+// parseProjectTags 解析项目标签输入。
 function parseProjectTags(value) {
   const seen = new Set()
   const items = []
@@ -93,11 +97,13 @@ function parseProjectTags(value) {
   return items
 }
 
+// validProjectLink 校验项目链接格式。
 function validProjectLink(value) {
   const text = String(value || '').trim()
   return !text || text.startsWith('http://') || text.startsWith('https://')
 }
 
+// saveProject 创建或更新项目。
 async function saveProject() {
   const title = projectForm.title.trim()
   if (!title) {
@@ -141,6 +147,7 @@ async function saveProject() {
   }
 }
 
+// removeProject 删除指定项目。
 async function removeProject(item) {
   if (!(await confirmDialog({ title: '删除项目', message: `删除项目「${item.title}」？项目墙上的卡片会一并移除。`, confirmText: '删除', danger: true }))) return
   try {
@@ -262,7 +269,7 @@ onMounted(loadProjectsAdmin)
           </div>
         </div>
         <div class="project-admin-actions">
-          <RouterLink to="/projects" class="text-link">查看</RouterLink>
+          <RouterLink to="/#projects" class="text-link">查看</RouterLink>
           <button class="text-link" type="button" @click="editProject(item)">编辑</button>
           <button class="text-link danger" type="button" @click="removeProject(item)">删除</button>
         </div>

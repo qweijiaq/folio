@@ -1,0 +1,166 @@
+/* ---------- 站点设置与操作日志 ---------- */
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 720px;
+}
+
+.settings-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.storage-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.storage-current .hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.storage-local-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.storage-local-note strong {
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.storage-test-result {
+  padding: 10px 14px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.storage-test-result.is-ok {
+  border-color: color-mix(in srgb, var(--success) 55%, var(--line));
+  background: color-mix(in srgb, var(--success) 8%, transparent);
+  color: var(--success);
+}
+
+.storage-test-result.is-error {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--danger);
+}
+
+.switch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 16px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.switch-row input {
+  width: auto;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.switch-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.switch-row strong {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.switch-row small {
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.admin-logs-table .admin-table-head,
+.admin-logs-table .admin-table-row {
+  grid-template-columns: 128px 110px 108px minmax(220px, 1fr) 110px;
+  min-width: 760px;
+}
+
+.log-time {
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.log-user {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-detail {
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.log-target {
+  margin-left: 6px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.log-ip {
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.log-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 18px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+/* 后台面板内嵌分页：收紧全局 .pagination 的 48px 上边距。 */
+.admin-page .pagination {
+  margin-top: 24px;
+}
+
+.log-pager .pagination {
+  margin-top: 0;
+}

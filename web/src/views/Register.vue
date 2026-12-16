@@ -46,10 +46,12 @@ onMounted(async () => {
   }
 })
 
+// validEmail 校验注册邮箱格式。
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
 
+// submit 提交注册表单。
 async function submit() {
   error.value = ''
   if (!/^[A-Za-z0-9_]{2,20}$/.test(form.value.username)) {
@@ -105,9 +107,9 @@ async function submit() {
     <div class="auth-layout container">
       <aside class="auth-art">
         <div class="auth-art-inner">
-          <span class="eyebrow">知微 · 个人知识花园</span>
-          <blockquote>先写下第一句，<br />再慢慢长成一片森林。</blockquote>
-          <p>注册后可以评论、收藏、关注和私信，头像会自动生成。发布文章与文档需要管理员权限。</p>
+          <span class="eyebrow">知微 · 文章与手册</span>
+          <blockquote>先写下一句，<br />别的以后再说。</blockquote>
+          <p>注册后可以评论、收藏和私信，头像会自动生成。发布文章与文档需要管理员权限。</p>
         </div>
       </aside>
 

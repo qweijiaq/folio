@@ -10,9 +10,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
+// docAccessInfo 返回当前用户对文档的访问权限与申请状态。
 func (a *API) docAccessInfo(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -21,7 +21,10 @@ func (a *API) docAccessInfo(c *gin.Context) {
 	var doc models.Document
 	if err := a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id, username, nickname, bio, role, created_at")
-	}).First(&doc, id).Error; err != nil || doc.Status != models.StatusPublished {
+	}).Where("kind IN ?", models.ContentKinds()).First(&doc, id).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		fail(c, http.StatusInternalServerError, "读取文档失败")
+		return
+	} else if err != nil || doc.Status != models.StatusPublished {
 		fail(c, http.StatusNotFound, "内容不存在")
 		return
 	}
@@ -36,10 +39,14 @@ func (a *API) docAccessInfo(c *gin.Context) {
 	}
 	guardianID := a.docGuardian(doc.ID)
 	var guardian models.Document
-	if guardianID == 0 || a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
+	if guardianID == 0 {
+		fail(c, http.StatusInternalServerError, "读取私密文档范围失败")
+		return
+	}
+	if err := a.DB.Preload("Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id, username, nickname, bio, role, created_at")
-	}).First(&guardian, guardianID).Error != nil {
-		c.JSON(http.StatusOK, gin.H{"private": true, "canView": false, "status": "none", "needLogin": viewer == nil})
+	}).First(&guardian, guardianID).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取私密文档范围失败")
 		return
 	}
 	status := "none"
@@ -52,6 +59,9 @@ func (a *API) docAccessInfo(c *gin.Context) {
 			if status == models.AccessCancelled {
 				status = "none"
 			}
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(c, http.StatusInternalServerError, "读取授权失败")
+			return
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -68,97 +78,7 @@ func (a *API) docAccessInfo(c *gin.Context) {
 	})
 }
 
-func (a *API) docAccessRequest(c *gin.Context) {
-	id, ok := paramID(c)
-	if !ok {
-		return
-	}
-	// 限流要放在任何 DB 查询与可见性索引构建之前：这条链路上每一步都比一次计数贵。
-	if viewer := currentUser(c); viewer != nil {
-		if ok, retry := a.Limiter.Allow(userRateKey("access", viewer.ID), 5, 10*time.Minute); !ok {
-			tooMany(c, retry)
-			return
-		}
-	}
-	var doc models.Document
-	if err := a.DB.First(&doc, id).Error; err != nil || doc.Status != models.StatusPublished {
-		fail(c, http.StatusNotFound, "内容不存在")
-		return
-	}
-	if doc.Kind != models.KindDoc || !a.docIsPrivate(doc.ID) {
-		bad(c, "这篇文档不需要申请阅读")
-		return
-	}
-	viewer := currentUser(c)
-	if a.canViewDocument(viewer, &doc) {
-		bad(c, "你已经可以阅读这篇文档")
-		return
-	}
-	guardianID := a.docGuardian(doc.ID)
-	if guardianID == 0 {
-		fail(c, http.StatusInternalServerError, "无法确定私密范围")
-		return
-	}
-	var guardian models.Document
-	if err := a.DB.First(&guardian, guardianID).Error; err != nil {
-		fail(c, http.StatusNotFound, "私密文档不存在")
-		return
-	}
-	var in struct {
-		Note string `json:"note"`
-	}
-	if err := c.ShouldBindJSON(&in); err != nil {
-		bad(c, "请求格式错误")
-		return
-	}
-	in.Note = trim(in.Note)
-	if runeLen(in.Note) > 200 {
-		bad(c, "申请说明最多 200 个字符")
-		return
-	}
-	var request models.DocAccessRequest
-	err := a.DB.Where("doc_id = ? AND requester_id = ?", guardian.ID, viewer.ID).First(&request).Error
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		fail(c, http.StatusInternalServerError, "读取申请失败")
-		return
-	}
-	if err == nil && request.Status == models.AccessApproved {
-		c.JSON(http.StatusOK, gin.H{"status": request.Status, "id": request.ID})
-		return
-	}
-	wasPending := err == nil && request.Status == models.AccessPending
-	if request.ID == 0 {
-		request = models.DocAccessRequest{
-			DocID:       guardian.ID,
-			RequesterID: viewer.ID,
-			OwnerID:     guardian.AuthorID,
-			Status:      models.AccessPending,
-			Note:        in.Note,
-		}
-	} else {
-		request.OwnerID = guardian.AuthorID
-		request.Status = models.AccessPending
-		request.Note = in.Note
-		request.HandledAt = nil
-	}
-	// 并发重复提交会撞 (doc_id, requester_id) 唯一索引，用 upsert 合并成一次写入。
-	if err := a.DB.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "doc_id"}, {Name: "requester_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"owner_id", "status", "note", "handled_at"}),
-	}).Create(&request).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "提交申请失败")
-		return
-	}
-	if !wasPending {
-		content := "申请阅读你的私密文档"
-		if in.Note != "" {
-			content = content + "：" + in.Note
-		}
-		a.notify(c, guardian.AuthorID, viewer.ID, models.NotifyAccessRequest, &guardian, content)
-	}
-	c.JSON(http.StatusOK, gin.H{"status": request.Status, "id": request.ID})
-}
-
+// myAccessRequests 列出待当前用户处理的访问申请。
 func (a *API) myAccessRequests(c *gin.Context) {
 	me := currentUser(c)
 	query := a.DB.Preload("Requester", func(db *gorm.DB) *gorm.DB {
@@ -170,7 +90,10 @@ func (a *API) myAccessRequests(c *gin.Context) {
 		query = query.Where("owner_id = ?", me.ID)
 	}
 	var requests []models.DocAccessRequest
-	query.Order("id DESC").Limit(100).Find(&requests)
+	if err := query.Order("id DESC").Find(&requests).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取授权失败")
+		return
+	}
 	items := make([]gin.H, 0, len(requests))
 	for _, request := range requests {
 		items = append(items, gin.H{
@@ -190,6 +113,7 @@ func (a *API) myAccessRequests(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// handleAccessRequest 批准或拒绝访问申请。
 func (a *API) handleAccessRequest(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -209,11 +133,19 @@ func (a *API) handleAccessRequest(c *gin.Context) {
 	}
 	var request models.DocAccessRequest
 	if err := a.DB.First(&request, id).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(c, http.StatusInternalServerError, "读取授权失败")
+			return
+		}
 		fail(c, http.StatusNotFound, "申请不存在")
 		return
 	}
 	var doc models.Document
 	if err := a.DB.First(&doc, request.DocID).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(c, http.StatusInternalServerError, "读取文档失败")
+			return
+		}
 		fail(c, http.StatusNotFound, "文档不存在")
 		return
 	}
@@ -223,15 +155,19 @@ func (a *API) handleAccessRequest(c *gin.Context) {
 		return
 	}
 	now := time.Now()
-	wasApproved := request.Status == models.AccessApproved
+	previous := request.Status
+	wasApproved := previous == models.AccessApproved
+	if !wasApproved && previous != models.AccessPending {
+		bad(c, "已结束的申请不能重新处理")
+		return
+	}
 	if in.Action == "approve" {
 		request.Status = models.AccessApproved
 	} else {
 		request.Status = models.AccessDenied
 	}
 	request.HandledAt = &now
-	if err := a.DB.Save(&request).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "保存申请结果失败")
+	if !a.updateLegacyAccess(c, &request, previous) {
 		return
 	}
 	// 审批结果改变的是"谁能看这篇文档"，可见性缓存必须立即作废。
@@ -249,14 +185,18 @@ func (a *API) handleAccessRequest(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": request.Status})
 }
 
+// myOutgoingAccessRequests 列出当前用户发出的申请。
 func (a *API) myOutgoingAccessRequests(c *gin.Context) {
 	me := currentUser(c)
 	var requests []models.DocAccessRequest
-	a.DB.Preload("Doc", func(db *gorm.DB) *gorm.DB {
+	if err := a.DB.Preload("Doc", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id, kind, title, private, author_id")
 	}).Preload("Doc.Author", func(db *gorm.DB) *gorm.DB {
 		return db.Select("id, username, nickname")
-	}).Where("requester_id = ?", me.ID).Order("id DESC").Limit(100).Find(&requests)
+	}).Where("requester_id = ?", me.ID).Order("id DESC").Find(&requests).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取授权失败")
+		return
+	}
 	items := make([]gin.H, 0, len(requests))
 	for _, request := range requests {
 		items = append(items, gin.H{
@@ -275,6 +215,7 @@ func (a *API) myOutgoingAccessRequests(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// cancelAccessRequest 取消自己发出的待处理申请。
 func (a *API) cancelAccessRequest(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -282,6 +223,10 @@ func (a *API) cancelAccessRequest(c *gin.Context) {
 	}
 	var request models.DocAccessRequest
 	if err := a.DB.First(&request, id).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(c, http.StatusInternalServerError, "读取授权失败")
+			return
+		}
 		fail(c, http.StatusNotFound, "申请不存在")
 		return
 	}
@@ -295,11 +240,25 @@ func (a *API) cancelAccessRequest(c *gin.Context) {
 		return
 	}
 	now := time.Now()
+	previous := request.Status
 	request.Status = models.AccessCancelled
 	request.HandledAt = &now
-	if err := a.DB.Save(&request).Error; err != nil {
-		fail(c, http.StatusInternalServerError, "撤回申请失败")
+	if !a.updateLegacyAccess(c, &request, previous) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": request.Status})
+}
+
+// 以原状态为条件，防止并发审批覆盖已撤销或撤回的授权。
+func (a *API) updateLegacyAccess(c *gin.Context, request *models.DocAccessRequest, previous string) bool {
+	result := a.DB.Model(&models.DocAccessRequest{}).Where("id = ? AND status = ?", request.ID, previous).Updates(map[string]any{"status": request.Status, "handled_at": request.HandledAt})
+	if result.Error != nil {
+		fail(c, http.StatusInternalServerError, "保存授权状态失败")
+		return false
+	}
+	if result.RowsAffected == 0 {
+		fail(c, http.StatusConflict, "授权状态已更新，请刷新")
+		return false
+	}
+	return true
 }

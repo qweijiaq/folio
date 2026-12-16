@@ -13,6 +13,7 @@ export function computeCoverSize(cssWidth, dpr = 2) {
   return { w, h: Math.round(w / 2) }
 }
 
+// hashSeed 计算字符串的 FNV-1a 哈希种子。
 export function hashSeed(value) {
   const text = String(value ?? 'folio')
   let h = 2166136261
@@ -23,8 +24,10 @@ export function hashSeed(value) {
   return h >>> 0
 }
 
+// cssColors 从元素样式中读取封面绘制使用的设计色。
 function cssColors(el) {
   const style = getComputedStyle(el)
+  // read 读取单个 CSS 变量，缺失时使用回退色。
   const read = (name, fallback) => (style.getPropertyValue(name) || '').trim() || fallback
   return {
     paper: read('--paper', '#f4f3ee'),
@@ -38,6 +41,7 @@ function cssColors(el) {
   }
 }
 
+// firstGlyph 取标题首字形作为封面主字。
 function firstGlyph(value) {
   const chars = Array.from(String(value || '').trim())
   if (!chars.length) return '·'
@@ -45,15 +49,18 @@ function firstGlyph(value) {
   return /[a-z]/.test(char) ? char.toUpperCase() : char
 }
 
+// displayScale 计算画布像素与实际显示尺寸的比例。
 function displayScale(canvas) {
   const width = canvas.getBoundingClientRect().width || canvas.clientWidth || canvas.width
   return canvas.width / Math.max(width, 1)
 }
 
+// clamp 将数值限制在最小与最大值之间。
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
 }
 
+// seededRandom 创建可复现的伪随机数生成器。
 function seededRandom(seed) {
   let state = (seed >>> 0) || 0x9e3779b9
   return () => {
@@ -66,6 +73,7 @@ function seededRandom(seed) {
   }
 }
 
+// drawGrain 在封面上绘制纸纹颗粒与发丝线。
 function drawGrain(ctx, width, height, colors, random) {
   ctx.save()
   for (let i = 0; i < 34; i += 1) {
@@ -94,6 +102,7 @@ function drawGrain(ctx, width, height, colors, random) {
   ctx.restore()
 }
 
+// cleanCoverText 清理 Markdown 标记，提取封面可用的纯文本。
 function cleanCoverText(value) {
   return String(value ?? '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
@@ -107,6 +116,7 @@ function cleanCoverText(value) {
     .trim()
 }
 
+// ellipsizeLines 将文本按最大宽度截断并添加省略号。
 function ellipsizeLines(measure, lines, maxWidth) {
   const last = lines[lines.length - 1] || ''
   const chars = Array.from(last)
@@ -118,6 +128,7 @@ function ellipsizeLines(measure, lines, maxWidth) {
 // 折行只依赖「量宽」这一个能力（ctx.measureText），所以能被纯函数测试覆盖：
 // 传入 { measureText } 即可，不必真开一张 canvas。
 export function wrapCoverText(ctx, text, maxWidth, maxLines = 2) {
+  // measure 测量文本在指定字体下的宽度。
   const measure = (value) => ctx.measureText(value).width
   const chars = Array.from(String(text ?? '').trim())
   const lines = []
@@ -140,11 +151,22 @@ export function wrapCoverText(ctx, text, maxWidth, maxLines = 2) {
   return lines
 }
 
+// truncateCanvasText 在画布上逐行截断并绘制文本。
 function truncateCanvasText(ctx, text, maxWidth) {
   if (ctx.measureText(text).width <= maxWidth) return text
   const chars = Array.from(text)
   while (chars.length && ctx.measureText(chars.join('') + '…').width > maxWidth) chars.pop()
   return chars.join('') + '…'
+}
+
+// tailLines 取前 maxLines 行，被裁掉时给末行补省略号。
+function tailLines(ctx, lines, maxLines, maxWidth) {
+  const shown = lines.slice(0, maxLines)
+  if (shown.length && shown.length < lines.length) {
+    const last = shown.length - 1
+    shown[last] = truncateCanvasText(ctx, shown[last] + '…', maxWidth)
+  }
+  return shown
 }
 
 // 封面/头像用规整无衬线，与去掉手绘后的全站调性保持一致。
@@ -249,6 +271,7 @@ export function computeCoverLayout(width, height, {
   }
 }
 
+// roundRectPath 在画布上创建圆角矩形路径。
 function roundRectPath(ctx, x, y, w, h, radius) {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2))
   ctx.beginPath()
@@ -269,7 +292,6 @@ export function drawCover(canvas, {
   abstract = '',
   tags = [],
   category = '',
-  tintOffset = 0,
   textless = false
 } = {}) {
   if (!canvas) return
@@ -282,9 +304,7 @@ export function drawCover(canvas, {
   const random = seededRandom(h ^ 0x9e3779b9)
 
   ctx.clearRect(0, 0, width, height)
-  // tintOffset 只在 4 色 tint 之间轮转一位（可选，默认 0 与既有行为完全一致），
-  // 绝不改标题/标签排版与 seed，保证同一篇的文字永远不变。
-  const tintIndex = (((h + (Number(tintOffset) || 0)) % colors.tints.length) + colors.tints.length) % colors.tints.length
+  const tintIndex = h % colors.tints.length
   ctx.fillStyle = colors.tints[tintIndex]
   ctx.fillRect(0, 0, width, height)
   drawGrain(ctx, width, height, colors, random)
@@ -396,18 +416,16 @@ export function drawCover(canvas, {
     tagTop
   } = layout
 
+  // 卡片底与描边共用同一条圆角路径，少一次路径构建与状态切换。
   ctx.save()
+  const cardRadius = Math.round(width * 0.015)
+  roundRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius)
   ctx.globalAlpha = 0.86
   ctx.fillStyle = colors.surface
-  roundRectPath(ctx, cardX, cardY, cardW, cardH, Math.round(width * 0.015))
   ctx.fill()
-  ctx.restore()
-
-  // 卡框：规整圆角描边（去掉手绘抖动），干净利落。
-  ctx.save()
+  ctx.globalAlpha = 1
   ctx.strokeStyle = colors.line
   ctx.lineWidth = Math.max(1, 1.2 * scale)
-  roundRectPath(ctx, cardX, cardY, cardW, cardH, Math.round(width * 0.015))
   ctx.stroke()
   ctx.restore()
 
@@ -424,11 +442,7 @@ export function drawCover(canvas, {
   // 窄画布上标题被减行时补省略号，别让半句话悬在那里。
   ctx.font = `600 ${titleSize}px ${coverHandFont}`
   ctx.fillStyle = colors.ink
-  const shownTitleLines = titleLines.slice(0, layout.titleLines)
-  if (shownTitleLines.length && shownTitleLines.length < titleLines.length) {
-    const last = shownTitleLines.length - 1
-    shownTitleLines[last] = truncateCanvasText(ctx, shownTitleLines[last] + '…', textW)
-  }
+  const shownTitleLines = tailLines(ctx, titleLines, layout.titleLines, textW)
   shownTitleLines.forEach((line, index) => {
     ctx.fillText(line, textX, titleStart + index * titleLineHeight)
   })
@@ -438,11 +452,7 @@ export function drawCover(canvas, {
     ctx.fillStyle = colors.inkSoft
     ctx.globalAlpha = 0.88
     // 摘要最多两行：卡面上三行小字就成灰雾了，宁可截；极窄画布上再减到 1 行或 0 行。
-    const shownAbstractLines = abstractLines.slice(0, layout.abstractLines)
-    if (shownAbstractLines.length && shownAbstractLines.length < abstractLines.length) {
-      const last = shownAbstractLines.length - 1
-      shownAbstractLines[last] = truncateCanvasText(ctx, shownAbstractLines[last] + '…', textW)
-    }
+    const shownAbstractLines = tailLines(ctx, abstractLines, layout.abstractLines, textW)
     shownAbstractLines.forEach((line, index) => {
       ctx.fillText(line, textX, abstractStart + index * abstractLineHeight)
     })
@@ -488,6 +498,7 @@ export function drawAvatar(canvas, { seed = 'folio', label = '' } = {}) {
   ctx.fillText(firstGlyph(label || seed), size / 2, size * 0.53)
 }
 
+// svgPath 将点列转换为 SVG 路径字符串。
 function svgPath(svg, d, { stroke, strokeWidth = 2, fill = 'none' } = {}) {
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
   path.setAttribute('d', d)
@@ -533,6 +544,7 @@ export function drawAccent(svg, variant = 'underline', tone = 'accent') {
   svg.appendChild(svgPath(svg, 'M4 11 H 196', { stroke, strokeWidth: 2 }))
 }
 
+// drawBrandMark 在封面上绘制站点品牌印记。
 export function drawBrandMark(svg) {
   if (!svg) return
   svg.innerHTML = ''
@@ -560,6 +572,7 @@ function svgEllipse(svg, cx, cy, rx, ry, { stroke, strokeWidth = 1.6, fill = 'no
   return e
 }
 
+// svgLine 生成 SVG 线段元素字符串。
 function svgLine(svg, x1, y1, x2, y2, { stroke, strokeWidth = 1.6 } = {}) {
   const l = document.createElementNS('http://www.w3.org/2000/svg', 'line')
   l.setAttribute('x1', String(x1)); l.setAttribute('y1', String(y1))

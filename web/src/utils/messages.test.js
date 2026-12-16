@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  createClickOutsideHandler,
   createFailureGate,
   isModerationNotification,
   mergeMessagesById,
@@ -29,47 +28,6 @@ describe('mergeMessagesById', () => {
     mergeMessagesById(existing, incoming)
     expect(existing).toHaveLength(1)
     expect(incoming).toHaveLength(1)
-  })
-})
-
-describe('createClickOutsideHandler', () => {
-  const wrap = { id: 'wrap' }
-  wrap.closest = (selector) => (selector === '.compose-emoji-wrap' ? wrap : null)
-  const outside = { closest: () => null }
-
-  it('面板打开时，点触发按钮/面板内部忽略，点外部收起', () => {
-    const close = vi.fn()
-    const handler = createClickOutsideHandler({
-      selector: '.compose-emoji-wrap',
-      isActive: () => true,
-      close
-    })
-    handler({ target: wrap })
-    expect(close).not.toHaveBeenCalled()
-    handler({ target: outside })
-    expect(close).toHaveBeenCalledTimes(1)
-  })
-
-  it('面板已收起时任何点击都不触发 close', () => {
-    const close = vi.fn()
-    const handler = createClickOutsideHandler({
-      selector: '.compose-emoji-wrap',
-      isActive: () => false,
-      close
-    })
-    handler({ target: outside })
-    expect(close).not.toHaveBeenCalled()
-  })
-
-  it('无 closest 能力的目标（window 等）按外点处理', () => {
-    const close = vi.fn()
-    const handler = createClickOutsideHandler({
-      selector: '.compose-emoji-wrap',
-      isActive: () => true,
-      close
-    })
-    handler({ target: null })
-    expect(close).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -103,9 +61,7 @@ describe('审核通知按类型分支', () => {
     expect(notificationText(moderation)).not.toContain('评论了')
   })
 
-  it('staff 去后台审核队列，作者侧没有可跳转目标（不生成 /u/uid 死链）', () => {
-    expect(notificationTarget(moderation, { staff: true })).toBe('/admin?tab=moderation')
-    expect(notificationTarget(moderation, { staff: false })).toBe('')
+  it('历史审核通知不再跳转到已下线的审核队列', () => {
     expect(notificationTarget(moderation)).toBe('')
   })
 

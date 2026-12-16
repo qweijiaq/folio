@@ -15,6 +15,7 @@ const (
 
 var tints = []string{"#e9ecf3", "#e8ece2", "#ecebe4", "#ece8ef"}
 
+// hash 计算字符串的 FNV-1a 哈希，用于稳定生成图案参数。
 func hash(s string) uint64 {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(s))
@@ -25,10 +26,12 @@ func hash(s string) uint64 {
 // 而 esc 位于每次封面/头像渲染的路径上。
 var escReplacer = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
 
+// esc 转义 SVG 文本中的特殊字符。
 func esc(s string) string {
 	return escReplacer.Replace(s)
 }
 
+// firstGlyph 取标题的第一个有效字形作为封面主体。
 func firstGlyph(title string) string {
 	title = strings.TrimSpace(title)
 	if title == "" {
@@ -83,6 +86,7 @@ func smoothOpen(points [][2]float64) string {
 	return b.String()
 }
 
+// roughCircle 生成带手绘抖动感的 SVG 圆形路径。
 func roughCircle(cx, cy, radius float64, h uint64) string {
 	const n = 14
 	points := make([][2]float64, 0, n)

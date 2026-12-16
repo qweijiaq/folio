@@ -29,10 +29,12 @@ type rateLimiter struct {
 	lastSweep time.Time
 }
 
+// newRateLimiter 创建内存限流器。
 func newRateLimiter() *rateLimiter {
 	return &rateLimiter{entries: map[string]*rateWindow{}, lastSweep: time.Now()}
 }
 
+// Allow 判断指定键在时间窗口内是否未超限。
 func (l *rateLimiter) Allow(key string, limit int, window time.Duration) (bool, time.Duration) {
 	if key == "" || limit <= 0 || window <= 0 {
 		return true, 0
@@ -61,6 +63,7 @@ func (l *rateLimiter) Allow(key string, limit int, window time.Duration) (bool, 
 	return true, 0
 }
 
+// Reset 清除指定键的限流记录。
 func (l *rateLimiter) Reset(key string) {
 	if key == "" {
 		return
@@ -113,14 +116,17 @@ func (l *rateLimiter) ensureRoomLocked(now time.Time) {
 	}
 }
 
+// userRateKey 生成按用户区分的限流键。
 func userRateKey(prefix string, id uint) string {
 	return prefix + ":user:" + strconv.FormatUint(uint64(id), 10)
 }
 
+// ipRateKey 生成按 IP 区分的限流键。
 func ipRateKey(prefix, ip string) string {
 	return prefix + ":ip:" + ip
 }
 
+// tooMany 返回 429 响应并设置重试等待时间。
 func tooMany(c *gin.Context, retry time.Duration) {
 	seconds := int(retry.Round(time.Second) / time.Second)
 	if seconds < 1 {

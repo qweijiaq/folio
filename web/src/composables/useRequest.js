@@ -20,12 +20,14 @@ export function useGuardedAsync() {
   let seq = 0
   let current = null
 
+  // abort 取消当前进行中的请求。
   function abort() {
     seq += 1
     current?.abort()
     current = null
   }
 
+  // run 执行请求并维护加载与错误状态。
   async function run(fn) {
     const call = ++seq
     current?.abort()

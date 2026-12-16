@@ -3,12 +3,10 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
-import { toast, toastError } from '../stores/toast'
+import { toastError } from '../stores/toast'
 import UserAvatar from '../components/UserAvatar.vue'
 import MarkdownView from '../components/MarkdownView.vue'
-import LiveDocAsk from '../components/LiveDocAsk.vue'
 import CommentSection from '../components/CommentSection.vue'
-import ReadingTools from '../components/ReadingTools.vue'
 import ArticleAnnotations from '../components/ArticleAnnotations.vue'
 import ArticleSkeleton from '../components/ArticleSkeleton.vue'
 import TagPill from '../components/TagPill.vue'
@@ -16,16 +14,12 @@ import AttachmentList from '../components/AttachmentList.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import ReadingBar from '../components/ReadingBar.vue'
-import { usePresence, presenceLabel } from '../composables/usePresence'
 import TocDrawer from '../components/TocDrawer.vue'
-import ShareCard from '../components/ShareCard.vue'
 import DocActions from '../components/DocActions.vue'
 import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { usePageMeta } from '../composables/usePageMeta'
-import { recordVisit } from '../composables/useRecentVisits'
 import { useDocInteractions } from '../composables/useDocInteractions'
-import { guardBusy } from '../composables/useRequest'
 import { formatNumber, readingTime, shortDate } from '../utils/format'
 import { kindDetailPath } from '../utils/kinds'
 import '../styles/pages/articles.css'
@@ -36,10 +30,8 @@ const route = useRoute()
 const router = useRouter()
 
 const doc = ref(null)
-const following = ref(false)
-const pendingFollow = ref(false)
 const toc = ref([])
-const commentAnchors = ref([])
+const seriesTotal = ref(0)
 // 作者页边批注（来自正文 ^^[…] 语法），渲染到右侧栏。
 const annotations = ref([])
 const proseRef = ref(null)
@@ -47,7 +39,6 @@ const prevArticle = ref(null)
 const nextArticle = ref(null)
 const loading = ref(true)
 const notFound = ref(false)
-const shareOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
 const { level: temperatureLevel } = useReadingTemperature(progress)
 
@@ -94,10 +85,7 @@ usePageMeta(() => {
   }
 })
 
-const recentViews = ref(0)
-const presence = usePresence(() => route.params.id, recentViews)
-const presenceText = computed(() => (doc.value ? presenceLabel(presence.count.value, recentViews.value) : ''))
-
+// load 加载文章详情及交互状态。
 async function load() {
   loading.value = true
   notFound.value = false
@@ -105,18 +93,16 @@ async function load() {
   nextArticle.value = null
   try {
     const data = await api.get(`/docs/${route.params.id}`)
-    // 访问边界：/articles/:id 只服务 article。文档去 /docs/:id，问答/书单/报告
+    // 访问边界：/articles/:id 只服务 article。文档去 /docs/:id，问答
     // 没有单篇页，回到各自列表——此前非 article 会被文章样式渲染并写进浏览记录。
     if (data.doc.kind !== 'article') {
       router.replace(kindDetailPath(data.doc.kind, data.doc.id))
       return
     }
     doc.value = data.doc
-    recordVisit({ path: `/articles/${data.doc.id}`, title: data.doc.title, kind: 'article' })
-    recentViews.value = data.recentViews || 0
+    seriesTotal.value = data.seriesTotal || 0
     setInteractions(data)
-    following.value = data.followingAuthor
-    loadNeighbors(data.doc.id)
+    if (data.doc.status !== 'draft') loadNeighbors(data.doc.id)
   } catch (err) {
     if (err.status === 404) notFound.value = true
     else toastError(err)
@@ -126,6 +112,7 @@ async function load() {
   }
 }
 
+// loadNeighbors 加载上一篇与下一篇文章。
 async function loadNeighbors(id) {
   try {
     const data = await api.get(`/docs/${id}/neighbors`)
@@ -137,6 +124,7 @@ async function loadNeighbors(id) {
   }
 }
 
+// requireLogin 在未登录时提示并跳转登录页。
 function requireLogin() {
   if (auth.user) return true
   router.push({ path: '/login', query: { redirect: route.fullPath } })
@@ -145,28 +133,6 @@ function requireLogin() {
 
 const { liked, favorited, pendingLike, pendingFav, setInteractions, toggleLike, toggleFavorite } =
   useDocInteractions(doc, { requireLogin })
-
-async function toggleFollow() {
-  if (!requireLogin() || pendingFollow.value) return
-  await guardBusy(pendingFollow, async () => {
-    try {
-      const username = doc.value.author.username
-      const data = following.value
-        ? await api.del(`/users/${username}/follow`)
-        : await api.post(`/users/${username}/follow`)
-      following.value = data.following
-      toast(data.following ? `已关注 ${doc.value.author.nickname}` : '已取消关注')
-    } catch (err) {
-      toastError(err)
-    }
-  })
-}
-
-const shareUrl = computed(() => (doc.value ? `${window.location.origin}/articles/${doc.value.id}` : ''))
-
-function share() {
-  shareOpen.value = true
-}
 
 onMounted(load)
 watch(
@@ -192,8 +158,6 @@ watch(
         <Icon name="info" :size="16" />
         这是草稿，只有你能看到。发布后才会计入文章列表。
       </div>
-
-
 
       <header class="article-head">
         <div class="article-kicker">
@@ -223,9 +187,8 @@ watch(
           </RouterLink>
           <div class="byline-meta">
             <span><Icon name="eye" :size="15" /> {{ formatNumber(doc.viewCount) }}</span>
-            <span v-if="presenceText" class="byline-presence">{{ presenceText }}</span>
             <span><Icon name="clock" :size="15" /> {{ readingTime(doc.content) }} 分钟</span>
-            <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问 AI</RouterLink>
+            <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问这篇</RouterLink>
             <RouterLink v-if="canEdit" :to="`/write/${doc.id}`" class="text-link"><Icon name="edit" :size="14" /> 编辑</RouterLink>
           </div>
         </div>
@@ -235,17 +198,25 @@ watch(
         <Icon name="layers" :size="15" />
         <span>收录于合集</span>
         <RouterLink :to="`/series/${doc.series.id}`">{{ doc.series.title }}</RouterLink>
-        <span v-if="doc.seriesOrder">第 {{ doc.seriesOrder }} 篇</span>
+        <span v-if="doc.seriesOrder">第 {{ doc.seriesOrder }}<template v-if="seriesTotal"> / {{ seriesTotal }}</template> 篇</span>
       </div>
 
       <div class="article-layout" :class="{ 'has-annotations': annotations.length }">
         <div class="article-body">
           <div class="prose-sheet">
-            <ReadingTools class="sheet-tools" />
+            <DocActions
+              :doc="doc"
+              :liked="liked"
+              :favorited="favorited"
+              :pending-like="pendingLike"
+              :pending-fav="pendingFav"
+              show-message
+              @like="toggleLike"
+              @favorite="toggleFavorite"
+            />
 
             <MarkdownView
               :source="doc.content"
-              :comment-anchors="commentAnchors"
               @toc="toc = $event"
               @annotations="annotations = $event"
             />
@@ -257,19 +228,6 @@ watch(
 
             <AttachmentList :attachments="doc.attachments || []" />
 
-            <DocActions
-              class="sheet-actions"
-              :doc="doc"
-              :liked="liked"
-              :favorited="favorited"
-              :pending-like="pendingLike"
-              :pending-fav="pendingFav"
-              layout="inline"
-              show-message
-              @like="toggleLike"
-              @favorite="toggleFavorite"
-              @share="share"
-            />
           </div>
 
           <div class="author-card">
@@ -282,22 +240,6 @@ watch(
                 <span>@{{ doc.author.username }}</span>
               </div>
               <p>{{ doc.author.bio || '这个人还没有写简介。' }}</p>
-            </div>
-            <div v-if="auth.user && auth.user.id !== doc.author.id" class="author-card-actions">
-              <button
-                class="btn btn-sm"
-                :class="following ? 'btn-ghost' : 'btn-primary'"
-                type="button"
-                :disabled="pendingFollow"
-                :aria-busy="pendingFollow || undefined"
-                @click="toggleFollow"
-              >
-                <Icon :name="following ? 'following' : 'follow'" :size="15" />
-                {{ following ? '已关注' : '关注' }}
-              </button>
-            </div>
-            <div v-else-if="!auth.user" class="author-card-actions">
-              <button class="btn btn-ghost btn-sm" type="button" @click="toggleFollow">关注作者</button>
             </div>
           </div>
 
@@ -313,25 +255,21 @@ watch(
             </RouterLink>
           </nav>
 
-
           <!-- 正文很长时滚到底部就只剩评论区：这里补一条回列表的路，
                读者不用再滚回页首或点导航。 -->
           <div class="article-back-row">
             <RouterLink to="/articles" class="text-link article-back">
               <Icon name="arrowLeft" :size="14" /> 返回文章列表
             </RouterLink>
-            <!-- 读完一篇的人最可能想「继续追更」：把订阅入口放到这个位置。 -->
-            <a class="text-link article-subscribe" href="/feed.xml">
-              <Icon name="cloud" :size="14" /> 订阅 RSS
-            </a>
           </div>
 
-          <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" @anchors="commentAnchors = $event" />
+          <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />
         </div>
 
         <ArticleAnnotations :notes="annotations" />
 
         <aside class="article-aside">
+          <div id="reading-side"></div>
           <div v-if="articleToc.length" class="aside-toc">
             <h4>目录</h4>
             <nav class="toc">
@@ -348,8 +286,6 @@ watch(
           </div>
         </aside>
       </div>
-      <ShareCard v-if="shareOpen" :doc="doc" :url="shareUrl" @close="shareOpen = false" />
-      <LiveDocAsk v-if="doc.liveDoc" :doc-id="doc.id" :doc-title="doc.title" />
     </article>
   </div>
 </template>

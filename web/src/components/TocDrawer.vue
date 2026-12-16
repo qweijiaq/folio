@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useModal } from '../composables/useModal'
 import Icon from './Icon.vue'
+import { scrollBehavior } from '../utils/motion'
 
 defineProps({
   items: { type: Array, default: () => [] },
@@ -14,20 +15,23 @@ const panel = ref(null)
 // Esc/滚动锁/聚焦面板统一由 useModal 接管（容器 panel 带 tabindex="-1"）
 useModal(open, { containerRef: panel, onClose: close })
 
+// openDrawer 打开目录抽屉。
 function openDrawer() {
   open.value = true
 }
 
+// close 关闭目录抽屉。
 function close() {
   if (!open.value) return
   open.value = false
 }
 
+// jump 滚动到选中的标题。
 function jump(item) {
   close()
   const target = document.getElementById(item.id)
   if (target) {
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
     history.replaceState(null, '', `#${item.id}`)
   }
 }

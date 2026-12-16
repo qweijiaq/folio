@@ -58,6 +58,7 @@ type visibilityCache struct {
 	now func() time.Time
 }
 
+// clock 返回缓存判断过期所用的当前时间。
 func (c *visibilityCache) clock() time.Time {
 	if c.now != nil {
 		return c.now()
@@ -65,6 +66,7 @@ func (c *visibilityCache) clock() time.Time {
 	return time.Now()
 }
 
+// get 读取查看者对应的可见性索引，过期时返回未命中。
 func (c *visibilityCache) get(viewer *models.User) (docVisibilityIndex, bool) {
 	key := visibilityViewerKey(viewer)
 	gen := c.gen.Load()
@@ -77,6 +79,7 @@ func (c *visibilityCache) get(viewer *models.User) (docVisibilityIndex, bool) {
 	return entry.index, true
 }
 
+// put 写入查看者的可见性索引。
 func (c *visibilityCache) put(viewer *models.User, index docVisibilityIndex) {
 	size := len(index.nodes)
 	if size > visibilityCacheMaxNodes {
@@ -140,6 +143,7 @@ func (a *API) invalidateVisibility() {
 	a.home.invalidate()
 }
 
+// visibilityViewerKey 生成区分查看者角色的缓存键。
 func visibilityViewerKey(viewer *models.User) string {
 	if viewer == nil {
 		return "anon"
@@ -147,10 +151,12 @@ func visibilityViewerKey(viewer *models.User) string {
 	return "u:" + strconv.FormatUint(uint64(viewer.ID), 10)
 }
 
+// cachedDocVisibility 读取文档可见性缓存。
 func (a *API) cachedDocVisibility(viewer *models.User) (docVisibilityIndex, bool) {
 	return a.visibility.get(viewer)
 }
 
+// storeDocVisibility 更新文档可见性缓存。
 func (a *API) storeDocVisibility(viewer *models.User, index docVisibilityIndex) {
 	a.visibility.put(viewer, index)
 }
@@ -275,6 +281,7 @@ func (a *API) buildDocVisibility(viewer *models.User) docVisibilityIndex {
 	return index
 }
 
+// hiddenDocIDs 返回当前查看者无权访问的文档 ID。
 func (a *API) hiddenDocIDs(viewer *models.User) []uint {
 	index := a.docVisibility(viewer)
 	ids := make([]uint, 0, len(index.nodes))
@@ -296,8 +303,12 @@ func (a *API) hiddenDocIDs(viewer *models.User) []uint {
 	return ids
 }
 
+// canViewDocument 判断查看者是否可以访问指定文档。
 func (a *API) canViewDocument(viewer *models.User, doc *models.Document) bool {
-	if doc == nil || doc.Kind != models.KindDoc {
+	if doc == nil || !models.IsContentKind(doc.Kind) {
+		return false
+	}
+	if doc.Kind != models.KindDoc {
 		return true
 	}
 	if viewer != nil && doc.AuthorID == viewer.ID {
@@ -317,6 +328,7 @@ func (a *API) canViewDocument(viewer *models.User, doc *models.Document) bool {
 	return false
 }
 
+// docIsPrivate 判断文档是否为私有或受限制内容。
 func (a *API) docIsPrivate(docID uint) bool {
 	index := a.docVisibility(nil)
 	return index.effective[docID]

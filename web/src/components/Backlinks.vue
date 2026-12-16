@@ -9,6 +9,7 @@ const props = defineProps({
 
 const items = ref([])
 
+// load 加载当前文档的反向链接。
 async function load() {
   if (!props.docId) return
   try {

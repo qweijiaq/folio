@@ -1,5 +1,6 @@
 import { diffLines } from 'diff'
 
+// buildLineDiff 按行对比两段文本并生成差异列表。
 export function buildLineDiff(oldText = '', newText = '') {
   const parts = diffLines(oldText || '', newText || '')
   const rows = []

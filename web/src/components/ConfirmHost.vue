@@ -7,10 +7,12 @@ const panel = ref(null)
 const confirmButton = ref(null)
 const cancelButton = ref(null)
 
+// close 关闭确认框并返回结果。
 function close(value) {
   resolveConfirm(value)
 }
 
+// onKeydown 处理确认框的 Esc 与回车按键。
 function onKeydown(event) {
   if (!confirmState.open) return
   if (event.key === 'Escape') {

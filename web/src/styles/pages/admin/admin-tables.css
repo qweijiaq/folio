@@ -1,0 +1,295 @@
+/* 后台表格移动端（审计中 22 末项）：640 以下堆叠卡片。
+   桌面端 .admin-table / .admin-users-table / .admin-logs-table 的
+   grid 多列 + min-width(680/780/760) + 外层横向滚动在此全部撤销。
+   说明：两张表均为 div 网格而非原生 table，故等效方案为
+   head 隐藏 + 行转单列 + 单元格 ::before 读 data-label。
+   此块必须位于上述复合选择器之后，靠同特异度后出现获胜。 */
+@media (max-width: 640px) {
+  .admin-table {
+    overflow-x: visible;
+  }
+
+  .admin-table-head {
+    display: none;
+  }
+
+  .admin-table-row,
+  .admin-users-table .admin-table-row,
+  .admin-logs-table .admin-table-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    min-width: 0;
+    margin-bottom: 12px;
+    padding: 14px 16px;
+    border: var(--line-width) solid var(--line-strong);
+    border-radius: var(--radius-sm);
+  }
+
+  /* 列名标签：与被隐藏的表头文案一一对应（data-label 由模板提供） */
+  .admin-table-row > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--ink-faint);
+    font-family: var(--sans);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  /* 用户/角色单元格本身是横向 flex，堆叠后让标签独占一行 */
+  .admin-table-row > .admin-user,
+  .admin-table-row > .admin-role-cell {
+    flex-wrap: wrap;
+  }
+
+  .admin-table-row > .admin-user::before,
+  .admin-table-row > .admin-role-cell::before {
+    width: 100%;
+  }
+
+  /* 操作列与桌面表头一致无列名；删除按钮/所有者提示右对齐成行 */
+  .admin-table-row > .icon-btn,
+  .admin-table-row > .hint {
+    justify-self: end;
+  }
+}
+
+.auth-switch--muted {
+  color: var(--ink-faint);
+}
+
+.message-image {
+  max-width: 280px;
+}
+
+.message-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--line-width-strong) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.message.mine .message-image img {
+  border-color: var(--accent);
+}
+
+@media (max-width: 480px) { /* 断点收敛：原 520 */
+  .message-image {
+    max-width: 220px;
+  }
+}
+
+.profile-chat-closed {
+  align-self: center;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.session-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 30px;
+  padding-top: 26px;
+  border-top: var(--line-width) solid var(--line);
+}
+
+.session-manager header h3 {
+  margin: 0 0 5px;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.session-manager header p {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.session-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.session-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.session-device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.session-device strong {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.session-device .badge {
+  padding: 1px 7px;
+  font-size: 12px;
+}
+
+.session-meta,
+.session-ua {
+  color: var(--ink-faint);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.login-records {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 30px;
+  padding-top: 26px;
+  border-top: var(--line-width) solid var(--line);
+}
+
+.login-records header h3 {
+  margin: 0 0 5px;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.login-records header p {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.login-records ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-records li {
+  display: grid;
+  grid-template-columns: 88px minmax(160px, 1fr) 110px 70px;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: var(--line-width) solid var(--line);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.login-record-action {
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 13.5px;
+}
+
+.login-record-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.login-record-ip {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.login-records time {
+  color: var(--ink-faint);
+  font-size: 12px;
+  text-align: right;
+}
+
+@media (max-width: 640px) { /* 断点收敛：原 620 */
+  .session-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .login-records li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .login-record-detail,
+  .login-record-ip {
+    display: none;
+  }
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 14px;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  flex: 1;
+  height: 0;
+  border-top: var(--line-width) solid var(--line);
+  content: "";
+}
+
+.qq-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.qq-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  border: var(--line-width-strong) solid currentColor;
+  border-radius: 50% 45% 48% 42%;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.editor-status.dirty {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}

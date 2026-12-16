@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   compareChapterNames,
   parentBlockedMessage,
-  reviewTargets,
   sortChapterEntries,
   unpublishedParent
 } from './chapters'
@@ -32,28 +31,6 @@ describe('章序自然排序', () => {
     const entries = [{ name: 'b/10.md' }, { name: 'b/2.md' }]
     sortChapterEntries(entries)
     expect(entries.map((item) => item.name)).toEqual(['b/10.md', 'b/2.md'])
-  })
-})
-
-describe('逐章审校目标', () => {
-  it('多章节时每章都是审校目标，而不是只审第一章', () => {
-    const targets = reviewTargets(
-      [
-        { title: '第一章', content: 'a' },
-        { title: '第二章', content: 'b' },
-        { title: '第三章', content: 'c' }
-      ],
-      'a'
-    )
-    expect(targets.map((item) => item.content)).toEqual(['a', 'b', 'c'])
-    expect(targets.map((item) => item.title)).toEqual(['第一章', '第二章', '第三章'])
-  })
-
-  it('单篇时审校目标就是正文', () => {
-    expect(reviewTargets([], '# 正文')).toEqual([{ index: -1, title: '', content: '# 正文' }])
-    expect(reviewTargets([{ title: '唯一', content: 'x' }], 'y')).toEqual([
-      { index: -1, title: '', content: 'y' }
-    ])
   })
 })
 

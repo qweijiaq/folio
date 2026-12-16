@@ -53,12 +53,12 @@ button.btn:disabled, button.btn:disabled:hover {
 .filter-tags button:is(:first-child, .tag--more), .filter-tags .tag-count { flex: none; }
 .filter-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.admin-filters .tag, .filter-tags .tag, .article-tags .tag, .timeline-body .tag, .search-chip-row .tag {
+.admin-filters .tag, .filter-tags .tag, .article-tags .tag .tag {
   border-radius: var(--line-width-heavy);
   font: 500 var(--fs-small)/1.8 var(--serif);
 }
 
-:is(.admin-filters, .filter-tags, .article-tags, .timeline-body, .search-chip-row) .tag:not(.tag--more)::before {
+:is(.admin-filters, .filter-tags, .article-tags) .tag:not(.tag--more)::before {
   content: none;
 }
 
@@ -75,21 +75,17 @@ button.btn:disabled, button.btn:disabled:hover {
   border-radius: var(--radius-xs);
 }
 
-.filter-right .sort-group, div.segmented {
+div.segmented {
   border-radius: var(--radius-xs);
   border-color: var(--line-strong);
   background: var(--paper-soft);
 }
 
-:is(.filter-right .sort-group, .segmented) button.active {
+.segmented button.active {
   border-radius: var(--line-width-heavy);
   background: var(--accent);
   color: var(--paper);
   box-shadow: var(--shadow-xs);
-}
-
-.filter-right .sort-group button {
-  font: 600 var(--fs-meta)/1.6 var(--serif);
 }
 
 .select-box.open .select-box-trigger {
@@ -193,7 +189,7 @@ input:is([type=checkbox],[type=radio]):checked {
 input:is([type=checkbox],[type=radio]):checked::before { transform: scale(1); }
 input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allowed; }
 
-:is(.command-panel, .confirm-panel, .revision-panel, .share-card, .blind-reveal, .code-explain-panel)[aria-modal=true] {
+:is(.command-panel, .confirm-panel, .revision-panel)[aria-modal=true] {
   border-radius: var(--radius-sm);
   border: none;
 }
@@ -203,7 +199,7 @@ input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allo
   isolation: isolate;
 }
 
-.confirm-panel::before, .blind-face::before, .command-panel .command-empty::before {
+.confirm-panel::before, .command-panel .command-empty::before {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -228,21 +224,10 @@ input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allo
   font-weight: 600;
 }
 
-.blind-front .blind-q {
-  writing-mode: vertical-rl;
-  color: var(--seal-text);
-  font: 600 var(--fs-heading)/1.5 var(--serif);
-  letter-spacing: .18em;
-  padding: var(--space-compact) var(--space-half);
-  background: color-mix(in srgb, var(--seal) 8%, transparent);
-  border-radius: var(--radius-xs);
-}
-
 @media (max-width: 640px) {
   .list-page .filter-bar { padding-inline: var(--space-half); }
   .filter-bar .filter-tags { flex-basis: 100%; width: 100%; }
   .filter-bar .filter-right { width: 100%; }
-  .filter-right .sort-group button { padding-inline: var(--space-1); }
 }
 
 /* 书目行保留原有操作区，以浅底标记当前阅读位置。 */

@@ -28,22 +28,6 @@
   padding: 2px 0 12px;
 }
 
-.profile-featured {
-  margin-top: 42px;
-}
-
-.profile-featured .doc-card--row {
-  max-width: 760px;
-}
-
-.collection-chips {
-  margin-bottom: 20px;
-}
-
-.collection-grid {
-  margin-top: 4px;
-}
-
 /* ---------- 问 AI ---------- */
 
 .ask-layout {
@@ -78,39 +62,6 @@
 .ask-context button {
   margin-left: auto;
   flex-shrink: 0;
-}
-
-.ask-feedback {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 12px;
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.ask-feedback button {
-  padding: 3px 9px;
-  border: var(--line-width) solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-
-.ask-feedback button:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.ask-feedback button.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.ask-feedback button:disabled {
-  opacity: 0.55;
 }
 
 .ask-form {
@@ -283,46 +234,6 @@
   font-weight: 500;
 }
 
-.ask-mode {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.ask-mode button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 9px 12px;
-  border: var(--line-width-strong) solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--ink-soft);
-  font-family: var(--sans);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
-}
-
-.ask-mode button small {
-  color: var(--ink-faint);
-  font-family: var(--sans);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.ask-mode button.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--ink);
-}
-
-.ask-mode button.active small {
-  color: var(--ink-soft);
-}
-
 .ask-submit-row {
   display: flex;
   align-items: center;
@@ -483,90 +394,6 @@
 .switch-row.is-disabled {
   opacity: 0.62;
   cursor: not-allowed;
-}
-
-/* 折叠区底部的「看实现」入口：只给管理员，访客看到也无害（路由会拦）。 */
-
-/* 功能解剖入口按钮：与功能条目的字号一致，克制不抢正文 */
-
-/* 折叠区里的系统自检块 */
-
-/* ---------- 系统自检四卡 ---------- */
-.system-status-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: var(--space-2) 0 0;
-}
-
-.system-status-card {
-  position: relative;
-  display: flex;
-  gap: 8px;
-  padding: 10px 12px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-
-.system-status-card dt {
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.system-status-card dd {
-  margin: 1px 0;
-  color: var(--ink);
-  font-size: var(--fs-meta);
-}
-
-.system-status-card p {
-  margin: 0;
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.system-status-dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  margin-top: 5px;
-  border-radius: 50%;
-  background: var(--muted, var(--ink-faint));
-}
-
-.system-status-card.is-ok .system-status-dot {
-  background: var(--success);
-}
-
-.system-status-card.is-down .system-status-dot {
-  background: var(--danger);
-}
-
-.system-status-card.is-muted .system-status-dot {
-  background: var(--line-strong);
-}
-
-.system-status-foot {
-  margin: var(--space-2) 0 0;
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.system-status-foot code {
-  font-family: var(--mono);
-}
-
-@media (max-width: 760px) {
-  .system-status-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 420px) {
-  .system-status-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .ask-truncated-hint {

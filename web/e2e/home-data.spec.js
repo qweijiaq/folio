@@ -28,8 +28,8 @@ test.describe('站点数据请求去重', () => {
     page.on('request', (req) => {
       if (req.url().includes('/api/site') && !req.url().includes('/api/site/features')) hits.push(req.url())
     })
-    await page.goto('/projects')
-    await expect(page.locator('.page-hero h1')).toHaveText('项目')
+    await page.goto('/docs')
+    await expect(page.locator('.page-hero h1')).toHaveText('知识库')
     expect(hits).toHaveLength(1)
   })
 })

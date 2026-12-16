@@ -1,5 +1,5 @@
 // 私信页的可单测纯逻辑抽离：vitest 环境是 node（无 jsdom，且计划约束不新增依赖），
-// 消息合并判重、表情面板外点收起、轮询失败提示门控在此实现为纯函数/工厂，
+// 消息合并判重、轮询失败提示门控在此实现为纯函数/工厂，
 // Messages.vue 只负责把它们接到 ref 与事件上。
 
 // 会话消息合并：按 message.id 判重，只追加未见过的条目并按 id 升序。
@@ -16,30 +16,21 @@ export function mergeMessagesById(existing, incoming) {
   return merged
 }
 
-// 外点关闭处理器工厂：返回 document 级 click 处理器。面板未开时不响应；
-// 点击目标落在 selector 包裹层（触发按钮 + 面板）内则忽略，避免自触发即关。
-// target 用 closest 能力做鸭子类型判断，兼容非 Node 目标（视为外点）。
-export function createClickOutsideHandler({ selector, isActive, close }) {
-  return (event) => {
-    if (!isActive()) return
-    const target = event?.target
-    if (target && typeof target.closest === 'function' && target.closest(selector)) return
-    close()
-  }
-}
-
 // 轮询失败提示门控：连续失败只放行第一次（onFailure 返回 true 表示该提示）；
 // 成功后复位，下一轮新的故障再提示一次，避免每 10 秒刷屏 toast。
 export function createFailureGate() {
   let failures = 0
   return {
+    // onFailure 注册请求失败时的全局处理。
     onFailure() {
       failures += 1
       return failures === 1
     },
+    // onSuccess 注册请求成功时的全局处理。
     onSuccess() {
       failures = 0
     },
+    // failures 返回最近的失败消息记录。
     get failures() {
       return failures
     }
@@ -53,18 +44,17 @@ export function isManualLoad(auto) {
 }
 
 // ---------------- 通知类型分支 ----------------
-// 审核结果通知（留言/勘误/提问/策展）与评论通知语义完全不同：它没有 actor 行为，
+// 勘误处理通知与评论通知语义完全不同：它没有 actor 行为，
 // content 就是完整文案（如「你的留言已通过审核」），不能套评论模板渲染成「X 评论了你」。
 
 export function isModerationNotification(item) {
   return item?.type === 'moderation'
 }
 
-// 通知的跳转目标。审核通知：staff 去后台审核队列；作者侧服务端只下发文案，
-// 没有回指字段（见报告 B1 接口缺口），因此返回空串表示「不可跳转」。
-export function notificationTarget(item, { staff = false } = {}) {
+// 历史审核通知仅保留结果文字。
+export function notificationTarget(item) {
   if (!item) return ''
-  if (isModerationNotification(item)) return staff ? '/admin?tab=moderation' : ''
+  if (isModerationNotification(item)) return ''
   if (item.type === 'access_request') return '/admin?tab=requests'
   if (item.type === 'access_result') {
     return item.docID ? `/docs/${item.docID}` : ''

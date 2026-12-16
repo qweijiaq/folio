@@ -42,10 +42,12 @@ type qqUserInfoResponse struct {
 	AvatarURL string `json:"figureurl_qq_1"`
 }
 
+// QQStatus 返回 QQ 登录是否可用。
 func (a *API) QQStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"enabled": a.qqLoginEnabled()})
 }
 
+// issueQQState 签发带防伪随机值的 OAuth state。
 func (a *API) issueQQState() (string, error) {
 	stateID, err := randomTokenID()
 	if err != nil {
@@ -63,6 +65,7 @@ func (a *API) issueQQState() (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(a.Cfg.Secret))
 }
 
+// issueQQTicket 签发 QQ 登录完成后的短期票据。
 func (a *API) issueQQTicket(user *models.User) (string, error) {
 	ticketID, err := randomTokenID()
 	if err != nil {
@@ -82,6 +85,7 @@ func (a *API) issueQQTicket(user *models.User) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(a.Cfg.Secret))
 }
 
+// parseQQClaims 解析并校验 QQ 登录票据。
 func (a *API) parseQQClaims(raw, subject string) (*tokenClaims, bool) {
 	var claims tokenClaims
 	token, err := jwt.ParseWithClaims(strings.TrimSpace(raw), &claims, func(t *jwt.Token) (any, error) {
@@ -96,6 +100,7 @@ func (a *API) parseQQClaims(raw, subject string) (*tokenClaims, bool) {
 	return &claims, true
 }
 
+// QQURL 返回 QQ 授权登录地址。
 func (a *API) QQURL(c *gin.Context) {
 	if !a.qqLoginEnabled() {
 		fail(c, http.StatusServiceUnavailable, "QQ 登录未启用")
@@ -116,16 +121,19 @@ func (a *API) QQURL(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"url": base + "/oauth2.0/authorize?" + query.Encode()})
 }
 
+// qqFrontendURL 拼接前端回调地址并附带查询参数。
 func (a *API) qqFrontendURL(path string, query url.Values) string {
 	return strings.TrimRight(a.Cfg.WebURL, "/") + path + "?" + query.Encode()
 }
 
+// qqRedirectError 将 QQ 登录错误重定向到前端。
 func (a *API) qqRedirectError(c *gin.Context, message string) {
 	query := url.Values{}
 	query.Set("qq_error", message)
 	c.Redirect(http.StatusFound, a.qqFrontendURL("/login", query))
 }
 
+// fetchQQJSON 请求 QQ 接口并解析 JSON 响应。
 func fetchQQJSON(ctx context.Context, endpoint string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -155,6 +163,7 @@ func fetchQQJSON(ctx context.Context, endpoint string, out any) error {
 	return json.Unmarshal([]byte(text), out)
 }
 
+// QQCallback 处理 QQ 授权回调并绑定或创建用户。
 func (a *API) QQCallback(c *gin.Context) {
 	// 回调会发起多次上游请求，按 IP 限流，避免被刷成放大攻击入口。
 	if ok, retry := a.Limiter.Allow(ipRateKey("qq_callback", c.ClientIP()), 20, 10*time.Minute); !ok {
@@ -266,7 +275,6 @@ func (a *API) QQCallback(c *gin.Context) {
 			a.qqRedirectError(c, "创建账号失败")
 			return
 		}
-		_, _ = a.ensureDefaultFolder(user.ID)
 		isNew = true
 	} else if err != nil {
 		a.qqRedirectError(c, "读取账号失败")
@@ -293,6 +301,7 @@ func (a *API) QQCallback(c *gin.Context) {
 	c.Redirect(http.StatusFound, a.qqFrontendURL("/login", query))
 }
 
+// QQExchange 使用回调票据换取登录会话。
 func (a *API) QQExchange(c *gin.Context) {
 	var in struct {
 		Ticket string `json:"ticket"`
@@ -320,6 +329,7 @@ func (a *API) QQExchange(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"token": token, "user": a.mePayload(&user)})
 }
 
+// uniqueQQUsername 为 QQ 新用户生成不冲突的用户名。
 func (a *API) uniqueQQUsername() string {
 	for i := 0; i < 20; i++ {
 		suffix, err := randomTokenID()

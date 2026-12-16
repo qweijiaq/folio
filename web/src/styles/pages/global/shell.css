@@ -1,0 +1,105 @@
+/* ---------- 应用壳（App.vue 常驻）：回到顶部悬浮钮 + 共享组件高亮 ---------- */
+
+.back-to-top {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: var(--line-width) solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-soft);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.scroll-ring { display: none; }
+
+@supports (animation-timeline: scroll()) {
+  .back-to-top .scroll-ring {
+    display: block;
+    position: absolute;
+    inset: 0;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: var(--line-width-heavy);
+    stroke-dasharray: 100;
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    animation: trace-page linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+@keyframes trace-page {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+.back-to-top svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.back-top-enter-active,
+.back-top-leave-active {
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+
+.back-top-enter-from,
+.back-top-leave-to {
+  opacity: 0;
+  transform: translateY(10px) scale(0.92);
+}
+
+.back-to-top:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--surface);
+  color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.back-to-top:hover svg:not(.scroll-ring) {
+  transform: translateY(-2px);
+}
+
+@media (max-width: 640px) {
+  .back-to-top {
+    right: 18px;
+    bottom: 18px;
+    width: 42px;
+    height: 42px;
+  }
+
+  /* 触控目标补足：视觉仍是 42px，伪元素把命中区撑到 44x44 */
+  .back-to-top::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top {
+    transition: none;
+  }
+}
+
+.highlight-text mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: inherit;
+}

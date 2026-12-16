@@ -17,6 +17,7 @@ const seriesForm = reactive({ title: '', description: '', tagsText: '' })
 const editingSeries = ref(0)
 const savingSeries = ref(false)
 
+// loadSeriesAdmin 加载后台系列列表。
 async function loadSeriesAdmin() {
   const { stale, value, error } = await guardedRun(({ signal }) => api.get('/me/series', undefined, { signal }))
   if (stale) return
@@ -26,6 +27,7 @@ async function loadSeriesAdmin() {
   emit('loaded')
 }
 
+// resetSeriesForm 重置系列表单。
 function resetSeriesForm() {
   editingSeries.value = 0
   seriesForm.title = ''
@@ -33,6 +35,7 @@ function resetSeriesForm() {
   seriesForm.tagsText = ''
 }
 
+// editSeries 将系列信息填入编辑表单。
 function editSeries(item) {
   editingSeries.value = item.id
   seriesForm.title = item.title || ''
@@ -40,6 +43,7 @@ function editSeries(item) {
   seriesForm.tagsText = (item.tags || []).join('、')
 }
 
+// saveSeries 创建或更新系列。
 async function saveSeries() {
   const title = seriesForm.title.trim()
   if (!title) {
@@ -65,6 +69,7 @@ async function saveSeries() {
   }
 }
 
+// removeSeries 删除指定系列。
 async function removeSeries(item) {
   if (!(await confirmDialog({ title: '删除合集', message: `删除合集「${item.title}」？里面的文章会保留，只是不再属于这个合集。`, confirmText: '删除', danger: true }))) return
   try {

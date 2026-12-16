@@ -29,7 +29,7 @@ const migrateScope = ref('all')
 const migrateScopes = [
   { value: 'all', label: '全部（图片+媒体+附件）' },
   { value: 'images', label: '仅图片' },
-  { value: 'media', label: '仅资源库媒体' },
+  { value: 'media', label: '仅历史媒体' },
   { value: 'attachments', label: '仅附件' }
 ]
 const migrateJob = reactive({ running: false, total: 0, done: 0, failed: 0, migrated: 0, endedAt: null, lastError: '' })
@@ -39,6 +39,7 @@ let migrateTimer = 0
 const migratePercent = computed(() => (migrateJob.total ? Math.round((migrateJob.done / migrateJob.total) * 100) : 0))
 const canMigrate = computed(() => storageInfo.active === 'qiniu' && !migrateJob.running)
 
+// applyMigrateJob 用最新迁移任务状态更新界面。
 function applyMigrateJob(job = {}) {
   Object.assign(migrateJob, {
     running: Boolean(job.running),
@@ -51,6 +52,7 @@ function applyMigrateJob(job = {}) {
   })
 }
 
+// pollMigrate 轮询本地到云存储的迁移进度。
 async function pollMigrate() {
   try {
     const data = await api.get('/admin/storage/migrate/status')
@@ -68,6 +70,7 @@ async function pollMigrate() {
   }
 }
 
+// startMigrate 启动存储迁移任务。
 async function startMigrate() {
   if (!canMigrate.value) return
   const label = migrateScopes.find((item) => item.value === migrateScope.value)?.label || migrateScope.value
@@ -125,6 +128,7 @@ onBeforeUnmount(() => {
   if (migrateTimer) window.clearTimeout(migrateTimer)
 })
 
+// applyStorageInfo 将存储配置状态填入表单。
 function applyStorageInfo(storage = {}) {
   Object.assign(storageInfo, {
     provider: storage.provider || 'local',
@@ -148,6 +152,7 @@ function applyStorageInfo(storage = {}) {
   storageForm.qiniuSecretKey = ''
 }
 
+// loadStorage 加载存储配置状态。
 async function loadStorage() {
   storageTestResult.value = { ok: null, message: '' }
   const { stale, value, error } = await guardedRun(({ signal }) => api.get('/admin/storage', undefined, { signal }))
@@ -158,6 +163,7 @@ async function loadStorage() {
   emit('loaded')
 }
 
+// storagePayload 组装保存存储设置所需的请求体。
 function storagePayload() {
   return {
     provider: storageForm.provider,
@@ -170,6 +176,7 @@ function storagePayload() {
   }
 }
 
+// validateStorageForm 校验存储表单并返回错误信息。
 function validateStorageForm() {
   if (storageForm.provider !== 'qiniu') return true
   if (!storageForm.qiniuAccessKey.trim() && !storageInfo.hasAccessKey) {
@@ -191,6 +198,7 @@ function validateStorageForm() {
   return true
 }
 
+// saveStorage 保存存储配置。
 async function saveStorage() {
   if (!validateStorageForm()) return
   savingStorage.value = true
@@ -206,6 +214,7 @@ async function saveStorage() {
   }
 }
 
+// testStorage 测试当前存储配置是否可写。
 async function testStorage() {
   if (!validateStorageForm()) return
   testingStorage.value = true
@@ -348,7 +357,7 @@ onMounted(() => {
         <div>
           <h3>迁移历史资源到七牛</h3>
           <p class="hint">
-            切换存储只影响新上传；这里把本地已有的图片、资源库媒体与附件一次性上传到七牛，
+            切换存储只影响新上传；这里把本地已有的图片、历史媒体与附件一次性上传到七牛，
             并把正文里的本地图片地址改写成七牛地址。本地文件不会被删除。
           </p>
         </div>

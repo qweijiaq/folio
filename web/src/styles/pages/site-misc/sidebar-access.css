@@ -1,0 +1,224 @@
+/* ---------- 文章/文档侧栏操作与目录 ---------- */
+
+.doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.aside-toc {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-right: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.aside-toc h4 {
+  margin-bottom: 12px;
+  color: var(--ink-faint);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* .back-to-top 全套（含 hover / 640 断点 / reduced-motion）已随 App 壳移入 global.css，
+   此处不再复写，避免两处漂移。 */
+
+.ask-key-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--success);
+}
+
+.ask-remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.ask-remember input {
+  width: auto;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.private-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border: var(--line-width) solid var(--accent);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-family: var(--sans);
+}
+
+/* ---------- 私密阅读申请 ---------- */
+
+.private-access-page {
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-10);
+}
+
+.private-access-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 38px 36px 34px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.private-access-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: var(--line-width) solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.private-access-card h1 {
+  font-size: var(--fs-title);
+  line-height: 1.3;
+}
+
+.private-access-owner,
+.private-access-lede {
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+
+.private-access-owner a {
+  color: var(--accent);
+}
+
+.private-access-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.private-access-status strong {
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.private-access-status.is-approved {
+  border-color: color-mix(in srgb, var(--success) 55%, var(--line));
+  color: var(--success);
+}
+
+.private-access-denied {
+  padding: 9px 12px;
+  border-left: 2px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.private-access-back {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.access-request-list {
+  display: flex;
+  flex-direction: column;
+  border-top: var(--line-width) solid var(--line);
+}
+
+.access-request-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 4px;
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.access-request-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.access-request-line {
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.access-request-line strong {
+  color: var(--ink);
+}
+
+.access-request-line > span {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.access-request-note {
+  padding-left: 9px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.access-request-time {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.access-request-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.access-badge-denied {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+@media (max-width: 640px) { /* 断点收敛：原 680 */
+  .access-request-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .access-request-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+.access-revoke-btn {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+}

@@ -2,6 +2,7 @@ import { watchEffect } from 'vue'
 import { site } from '../stores/site'
 
 
+// absolute 将站点内路径转换为绝对地址。
 function absolute(value) {
   if (!value) return window.location.origin + window.location.pathname
   return new URL(value, window.location.origin).href
@@ -18,6 +19,7 @@ export function canonicalHref(meta = {}, fallback = '') {
   return fallback
 }
 
+// setMeta 更新或创建页面的 meta 标签。
 function setMeta(attr, key, content) {
   let element = document.head.querySelector(`meta[${attr}="${key}"]`)
   if (!content) {
@@ -32,6 +34,7 @@ function setMeta(attr, key, content) {
   element.setAttribute('content', content)
 }
 
+// setCanonical 设置页面规范链接。
 function setCanonical(href) {
   const existing = document.head.querySelector('link[rel="canonical"]')
   // 空串表示这一页不该有 canonical（404/未登录页）：必须把上一页留下的标签
@@ -48,6 +51,7 @@ function setCanonical(href) {
   link.setAttribute('href', href)
 }
 
+// setJsonLd 注入结构化数据脚本。
 function setJsonLd(data) {
   let script = document.getElementById('folio-page-jsonld')
   if (!data) {
@@ -63,10 +67,12 @@ function setJsonLd(data) {
   script.textContent = JSON.stringify(data)
 }
 
+// clearTags 移除页面动态注入的元数据标签。
 function clearTags() {
   document.head.querySelectorAll('meta[property="article:tag"]').forEach((element) => element.remove())
 }
 
+// usePageMeta 根据页面数据设置标题与分享元数据。
 export function usePageMeta(getMeta) {
   watchEffect(() => {
     const meta = getMeta() || {}

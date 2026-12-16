@@ -1,49 +1,37 @@
 import { reactive } from 'vue'
 import { nextTheme as computeNextTheme, resolveTheme, themeColor, themeLabel, THEME_KEY } from '../utils/theme'
-import { daypartOf, tintOffset as computeTintOffset } from '../utils/daypart'
 
 const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
 const prefersDark = darkMedia && darkMedia.matches
 
-const DYNAMIC_COVER_KEY = 'folio.dynamicCover'
 
-// 四态主题（浅 / 深 / 终端 / 纸张）。存储值非法时跟随系统；手动切换后写入显式值。
+// 三态主题（浅 / 深 / 纸张）。存储值非法时跟随系统；手动切换后写入显式值。
 export const ui = reactive({
   theme: resolveTheme(localStorage.getItem(THEME_KEY), prefersDark),
   navOpen: false,
-  searchOpen: false,
-  // 动态封面：默认关闭。开启后同一篇在不同时段底色略有不同，文字仍不变。
-  dynamicCover: localStorage.getItem(DYNAMIC_COVER_KEY) === '1'
+  searchOpen: false
 })
 
-
-export function setDynamicCover(enabled) {
-  ui.dynamicCover = Boolean(enabled)
-  localStorage.setItem(DYNAMIC_COVER_KEY, ui.dynamicCover ? '1' : '0')
-}
-
-// 当前时刻的封面 tint 偏移：关闭时恒为 0（与既有「同一篇永远同一张封面」一致）。
-export function coverTintOffset(date = new Date()) {
-  if (!ui.dynamicCover) return 0
-  return computeTintOffset(daypartOf(date))
-}
-
+// applyTheme 将主题应用到文档根节点。
 export function applyTheme() {
   document.documentElement.dataset.theme = ui.theme
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', themeColor(ui.theme))
 }
 
+// setTheme 保存并应用指定主题。
 export function setTheme(theme) {
   ui.theme = theme
   localStorage.setItem(THEME_KEY, theme)
   applyTheme()
 }
 
+// toggleTheme 在可用主题间切换。
 export function toggleTheme() {
   setTheme(computeNextTheme(ui.theme))
 }
 
+// currentThemeLabel 返回当前主题的展示名称。
 export function currentThemeLabel() {
   return themeLabel(ui.theme)
 }

@@ -1,0 +1,198 @@
+/* ---------- 邮箱验证码 ---------- */
+
+.auth-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-soft, transparent);
+}
+
+.auth-modes button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 13px;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.auth-modes button:hover {
+  color: var(--ink);
+}
+
+.auth-modes button.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.auth-aux {
+  margin: -4px 0 2px;
+  text-align: right;
+  font-size: 13px;
+}
+
+.email-code {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.email-code-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.email-code-row .text-field { flex: 0 1 10.5rem; }
+
+.email-code-row input {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+}
+
+.email-code-row .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.email-code-debug {
+  margin: 0;
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.email-code-debug strong {
+  font-family: var(--sans);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+}
+
+.empty-note {
+  padding: 16px 18px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.email-bind {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 30px;
+  padding-top: 26px;
+  border-top: var(--line-width) solid var(--line);
+}
+
+.email-bind header h3 {
+  margin: 0 0 5px;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.email-bind header p {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.email-current {
+  margin: 0;
+  font-size: 13px;
+}
+
+.email-current strong {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.email-bind-row {
+  align-items: flex-start;
+}
+
+@media (max-width: 480px) { /* 断点收敛：原 460 */
+  .email-code-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .email-code-row .btn {
+    align-self: flex-start;
+  }
+}
+
+.captcha-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.captcha-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.captcha-row .text-field { flex: 0 1 9.5rem; }
+
+.captcha-row input {
+  font-family: var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: lowercase;
+}
+
+.captcha-image {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 132px;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.captcha-image:hover {
+  border-color: var(--accent);
+}
+
+.captcha-image:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.captcha-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 480px) { /* 断点收敛：原 420 */
+  .captcha-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .captcha-image {
+    width: 100%;
+  }
+}

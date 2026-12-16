@@ -1,4 +1,5 @@
 <script setup>
+import PanelNav from '../components/PanelNav.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -11,9 +12,7 @@ import { usePageMeta } from '../composables/usePageMeta'
 import ProfilePanel from './me/ProfilePanel.vue'
 import SecurityPanel from './me/SecurityPanel.vue'
 import PrivacyPanel from './me/PrivacyPanel.vue'
-import DocumentsPanel from './me/DocumentsPanel.vue'
-import FavoritesPanel from './me/FavoritesPanel.vue'
-import HistoryPanel from './me/HistoryPanel.vue'
+import ReadingPanel from './me/ReadingPanel.vue'
 import RequestsPanel from './me/RequestsPanel.vue'
 import '../styles/pages/me.css'
 import '../styles/pages/admin.css'
@@ -23,7 +22,7 @@ import '../styles/pages/site-misc.css'
 const route = useRoute()
 const router = useRouter()
 
-usePageMeta(() => ({ title: '我的空间', description: '管理知微账号资料', noindex: true }))
+usePageMeta(() => ({ title: '个人空间', description: '管理知微账号资料', noindex: true }))
 
 const tab = ref(String(route.query.tab || 'profile'))
 const loading = ref(true)
@@ -32,23 +31,19 @@ const emailEnabled = ref(false)
 
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 
-const tabs = computed(() => {
-  const list = [
-    { key: 'profile', label: '资料设置', icon: 'user' },
-    { key: 'security', label: '账号安全', icon: 'settings' },
-    { key: 'privacy', label: '隐私与消息', icon: 'eye' }
+const tabGroups = computed(() => [{
+  label: '',
+  items: [
+    { label: '个人资料', icon: 'user', pages: [['profile', '个人资料']] },
+    { label: '我的阅读', icon: 'bookmark', pages: [
+      ['favorites', '收藏'], ['history', '浏览历史'],
+      ...(auth.user?.hasAccessHistory || tab.value === 'requests' ? [['requests', '阅读授权']] : [])
+    ] },
+    { label: '账号设置', icon: 'settings', pages: [['security', '登录与安全'], ['privacy', '消息偏好']] }
   ]
-  if (staff.value) {
-    list.push(
-      { key: 'articles', label: '我的文章', icon: 'edit', count: auth.user?.counts?.articles ?? 0 },
-      { key: 'docs', label: '我的文档', icon: 'book', count: auth.user?.counts?.docs ?? 0 }
-    )
-  }
-  list.push({ key: 'favorites', label: '我的收藏', icon: 'bookmark', count: auth.user?.counts?.favorites ?? 0 })
-  list.push({ key: 'history', label: '浏览历史', icon: 'clock' })
-  list.push({ key: 'requests', label: '阅读申请', icon: 'lock' })
-  return list
-})
+}])
+const tabs = computed(() => tabGroups.value.flatMap(group =>
+  group.items.flatMap(item => item.pages.map(([key]) => ({ key })))))
 
 // 已拆分出的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
 function onPanelLoaded() {
@@ -63,10 +58,12 @@ function fallbackTab(key) {
   router.replace({ query: { ...route.query, tab: key } })
 }
 
+// normalizeTab 校验并规范化个人中心标签。
 function normalizeTab() {
   if (!tabs.value.some((item) => item.key === tab.value)) fallbackTab('profile')
 }
 
+// setTab 切换个人中心标签并同步地址栏。
 function setTab(key) {
   if (tab.value === key) return
   tab.value = key
@@ -106,9 +103,9 @@ onMounted(async () => {
 
 <template>
   <div class="page me-page">
-    <SectionHeading title="我的空间" seal="自留" motif="plum">
+    <SectionHeading title="个人空间" seal="自留" motif="plum">
       <template #description>
-        <p class="page-lede">{{ staff ? '管理资料、内容与收藏。' : '管理资料与收藏。' }}这里只属于你。</p>
+        <p class="page-lede">管理个人资料、阅读记录和账号设置。</p>
       </template>
     </SectionHeading>
 
@@ -130,34 +127,19 @@ onMounted(async () => {
           </RouterLink>
         </div>
 
-        <nav class="me-nav">
-          <button
-            v-for="item in tabs"
-            :key="item.key"
-            type="button"
-            :class="{ active: tab === item.key }"
-            @click="setTab(item.key)"
-          >
-            <Icon :name="item.icon" :size="16" />
-            <span>{{ item.label }}</span>
-            <span v-if="item.count" class="me-nav-count">{{ item.count }}</span>
-          </button>
-        </nav>
+        <PanelNav :groups="tabGroups" :current="tab" label="个人中心分区" @select="setTab" />
       </aside>
 
       <section class="me-main">
+        <PanelNav secondary :groups="tabGroups" :current="tab" @select="setTab" />
         <ProfilePanel v-if="tab === 'profile'" @loaded="onPanelLoaded" />
 
         <SecurityPanel v-else-if="tab === 'security'" :email-enabled="emailEnabled" @loaded="onPanelLoaded" />
 
         <PrivacyPanel v-else-if="tab === 'privacy'" @loaded="onPanelLoaded" />
 
-        <DocumentsPanel v-else-if="(tab === 'articles' || tab === 'docs') && staff" :kind="tab" @loaded="onPanelLoaded" />
 
-        <FavoritesPanel v-else-if="tab === 'favorites'" @loaded="onPanelLoaded" />
-
-        <HistoryPanel v-else-if="tab === 'history'" @loaded="onPanelLoaded" />
-
+        <ReadingPanel v-else-if="tab === 'favorites' || tab === 'history'" :history="tab === 'history'" @loaded="onPanelLoaded" />
         <RequestsPanel v-else-if="tab === 'requests'" @loaded="onPanelLoaded" />
       </section>
     </div>

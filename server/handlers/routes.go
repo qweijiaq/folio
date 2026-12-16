@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// CORS 返回处理跨域请求与预检的中间件。
 func CORS(cfg config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if origin := strings.TrimSpace(c.GetHeader("Origin")); origin != "" {
@@ -33,6 +34,7 @@ func CORS(cfg config.Config) gin.HandlerFunc {
 	}
 }
 
+// Routes 注册全部 API、静态资源与页面路由。
 func (a *API) Routes(r *gin.Engine) {
 	r.GET("/feed.xml", a.RSSFeed)
 	r.HEAD("/feed.xml", a.RSSFeed)
@@ -44,6 +46,8 @@ func (a *API) Routes(r *gin.Engine) {
 	g := r.Group("/api")
 
 	g.GET("/health", a.Health)
+	// 历史邮件只保留退订链接。
+	g.GET("/subscribe/unsubscribe", a.SubscribeUnsubscribe)
 	// 会话探活：未登录返回 200 + user:null，而不是 401。
 	// 公开站每个访客首屏都会探活，401 会让控制台与监控里充满"错误"，
 	// 真正的未授权访问反而被噪音淹没。
@@ -59,38 +63,23 @@ func (a *API) Routes(r *gin.Engine) {
 	// 站点与发现
 	g.GET("/site", a.SiteHome)
 	g.GET("/site/features", a.SiteFeatures)
-	g.GET("/timeline", a.Timeline)
 	g.GET("/projects", a.ProjectList)
-	// 外链作品：卡片指向站外（图解长文 / 精读报告），公开只读。
-	g.GET("/works", a.WorkList)
-	// 全站聚合搜索：按资源类型分组，覆盖文章/媒体/项目/合集/策展/外链作品。
 	g.GET("/search/all", a.GlobalSearch)
 	g.GET("/tags", a.Tags)
 	g.GET("/categories", a.CategoryList)
 	g.GET("/doc-tree", a.OptionalAuth(), a.DocTree)
 	g.GET("/users", a.UserSearch)
 	g.GET("/users/:username", a.OptionalAuth(), a.UserProfile)
-	g.GET("/users/:username/followers", a.OptionalAuth(), a.Followers)
-	g.GET("/users/:username/favorite-folders", a.OptionalAuth(), a.PublicFavoriteFolders)
-	g.GET("/users/:username/favorites", a.OptionalAuth(), a.PublicFavorites)
-	g.GET("/users/:username/following", a.OptionalAuth(), a.Following)
 
 	// 内容（统一文档表）。只有超级管理员和管理员可以创作。
 	g.GET("/search", a.OptionalAuth(), a.Search)
 	g.GET("/series", a.SeriesList)
 	g.GET("/series/:id", a.SeriesDetail)
-	// 资源型内容：faq/reading/report 走同一 documents 表与 StaffOnly 编辑，
-	// 只在自己的列表页公开，绝不进文章/知识库/搜索/RSS。
-	g.GET("/faq", a.FaqList)
-	g.GET("/reading", a.ReadingList)
-	g.GET("/reports", a.ReportList)
 	g.GET("/doc-links", a.OptionalAuth(), a.DocLinks)
-	g.GET("/graph", a.OptionalAuth(), a.Graph)
 	g.GET("/docs", a.OptionalAuth(), a.DocList)
 	g.GET("/docs/:id", a.OptionalAuth(), a.DocDetail)
 	g.GET("/docs/:id/access", a.OptionalAuth(), a.docAccessInfo)
 	g.GET("/docs/:id/backlinks", a.OptionalAuth(), a.DocBacklinks)
-	g.GET("/docs/:id/timeline", a.OptionalAuth(), a.DocTimeline)
 	g.GET("/docs/:id/related", a.OptionalAuth(), a.RelatedDocs)
 	g.GET("/docs/:id/neighbors", a.OptionalAuth(), a.DocNeighbors)
 	authedDocs := g.Group("")
@@ -108,26 +97,10 @@ func (a *API) Routes(r *gin.Engine) {
 	g.POST("/docs/:id/comments", a.Auth(), a.CommentCreate)
 
 	// 图片：只有可以写作的角色能上传，图片本身通过 /uploads 静态访问
-	g.POST("/images", a.Auth(), a.ImageUpload)
+	g.POST("/images", a.Auth(), a.StaffOnly(), a.ImageUpload)
 	g.GET("/images", a.Auth(), a.StaffOnly(), a.ImageList)
 	g.DELETE("/images/:id", a.Auth(), a.StaffOnly(), a.ImageDelete)
 	g.POST("/attachments", a.Auth(), a.StaffOnly(), a.AttachmentUpload)
-
-	// 媒体资源：13 类媒体与资源下载共用 media_assets 表。公开读、写操作 StaffOnly。
-	// 列表挂 OptionalAuth：匿名只看已发布，管理员可带 status=all 看隐藏项。
-	g.GET("/media", a.OptionalAuth(), a.MediaList)
-	g.GET("/media/:id", a.MediaDetail)
-	g.POST("/media/:id/download", a.MediaDownload)
-	g.POST("/media", a.Auth(), a.StaffOnly(), a.MediaUpload)
-	g.PUT("/media/:id", a.Auth(), a.StaffOnly(), a.MediaUpdate)
-	g.DELETE("/media/:id", a.Auth(), a.StaffOnly(), a.MediaDelete)
-
-	// UGC：留言墙/勘误/提问箱。新提交默认 pending，审核后才公开；写操作需登录。
-	g.GET("/shouts", a.ShoutList)
-	g.GET("/errata", a.ErratumList)
-	g.GET("/questions", a.QuestionList)
-	g.GET("/collections", a.CollectionList)
-	g.GET("/collections/:id", a.OptionalAuth(), a.CollectionDetail)
 
 	g.DELETE("/comments/:id", a.Auth(), a.CommentDelete)
 	g.POST("/comments/:id/like", a.Auth(), a.CommentLike)
@@ -158,7 +131,6 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.PUT("/me/email", a.BindEmail)
 	authed.PUT("/me/password", a.MePassword)
 	authed.GET("/me/settings", a.MeSettings)
-	authed.PUT("/me/featured-doc", a.StaffOnly(), a.SetFeaturedDoc)
 	authed.GET("/me/login-records", a.MyLoginRecords)
 	authed.PUT("/me/settings", a.MeSettingsUpdate)
 	authed.GET("/me/docs", a.MyDocs)
@@ -171,13 +143,8 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.PUT("/series/:id", a.StaffOnly(), a.SeriesUpdate)
 	authed.DELETE("/series/:id", a.StaffOnly(), a.SeriesDelete)
 	authed.DELETE("/access-requests/:id", a.cancelAccessRequest)
-	authed.POST("/docs/:id/access-requests", a.docAccessRequest)
 	authed.PUT("/access-requests/:id", a.handleAccessRequest)
 	authed.DELETE("/me/history", a.ClearHistory)
-	authed.GET("/favorite-folders", a.FavoriteFolderList)
-	authed.POST("/favorite-folders", a.FavoriteFolderCreate)
-	authed.PUT("/favorite-folders/:id", a.FavoriteFolderUpdate)
-	authed.DELETE("/favorite-folders/:id", a.FavoriteFolderDelete)
 	authed.GET("/ai/status", a.StaffOnly(), a.AIStatus)
 	authed.POST("/ai/analyze", a.StaffOnly(), a.AIAnalyze)
 	authed.GET("/ai/providers", a.AIProviders)
@@ -187,39 +154,20 @@ func (a *API) Routes(r *gin.Engine) {
 	authed.PUT("/ai/keys", a.AISaveKey)
 	authed.DELETE("/ai/keys/:provider", a.AIDeleteKey)
 	authed.POST("/ai/ask", a.AIAsk)
-	authed.POST("/ai/navigate", a.AINavigate)
-	authed.POST("/ai/explain-code", a.AIExplainCode)
 	authed.POST("/ai/ask/stream", a.AIAskStream)
-	authed.POST("/ai/translate", a.AITranslate)
-	authed.POST("/ai/feedback", a.AIFeedback)
 	authed.GET("/inbox", a.Inbox)
 	authed.GET("/me/sessions", a.MySessions)
 	// 长期 API 令牌：给脚本/外部工具（illustrated-book 等）用 Bearer 调用。
 	authed.GET("/me/api-tokens", a.APITokenList)
-	authed.POST("/me/api-tokens", a.APITokenCreate)
+	authed.POST("/me/api-tokens", a.StaffOnly(), a.APITokenCreate)
 	authed.DELETE("/me/api-tokens/:id", a.APITokenRevoke)
 	authed.DELETE("/me/sessions/:id", a.SessionRevoke)
 	authed.POST("/me/sessions/revoke-others", a.SessionsRevokeOthers)
 	authed.POST("/me/sessions/revoke-all", a.SessionsRevokeAll)
 
-	authed.POST("/users/:username/follow", a.FollowUser)
-	authed.DELETE("/users/:username/follow", a.UnfollowUser)
-
-	// UGC 写：留言/勘误/提问，新提交一律 pending。
-	authed.POST("/shouts", a.ShoutCreate)
-	authed.POST("/errata", a.ErratumCreate)
-	authed.POST("/questions", a.QuestionCreate)
-
-	// 策展：官方（StaffOnly）+ 读者自建，共用 collections 表。
-	authed.POST("/collections", a.CollectionCreate)
-	authed.PUT("/collections/:id", a.CollectionUpdate)
-	authed.DELETE("/collections/:id", a.CollectionDelete)
-
 	authed.GET("/notifications", a.Notifications)
 	authed.POST("/notifications/read", a.NotificationsRead)
 	authed.POST("/notifications/:id/read", a.NotificationRead)
-	authed.GET("/notices", a.Notices)
-	authed.POST("/notices/read", a.NoticesRead)
 
 	authed.GET("/messages/conversations", a.Conversations)
 	authed.GET("/messages/with/:username", a.MessageThread)
@@ -227,12 +175,9 @@ func (a *API) Routes(r *gin.Engine) {
 
 	admin := g.Group("/admin")
 	admin.Use(a.Auth())
-	admin.GET("/stats", a.StaffOnly(), a.AdminStats)
+	admin.GET("/system", a.StaffOnly(), a.AdminSystem)
 	admin.GET("/dashboard", a.StaffOnly(), a.AdminDashboard)
 	admin.GET("/export", a.StaffOnly(), a.ExportContent)
-	admin.GET("/ai-feedback", a.StaffOnly(), a.AdminAIFeedback)
-	admin.POST("/publish/review", a.StaffOnly(), a.PublishReview)
-	admin.POST("/markdown/format", a.StaffOnly(), a.MarkdownFormat)
 	admin.GET("/settings", a.SuperAdminOnly(), a.AdminSettings)
 	admin.PUT("/settings", a.SuperAdminOnly(), a.AdminSettingsUpdate)
 	admin.GET("/access", a.SuperAdminOnly(), a.AdminAccess)
@@ -247,31 +192,12 @@ func (a *API) Routes(r *gin.Engine) {
 	admin.PUT("/ai-summary", a.SuperAdminOnly(), a.AdminAISummaryUpdate)
 	admin.DELETE("/ai-summary", a.SuperAdminOnly(), a.AdminAISummaryDelete)
 	admin.GET("/logs", a.SuperAdminOnly(), a.AdminLogs)
-	admin.GET("/notices", a.StaffOnly(), a.AdminNotices)
-	admin.POST("/notices", a.StaffOnly(), a.AdminNoticeCreate)
-	admin.DELETE("/notices/:id", a.StaffOnly(), a.AdminNoticeDelete)
 	admin.GET("/docs", a.StaffOnly(), a.AdminDocs)
-	// UGC 审核队列
-	admin.GET("/moderation/shouts", a.StaffOnly(), a.ModerationShoutList)
-	admin.POST("/moderation/shouts/:id/:action", a.StaffOnly(), a.ModerationShout)
-	admin.GET("/moderation/errata", a.StaffOnly(), a.ModerationErratumList)
-	admin.POST("/moderation/errata/:id/:action", a.StaffOnly(), a.ModerationErratum)
-	admin.GET("/moderation/questions", a.StaffOnly(), a.ModerationQuestionList)
-	admin.POST("/moderation/questions/:id/answer", a.StaffOnly(), a.ModerationQuestion)
-	admin.POST("/moderation/questions/:id/reject", a.StaffOnly(), a.ModerationRejectQuestion)
-	admin.GET("/moderation/collections", a.StaffOnly(), a.ModerationCollectionList)
-	admin.POST("/moderation/collections/:id/:action", a.StaffOnly(), a.ModerationCollection)
+	admin.GET("/attachments", a.StaffOnly(), a.AdminAttachments)
 	admin.GET("/projects", a.StaffOnly(), a.AdminProjectList)
 	admin.POST("/projects", a.StaffOnly(), a.ProjectCreate)
 	admin.PUT("/projects/:id", a.StaffOnly(), a.ProjectUpdate)
 	admin.DELETE("/projects/:id", a.StaffOnly(), a.ProjectDelete)
-	// 外链作品管理：后台增删改 + 给 illustrated-book 的幂等推送入口。
-	admin.GET("/works", a.StaffOnly(), a.AdminWorkList)
-	admin.POST("/works", a.StaffOnly(), a.WorkCreate)
-	admin.PUT("/works/:id", a.StaffOnly(), a.WorkUpdate)
-	admin.DELETE("/works/:id", a.StaffOnly(), a.WorkDelete)
-	// 推送入口用独立前缀，避免与 /works/:id 的动态段在某些路由实现里冲突。
-	admin.POST("/works-publish", a.StaffOnly(), a.WorkPublish)
 	admin.GET("/users", a.SuperAdminOnly(), a.AdminUsers)
 	admin.POST("/users", a.SuperAdminOnly(), a.AdminCreateUser)
 	admin.GET("/invites", a.SuperAdminOnly(), a.AdminInvites)
@@ -297,6 +223,7 @@ func healthMode(cfg config.Config) string {
 	}
 }
 
+// Health 返回服务健康状态与运行时长。
 func (a *API) Health(c *gin.Context) {
 	dbStatus := "up"
 	if sqlDB, err := a.DB.DB(); err != nil {
@@ -339,6 +266,7 @@ func (a *API) Health(c *gin.Context) {
 	})
 }
 
+// CoverArt 生成并返回文档封面 SVG。
 func (a *API) CoverArt(c *gin.Context) {
 	seed := c.Query("seed")
 	title := c.Query("title")
@@ -357,6 +285,7 @@ func (a *API) CoverArt(c *gin.Context) {
 	c.String(http.StatusOK, art.CoverSVG(seed, title, kind))
 }
 
+// AvatarArt 生成并返回用户头像 SVG。
 func (a *API) AvatarArt(c *gin.Context) {
 	c.Header("Content-Type", "image/svg+xml; charset=utf-8")
 	c.Header("Cache-Control", "public, max-age=604800")

@@ -32,20 +32,24 @@ const (
 	emailCodeMaxAttempts = 5
 )
 
+// emailEnabled 报告邮件服务是否已启用。
 func (a *API) emailEnabled() bool {
 	return a.Mail != nil && a.Mail.Enabled()
 }
 
+// normalizeEmail 规范化邮箱地址。
 func normalizeEmail(value string) string {
 	return strings.ToLower(strings.TrimSpace(value))
 }
 
+// emailCodeHash 计算邮箱验证码的哈希，避免明文存储。
 func (a *API) emailCodeHash(email, purpose, code string) string {
 	mac := hmac.New(sha256.New, []byte(a.Cfg.Secret+"|folio-email-code"))
 	_, _ = mac.Write([]byte(email + "|" + purpose + "|" + code))
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+// generateEmailCode 生成随机邮箱验证码。
 func generateEmailCode() (string, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
@@ -54,6 +58,7 @@ func generateEmailCode() (string, error) {
 	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
+// emailPurposeAction 将验证码用途映射为文案动作。
 func emailPurposeAction(purpose string) string {
 	switch purpose {
 	case emailPurposeRegister:
@@ -69,6 +74,7 @@ func emailPurposeAction(purpose string) string {
 	}
 }
 
+// emailMessage 生成验证码邮件的主题与正文。
 func emailMessage(purpose, code, site string) (subject, body string) {
 	action := emailPurposeAction(purpose)
 	subject = fmt.Sprintf("【%s】%s验证码", site, action)
@@ -93,6 +99,7 @@ func (a *API) EmailStatus(c *gin.Context) {
 	})
 }
 
+// SendEmailCode 发送邮箱验证码并限制发送频率。
 func (a *API) SendEmailCode(c *gin.Context) {
 	if !a.emailEnabled() {
 		fail(c, http.StatusServiceUnavailable, "邮件服务未启用，请先配置 SMTP")
@@ -272,6 +279,7 @@ func (a *API) consumeEmailCode(email, purpose, code string) error {
 	return nil
 }
 
+// EmailLogin 使用邮箱验证码登录或注册。
 func (a *API) EmailLogin(c *gin.Context) {
 	if !a.emailEnabled() {
 		fail(c, http.StatusServiceUnavailable, "邮件服务未启用")
@@ -310,6 +318,7 @@ func (a *API) EmailLogin(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"token": token, "user": a.mePayload(&u)})
 }
 
+// ResetPassword 校验邮箱验证码并重置密码。
 func (a *API) ResetPassword(c *gin.Context) {
 	if !a.emailEnabled() {
 		fail(c, http.StatusServiceUnavailable, "邮件服务未启用")
@@ -363,6 +372,7 @@ func (a *API) ResetPassword(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
+// BindEmail 为当前用户绑定并验证邮箱。
 func (a *API) BindEmail(c *gin.Context) {
 	if !a.emailEnabled() {
 		fail(c, http.StatusServiceUnavailable, "邮件服务未启用")

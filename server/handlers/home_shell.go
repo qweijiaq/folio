@@ -45,6 +45,7 @@ func asMap(v any) map[string]any {
 	return nil
 }
 
+// stringOf 将任意值安全转换为字符串。
 func stringOf(v any) string {
 	s, _ := v.(string)
 	return s
@@ -61,13 +62,13 @@ func renderHomeShell(payload gin.H) template.HTML {
 
 	b.WriteString(`<div class="page home-page"><section class="hero"><div class="hero-inner">`)
 	// 题签与 h1 class 与 Home.vue 同构：水合后不跳版。
-	fmt.Fprintf(&b, `<p class="hero-kicker"><span class="hero-kicker-line" aria-hidden="true"></span><span>%s · 思考、笔记与知识库</span></p>`,
+	fmt.Fprintf(&b, `<p class="hero-kicker"><span class="hero-kicker-line" aria-hidden="true"></span><span>%s · 文章与手册</span></p>`,
 		template.HTMLEscapeString(stringOf(site["name"])))
-	b.WriteString(`<h1 class="hero-title">把零散的思考<br />整理成<span class="hero-accent">可重访</span>的路径。</h1>`)
+	b.WriteString(`<h1 class="hero-title">读到的、写下的，<br />都留在这里。</h1>`)
 	b.WriteString(homeArt)
 	b.WriteString(`<div class="hero-actions">`)
-	b.WriteString(`<a href="/articles" class="btn btn-primary">开始阅读<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>`)
-	b.WriteString(`<a href="/docs" class="btn btn-ghost">查看文档</a>`)
+	b.WriteString(`<a href="/articles" class="btn btn-primary">读文章<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>`)
+	b.WriteString(`<a href="/docs" class="btn btn-ghost">翻手册</a><a href="/#projects" class="btn btn-ghost">看项目</a>`)
 	if github := strings.TrimSpace(stringOf(owner["github"])); github != "" {
 		fmt.Fprintf(&b, `<a href="%s" class="btn btn-ghost hero-github" rel="noopener">GitHub</a>`, template.HTMLEscapeString(github))
 	}
@@ -121,13 +122,6 @@ func timeAgoText(diff time.Duration, at time.Time) string {
 	return at.Format("2006.01.02")
 }
 
-func fallbackName(value string) string {
-	if value == "" {
-		return "读者"
-	}
-	return value
-}
-
 // shellCardDate 取卡片日期（优先发布时间），与前端 shortDate 的 yyyy.mm.dd 同口径。
 func shellCardDate(card map[string]any) string {
 	if at, ok := card["publishedAt"].(*time.Time); ok && at != nil {
@@ -154,6 +148,7 @@ func formatCount(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
 
+// trimZero 去掉小数末尾多余的零。
 func trimZero(value string) string {
 	return strings.TrimSuffix(value, ".0")
 }

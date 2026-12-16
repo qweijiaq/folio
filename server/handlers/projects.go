@@ -54,6 +54,7 @@ func normalizeProjectStatus(value string) (string, bool) {
 	return "", false
 }
 
+// normalizeProjectInput 清理并校验项目输入字段。
 func normalizeProjectInput(in *projectInput) error {
 	in.Title = trim(in.Title)
 	in.Summary = trim(in.Summary)
@@ -104,8 +105,10 @@ func normalizeProjectInput(in *projectInput) error {
 
 type errProjectInput string
 
+// Error 返回项目输入校验错误信息。
 func (e errProjectInput) Error() string { return string(e) }
 
+// ProjectList 返回公开项目列表。
 func (a *API) ProjectList(c *gin.Context) {
 	var items []models.Project
 	// 代表作优先，其次按人工排序，最后按创建时间兜底——同一 sort 值也有稳定次序。
@@ -117,6 +120,7 @@ func (a *API) ProjectList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// AdminProjectList 返回后台项目列表。
 func (a *API) AdminProjectList(c *gin.Context) {
 	var items []models.Project
 	if err := a.DB.Order(projectOrder).Find(&items).Error; err != nil {
@@ -126,6 +130,7 @@ func (a *API) AdminProjectList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// ProjectCreate 创建项目。
 func (a *API) ProjectCreate(c *gin.Context) {
 	var in projectInput
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -177,6 +182,7 @@ func (a *API) ProjectCreate(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"project": project})
 }
 
+// ProjectUpdate 更新项目信息。
 func (a *API) ProjectUpdate(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -234,6 +240,7 @@ func (a *API) ProjectUpdate(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"project": project})
 }
 
+// ProjectDelete 删除项目。
 func (a *API) ProjectDelete(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {

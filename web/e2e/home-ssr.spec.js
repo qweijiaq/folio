@@ -29,9 +29,9 @@ test.describe('首页门面直出', () => {
       await expect(page.locator('.hero-inner h1')).toBeVisible()
       await expect(page.locator('.home-art')).toBeVisible()
 
-      // 三个出口：开始阅读 / 查看文档 / GitHub（导流按钮）。
-      await expect(page.locator('.hero-actions a[href="/articles"]')).toContainText('开始阅读')
-      await expect(page.locator('.hero-actions a[href="/docs"]')).toContainText('查看文档')
+      // 三个出口：读文章 / 翻手册 / GitHub（导流按钮）。
+      await expect(page.locator('.hero-actions a[href="/articles"]')).toContainText('读文章')
+      await expect(page.locator('.hero-actions a[href="/docs"]')).toContainText('翻手册')
       await expect(page.locator('.hero-actions a[href="https://github.com/qweijiaq"]')).toContainText('GitHub')
 
       // 已下线模块不得回潮：eyebrow、身份行、简介、统计、置顶大卡、文章列表。

@@ -33,6 +33,7 @@ const normalized = computed(() =>
   })
 )
 
+// sameValue 判断两个选项值是否相等。
 function sameValue(a, b) {
   if (a === b) return true
   if (a === null || a === undefined || b === null || b === undefined) return false
@@ -43,6 +44,7 @@ const selectedIndex = computed(() => normalized.value.findIndex((option) => same
 const selected = computed(() => (selectedIndex.value >= 0 ? normalized.value[selectedIndex.value] : null))
 const displayLabel = computed(() => selected.value?.label || props.placeholder)
 
+// positionMenu 根据触发元素位置计算下拉菜单坐标。
 function positionMenu() {
   if (!trigger.value) return
   const rect = trigger.value.getBoundingClientRect()
@@ -63,6 +65,7 @@ function positionMenu() {
   }
 }
 
+// openMenu 打开下拉并定位到当前选项。
 function openMenu() {
   if (props.disabled || open.value) return
   positionMenu()
@@ -74,6 +77,7 @@ function openMenu() {
   window.addEventListener('scroll', onWindowScroll, true)
 }
 
+// closeMenu 关闭下拉菜单。
 function closeMenu() {
   open.value = false
   document.removeEventListener('mousedown', onDocumentMouseDown)
@@ -81,11 +85,13 @@ function closeMenu() {
   window.removeEventListener('scroll', onWindowScroll, true)
 }
 
+// toggle 切换下拉菜单开关。
 function toggle() {
   if (open.value) closeMenu()
   else openMenu()
 }
 
+// choose 选中选项并派发更新。
 function choose(option) {
   if (!option || option.disabled) return
   emit('update:modelValue', option.value)
@@ -94,6 +100,7 @@ function choose(option) {
   nextTick(() => trigger.value?.focus({ preventScroll: true }))
 }
 
+// moveActive 按方向键移动高亮项。
 function moveActive(delta) {
   if (!open.value) {
     openMenu()
@@ -110,6 +117,7 @@ function moveActive(delta) {
   nextTick(scrollActive)
 }
 
+// scrollActive 将高亮选项滚动到可视区域。
 function scrollActive() {
   const menuEl = menu.value
   const option = menuEl?.querySelectorAll('.select-box-option')?.[active.value]
@@ -126,6 +134,7 @@ function scrollActive() {
   }
 }
 
+// onKeydown 处理下拉组件的键盘导航与选择。
 function onKeydown(event) {
   if (event.isComposing) return
   if (event.key === 'ArrowDown') {
@@ -159,11 +168,13 @@ function onKeydown(event) {
   }
 }
 
+// onDocumentMouseDown 点击组件外部时关闭下拉。
 function onDocumentMouseDown(event) {
   if (trigger.value?.contains(event.target) || menu.value?.contains(event.target)) return
   closeMenu()
 }
 
+// onWindowScroll 滚动时重新定位或关闭下拉。
 function onWindowScroll(event) {
   if (menu.value && (event.target === menu.value || menu.value.contains(event.target))) return
   // 菜单是 fixed 定位：滚动时跟随重定位，不关闭。
@@ -189,7 +200,7 @@ onBeforeUnmount(closeMenu)
 <template>
   <div class="select-box" :class="{ open, disabled }">
     <button
-      :id="id"
+      :id="id || undefined"
       ref="trigger"
       class="select-box-trigger"
       type="button"

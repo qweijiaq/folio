@@ -14,12 +14,11 @@ export function citeHref(n) {
   return `#${citeId(n)}`
 }
 
-// FAQ 没有单篇详情页，服务端给所有问答统一下发 /faq（历史值）。
-// 问答列表页已下线：引用改为跳搜索页并按标题定位那一问。
 export function sourceUrl(source) {
   if (!source) return ''
   const url = String(source.url || '')
-  if (source.kind === 'faq' && (!url || url === '/faq')) {
+  if (source.kind === 'faq') {
+    if (Number(source.id) > 0) return `/docs/${Number(source.id)}`
     const title = String(source.title || '').trim()
     return title ? `/search?q=${encodeURIComponent(title)}` : '/search'
   }

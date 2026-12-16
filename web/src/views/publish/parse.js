@@ -1,10 +1,9 @@
-// Publish 视图共享纯函数：逐字搬移自原 Publish.vue（行为不变）。
-// 包含 frontmatter/标题解析、图片相对路径检测与替换、标签解析、审校建议应用。
 
 export function sameTitle(a, b) {
   return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
 }
 
+// parseTags 解析标签输入并清理空项。
 export function parseTags(value) {
   const seen = new Set()
   const items = []
@@ -44,6 +43,7 @@ function splitFrontmatterValue(raw) {
   return value.replace(/^["']|["']$/g, '')
 }
 
+// parseFrontmatterBlock 解析 Markdown frontmatter 字段。
 function parseFrontmatterBlock(block) {
   const lines = block.split(/\r?\n/)
   const meta = {}
@@ -75,11 +75,13 @@ function parseFrontmatterBlock(block) {
   return meta
 }
 
+// extractFrontmatter 拆分 frontmatter 与正文。
 export function extractFrontmatter(text) {
   const source = stripBOM(text)
   const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
   if (!match) return { title: '', content: source, tags: [], summary: '', date: '' }
   const meta = parseFrontmatterBlock(match[1])
+  // asList 将 frontmatter 字段规范化为字符串列表。
   const asList = (value) => {
     if (Array.isArray(value)) return value
     // Hexo/Obsidian 常见写法是 "tags: go, 笔记"，标量也要按逗号/顿号拆开。
@@ -101,6 +103,7 @@ export function extractFrontmatter(text) {
   }
 }
 
+// guessTitle 从正文首个标题推断文章标题。
 export function guessTitle(text, fallback) {
   const front = extractFrontmatter(text).title
   if (front) return front
@@ -108,11 +111,13 @@ export function guessTitle(text, fallback) {
   return heading?.[1]?.trim() || fallback || ''
 }
 
+// isAbsoluteImage 判断图片引用是否为绝对地址或内联数据。
 export const isAbsoluteImage = (ref) => {
   const value = String(ref || '').trim().replace(/^<|>$/g, '')
   return !value || value.startsWith('#') || /^(https?:)?\/\//i.test(value) || value.startsWith('/') || value.startsWith('data:')
 }
 
+// hasRelativeImage 判断正文是否引用了相对路径图片。
 export const hasRelativeImage = (markdown) => {
   const text = String(markdown || '')
   const inline = /!\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)|<img\b[^>]*\bsrc=["']([^"']+)["']/gi
@@ -127,6 +132,7 @@ export const hasRelativeImage = (markdown) => {
   return false
 }
 
+// normalizeImageRef 规范化相对图片路径。
 export function normalizeImageRef(value) {
   let ref = String(value || '').trim().replace(/^<|>$/g, '')
   ref = ref.split(/[?#]/)[0].replace(/\\/g, '/')
@@ -138,6 +144,7 @@ export function normalizeImageRef(value) {
   return ref.replace(/^(?:\.\.?\/)+/, '').replace(/^\/+/, '')
 }
 
+// replaceImagePaths 将正文中的图片路径替换为上传后的地址。
 export function replaceImagePaths(text, map) {
   const byPath = new Map()
   const byBase = new Map()
@@ -152,6 +159,7 @@ export function replaceImagePaths(text, map) {
       if (!byBase.has(lower)) byBase.set(lower, url)
     }
   }
+  // resolve 解析相对路径引用的目标路径。
   const resolve = (raw) => {
     const norm = normalizeImageRef(raw)
     if (!norm) return null
@@ -159,6 +167,7 @@ export function replaceImagePaths(text, map) {
     const base = norm.split('/').pop()
     return byBase.get(base) || byBase.get(base.toLowerCase()) || null
   }
+  // replaceDest 替换 Markdown 链接或图片的目标地址。
   const replaceDest = (raw, prefix, suffix) => {
     const url = resolve(raw)
     return url ? `${prefix}${url}${suffix}` : `${prefix}${raw}${suffix}`
@@ -179,14 +188,5 @@ export function replaceImagePaths(text, map) {
     /^(\s*\[[^\]]+\]:\s*)(\S+)(.*)$/gm,
     (_, prefix, dest, suffix) => replaceDest(dest, prefix, suffix)
   )
-  return output
-}
-
-export function applyEdits(text, list) {
-  let output = text
-  for (const edit of list) {
-    if (!edit.find || !output.includes(edit.find)) continue
-    output = output.replace(edit.find, edit.replace)
-  }
   return output
 }

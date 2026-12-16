@@ -22,12 +22,11 @@ describe('markdown rendering', () => {
     expect(html).toContain('answer')
   })
 
-  it('renders run:js fences as runnable sandbox mounts', () => {
+  it('renders legacy run:js fences as static code', () => {
     const { html } = renderMarkdown('```run:js\nconsole.log(1)\n```')
-    expect(html).toContain('code-runner-mount')
-    expect(html).toContain('data-run-lang="js"')
-    // 代码经 encodeURIComponent 编码，不直接内联原始尖括号内容
-    expect(html).toContain(encodeURIComponent('console.log(1)'))
+    expect(html).not.toMatch(/code-runner|code-explain|iframe/)
+    expect(html).toContain('language-js')
+    expect(html.replace(/<[^>]+>/g, '')).toContain('console.log(1)')
   })
 
   it('opens external links safely and lazily loads images', () => {
@@ -86,10 +85,10 @@ describe('引用标号 [n]', () => {
 })
 
 describe('手绘印章', () => {
-  it('已知 stamp 渲染成按钮，不被 wiki 双链吞掉', () => {
+  it('略过旧版印章但保留代码中的原文', () => {
     const { html } = renderMarkdown('正文 [[stamp:first-commit]] 结束')
-    expect(html).toContain('class="stamp"')
-    expect(html).toContain('data-stamp="first-commit"')
+    expect(html).not.toContain('stamp')
+    expect(renderMarkdown('`[[stamp:first-commit]]`').html).toContain('[[stamp:first-commit]]')
     expect(html).not.toContain('wiki-link--missing')
   })
 

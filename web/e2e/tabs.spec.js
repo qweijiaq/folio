@@ -11,18 +11,18 @@ import { login } from './helpers'
 test.use({ extraHTTPHeaders: { 'X-Forwarded-For': '10.21.21.21' } })
 
 const adminTabs = [
-  ['overview', '概览'],
-  ['dashboard', '数据看板'],
+  ['dashboard', '阅读统计'],
   ['content', '内容管理'],
   ['categories', '分类管理'],
   ['series', '合集管理'],
   ['projects', '项目管理'],
-  ['images', '图片管理'],
-  ['media', '媒体管理'],
+  ['images', '图片列表'],
+  ['attachments', '附件'],
   ['requests', '阅读申请'],
-  ['notices', '全站通知'],
-  ['users', '用户与权限'],
-  ['access', '注册与邀请'],
+  ['users', '用户列表'],
+  ['access', '注册设置'],
+  ['invites', '邀请记录'],
+  ['system', '系统状态'],
   ['storage', '图片存储'],
   ['ai', 'AI 摘要'],
   ['settings', '站点设置'],
@@ -32,6 +32,14 @@ const adminTabs = [
 test('every admin tab renders its panel and clears the loading mask', async ({ page }) => {
   test.setTimeout(120_000)
   await login(page)
+  await page.goto('/admin')
+  const nav = page.getByRole('navigation', { name: '后台分区' })
+  await expect(nav).not.toContainText(/勘误处理|AI 反馈|全站通知/)
+  await expect(nav).not.toContainText('概览')
+  await expect(page.getByRole('heading', { name: '内容管理', exact: true }).first()).toBeVisible()
+  await expect(nav.getByRole('button')).toHaveCount(6)
+  await page.goto('/admin?tab=overview')
+  await expect(page).toHaveURL(/tab=content/)
   for (const [key, heading] of adminTabs) {
     await page.goto(`/admin?tab=${key}`)
     await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible()
@@ -40,11 +48,9 @@ test('every admin tab renders its panel and clears the loading mask', async ({ p
 })
 
 const meTabs = [
-  ['profile', '资料设置'],
+  ['profile', '个人资料'],
   ['security', '账号安全'],
   ['privacy', '隐私与消息'],
-  ['articles', '我的文章'],
-  ['docs', '我的文档'],
   ['favorites', '我的收藏'],
   ['history', '浏览历史'],
   ['requests', '我的阅读申请']
@@ -53,6 +59,9 @@ const meTabs = [
 test('every me tab renders its panel and clears the loading mask', async ({ page }) => {
   test.setTimeout(90_000)
   await login(page)
+  await page.goto('/me?tab=docs')
+  await expect(page).toHaveURL(/admin.*kind=doc.*mine=1/)
+  await expect(page.getByRole('combobox', { name: '内容范围' })).toContainText('我的内容')
   for (const [key, heading] of meTabs) {
     await page.goto(`/me?tab=${key}`)
     await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible()
@@ -77,13 +86,17 @@ test('the editor renders settings sidebar and writing pane after load', async ({
   await expect(page.locator('#editor-title')).toBeVisible()
 })
 
-// T22 冒烟补测：publish 拆分（导入/发布设置/审校面板）后逐面板直开，
-// 断言前两个面板渲染、首屏遮罩已揭开。
-test('the publish assistant renders import and settings panels after load', async ({ page }) => {
+test('旧发布助手进入写作导入，单篇直接回填编辑器', async ({ page }) => {
   await login(page)
   await page.goto('/publish')
-  await expect(page.getByRole('heading', { name: '1. 导入', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '2. 发布设置', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/write.*import=1/)
+  await expect(page.getByRole('heading', { name: '导入内容', exact: true })).toBeVisible()
+  await page.locator('#publish-file').setInputFiles({ name: 'note.md', mimeType: 'text/markdown', buffer: Buffer.from('# 春日手记\n\n正文内容') })
+  await page.getByRole('button', { name: '导入编辑器' }).click()
+  await expect(page.locator('.editor-input')).toHaveValue(/正文内容/)
+  await expect(page.locator('#editor-title')).toHaveValue('春日手记')
+  await expect(page.getByRole('button', { name: '导入', exact: true })).toBeDisabled()
+  await expect(page.getByText(/AI 审校|Markdown 排版/)).toHaveCount(0)
   await expect(page.locator('.page-loading')).toHaveCount(0)
 })
 
@@ -96,13 +109,9 @@ test('the mobile menu lists the main nav items, search, and highlights the curre
   const nav = page.locator('.mobile-nav')
   await expect(nav).toBeVisible()
 
-  // 主链顺序即信息架构：文章/知识库/项目/时间线/轨迹/观止/关于。
-  // 只取主项（排除资源分组的 .mobile-link--sub）：合集 / 资源库这类长尾入口
-  // 归在分组子标题下，不算主项。
   const labels = await nav.locator('.mobile-link:not(.mobile-link--sub)').allTextContents()
   const trimmed = labels.map((label) => label.trim())
-  expect(trimmed.slice(0, 7)).toEqual(['搜索', '文章', '知识库', '项目', '时间线', '轨迹', '观止'])
-  expect(trimmed).not.toContain('合集')
+  expect(trimmed).toEqual(['搜索', '文章', '知识库', '登录'])
   expect(trimmed).not.toContain('文档')
 
   // 当前页高亮：/docs 只点亮「知识库」，不误亮其它项。
@@ -131,4 +140,51 @@ test('登录后窄屏只在标签栏内部滚动，管理和个人页面不横�
       }
     }
   }
+})
+
+test('ZIP 分章导入中断后只重试未完成章节，图片路径已替换', async ({ page }) => {
+  await login(page)
+  const { default: JSZip } = await import('jszip')
+  const zip = new JSZip()
+  zip.file('chapters/10.md', '# 第二章\n\n正文二')
+  zip.file('chapters/2.md', '# 第一章\n\n![图](../images/photo.png)')
+  zip.file('images/photo.png', 'test')
+  await page.route('**/api/images', route => route.fulfill({ json: { image: { url: '/uploads/photo.png' } } }))
+  const sent = []
+  await page.route('**/api/docs', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    const body = route.request().postDataJSON()
+    sent.push(body)
+    if (sent.length === 2) return route.fulfill({ status: 500, json: { error: '模拟中断' } })
+    return route.fulfill({ status: 201, json: { doc: { id: sent.length } } })
+  })
+  await page.goto('/write?kind=doc')
+  await page.getByRole('button', { name: '导入', exact: true }).click()
+  await page.locator('#publish-file').setInputFiles({
+    name: 'book.zip', mimeType: 'application/zip', buffer: await zip.generateAsync({ type: 'nodebuffer' })
+  })
+  await page.locator('#editor-tags').fill('古典，阅读，古典')
+  await page.locator('#editor-tags').press('Enter')
+  await page.getByRole('button', { name: '确认批量导入' }).click({ timeout: 5000 })
+  await page.locator('.confirm-panel .btn-primary').click()
+  await page.getByRole('button', { name: '从第 2 章重试', exact: true }).click({ timeout: 5000 })
+  await page.locator('.confirm-panel .btn-primary').click()
+  await expect(page).toHaveURL(/admin.*kind=doc/)
+  expect(sent.map(item => item.title)).toEqual(['第一章', '第二章', '第二章'])
+  expect(sent[0].content).toContain('](/uploads/photo.png)')
+  expect(sent[0].tags).toEqual(['古典', '阅读'])
+  expect(sent[1].dedupe).toEqual(sent[2].dedupe)
+  expect(sent.every(item => item.kind === 'doc' && item.status === 'draft')).toBe(true)
+})
+
+test('搜索可切换到 AI，保留关键词且不自动发送问题', async ({ page }) => {
+  await login(page)
+  const requests = []
+  page.on('request', req => { if (req.url().includes('/api/ai/ask')) requests.push(req.url()) })
+  await page.goto('/search?q=Vue')
+  await page.getByRole('link', { name: 'AI 回答', exact: true }).click()
+  await expect(page.locator('#ask-question')).toHaveValue('Vue')
+  await page.getByRole('link', { name: '搜索结果', exact: true }).click()
+  await expect(page.locator('.search-form input')).toHaveValue('Vue')
+  expect(requests).toHaveLength(0)
 })

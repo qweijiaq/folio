@@ -12,6 +12,7 @@ export function temperatureLevel(progress, dwellSeconds) {
   return Math.min(4, Math.max(0, level))
 }
 
+// useReadingTemperature 跟踪用户阅读活跃度并派生温度状态。
 export function useReadingTemperature(progressRef) {
   const dwellSeconds = ref(0)
   let timer = null

@@ -3,6 +3,7 @@
 // 契约：与壳层共享 provide('publishModel') 的 reactive 模型，字段就地读写，
 // 请求参数、时机、顺序与原 Publish.vue 内联实现一致；不用 props/emit，
 // 因为导入结果（rawMarkdown/chapters/title/sectionTitle 等）直接被发布主流程消费。
+import { flushTagInput } from '../write/shared'
 import { inject } from 'vue'
 import JSZip from 'jszip'
 import { api } from '../../api/client'
@@ -14,20 +15,30 @@ import { sortChapterEntries } from './chapters'
 
 const model = inject('publishModel')
 
+// loadMarkdown 读取导入的 Markdown 内容并解析。
 function loadMarkdown(text, fallbackTitle) {
   const parsed = extractFrontmatter(text)
   model.rawMarkdown = parsed.content || text
   model.title = parsed.title || guessTitle(text, fallbackTitle) || model.title
   // frontmatter 里的 tags / summary 以前被整体丢弃，从 Obsidian/Hexo 导入的内容要重填一遍。
-  if (parsed.tags?.length) model.tagsText = parsed.tags.join(', ')
+  model.tags = []
+  model.tagsUi.input = parsed.tags?.join(', ') || ''
+  flushTagInput(model, model.tagsUi)
   if (parsed.summary && !model.abstract?.trim()) model.abstract = parsed.summary
-  model.revisedMarkdown = ''
-  model.issues = []
-  model.edits = []
 }
 
+// handleFile 处理选中的 Markdown 或 ZIP 文件。
 async function handleFile(file) {
-  if (!file) return
+  if (!file || model.reading || model.uploading) return
+  model.reading = true
+  model.batchPublish = false
+  model.abstract = ''
+  model.tags = []
+  model.tagsUi.input = ''
+  model.sectionTitle = ''
+  model.rawMarkdown = ''
+  model.chapters = []
+  model.title = ''
   model.fileName = file.name
   try {
     if (/\.md$/i.test(file.name)) {
@@ -98,6 +109,7 @@ async function handleFile(file) {
       model.chapters = list
     }
 
+    model.batchPublish = model.chapters.length > 1
     if (model.zipImages.length) {
       toast(`已读取 ${markdownFiles.length} 个 Markdown、${model.zipImages.length} 张图片，正在自动上传…`)
       await uploadZipImages()
@@ -106,15 +118,19 @@ async function handleFile(file) {
     }
   } catch (err) {
     toastError(err)
+  } finally {
+    model.reading = false
   }
 }
 
+// onFile 响应文件输入框的选择事件。
 async function onFile(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   await handleFile(file)
 }
 
+// onDrop 处理拖拽导入文件。
 function onDrop(event) {
   const file = event.dataTransfer?.files?.[0]
   if (file) handleFile(file)
@@ -122,10 +138,12 @@ function onDrop(event) {
 
 const IMAGE_CACHE_PREFIX = 'folio.publish.images.v1'
 
+// imageCacheKey 生成导入图片缓存的键。
 function imageCacheKey() {
   return `${IMAGE_CACHE_PREFIX}.${auth.user?.id || 'anon'}`
 }
 
+// loadImageCache 读取已上传图片的缓存映射。
 function loadImageCache() {
   try {
     const raw = localStorage.getItem(imageCacheKey())
@@ -136,6 +154,7 @@ function loadImageCache() {
   }
 }
 
+// saveImageCache 保存已上传图片的缓存映射。
 function saveImageCache(cache) {
   try {
     const entries = Object.entries(cache)
@@ -146,6 +165,7 @@ function saveImageCache(cache) {
   }
 }
 
+// hashBlob 计算文件内容的哈希用于去重。
 async function hashBlob(blob) {
   if (!globalThis.crypto?.subtle) return ''
   try {
@@ -156,6 +176,7 @@ async function hashBlob(blob) {
   }
 }
 
+// uploadZipImages 上传 ZIP 中包含的图片并替换引用。
 async function uploadZipImages() {
   if (!model.zipImages.length || model.uploading) return model.imagesUploaded
   model.uploading = true
@@ -221,11 +242,11 @@ async function uploadZipImages() {
 
 <template>
   <section class="publish-panel">
-    <h2>1. 导入</h2>
+    <h2>导入内容</h2>
     <div class="field">
       <label>导入文件</label>
-      <label class="publish-file-picker" for="publish-file" @dragover.prevent @drop.prevent="onDrop">
-        <input id="publish-file" class="publish-file-input" type="file" accept=".md,.zip" @change="onFile" />
+      <label class="publish-file-picker" for="publish-file" tabindex="0" role="button" @keydown.enter.prevent="$refs.filePicker.click()" @keydown.space.prevent="$refs.filePicker.click()" @dragover.prevent @drop.prevent="onDrop">
+        <input ref="filePicker" id="publish-file" tabindex="-1" :disabled="model.reading || model.uploading" class="publish-file-input" type="file" accept=".md,.zip" @change="onFile" />
         <span class="publish-file-icon"><Icon name="cloud" :size="22" /></span>
         <span class="publish-file-text">
           <strong>{{ model.fileName || '选择 Markdown 或 zip 文件' }}</strong>
@@ -235,9 +256,12 @@ async function uploadZipImages() {
       </label>
       <p class="hint">zip 支持 book.md + chapters/*.md + images/*，会自动读取章节和图片。</p>
     </div>
-    <div class="field">
+    <ol v-if="model.batchPublish && model.chapters.length > 1">
+      <li v-for="chapter in model.chapters" :key="chapter.name">{{ chapter.title }}</li>
+    </ol>
+    <div v-else class="field">
       <label for="publish-content">正文 Markdown</label>
-      <textarea id="publish-content" v-model="model.rawMarkdown" rows="20" placeholder="粘贴 Markdown，或上传 .md / .zip"></textarea>
+      <textarea id="publish-content" v-model="model.rawMarkdown" rows="9" placeholder="粘贴 Markdown，或上传 .md / .zip"></textarea>
     </div>
     <div v-if="model.zipImages.length" class="publish-images">
       <p>

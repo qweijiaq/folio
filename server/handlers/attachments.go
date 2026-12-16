@@ -25,10 +25,12 @@ var allowedAttachmentExts = map[string]bool{
 	".mp4": true, ".webm": true,
 }
 
+// isHTTPURL 判断字符串是否为 http 或 https 链接。
 func isHTTPURL(value string) bool {
 	return strings.HasPrefix(value, "http://") || strings.HasPrefix(value, "https://")
 }
 
+// normalizeAttachments 清理并校验附件列表，限制数量与字段长度。
 func normalizeAttachments(items []models.Attachment) ([]models.Attachment, error) {
 	if len(items) > 12 {
 		return nil, fmt.Errorf("最多添加 12 个附件")
@@ -75,6 +77,7 @@ func normalizeAttachments(items []models.Attachment) ([]models.Attachment, error
 	return out, nil
 }
 
+// sameAttachments 判断两组附件是否完全一致。
 func sameAttachments(a, b []models.Attachment) bool {
 	if len(a) != len(b) {
 		return false
@@ -156,4 +159,37 @@ func (a *API) AttachmentUpload(c *gin.Context) {
 			MIME:  mimeType,
 		},
 	})
+}
+
+// AdminAttachments 按所属内容分页，只返回有编辑权限的内容及附件元数据。
+// 文件地址由原文加载，管理清单不另设下载通道。
+func (a *API) AdminAttachments(c *gin.Context) {
+	user := currentUser(c)
+	page, size := pageParams(c)
+	q := a.DB.Model(&models.Document{}).Where("kind IN ? AND attachments IS NOT NULL AND attachments NOT IN ?", models.CoreKinds(), []string{"", "[]", "null"})
+	if !isSuperAdmin(user) {
+		q = q.Where("author_id = ?", user.ID)
+	}
+	if text := trim(c.Query("q")); text != "" {
+		q = q.Where("title LIKE ? ESCAPE '!'", likePattern(text))
+	}
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		fail(c, 500, "读取附件失败")
+		return
+	}
+	var rows []models.Document
+	if err := q.Select("id, kind, title, status, attachments").Order("updated_at DESC, id DESC").Offset((page - 1) * size).Limit(size).Find(&rows).Error; err != nil {
+		fail(c, 500, "读取附件失败")
+		return
+	}
+	items := make([]gin.H, 0, len(rows))
+	for _, d := range rows {
+		files := make([]gin.H, 0, len(d.Attachments))
+		for _, v := range d.Attachments {
+			files = append(files, gin.H{"title": v.Title, "kind": v.Kind, "size": v.Size})
+		}
+		items = append(items, gin.H{"id": d.ID, "kind": d.Kind, "title": d.Title, "status": d.Status, "files": files})
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
 }

@@ -33,10 +33,6 @@ type Config struct {
 	StorageProvider string
 	UploadDir       string
 	MaxUploadMB     int
-	// 媒体分类上限：视频/音频文件通常远大于图片，默认回落到 MaxUploadMB。
-	// 0 表示未单独配置。
-	MaxVideoMB int
-	MaxAudioMB int
 
 	QiniuAccessKey string
 	QiniuSecretKey string
@@ -112,6 +108,7 @@ var exampleSecrets = map[string]bool{
 	"change-me-to-a-long-random-string": true,
 }
 
+// isExampleSecret 判断密钥是否为示例占位值，避免生产环境误用。
 func isExampleSecret(secret string) bool {
 	return exampleSecrets[strings.TrimSpace(secret)]
 }
@@ -164,6 +161,7 @@ func (c Config) TrustedProxyList() []string {
 	return items
 }
 
+// getenv 读取环境变量，未设置时返回回退值。
 func getenv(key, fallback string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v
@@ -184,6 +182,7 @@ func demoBootSeconds(demo bool) int {
 	return value
 }
 
+// envBool 解析布尔环境变量，支持常见的真值写法。
 func envBool(key string, fallback bool) bool {
 	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
 	if v == "" {
@@ -201,26 +200,12 @@ func positiveInt(raw string) int {
 	return n
 }
 
-// MaxMediaMB 返回媒体上传（/api/media）的请求体上限：取图片/视频/音频三者最大值，
-// 缺省项按 MaxUploadMB 算。BodyLimit 用它放行视频，否则视频会被按图片上限截断。
-func (c Config) MaxMediaMB() int {
-	mb := c.MaxUploadMB
-	if mb < 1 {
-		mb = 10
-	}
-	if c.MaxVideoMB > mb {
-		mb = c.MaxVideoMB
-	}
-	if c.MaxAudioMB > mb {
-		mb = c.MaxAudioMB
-	}
-	return mb
-}
-
+// AIEnabled 报告是否配置了可用的 AI 服务。
 func (c Config) AIEnabled() bool {
 	return strings.TrimSpace(c.AIAPIKey) != ""
 }
 
+// QiniuEnabled 报告是否配置了七牛对象存储。
 func (c Config) QiniuEnabled() bool {
 	return strings.TrimSpace(c.QiniuAccessKey) != "" &&
 		strings.TrimSpace(c.QiniuSecretKey) != "" &&
@@ -228,12 +213,14 @@ func (c Config) QiniuEnabled() bool {
 		strings.TrimSpace(c.QiniuDomain) != ""
 }
 
+// QQEnabled 报告是否配置了 QQ 登录。
 func (c Config) QQEnabled() bool {
 	return strings.TrimSpace(c.QQAppID) != "" &&
 		strings.TrimSpace(c.QQAppKey) != "" &&
 		strings.TrimSpace(c.QQRedirect) != ""
 }
 
+// Load 从环境变量加载配置并校验关键项。
 func Load() Config {
 	secret := getenv("FOLIO_SECRET", "folio-dev-secret-change-me")
 	driver := strings.ToLower(getenv("FOLIO_DB_DRIVER", "sqlite"))
@@ -270,15 +257,15 @@ func Load() Config {
 		smtpPort = 587
 	}
 	return Config{
-		Addr:      getenv("FOLIO_ADDR", ":8080"),
-		Secret:    secret,
-		WebDist:   getenv("FOLIO_WEB", "../web/dist"),
-		Demo:      demo,
-		SiteName:  getenv("FOLIO_SITE_NAME", "知微"),
-		SiteDesc:  getenv("FOLIO_SITE_DESC", "在上海做前端，业余写桌面端与本地优先的 AI 工具：数据留在本机，结论要能被验证。这里存放做这些工具的过程与思考。"),
-		SiteOwner: getenv("FOLIO_SITE_OWNER", "weijia"),
+		Addr:       getenv("FOLIO_ADDR", ":8080"),
+		Secret:     secret,
+		WebDist:    getenv("FOLIO_WEB", "../web/dist"),
+		Demo:       demo,
+		SiteName:   getenv("FOLIO_SITE_NAME", "知微"),
+		SiteDesc:   getenv("FOLIO_SITE_DESC", "在上海做前端，业余写桌面端与本地优先的 AI 工具：数据留在本机，结论要能被验证。这里存放做这些工具的过程与思考。"),
+		SiteOwner:  getenv("FOLIO_SITE_OWNER", "weijia"),
 		SiteGithub: getenv("FOLIO_SITE_GITHUB", ""),
-		SiteURL:   strings.TrimRight(getenv("FOLIO_SITE_URL", ""), "/"),
+		SiteURL:    strings.TrimRight(getenv("FOLIO_SITE_URL", ""), "/"),
 
 		DBDriver: driver,
 		DBPath:   dbPath,
@@ -287,8 +274,6 @@ func Load() Config {
 		StorageProvider: provider,
 		UploadDir:       getenv("FOLIO_UPLOAD_DIR", "./data/uploads"),
 		MaxUploadMB:     uploadMB,
-		MaxVideoMB:      positiveInt(getenv("FOLIO_UPLOAD_VIDEO_MB", "")),
-		MaxAudioMB:      positiveInt(getenv("FOLIO_UPLOAD_AUDIO_MB", "")),
 
 		QiniuAccessKey: getenv("FOLIO_QINIU_ACCESS_KEY", ""),
 		QiniuSecretKey: getenv("FOLIO_QINIU_SECRET_KEY", ""),

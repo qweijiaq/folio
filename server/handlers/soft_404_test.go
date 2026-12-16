@@ -47,32 +47,6 @@ func TestDetailEndpoints404(t *testing.T) {
 		t.Fatalf("作者本人读草稿应 200，实际 %d", status)
 	}
 
-	// 合集不存在。
-	if status, _ := s.do(t, "GET", "/api/collections/999999", "", nil); status != http.StatusNotFound {
-		t.Fatalf("不存在的合集应 404，实际 %d", status)
-	}
-	// 合集 id=0 这种非法值走参数校验，400 也满足"不得 200 空壳"的底线。
-	if status, _ := s.do(t, "GET", "/api/collections/0", "", nil); status != http.StatusBadRequest && status != http.StatusNotFound {
-		t.Fatalf("合集 id=0 应 400/404，实际 %d", status)
-	}
-
-	// 合集：私有合集对他人 404（区分"私有/无权"）。
-	status, colCreated := s.do(t, "POST", "/api/collections", adminToken, map[string]any{
-		"title": "只给自己看", "visibility": "private", "items": []any{},
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("创建私有合集失败: %d %v", status, colCreated)
-	}
-	colID := uint(number(obj(colCreated, "collection")["id"]))
-	otherToken, _ := s.register(t, "reader")
-	status, data = s.do(t, "GET", fmt.Sprintf("/api/collections/%d", colID), otherToken, nil)
-	if status != http.StatusNotFound {
-		t.Fatalf("他人读私有合集应 404，实际 %d", status)
-	}
-	if msg, _ := data["error"].(string); !strings.Contains(msg, "私有") && !strings.Contains(msg, "无权") {
-		t.Fatalf("私有合集 404 文案应区分权限，实际 %q", msg)
-	}
-
 	// 用户不存在。
 	if status, _ := s.do(t, "GET", "/api/users/no-such-user-xyz", "", nil); status != http.StatusNotFound {
 		t.Fatalf("不存在的用户应 404，实际 %d", status)
@@ -83,10 +57,6 @@ func TestDetailEndpoints404(t *testing.T) {
 		t.Fatalf("不存在的系列应 404，实际 %d", status)
 	}
 
-	// 媒体资源不存在。
-	if status, _ := s.do(t, "GET", "/api/media/999999", "", nil); status != http.StatusNotFound {
-		t.Fatalf("不存在的媒体应 404，实际 %d", status)
-	}
 }
 
 // TestSPAUnknownRouteIs404 锁定 §C1 的前端半边：SSR/SPA 兜底对未知路由必须回 404
@@ -105,13 +75,13 @@ func TestSPAUnknownRouteIs404(t *testing.T) {
 		{path: "/articles/999999", want: http.StatusNotFound},
 		{path: "/docs/999999", want: http.StatusNotFound},
 		{path: "/series/999999", want: http.StatusNotFound},
-		{path: "/collections/999999", want: http.StatusNotFound},
 		{path: "/u/no-such-user-xyz", want: http.StatusNotFound},
 		// 已知静态页仍是 200。
-		{path: "/projects", want: http.StatusOK},
-		{path: "/timeline", want: http.StatusOK},
-		{path: "/shouts", want: http.StatusOK},
-		{path: "/graph", want: http.StatusOK},
+		{path: "/projects", want: http.StatusFound},
+		{path: "/timeline", want: http.StatusNotFound},
+		{path: "/graph", want: http.StatusNotFound},
+		{path: "/publish", want: http.StatusOK},
+		{path: "/write", want: http.StatusOK},
 		{path: "/", want: http.StatusOK},
 	}
 	for _, tc := range cases {

@@ -17,6 +17,7 @@ const tagsLoaded = new Set()
 const tagsCache = new Map()
 const tagsPending = new Map()
 
+// loadCategories 加载并缓存分类列表。
 export async function loadCategories(force = false) {
   if (categoriesLoaded && !force) return categories.value
   let pending = categoriesPending
@@ -40,6 +41,7 @@ export async function loadCategories(force = false) {
   return pending
 }
 
+// loadTags 加载并缓存标签列表。
 export async function loadTags(force = false, kind = '') {
   const bucket = kind || ''
   if (tagsLoaded.has(bucket) && !force) {
@@ -78,6 +80,7 @@ export async function load(force = false, { kind = 'article' } = {}) {
   }
 }
 
+// invalidate 使分类与标签缓存失效。
 export function invalidate() {
   epoch += 1
   categoriesLoaded = false

@@ -50,6 +50,7 @@ func CoverPNG(seed, kind string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// blend 按比例 t 在两个颜色之间线性插值。
 func blend(a, b color.RGBA, t float64) color.RGBA {
 	mix := func(x, y uint8) uint8 {
 		return uint8(float64(x)*(1-t) + float64(y)*t)
@@ -57,6 +58,7 @@ func blend(a, b color.RGBA, t float64) color.RGBA {
 	return color.RGBA{R: mix(a.R, b.R), G: mix(a.G, b.G), B: mix(a.B, b.B), A: 255}
 }
 
+// parseHex 将 #RRGGBB 颜色解析为 RGBA，解析失败时返回墨色。
 func parseHex(hex string) color.RGBA {
 	if len(hex) != 7 || hex[0] != '#' {
 		return color.RGBA{R: 244, G: 243, B: 238, A: 255}
@@ -67,6 +69,7 @@ func parseHex(hex string) color.RGBA {
 	return color.RGBA{R: uint8(r), G: uint8(g), B: uint8(b), A: 255}
 }
 
+// drawCircle 在图像上绘制空心圆环。
 func drawCircle(img *image.RGBA, cx, cy, radius float64, thickness int, c color.RGBA) {
 	const segments = 160
 	points := make([][2]float64, 0, segments+1)
@@ -77,12 +80,14 @@ func drawCircle(img *image.RGBA, cx, cy, radius float64, thickness int, c color.
 	drawPolyline(img, points, thickness, c)
 }
 
+// drawPolyline 连接相邻点绘制折线。
 func drawPolyline(img *image.RGBA, points [][2]float64, thickness int, c color.RGBA) {
 	for i := 1; i < len(points); i++ {
 		drawLine(img, points[i-1][0], points[i-1][1], points[i][0], points[i][1], thickness, c)
 	}
 }
 
+// drawLine 用圆头笔触绘制线段。
 func drawLine(img *image.RGBA, x1, y1, x2, y2 float64, thickness int, c color.RGBA) {
 	dx := x2 - x1
 	dy := y2 - y1
@@ -97,6 +102,7 @@ func drawLine(img *image.RGBA, x1, y1, x2, y2 float64, thickness int, c color.RG
 	}
 }
 
+// drawDot 以实心圆点绘制笔触，使线端呈圆角。
 func drawDot(img *image.RGBA, cx, cy, radius float64, c color.RGBA) {
 	minX := int(math.Floor(cx - radius))
 	maxX := int(math.Ceil(cx + radius))

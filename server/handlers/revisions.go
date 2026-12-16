@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// saveRevision 在文档变更前保存可恢复的历史版本。
 func (a *API) saveRevision(doc *models.Document, editor *models.User) error {
 	editorName := ""
 	editorID := uint(0)
@@ -39,6 +40,7 @@ func (a *API) saveRevision(doc *models.Document, editor *models.User) error {
 	}).Error
 }
 
+// sameUintPtr 判断两个可选无符号整数是否相等。
 func sameUintPtr(a, b *uint) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
@@ -46,6 +48,7 @@ func sameUintPtr(a, b *uint) bool {
 	return *a == *b
 }
 
+// sameTimePtr 判断两个可选时间是否相等。
 func sameTimePtr(a, b *time.Time) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
@@ -53,6 +56,7 @@ func sameTimePtr(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
+// sameTags 判断两个标签集合是否一致。
 func sameTags(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
@@ -65,6 +69,7 @@ func sameTags(a, b []string) bool {
 	return true
 }
 
+// documentChanged 判断文档内容或元数据是否发生变化。
 func (a *API) documentChanged(doc *models.Document, in docInput, abstract string, categoryID *uint) bool {
 	if doc.Title != in.Title || doc.Abstract != abstract || doc.Content != in.Content ||
 		doc.Status != in.Status || !sameTimePtr(doc.PublishAt, in.PublishAt) || !sameUintPtr(doc.ParentID, in.ParentID) ||
@@ -72,7 +77,7 @@ func (a *API) documentChanged(doc *models.Document, in docInput, abstract string
 		!sameTags(doc.Tags, normalizeTags(in.Tags)) {
 		return true
 	}
-	if in.Pinned != nil && doc.Pinned != *in.Pinned {
+	if doc.Kind == models.KindArticle && in.Pinned != nil && doc.Pinned != *in.Pinned {
 		return true
 	}
 	if in.OpenComment != nil && doc.OpenComment != *in.OpenComment {
@@ -90,53 +95,14 @@ func (a *API) documentChanged(doc *models.Document, in docInput, abstract string
 	return false
 }
 
-// DocTimeline 是公开只读的版本时间轴：只返回元数据（时间、编辑者昵称、标题/摘要是否变化），
-// 绝不返回正文或 diff。正文 diff 仍限 staff 走 /revisions。可见性复用 visibleDoc。
-func (a *API) DocTimeline(c *gin.Context) {
-	id, ok := paramID(c)
-	if !ok {
-		return
-	}
-	doc, ok := a.visibleDoc(c, id)
-	if !ok {
-		return
-	}
-	var revisions []models.DocumentRevision
-	// 取足够多条用于对比「相对上一版是否变化」，但只输出有限窗口。
-	a.DB.Select("id", "created_at", "title", "abstract", "editor_name").
-		Where("doc_id = ?", doc.ID).Order("id DESC").Limit(60).Find(&revisions)
-	items := make([]gin.H, 0, len(revisions))
-	for i, revision := range revisions {
-		// 与上一版（数组中更晚的一条 = 更早的版本）比较，判断标题/摘要是否变化。
-		var titleChanged, abstractChanged bool
-		if i+1 < len(revisions) {
-			prev := revisions[i+1]
-			titleChanged = prev.Title != revision.Title
-			abstractChanged = prev.Abstract != revision.Abstract
-		}
-		items = append(items, gin.H{
-			"id":              revision.ID,
-			"createdAt":       revision.CreatedAt,
-			"title":           revision.Title,
-			"abstract":        revision.Abstract,
-			"editorName":      revision.EditorName,
-			"titleChanged":    titleChanged,
-			"abstractChanged": abstractChanged,
-		})
-		if len(items) >= 30 {
-			break
-		}
-	}
-	c.JSON(http.StatusOK, gin.H{"items": items})
-}
-
+// RevisionList 返回文档的历史版本列表。
 func (a *API) RevisionList(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
 		return
 	}
 	var doc models.Document
-	if err := a.DB.First(&doc, id).Error; err != nil {
+	if err := a.DB.Where("kind IN ?", models.ContentKinds()).First(&doc, id).Error; err != nil {
 		fail(c, http.StatusNotFound, "内容不存在")
 		return
 	}
@@ -161,6 +127,7 @@ func (a *API) RevisionList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// RevisionDetail 返回指定历史版本详情。
 func (a *API) RevisionDetail(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -171,7 +138,7 @@ func (a *API) RevisionDetail(c *gin.Context) {
 		return
 	}
 	var doc models.Document
-	if err := a.DB.First(&doc, id).Error; err != nil {
+	if err := a.DB.Where("kind IN ?", models.ContentKinds()).First(&doc, id).Error; err != nil {
 		fail(c, http.StatusNotFound, "内容不存在")
 		return
 	}
@@ -187,6 +154,7 @@ func (a *API) RevisionDetail(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"revision": revision})
 }
 
+// RevisionRestore 将文档恢复到指定历史版本。
 func (a *API) RevisionRestore(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -197,7 +165,7 @@ func (a *API) RevisionRestore(c *gin.Context) {
 		return
 	}
 	var doc models.Document
-	if err := a.DB.First(&doc, id).Error; err != nil {
+	if err := a.DB.Where("kind IN ?", models.ContentKinds()).First(&doc, id).Error; err != nil {
 		fail(c, http.StatusNotFound, "内容不存在")
 		return
 	}
@@ -241,7 +209,9 @@ func (a *API) RevisionRestore(c *gin.Context) {
 	doc.CategoryID = revision.CategoryID
 	doc.SeriesID = revision.SeriesID
 	doc.SeriesOrder = revision.SeriesOrder
-	doc.Pinned = revision.Pinned
+	if doc.Kind == models.KindArticle {
+		doc.Pinned = revision.Pinned
+	}
 	doc.OpenComment = revision.OpenComment
 	doc.Sort = revision.Sort
 	fields := []string{"title", "abstract", "content", "tags", "status", "publish_at", "private", "search_hidden", "parent_id", "category_id", "series_id", "series_order", "pinned", "open_comment", "sort"}

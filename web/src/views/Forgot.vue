@@ -32,6 +32,7 @@ onMounted(async () => {
   }
 })
 
+// submit 提交邮箱验证码与新密码以重置密码。
 async function submit() {
   error.value = ''
   if (!form.value.email.trim()) {
@@ -72,8 +73,8 @@ async function submit() {
     <div class="auth-layout container">
       <aside class="auth-art">
         <div class="auth-art-inner">
-          <span class="eyebrow">知微 · 个人知识花园</span>
-          <blockquote>忘记密码没关系，<br />邮箱还记得你。</blockquote>
+          <span class="eyebrow">知微 · 文章与手册</span>
+          <blockquote>用注册邮箱收验证码，<br />再设一个新密码。</blockquote>
           <p>验证码会发送到账号绑定的邮箱，10 分钟内有效，用后即失效。</p>
         </div>
       </aside>

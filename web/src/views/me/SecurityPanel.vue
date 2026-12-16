@@ -29,6 +29,7 @@ const sessionsLoading = ref(false)
 const sessionBusy = ref(0)
 
 // 长期 API 令牌：给脚本/外部工具（illustrated-book 等）用。明文只在创建时出现一次。
+const canIssue = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 const apiTokens = ref([])
 const apiTokensLoading = ref(false)
 const apiTokenBusy = ref(false)
@@ -53,6 +54,7 @@ async function loadApiTokens() {
   }
 }
 
+// createApiToken 创建新的 API 访问令牌。
 async function createApiToken() {
   apiTokenBusy.value = true
   try {
@@ -70,6 +72,7 @@ async function createApiToken() {
   }
 }
 
+// revokeApiToken 撤销指定 API 令牌。
 async function revokeApiToken(token) {
   if (!(await confirmDialog({ title: '吊销令牌', message: `吊销「${token.label}」？用它调用的脚本会立即失效。`, confirmText: '吊销', danger: true }))) return
   try {
@@ -82,6 +85,7 @@ async function revokeApiToken(token) {
   }
 }
 
+// copyFreshToken 复制刚创建的令牌明文。
 async function copyFreshToken() {
   try {
     await navigator.clipboard.writeText(freshToken.value)
@@ -93,6 +97,7 @@ async function copyFreshToken() {
 
 const otherSessions = computed(() => sessions.value.filter((session) => !session.current).length)
 
+// loadLoginRecords 加载登录记录。
 async function loadLoginRecords() {
   try {
     const data = await api.get('/me/login-records')
@@ -102,6 +107,7 @@ async function loadLoginRecords() {
   }
 }
 
+// loadSessions 加载活跃会话列表。
 async function loadSessions() {
   sessionsLoading.value = true
   try {
@@ -114,6 +120,7 @@ async function loadSessions() {
   }
 }
 
+// changePassword 校验旧密码并修改密码。
 async function changePassword() {
   if (!passwordForm.oldPassword || !passwordForm.newPassword) {
     toast('请填写原密码和新密码')
@@ -144,6 +151,7 @@ async function changePassword() {
   }
 }
 
+// bindEmail 绑定并验证邮箱。
 async function bindEmail() {
   const email = emailForm.email.trim()
   if (!email) {
@@ -168,6 +176,7 @@ async function bindEmail() {
   }
 }
 
+// revokeSession 撤销指定登录会话。
 async function revokeSession(session) {
   const label = session.device || '该设备'
   const question = session.current ? '退出当前设备后需要重新登录，继续？' : `退出「${label}」这个登录会话？`
@@ -190,6 +199,7 @@ async function revokeSession(session) {
   }
 }
 
+// revokeOtherSessions 撤销除当前会话外的全部会话。
 async function revokeOtherSessions() {
   if (!otherSessions.value) return
   if (!(await confirmDialog({ title: '退出其他设备', message: `退出其他 ${otherSessions.value} 个登录会话？`, confirmText: '退出', danger: true }))) return
@@ -202,8 +212,9 @@ async function revokeOtherSessions() {
   }
 }
 
+// revokeAllSessions 撤销全部登录会话。
 async function revokeAllSessions() {
-  if (!(await confirmDialog({ title: '退出所有设备', message: '退出所有设备后需要重新登录，确定继续？', confirmText: '退出所有设备', danger: true }))) return
+  if (!(await confirmDialog({ title: '退出所有设备', message: '所有设备将退出登录，外部工具的 API 令牌也将失效。确定继续？', confirmText: '退出所有设备', danger: true }))) return
   try {
     await api.post('/me/sessions/revoke-all')
     logoutLocal()
@@ -281,47 +292,6 @@ onMounted(async () => {
       <p v-else class="hint">站点未配置邮件服务，暂时不能绑定或验证邮箱。</p>
     </section>
 
-    <section class="api-tokens">
-      <header>
-        <h3>API 令牌</h3>
-        <p>给脚本或外部工具用（例如把图解长文自动登记到作品墙）。令牌等同这把账号的权限，只应填在可信的工具里。</p>
-      </header>
-
-      <div v-if="freshToken" class="api-token-fresh">
-        <p><strong>新令牌只显示这一次，请立即复制保存：</strong></p>
-        <code class="api-token-value code-grouped" :title="freshToken">{{ formatCodeGroups(freshToken) }}</code>
-        <div class="form-actions">
-          <button class="btn btn-primary btn-sm" type="button" @click="copyFreshToken">复制原始令牌</button>
-          <button class="btn btn-ghost btn-sm" type="button" @click="freshToken = ''">我已保存</button>
-        </div>
-      </div>
-
-      <div class="api-token-create">
-        <input v-model="newTokenLabel" maxlength="64" placeholder="令牌名称，例如 illustrated-book" aria-label="令牌名称" />
-        <SelectBox
-          id="api-token-expires"
-          v-model="newTokenExpires"
-          :options="tokenExpireOptions"
-          aria-label="令牌有效期"
-        />
-        <button class="btn btn-primary btn-sm" type="button" :disabled="apiTokenBusy" @click="createApiToken">
-          {{ apiTokenBusy ? '生成中…' : '生成令牌' }}
-        </button>
-      </div>
-
-      <p v-if="apiTokensLoading" class="muted loading-line">正在加载令牌…</p>
-      <p v-else-if="!apiTokens.length" class="muted">还没有 API 令牌。</p>
-      <ul v-else class="api-token-list">
-        <li v-for="token in apiTokens" :key="token.id" class="api-token-row">
-          <div>
-            <strong>{{ token.label }}</strong>
-            <span class="session-meta">创建于 {{ timeAgo(token.createdAt) }} · 到期 {{ new Date(token.expiresAt).toLocaleDateString('zh-CN') }}</span>
-          </div>
-          <button class="btn btn-ghost btn-sm" type="button" @click="revokeApiToken(token)">吊销</button>
-        </li>
-      </ul>
-    </section>
-
     <section class="session-manager">
       <header>
         <h3>登录设备</h3>
@@ -333,8 +303,7 @@ onMounted(async () => {
         <li v-for="session in sessions" :key="session.id" class="session-row">
           <div class="session-main">
             <div class="session-device">
-              <strong>{{ session.kind === 'api' ? session.label || 'API 令牌' : (session.device || '未知设备') }}</strong>
-              <span v-if="session.kind === 'api'" class="badge">API 令牌</span>
+              <strong>{{ session.device || '未知设备' }}</strong>
               <span v-if="session.current" class="badge badge-live">当前设备</span>
             </div>
             <span class="session-meta">{{ session.ip || '未知 IP' }} · 最近活跃 {{ timeAgo(session.lastSeenAt) }}</span>
@@ -358,6 +327,47 @@ onMounted(async () => {
           退出所有设备
         </button>
       </div>
+    </section>
+
+    <section v-if="canIssue || apiTokens.length" class="api-tokens">
+      <header>
+        <h3>外部工具授权</h3>
+        <p>API 令牌与账号权限相同。退出其他设备不会中断外部工具。</p>
+      </header>
+
+      <div v-if="freshToken" class="api-token-fresh">
+        <p><strong>新令牌只显示这一次，请立即复制保存：</strong></p>
+        <code class="api-token-value code-grouped" :title="freshToken">{{ formatCodeGroups(freshToken) }}</code>
+        <div class="form-actions">
+          <button class="btn btn-primary btn-sm" type="button" @click="copyFreshToken">复制原始令牌</button>
+          <button class="btn btn-ghost btn-sm" type="button" @click="freshToken = ''">我已保存</button>
+        </div>
+      </div>
+
+      <div v-if="canIssue" class="api-token-create">
+        <input v-model="newTokenLabel" maxlength="64" placeholder="令牌名称，例如 illustrated-book" aria-label="令牌名称" />
+        <SelectBox
+          id="api-token-expires"
+          v-model="newTokenExpires"
+          :options="tokenExpireOptions"
+          aria-label="令牌有效期"
+        />
+        <button class="btn btn-primary btn-sm" type="button" :disabled="apiTokenBusy" @click="createApiToken">
+          {{ apiTokenBusy ? '生成中…' : '生成令牌' }}
+        </button>
+      </div>
+
+      <p v-if="apiTokensLoading" class="muted loading-line">正在加载令牌…</p>
+      <p v-else-if="!apiTokens.length" class="muted">还没有 API 令牌。</p>
+      <ul v-else class="api-token-list">
+        <li v-for="token in apiTokens" :key="token.id" class="api-token-row">
+          <div>
+            <strong>{{ token.label }}</strong>
+            <span class="session-meta">创建于 {{ timeAgo(token.createdAt) }} · 到期 {{ new Date(token.expiresAt).toLocaleDateString('zh-CN') }}</span>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" @click="revokeApiToken(token)">吊销</button>
+        </li>
+      </ul>
     </section>
 
     <section class="login-records">

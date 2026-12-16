@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// deviceLabel 从 User-Agent 提取设备与浏览器名称。
 func deviceLabel(ua string) string {
 	lower := strings.ToLower(ua)
 	browser := ""
@@ -97,6 +98,7 @@ func (a *API) checkSession(u *models.User, claims *tokenClaims) sessionState {
 	return sessionOK
 }
 
+// sessionPayload 组装会话展示信息并标注当前会话。
 func sessionPayload(session models.UserSession, currentTokenID string) gin.H {
 	return gin.H{
 		"id":         session.ID,
@@ -127,6 +129,7 @@ func (a *API) sessionValidByTokenID(ctx context.Context, userID uint, tokenID st
 	return session.UserID == userID && session.RevokedAt == nil && time.Now().Before(session.ExpiresAt)
 }
 
+// MySessions 返回当前用户的活跃会话。
 func (a *API) MySessions(c *gin.Context) {
 	me := currentUser(c)
 	claims := currentClaims(c)
@@ -135,8 +138,11 @@ func (a *API) MySessions(c *gin.Context) {
 		currentTokenID = claims.ID
 	}
 	var sessions []models.UserSession
-	a.DB.Where("user_id = ? AND revoked_at IS NULL AND expires_at > ?", me.ID, time.Now()).
-		Order("last_seen_at DESC, id DESC").Find(&sessions)
+	if err := a.DB.Where("user_id = ? AND revoked_at IS NULL AND expires_at > ? AND (kind IS NULL OR kind <> ?)", me.ID, time.Now(), sessionKindAPI).
+		Order("last_seen_at DESC, id DESC").Find(&sessions).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取登录设备失败")
+		return
+	}
 	items := make([]gin.H, 0, len(sessions))
 	for _, session := range sessions {
 		items = append(items, sessionPayload(session, currentTokenID))
@@ -144,6 +150,7 @@ func (a *API) MySessions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
+// SessionRevoke 撤销指定会话并断开对应连接。
 func (a *API) SessionRevoke(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -176,6 +183,7 @@ func (a *API) SessionRevoke(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "current": current})
 }
 
+// SessionsRevokeOthers 撤销除当前会话外的所有会话。
 func (a *API) SessionsRevokeOthers(c *gin.Context) {
 	me := currentUser(c)
 	claims := currentClaims(c)
@@ -185,13 +193,13 @@ func (a *API) SessionsRevokeOthers(c *gin.Context) {
 	}
 	var targets []models.UserSession
 	if err := a.DB.Select("id", "token_id", "expires_at").
-		Where("user_id = ? AND token_id <> ? AND revoked_at IS NULL", me.ID, claims.ID).
+		Where("user_id = ? AND token_id <> ? AND revoked_at IS NULL AND (kind IS NULL OR kind <> ?)", me.ID, claims.ID, sessionKindAPI).
 		Find(&targets).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "退出其他设备失败")
 		return
 	}
 	result := a.DB.Model(&models.UserSession{}).
-		Where("user_id = ? AND token_id <> ? AND revoked_at IS NULL", me.ID, claims.ID).
+		Where("user_id = ? AND token_id <> ? AND revoked_at IS NULL AND (kind IS NULL OR kind <> ?)", me.ID, claims.ID, sessionKindAPI).
 		UpdateColumn("revoked_at", time.Now())
 	if result.Error != nil {
 		fail(c, http.StatusInternalServerError, "退出其他设备失败")
@@ -217,6 +225,7 @@ func (a *API) revokeAllUserSessions(userID uint) error {
 	})
 }
 
+// SessionsRevokeAll 撤销当前用户的全部会话。
 func (a *API) SessionsRevokeAll(c *gin.Context) {
 	me := currentUser(c)
 	if err := a.revokeAllUserSessions(me.ID); err != nil {

@@ -16,6 +16,7 @@ export const ASYNC_TIMEOUT_MS = 15000
 // 即最多重试两次（首次加载 + 2 次重试，共 3 次加载）。
 export const ASYNC_MAX_ATTEMPTS = 2
 
+// shouldRetryAsync 判断异步组件失败次数是否仍在重试范围内。
 export function shouldRetryAsync(attempts, max = ASYNC_MAX_ATTEMPTS) {
   return Number(attempts) <= max
 }
@@ -38,6 +39,7 @@ export function createAnswerError({ onRetry }) {
   return {
     name: 'AnswerError',
     props: { error: { default: null } },
+    // render 渲染加载失败提示与重试按钮。
     render() {
       return h('div', { class: 'answer-error' }, [
         h('p', { class: 'answer-error-text' }, '答案加载失败，展开重试'),
@@ -55,11 +57,13 @@ export function createAnswerRenderer({ loader, define = defineAsyncComponent }) 
   const failed = new Set()
   const defs = new Map()
 
+  // bump 递增条目的尝试序号并清空失败标记。
   function bump(key) {
     failed.delete(key)
     attempts.set(key, (attempts.get(key) || 0) + 1)
   }
 
+  // get 按条目和尝试序号返回异步组件定义。
   function get(key) {
     const seq = attempts.get(key) || 0
     const id = `${key}#${seq}`

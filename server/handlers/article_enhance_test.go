@@ -1,93 +1,66 @@
 package handlers_test
 
 import (
-	"net/http"
+	"folio/server/models"
 	"testing"
 )
 
-// TestArticleEnhancementFields 验证 D1/D4 字段：article 可写 runnable/liveDoc 与配置；
-// 文档 kind 忽略这些字段；非法 JSON 配置被置空而非报错。
-func TestArticleEnhancementFields(t *testing.T) {
+func TestRetiredFeaturesPreserveHistory(t *testing.T) {
 	s := newTestAPI(t)
-	ownerToken, _ := s.register(t, "root")
-	adminToken := s.promoteAdmin(t, ownerToken, "writer")
-
-	status, created := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
-		"kind": "article", "title": "可运行文章", "content": "```run:js\nconsole.log(1)\n```", "status": "published",
-		"runnable": true, "runnableConfig": `{"height":200,"timeoutMs":2000}`,
-		"liveDoc": true, "liveDocScope": `{"maxChunks":6}`,
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("创建可运行文章失败: %d %v", status, created)
+	token, user := s.register(t, "archiveowner")
+	body := map[string]any{"kind": "article", "title": "历史文章", "content": "```run:js\nconsole.log(1)\n```", "status": "published"}
+	status, out := s.do(t, "POST", "/api/docs", token, body)
+	if status != 201 {
+		t.Fatalf("create: %d", status)
 	}
-	doc := obj(created, "doc")
-	if doc["runnable"] != true || doc["liveDoc"] != true {
-		t.Fatalf("runnable/liveDoc 未落库: %v", doc)
+	id := uint(number(obj(out, "doc")["id"]))
+	db := s.api.DB
+	if err := db.Model(&models.Document{}).Where("id = ?", id).Updates(map[string]any{"live_doc": true, "runnable": true, "live_doc_scope": "{}", "runnable_config": "{}"}).Error; err != nil {
+		t.Fatal(err)
 	}
-
-	// 非法 JSON 配置应被置空且不报错。
-	status, created2 := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
-		"kind": "article", "title": "坏配置", "content": "x", "status": "draft",
-		"runnableConfig": "{not json",
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("非法配置不应阻止创建: %d", status)
+	notice := models.GlobalNotice{Title: "历史公告", CreatedBy: user}
+	legacyRow(t, s, &notice)
+	rows := []any{&models.NoticeRead{UserID: user, NoticeID: notice.ID}, &models.Erratum{UserID: user, DocumentID: id, Content: "历史勘误"}, &models.AIFeedback{UserID: user, Question: "旧问题"}}
+	for _, row := range rows {
+		legacyRow(t, s, row)
 	}
-	if obj(created2, "doc")["runnableConfig"] != "" {
-		t.Fatalf("非法 JSON 配置应被置空，实际 %v", obj(created2, "doc")["runnableConfig"])
+	body["liveDoc"] = false
+	body["runnable"] = false
+	body["title"] = "更新标题"
+	status, out = s.do(t, "PUT", "/api/docs/"+itoa(id), token, body)
+	if status != 200 {
+		t.Fatalf("update: %d %v", status, out)
 	}
-
-	// 文档 kind 即使传了 runnable 也应被忽略（保持 false）。
-	status, docCreated := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
-		"kind": "doc", "title": "普通文档", "content": "x", "status": "published", "runnable": true,
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("建文档失败: %d", status)
+	status, out = s.do(t, "GET", "/api/docs/"+itoa(id), token, nil)
+	doc := obj(out, "doc")
+	if status != 200 || doc["title"] != body["title"] || doc["content"] != body["content"] {
+		t.Fatal("更新后正文异常")
 	}
-	if obj(docCreated, "doc")["runnable"] != false {
-		t.Fatalf("文档 kind 不应接受 runnable，实际 %v", obj(docCreated, "doc")["runnable"])
-	}
-}
-
-// TestDocLiveDocToggle 验证活文档开关：文档也能开（读者在正文里选中即可追问），
-// 资源型 kind（问答/书单/报告）即使传了也一律忽略——它们没有正文阅读面。
-func TestDocLiveDocToggle(t *testing.T) {
-	s := newTestAPI(t)
-	ownerToken, _ := s.register(t, "root")
-	adminToken := s.promoteAdmin(t, ownerToken, "writer")
-
-	status, created := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
-		"kind": "doc", "title": "活文档", "content": "正文", "status": "published", "liveDoc": true,
-	})
-	if status != http.StatusCreated {
-		t.Fatalf("建文档失败: %d %v", status, created)
-	}
-	docID := uint(number(obj(created, "doc")["id"]))
-	if obj(created, "doc")["liveDoc"] != true {
-		t.Fatalf("文档应能开启活文档，实际 %v", obj(created, "doc")["liveDoc"])
-	}
-
-	// 关闭走同一条更新路径。
-	if status, _ := s.do(t, "PUT", "/api/docs/"+itoa(docID), adminToken, map[string]any{
-		"kind": "doc", "title": "活文档", "content": "正文", "status": "published", "liveDoc": false,
-	}); status != http.StatusOK {
-		t.Fatalf("更新文档失败: %d", status)
-	}
-	_, detail := s.do(t, "GET", "/api/docs/"+itoa(docID), adminToken, nil)
-	if obj(detail, "doc")["liveDoc"] != false {
-		t.Fatalf("关闭后 liveDoc 应为 false，实际 %v", obj(detail, "doc")["liveDoc"])
-	}
-
-	// 资源型 kind 不接受该开关。
-	for _, kind := range []string{"faq", "reading", "report"} {
-		status, out := s.do(t, "POST", "/api/docs", adminToken, map[string]any{
-			"kind": kind, "title": "资源 " + kind, "content": "正文", "status": "published", "liveDoc": true,
-		})
-		if status != http.StatusCreated {
-			t.Fatalf("建 %s 失败: %d %v", kind, status, out)
+	for _, key := range []string{"liveDoc", "liveDocScope", "runnable", "runnableConfig"} {
+		if _, ok := doc[key]; ok {
+			t.Errorf("仍返回 %s", key)
 		}
-		if obj(out, "doc")["liveDoc"] != false {
-			t.Fatalf("%s 不应接受 liveDoc，实际 %v", kind, obj(out, "doc")["liveDoc"])
+	}
+	var saved models.Document
+	if err := db.First(&saved, id).Error; err != nil || !saved.LiveDoc || !saved.Runnable || saved.LiveDocScope != "{}" || saved.RunnableConfig != "{}" {
+		t.Fatal("历史配置被覆盖", err)
+	}
+	for _, path := range []string{"/api/inbox", "/api/notifications"} {
+		status, out = s.do(t, "GET", path, token, nil)
+		if status != 200 || out["notices"] != nil || out["noticeUnread"] != nil {
+			t.Errorf("公告残留 %s", path)
+		}
+	}
+	for _, pair := range [][2]string{{"GET", "graph"}, {"GET", "docs/1/timeline"}, {"POST", "ai/navigate"}, {"POST", "ai/explain-code"}, {"POST", "ai/feedback"}, {"GET", "admin/ai-feedback"}, {"GET", "errata"}, {"POST", "errata"}, {"GET", "admin/moderation/errata"}, {"POST", "admin/moderation/errata/1/fix"}, {"GET", "notices"}, {"POST", "notices/read"}, {"GET", "admin/notices"}, {"POST", "admin/notices"}, {"DELETE", "admin/notices/1"}} {
+		status, _, _ := s.raw(t, pair[0], "/api/"+pair[1], token)
+		if status != 404 {
+			t.Errorf("%v: %d", pair, status)
+		}
+	}
+	for _, row := range append(rows, &notice) {
+		var count int64
+		if err := db.Model(row).Count(&count).Error; err != nil || count != 1 {
+			t.Errorf("%T 历史数据异常 %d %v", row, count, err)
 		}
 	}
 }

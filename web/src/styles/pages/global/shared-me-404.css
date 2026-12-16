@@ -1,0 +1,149 @@
+/* ---------- 我的空间 ---------- */ .me-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 52px;
+  align-items: start;
+}
+
+.me-side {
+  position: sticky;
+  top: 92px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.me-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 28px 24px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: center;
+}
+
+.me-card h2 {
+  margin-top: 6px;
+  font-size: var(--fs-subtitle);
+}
+
+.me-handle {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.me-card p {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.me-card .text-link {
+  margin-top: 8px;
+}
+
+.me-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.me-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.me-nav-group + .me-nav-group {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: var(--line-width) solid var(--line);
+}
+
+.me-nav-group-label {
+  padding: 2px 12px 6px;
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.me-nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-soft);
+  text-align: left;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.me-nav button:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.me-nav button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.me-nav-count {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.me-main {
+  min-width: 0;
+}
+
+.panel {
+  padding: 32px 34px;
+  border: var(--line-width) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.panel-head {
+  margin-bottom: 26px;
+  padding-bottom: 18px;
+  border-bottom: var(--line-width) solid var(--line);
+}
+
+.panel-head h2 {
+  font-size: 1.45rem;
+}
+
+.panel-head p {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+/* ---------- 404 ---------- */
+
+.notfound-page {
+  padding-top: var(--space-10);
+}
+
+/* 404 里的搜索框复用搜索页的 .search-form（那边是 hero 通栏），
+   放进 .empty-state（flex column 居中）会按 placeholder 文本宽度收缩，
+   这里显式撑满并限宽，给输入框一个稳定可点的尺寸。 */
+.notfound-page .search-form {
+  width: 100%;
+  max-width: 430px;
+}

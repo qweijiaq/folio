@@ -6,6 +6,7 @@ defineProps({
   attachments: { type: Array, default: () => [] }
 })
 
+// sizeLabel 将字节数格式化为易读的大小标签。
 function sizeLabel(item) {
   if (item.kind === 'link') return '外部链接'
   return item.size ? formatBytes(item.size) : '附件文件'

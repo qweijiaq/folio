@@ -63,6 +63,7 @@ type qaChunk struct {
 	Score    float64
 }
 
+// qaTerms 对问题分词并生成检索词项。
 func qaTerms(question string) []string {
 	lower := strings.ToLower(question)
 	terms := make([]string, 0, 32)
@@ -120,6 +121,7 @@ func qaTerms(question string) []string {
 	return expanded
 }
 
+// qaNormalize 规范化文本以用于匹配。
 func qaNormalize(text string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(text) {
@@ -130,6 +132,7 @@ func qaNormalize(text string) string {
 	return b.String()
 }
 
+// qaASCIIWord 判断词项是否由 ASCII 字母数字组成。
 func qaASCIIWord(term string) bool {
 	if term == "" {
 		return false
@@ -142,53 +145,55 @@ func qaASCIIWord(term string) bool {
 	return true
 }
 
+// qaASCIIAlnum 判断字节是否为 ASCII 字母或数字。
 func qaASCIIAlnum(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
 }
 
-func qaContainsTerm(text, term string) bool {
-	if !qaASCIIWord(term) {
-		return strings.Contains(text, term)
-	}
-	for offset := 0; offset < len(text); {
+// qaFindASCII 从 offset 起查找带词边界的 ASCII 词项，返回起始字节位置，找不到返回 -1。
+func qaFindASCII(text, term string, offset int) int {
+	for offset < len(text) {
 		idx := strings.Index(text[offset:], term)
 		if idx < 0 {
-			return false
+			return -1
 		}
 		start := offset + idx
 		end := start + len(term)
 		beforeOK := start == 0 || !qaASCIIAlnum(text[start-1])
 		afterOK := end >= len(text) || !qaASCIIAlnum(text[end])
 		if beforeOK && afterOK {
-			return true
+			return start
 		}
 		offset = start + len(term)
 	}
-	return false
+	return -1
 }
 
+// qaContainsTerm 判断文本是否包含指定词项。
+func qaContainsTerm(text, term string) bool {
+	if !qaASCIIWord(term) {
+		return strings.Contains(text, term)
+	}
+	return qaFindASCII(text, term, 0) >= 0
+}
+
+// qaCountTerm 统计词项在文本中出现的次数。
 func qaCountTerm(text, term string) int {
 	if !qaASCIIWord(term) {
 		return strings.Count(text, term)
 	}
 	count := 0
-	for offset := 0; offset < len(text); {
-		idx := strings.Index(text[offset:], term)
-		if idx < 0 {
-			break
+	for offset := 0; ; {
+		start := qaFindASCII(text, term, offset)
+		if start < 0 {
+			return count
 		}
-		start := offset + idx
-		end := start + len(term)
-		beforeOK := start == 0 || !qaASCIIAlnum(text[start-1])
-		afterOK := end >= len(text) || !qaASCIIAlnum(text[end])
-		if beforeOK && afterOK {
-			count += 1
-		}
+		count++
 		offset = start + len(term)
 	}
-	return count
 }
 
+// qaFieldScore 按词项权重计算字段相关性得分。
 func qaFieldScore(text string, terms []string, idf map[string]float64) float64 {
 	if text == "" {
 		return 0
@@ -204,17 +209,36 @@ func qaFieldScore(text string, terms []string, idf map[string]float64) float64 {
 	return score
 }
 
+// qaChunkText 将长文本按目标长度切分为检索片段。
 func qaChunkText(content string, target int) []string {
 	content = strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", "\n"), "\r", "\n")
 	paragraphs := strings.Split(content, "\n\n")
 	chunks := make([]string, 0, 8)
 	var current strings.Builder
+	currentRunes := 0
 	flush := func() {
-		text := strings.TrimSpace(current.String())
-		if text != "" {
+		if text := strings.TrimSpace(current.String()); text != "" {
 			chunks = append(chunks, text)
 		}
 		current.Reset()
+		currentRunes = 0
+	}
+	// flushAfter 用于超长段落的片段：和上一段拼满后立刻收尾，不再留给下一段。
+	appendPart := func(part string, runes int, flushAfter bool) {
+		if currentRunes > 0 && currentRunes+runes <= target {
+			current.WriteString("\n\n")
+			current.WriteString(part)
+			currentRunes += 2 + runes
+			if flushAfter {
+				flush()
+			}
+			return
+		}
+		if currentRunes > 0 {
+			flush()
+		}
+		current.WriteString(part)
+		currentRunes = runes
 	}
 	for _, paragraph := range paragraphs {
 		paragraph = strings.TrimSpace(paragraph)
@@ -224,34 +248,14 @@ func qaChunkText(content string, target int) []string {
 		runes := []rune(paragraph)
 		if len(runes) > target {
 			for len(runes) > 0 {
-				take := target
-				if take > len(runes) {
-					take = len(runes)
-				}
+				take := min(target, len(runes))
 				part := strings.TrimSpace(string(runes[:take]))
-				if current.Len() > 0 {
-					if runeLen(current.String())+runeLen(part) <= target {
-						current.WriteString("\n\n")
-						current.WriteString(part)
-						flush()
-					} else {
-						flush()
-						current.WriteString(part)
-					}
-				} else {
-					current.WriteString(part)
-				}
+				appendPart(part, runeLen(part), true)
 				runes = runes[take:]
 			}
 			continue
 		}
-		if current.Len() > 0 && runeLen(current.String())+runeLen(paragraph) > target {
-			flush()
-		}
-		if current.Len() > 0 {
-			current.WriteString("\n\n")
-		}
-		current.WriteString(paragraph)
+		appendPart(paragraph, len(runes), false)
 	}
 	flush()
 	if len(chunks) == 0 {
@@ -291,18 +295,8 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 		matchTerms = matchTerms[:qaMatchTermLimit]
 	}
 	if len(matchTerms) > 0 {
-		// 拼法与 search.go 的 build 保持一致（likePattern + ESCAPE '!'）。
-		// OR 组外层必须显式加括号（同 logs.go / admin.go 的立规）：
-		// 去掉后按 SQL 优先级，后面的 OR 分支会绕过 status/search_hidden/NOT IN，
-		// 把私密或已隐藏文档泄进问答语料。
-		parts := make([]string, 0, len(matchTerms))
-		args := make([]any, 0, len(matchTerms)*4)
-		for _, term := range matchTerms {
-			like := likePattern(term)
-			parts = append(parts, `(title LIKE ? ESCAPE '!' OR abstract LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')`)
-			args = append(args, like, like, like, like)
-		}
-		docQuery = docQuery.Where("("+strings.Join(parts, " OR ")+")", args...)
+		cond, args := likeMatchWhere(matchTerms, "title", "abstract", "content", "tags")
+		docQuery = docQuery.Where(cond, args...)
 	}
 	// 与列表/搜索同一时间排序（docs.go、search.go）：命中集仍超 500 时，
 	// 热度排序会把低浏览的新文档再挤出去，复现按 view_count 截断的原 bug。
@@ -318,13 +312,8 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 			category = doc.Category.Name
 		}
 		section := "articles"
-		urlPath := ""
 		if doc.Kind == models.KindDoc {
 			section = "docs"
-		}
-		if doc.Kind == models.KindFAQ {
-			// FAQ 没有独立页面，引用指向搜索页。
-			urlPath = "/search"
 		}
 		ref := fmt.Sprintf("%s-%d", doc.Kind, doc.ID)
 		parts := qaChunkText(doc.Content, 620)
@@ -332,10 +321,7 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 			parts = []string{doc.Abstract}
 		}
 		for _, part := range parts {
-			url := urlPath
-			if url == "" {
-				url = fmt.Sprintf("/%s/%d", section, doc.ID)
-			}
+			url := fmt.Sprintf("/%s/%d", section, doc.ID)
 			chunks = append(chunks, qaChunk{
 				Ref:      ref,
 				ID:       doc.ID,
@@ -350,91 +336,41 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 		}
 	}
 
-	// 非 documents 表的资源：媒体、项目、合集、策展、外链作品。
-	// 早期问答只查 documents，用户问「有没有某个视频/项目/策展」时 AI 答没有，
-	// 而这些实际都存在。这里各取标题+摘要做成轻量 chunk，回答只引用原文，不臆断。
-	// 用同一 terms 粗筛，避免把整表读进来。
-	// likeMatch 用变参列名，内部统一按 matchTerms（截断口径）拼条件，避免与 args 错位。
-	likeMatch := func(cols ...string) string {
-		parts := make([]string, 0, len(matchTerms))
-		for range matchTerms {
-			or := make([]string, 0, len(cols))
-			for _, col := range cols {
-				or = append(or, col+" LIKE ? ESCAPE '!'")
-			}
-			parts = append(parts, "("+strings.Join(or, " OR ")+")")
-		}
-		return "(" + strings.Join(parts, " OR ") + ")"
-	}
-
+	// 用同一 terms 粗筛，避免把整表读进来；条件与参数统一由 likeMatchWhere 生成。
 	if len(matchTerms) > 0 {
-		var media []models.MediaAsset
-		a.DB.Where("status = ?", models.MediaStatusPublished).
-			Where(likeMatch("title", "description", "tags"), mediaArgs(matchTerms, 3)...).
-			Limit(120).Find(&media)
-		for _, m := range media {
-			chunks = append(chunks, qaChunk{
-				Ref: "media-" + itoaUint(m.ID), ID: m.ID, Kind: "media",
-				Title: m.Title, URL: "/media/" + m.AssetType,
-				Tags: m.Tags, Abstract: clipRunesStr(m.Description, 200),
-				Text: m.Description,
-			})
-		}
-
 		var projects []models.Project
-		a.DB.Where("visible = ?", true).
-			Where(likeMatch("title", "summary", "outcome", "tags"), mediaArgs(matchTerms, 4)...).
-			Limit(80).Find(&projects)
+		cond, args := likeMatchWhere(matchTerms, "title", "summary", "outcome", "tags")
+		if err := a.DB.Where("visible = ?", true).
+			Where(cond, args...).
+			Limit(80).Find(&projects).Error; err != nil {
+			return nil, err
+		}
 		for _, pr := range projects {
 			url := pr.URL
 			if url == "" {
-				url = "/projects"
+				url = "/#projects"
 			}
 			chunks = append(chunks, qaChunk{
-				Ref: "project-" + itoaUint(pr.ID), ID: pr.ID, Kind: "project",
+				Ref: "project-" + fmt.Sprint(pr.ID), ID: pr.ID, Kind: "project",
 				Title: pr.Title, URL: url, Tags: pr.Tags,
 				Abstract: clipRunesStr(pr.Summary, 200), Text: pr.Summary + " " + pr.Outcome,
 			})
 		}
 
 		var seriesList []models.Series
-		a.DB.Where(likeMatch("title", "description", "tags"), mediaArgs(matchTerms, 3)...).
-			Limit(80).Find(&seriesList)
+		cond, args = likeMatchWhere(matchTerms, "title", "description", "tags")
+		if err := a.DB.Where(cond, args...).
+			Limit(80).Find(&seriesList).Error; err != nil {
+			return nil, err
+		}
 		for _, se := range seriesList {
 			chunks = append(chunks, qaChunk{
-				Ref: "series-" + itoaUint(se.ID), ID: se.ID, Kind: "series",
-				Title: se.Title, URL: "/series/" + itoaUint(se.ID), Tags: se.Tags,
+				Ref: "series-" + fmt.Sprint(se.ID), ID: se.ID, Kind: "series",
+				Title: se.Title, URL: "/series/" + fmt.Sprint(se.ID), Tags: se.Tags,
 				Abstract: clipRunesStr(se.Description, 200), Text: se.Description,
 			})
 		}
 
-		var cols []models.Collection
-		a.DB.Where("visibility = ? AND status = ?", "public", models.ModerationApproved).
-			Where(likeMatch("title", "description", "tags"), mediaArgs(matchTerms, 3)...).
-			Limit(80).Find(&cols)
-		for _, col := range cols {
-			chunks = append(chunks, qaChunk{
-				Ref: "collection-" + itoaUint(col.ID), ID: col.ID, Kind: "collection",
-				Title: col.Title, URL: "/collections/" + itoaUint(col.ID), Tags: col.Tags,
-				Abstract: clipRunesStr(col.Description, 200), Text: col.Description,
-			})
-		}
-
-		var works []models.ExternalWork
-		a.DB.Where("visible = ?", true).
-			Where(likeMatch("title", "summary", "tags"), mediaArgs(matchTerms, 3)...).
-			Limit(80).Find(&works)
-		for _, w := range works {
-			label := "人生轨迹"
-			if w.Channel == models.WorkChannelWatch {
-				label = "影音观止"
-			}
-			chunks = append(chunks, qaChunk{
-				Ref: "work-" + itoaUint(w.ID), ID: w.ID, Kind: "work",
-				Title: w.Title, URL: w.SourceURL, Tags: w.Tags,
-				Abstract: clipRunesStr(w.Summary, 200), Text: w.Summary + " " + label + " " + w.Origin,
-			})
-		}
 	}
 
 	for _, entry := range siteHelpEntries(staff) {
@@ -601,16 +537,4 @@ func (a *API) retrieveQAContext(question string, viewer *models.User, staff bool
 		}
 	}
 	return sources, nil
-}
-
-// mediaArgs 把每个 term 重复 n 次（每列一个 like），顺序与 likeMatch 的列一致。
-func mediaArgs(terms []string, n int) []any {
-	out := make([]any, 0, len(terms)*n)
-	for _, term := range terms {
-		like := likePattern(term)
-		for i := 0; i < n; i++ {
-			out = append(out, like)
-		}
-	}
-	return out
 }

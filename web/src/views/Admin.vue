@@ -1,4 +1,7 @@
 <script setup>
+import AttachmentsPanel from './admin/AttachmentsPanel.vue'
+import PanelDialog from '../components/PanelDialog.vue'
+import PanelNav from '../components/PanelNav.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,20 +15,15 @@ import UserAvatar from '../components/UserAvatar.vue'
 import Icon from '../components/Icon.vue'
 import PasswordInput from '../components/PasswordInput.vue'
 import SelectBox from '../components/SelectBox.vue'
-import OverviewPanel from './admin/OverviewPanel.vue'
 import DashboardPanel from './admin/DashboardPanel.vue'
 import ContentsPanel from './admin/ContentsPanel.vue'
 import CategoriesPanel from './admin/CategoriesPanel.vue'
 import SeriesPanel from './admin/SeriesPanel.vue'
 import ProjectsPanel from './admin/ProjectsPanel.vue'
-import WorksPanel from './admin/WorksPanel.vue'
-import AiFeedbackPanel from './admin/AiFeedbackPanel.vue'
 import ImagesPanel from './admin/ImagesPanel.vue'
-import MediaPanel from './admin/MediaPanel.vue'
 import RequestsPanel from './admin/RequestsPanel.vue'
-import NoticesPanel from './admin/NoticesPanel.vue'
-import ModerationPanel from './admin/ModerationPanel.vue'
 import UsersPanel from './admin/UsersPanel.vue'
+import InviteDialog from './admin/InviteDialog.vue'
 import AccessPanel from './admin/AccessPanel.vue'
 import StoragePanel from './admin/StoragePanel.vue'
 import SettingsPanel from './admin/SettingsPanel.vue'
@@ -41,10 +39,9 @@ const router = useRouter()
 
 usePageMeta(() => ({ title: '管理后台', description: '知微管理后台', noindex: true }))
 
-const tab = ref(String(route.query.tab || 'overview'))
+const tab = ref(String(route.query.tab || 'content'))
 const loading = ref(true)
 const tabLoading = ref(false)
-const stats = ref(null)
 const accessRequests = ref([])
 const aiSummaryForm = reactive({
   enabled: false,
@@ -67,14 +64,14 @@ const clearingAISummary = ref(false)
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-const selfLoadedTabs = new Set(['overview', 'dashboard', 'content', 'categories', 'series', 'projects', 'works', 'ai-feedback', 'images', 'media', 'requests', 'notices', 'moderation', 'users', 'access', 'storage', 'settings', 'logs'])
+const selfLoadedTabs = new Set(['system', 'attachments', 'invites', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'users', 'access', 'storage', 'settings', 'logs'])
 
+// onPanelLoaded 在后台子面板首次加载完成后同步当前标签。
 function onPanelLoaded() {
   loading.value = false
 }
 
 // 每个壳层 loader 一个守卫实例：它们会在 tab 切换/首屏时并发，互不应取消对方。
-const statsGuard = useGuardedAsync()
 const accessRequestsGuard = useGuardedAsync()
 const aiSummaryGuard = useGuardedAsync()
 
@@ -100,44 +97,39 @@ const aiModelSelectOptions = computed(() =>
     label: item.note ? `${item.name}（${item.note}）` : item.name
   }))
 )
+const userSection = computed(() => isSuper.value && ['users', 'invites'].includes(tab.value))
+const dialog = computed(() => userSection.value ? route.query.dialog : '')
+const accessPanel = ref(null)
+const inviteVersion = ref(0)
+function showDialog(value) {
+  router.replace({ query: { ...route.query, dialog: value || undefined } })
+}
 const pendingAccess = computed(() => accessRequests.value.filter((item) => item.status === 'pending').length)
 
-const tabs = computed(() => {
-  const list = [
-    { key: 'overview', label: '概览', icon: 'home' },
-    { key: 'dashboard', label: '数据看板', icon: 'chart' },
-    { key: 'content', label: '内容管理', icon: 'edit' },
-    { key: 'categories', label: '分类管理', icon: 'tag' },
-    { key: 'series', label: '合集管理', icon: 'layers' },
-    { key: 'projects', label: '项目管理', icon: 'star' },
-    { key: 'works', label: '外链作品', icon: 'layers' },
-    { key: 'images', label: '图片管理', icon: 'image' },
-    { key: 'media', label: '媒体管理', icon: 'layers' },
-    { key: 'requests', label: '阅读申请', icon: 'lock' },
-    { key: 'moderation', label: '审核队列', icon: 'check' },
-    { key: 'ai-feedback', label: 'AI 反馈', icon: 'spark' },
-    { key: 'notices', label: '全站通知', icon: 'bell' }
+const tabGroups = computed(() => {
+  const superUser = isSuper.value
+  const grants = accessRequests.value.length || tab.value === 'requests'
+  return [
+    { label: '创作', items: [
+      { label: '内容管理', icon: 'edit', count: pendingAccess.value, pages: [['content', '全部内容'], ['categories', '分类'], ['series', '合集'], ...(grants ? [['requests', '阅读授权']] : [])] },
+      { label: '项目管理', icon: 'star', pages: [['projects', '项目']] },
+      { label: '文件管理', icon: 'image', pages: [['images', '图片列表'], ['attachments', '附件'], ...(superUser ? [['storage', '存储设置']] : [])] }
+    ] },
+    { label: '运营', items: [
+      { label: '数据与日志', icon: 'chart', pages: [['dashboard', '阅读统计'], ...(superUser ? [['logs', '操作日志']] : [])] },
+      ...(superUser ? [{ label: '用户管理', icon: 'user', pages: [['users', '用户列表'], ['invites', '邀请记录']] }] : [])
+    ] },
+    { label: '系统', items: [
+      { label: superUser ? '站点设置' : '系统状态', icon: 'settings', pages: [
+        ...(superUser ? [['settings', '基本设置'], ['ai', 'AI 摘要']] : []), ['system', '系统状态']
+      ] }
+    ] }
   ]
-  if (isSuper.value) {
-    list.push(
-      { key: 'users', label: '用户与权限', icon: 'user' },
-      { key: 'access', label: '注册与邀请', icon: 'follow' },
-      { key: 'storage', label: '存储设置', icon: 'cloud' },
-      { key: 'ai', label: 'AI 摘要', icon: 'spark' },
-      { key: 'settings', label: '站点设置', icon: 'settings' },
-      { key: 'logs', label: '操作日志', icon: 'clock' }
-    )
-  }
-  return list
 })
+const tabs = computed(() => tabGroups.value.flatMap(group =>
+  group.items.flatMap(item => item.pages.map(([key]) => ({ key })))))
 
-async function loadStats() {
-  const { stale, value, error } = await statsGuard.run(({ signal }) => api.get('/admin/stats', undefined, { signal }))
-  if (stale) return
-  if (error) toastError(error)
-  else stats.value = value
-}
-
+// loadAccessRequests 刷新待处理的访问申请。
 async function loadAccessRequests() {
   const { stale, value, error } = await accessRequestsGuard.run(({ signal }) =>
     api.get('/me/access-requests', undefined, { signal })
@@ -147,6 +139,7 @@ async function loadAccessRequests() {
   else accessRequests.value = value.items || []
 }
 
+// loadAISummary 加载 AI 摘要模型配置。
 async function loadAISummary() {
   const { stale, value, error } = await aiSummaryGuard.run(({ signal }) => api.get('/admin/ai-summary', undefined, { signal }))
   if (stale) return
@@ -158,12 +151,14 @@ async function loadAISummary() {
   aiSummaryForm.apiKey = ''
 }
 
+// onAIProviderChange 切换摘要服务商时重置模型选择。
 function onAIProviderChange(id) {
   const provider = aiSummaryInfo.providers.find((item) => item.id === id)
   aiSummaryForm.provider = id
   aiSummaryForm.model = provider?.models?.[0]?.id || ''
 }
 
+// saveAISummary 保存 AI 摘要模型配置。
 async function saveAISummary() {
   savingAISummary.value = true
   try {
@@ -183,6 +178,7 @@ async function saveAISummary() {
   }
 }
 
+// clearAISummary 清除已保存的 AI 摘要配置。
 async function clearAISummary() {
   if (!(await confirmDialog({ title: '清除 AI 摘要配置', message: '清除网页端 AI 摘要配置？清除后编辑器将不再显示 AI 摘要按钮。', confirmText: '清除', danger: true }))) return
   clearingAISummary.value = true
@@ -207,10 +203,12 @@ function fallbackTab(key) {
   router.replace({ query: { ...route.query, tab: key } })
 }
 
+// normalizeTab 校验并规范化后台标签名。
 function normalizeTab() {
-  if (!tabs.value.some((item) => item.key === tab.value)) fallbackTab('overview')
+  if (!tabs.value.some((item) => item.key === tab.value)) fallbackTab('content')
 }
 
+// loadTab 按标签加载对应后台面板数据。
 async function loadTab() {
   normalizeTab()
   if (selfLoadedTabs.has(tab.value)) return
@@ -218,8 +216,7 @@ async function loadTab() {
   try {
     if (tab.value === 'ai') {
       if (!isSuper.value) {
-        fallbackTab('overview')
-        await loadStats()
+        fallbackTab('content')
       } else {
         await loadAISummary()
       }
@@ -229,6 +226,7 @@ async function loadTab() {
   }
 }
 
+// setTab 切换后台标签并同步地址栏。
 function setTab(key) {
   if (tab.value === key) return
   tab.value = key
@@ -239,9 +237,9 @@ function setTab(key) {
 watch(
   () => route.query.tab,
   (value) => {
-    const next = String(value || 'overview')
+    const next = String(value || 'content')
     if (!tabs.value.some((item) => item.key === next)) {
-      fallbackTab('overview')
+      fallbackTab('content')
       return
     }
     if (next !== tab.value) {
@@ -290,53 +288,41 @@ onMounted(async () => {
           <RouterLink :to="`/u/${auth.user.username}`" class="text-link">查看公开主页</RouterLink>
         </div>
 
-        <nav class="me-nav">
-          <button
-            v-for="item in tabs"
-            :key="item.key"
-            type="button"
-            :class="{ active: tab === item.key }"
-            @click="setTab(item.key)"
-          >
-            <Icon :name="item.icon" :size="16" />
-            <span>{{ item.label }}</span>
-            <span v-if="item.key === 'requests' && pendingAccess" class="me-nav-count">{{ pendingAccess }}</span>
-          </button>
-        </nav>
+        <PanelNav :groups="tabGroups" :current="tab" label="后台分区" @select="setTab" />
       </aside>
 
       <section class="me-main">
-        <OverviewPanel v-if="tab === 'overview'" @loaded="onPanelLoaded" />
+        <PanelNav secondary :groups="tabGroups" :current="tab" @select="setTab" />
+        <div v-if="userSection" class="form-actions">
+          <button type="button" class="btn btn-ghost btn-sm" @click="showDialog('access')">注册设置</button>
+          <button type="button" class="btn btn-primary btn-sm" @click="showDialog('invite')">邀请用户</button>
+        </div>
+        <PanelDialog v-if="dialog === 'access'" title="注册设置" :busy="accessPanel?.savingAccess" @close="showDialog()">
+          <AccessPanel ref="accessPanel" @saved="showDialog()" />
+        </PanelDialog>
+        <InviteDialog v-if="dialog === 'invite'" @close="showDialog()" @created="inviteVersion++" />
+        <DashboardPanel v-if="tab === 'dashboard' || tab === 'system'" :key="tab" :system="tab === 'system'" @loaded="onPanelLoaded" />
 
-        <DashboardPanel v-else-if="tab === 'dashboard'" @loaded="onPanelLoaded" />
-
-        <ContentsPanel v-else-if="tab === 'content'" @loaded="onPanelLoaded" />
+        <ContentsPanel v-else-if="tab === 'content'" :requests="accessRequests" :key="route.fullPath" @loaded="onPanelLoaded" />
 
         <CategoriesPanel v-else-if="tab === 'categories'" @loaded="onPanelLoaded" />
 
         <SeriesPanel v-else-if="tab === 'series'" @loaded="onPanelLoaded" />
 
         <ProjectsPanel v-else-if="tab === 'projects'" @loaded="onPanelLoaded" />
-        <WorksPanel v-else-if="tab === 'works'" @loaded="onPanelLoaded" />
 
         <ImagesPanel v-else-if="tab === 'images'" @loaded="onPanelLoaded" />
 
-        <MediaPanel v-else-if="tab === 'media'" @loaded="onPanelLoaded" />
 
         <RequestsPanel v-else-if="tab === 'requests'" @loaded="onPanelLoaded" @sync="accessRequests = $event" />
 
-        <ModerationPanel v-else-if="tab === 'moderation'" @loaded="onPanelLoaded" />
-
-        <AiFeedbackPanel v-else-if="tab === 'ai-feedback' && staff" @loaded="onPanelLoaded" />
-
         <UsersPanel v-else-if="tab === 'users' && isSuper" @loaded="onPanelLoaded" />
-
-        <NoticesPanel v-else-if="tab === 'notices'" @loaded="onPanelLoaded" />
 
         <SettingsPanel v-else-if="tab === 'settings' && isSuper" @loaded="onPanelLoaded" />
 
-        <AccessPanel v-else-if="tab === 'access' && isSuper" @loaded="onPanelLoaded" />
 
+        <AttachmentsPanel v-else-if="tab === 'attachments'" @loaded="onPanelLoaded" />
+        <AccessPanel v-else-if="tab === 'invites' && isSuper" :key="inviteVersion" invites-only @loaded="onPanelLoaded" />
         <StoragePanel v-else-if="tab === 'storage' && isSuper" @loaded="onPanelLoaded" />
 
         <div v-else-if="tab === 'ai' && isSuper" class="panel">

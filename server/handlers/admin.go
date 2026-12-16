@@ -12,63 +12,19 @@ import (
 	"gorm.io/gorm"
 )
 
-func (a *API) AdminStats(c *gin.Context) {
-	u := currentUser(c)
-	var articles, docs, users, comments, likes, favorites, views int64
-	// 统计查询失败时不能返回一屏 0 装作站点是空的。
-	var statsErr error
-	chk := func(err error) {
-		if err != nil && statsErr == nil {
-			statsErr = err
-		}
-	}
-	chk(a.DB.Model(&models.Document{}).Where("kind = ? AND status = ?", models.KindArticle, models.StatusPublished).Count(&articles).Error)
-	chk(a.DB.Model(&models.Document{}).Where("kind = ? AND status = ?", models.KindDoc, models.StatusPublished).Count(&docs).Error)
-	chk(a.DB.Model(&models.User{}).Count(&users).Error)
-	chk(a.DB.Model(&models.Comment{}).Count(&comments).Error)
-	chk(a.DB.Model(&models.Like{}).Count(&likes).Error)
-	chk(a.DB.Model(&models.Favorite{}).Count(&favorites).Error)
-	chk(a.DB.Model(&models.Document{}).Where("status = ?", models.StatusPublished).
-		Select("COALESCE(SUM(view_count), 0)").Scan(&views).Error)
-
-	var myArticles, myDocs, myDrafts, myScheduled int64
-	chk(a.DB.Model(&models.Document{}).Where("author_id = ? AND kind = ?", u.ID, models.KindArticle).Count(&myArticles).Error)
-	chk(a.DB.Model(&models.Document{}).Where("author_id = ? AND kind = ?", u.ID, models.KindDoc).Count(&myDocs).Error)
-	chk(a.DB.Model(&models.Document{}).Where("author_id = ? AND status = ?", u.ID, models.StatusDraft).Count(&myDrafts).Error)
-	chk(a.DB.Model(&models.Document{}).Where("author_id = ? AND status = ?", u.ID, models.StatusScheduled).Count(&myScheduled).Error)
-	if statsErr != nil {
-		log.Printf("后台统计查询失败: %v", statsErr)
-		fail(c, http.StatusServiceUnavailable, "统计数据加载失败，请稍后重试")
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"role": u.Role,
-		"site": gin.H{
-			"articles":  articles,
-			"docs":      docs,
-			"users":     users,
-			"comments":  comments,
-			"likes":     likes,
-			"favorites": favorites,
-			"views":     views,
-		},
-		"mine": gin.H{
-			"articles":  myArticles,
-			"docs":      myDocs,
-			"drafts":    myDrafts,
-			"scheduled": myScheduled,
-		},
-	})
-}
-
 // AdminDocs 返回管理后台的内容列表。超管看全站，管理员只看自己的内容。
 func (a *API) AdminDocs(c *gin.Context) {
 	u := currentUser(c)
 	page, size := pageParams(c)
-	q := a.DB.Model(&models.Document{})
-	if !isSuperAdmin(u) {
+	q := a.DB.Model(&models.Document{}).Where("kind IN ?", models.ContentKinds())
+	if !isSuperAdmin(u) || c.Query("mine") == "1" {
 		q = q.Where("author_id = ?", u.ID)
+	}
+	if keyword := trim(c.Query("q")); keyword != "" {
+		q = q.Where("title LIKE ? ESCAPE '!'", likePattern(keyword))
+	}
+	if category := trim(c.Query("categoryID")); category != "" {
+		q = q.Where("category_id = ?", category)
 	}
 	kind := c.Query("kind")
 	if models.IsContentKind(kind) {
@@ -96,6 +52,7 @@ func (a *API) AdminDocs(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": docs, "total": total, "page": page, "pageSize": size})
 }
 
+// AdminUpdateRole 修改指定用户的角色。
 func (a *API) AdminUpdateRole(c *gin.Context) {
 	me := currentUser(c)
 	if !isSuperAdmin(me) {
@@ -139,6 +96,7 @@ func (a *API) AdminUpdateRole(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "user": toBrief(target)})
 }
 
+// AdminUsers 分页列出后台用户。
 func (a *API) AdminUsers(c *gin.Context) {
 	page, size := pageParams(c)
 	q := trim(c.Query("q"))
@@ -218,6 +176,7 @@ func (a *API) AdminUsers(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "total": total, "page": page, "pageSize": size})
 }
 
+// AdminDeleteUser 删除指定用户及其关联数据。
 func (a *API) AdminDeleteUser(c *gin.Context) {
 	id, ok := paramID(c)
 	if !ok {
@@ -253,20 +212,30 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 	var images []models.Image
 	var mediaAssets []models.MediaAsset
 	err := a.DB.Transaction(func(tx *gorm.DB) error {
+		deleteRows := func(model any, query string, args ...any) error {
+			return tx.Where(query, args...).Delete(model).Error
+		}
 		// 该用户创建的文档（含子文档）
 		var ownDocs []uint
 		if err := tx.Model(&models.Document{}).Where("author_id = ?", userID).Pluck("id", &ownDocs).Error; err != nil {
 			return err
 		}
-		docSet := map[uint]bool{}
-		frontier := append([]uint{}, ownDocs...)
+		// 直接用集合去重并记录已访问节点：作者自己的子文档会同时出现在 ownDocs 与 children 中。
+		docSet := make(map[uint]bool, len(ownDocs))
+		frontier := make([]uint, 0, len(ownDocs))
+		for _, id := range ownDocs {
+			if !docSet[id] {
+				docSet[id] = true
+				frontier = append(frontier, id)
+			}
+		}
 		// 逐层向下直到没有子文档：原来硬编码 30 层上限会让更深的后代变成孤儿节点。
 		for len(frontier) > 0 {
 			var children []uint
 			if err := tx.Model(&models.Document{}).Where("parent_id IN ?", frontier).Pluck("id", &children).Error; err != nil {
 				return err
 			}
-			frontier = nil
+			frontier = frontier[:0]
 			for _, cid := range children {
 				if !docSet[cid] {
 					docSet[cid] = true
@@ -274,10 +243,7 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 				}
 			}
 		}
-		docIDs := make([]uint, 0, len(docSet)+len(ownDocs))
-		for _, id := range ownDocs {
-			docIDs = append(docIDs, id)
-		}
+		docIDs := make([]uint, 0, len(docSet))
 		for id := range docSet {
 			docIDs = append(docIDs, id)
 		}
@@ -314,10 +280,10 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 			commentIDs = append(commentIDs, id)
 		}
 		if len(commentIDs) > 0 {
-			if err := tx.Where("comment_id IN ?", commentIDs).Delete(&models.CommentLike{}).Error; err != nil {
+			if err := deleteRows(&models.CommentLike{}, "comment_id IN ?", commentIDs); err != nil {
 				return err
 			}
-			if err := tx.Where("id IN ?", commentIDs).Delete(&models.Comment{}).Error; err != nil {
+			if err := deleteRows(&models.Comment{}, "id IN ?", commentIDs); err != nil {
 				return err
 			}
 		}
@@ -336,17 +302,17 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 		for _, id := range favDocIDs {
 			affectedDocs[id] = true
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.Like{}).Error; err != nil {
+		if err := deleteRows(&models.Like{}, "user_id = ?", userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.Favorite{}).Error; err != nil {
+		if err := deleteRows(&models.Favorite{}, "user_id = ?", userID); err != nil {
 			return err
 		}
 		var likedCommentIDs []uint
 		if err := tx.Model(&models.CommentLike{}).Where("user_id = ?", userID).Pluck("comment_id", &likedCommentIDs).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.CommentLike{}).Error; err != nil {
+		if err := deleteRows(&models.CommentLike{}, "user_id = ?", userID); err != nil {
 			return err
 		}
 
@@ -356,66 +322,66 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 		}
 
 		// 关注、私信、通知、收藏夹、浏览历史与偏好
-		if err := tx.Where("follower_id = ? OR followee_id = ?", userID, userID).Delete(&models.Follow{}).Error; err != nil {
+		if err := deleteRows(&models.Follow{}, "follower_id = ? OR followee_id = ?", userID, userID); err != nil {
 			return err
 		}
-		if err := tx.Where("sender_id = ? OR receiver_id = ?", userID, userID).Delete(&models.Message{}).Error; err != nil {
+		if err := deleteRows(&models.Message{}, "sender_id = ? OR receiver_id = ?", userID, userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ? OR actor_id = ?", userID, userID).Delete(&models.Notification{}).Error; err != nil {
+		if err := deleteRows(&models.Notification{}, "user_id = ? OR actor_id = ?", userID, userID); err != nil {
 			return err
 		}
-		if err := tx.Where("requester_id = ? OR owner_id = ?", userID, userID).Delete(&models.DocAccessRequest{}).Error; err != nil {
+		if err := deleteRows(&models.DocAccessRequest{}, "requester_id = ? OR owner_id = ?", userID, userID); err != nil {
 			return err
 		}
 		if len(docIDs) > 0 {
-			if err := tx.Where("doc_id IN ?", docIDs).Delete(&models.DocAccessRequest{}).Error; err != nil {
+			if err := deleteRows(&models.DocAccessRequest{}, "doc_id IN ?", docIDs); err != nil {
 				return err
 			}
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.FavoriteFolder{}).Error; err != nil {
+		if err := deleteRows(&models.FavoriteFolder{}, "user_id = ?", userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.ViewHistory{}).Error; err != nil {
+		if err := deleteRows(&models.ViewHistory{}, "user_id = ?", userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.UserSetting{}).Error; err != nil {
+		if err := deleteRows(&models.UserSetting{}, "user_id = ?", userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.AIProviderKey{}).Error; err != nil {
+		if err := deleteRows(&models.AIProviderKey{}, "user_id = ?", userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.NoticeRead{}).Error; err != nil {
+		if err := deleteRows(&models.NoticeRead{}, "user_id = ?", userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.UserSession{}).Error; err != nil {
+		if err := deleteRows(&models.UserSession{}, "user_id = ?", userID); err != nil {
 			return err
 		}
 		// AI 问答反馈里存着用户的原始提问与回答，属于"全部痕迹"的一部分。
-		if err := tx.Where("user_id = ?", userID).Delete(&models.AIFeedback{}).Error; err != nil {
+		if err := deleteRows(&models.AIFeedback{}, "user_id = ?", userID); err != nil {
 			return err
 		}
 		// 以下六类内容此前完全没清，用户删掉后公开页会长出"没有作者的留言"、
 		// 对象存储里继续留着没人认领的媒体。个人站语义下这些内容随用户一起删。
-		if err := tx.Where("owner_id = ?", userID).Delete(&models.Collection{}).Error; err != nil {
+		if err := deleteRows(&models.Collection{}, "owner_id = ?", userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.Shout{}).Error; err != nil {
+		if err := deleteRows(&models.Shout{}, "user_id = ?", userID); err != nil {
 			return err
 		}
 		// 用户提交的勘误：针对别人文档的勘误记录本身已无意义，一并删除；
 		// 针对自己文档的勘误会随着文档删除清掉，这里不重复。
-		if err := tx.Where("user_id = ?", userID).Delete(&models.Erratum{}).Error; err != nil {
+		if err := deleteRows(&models.Erratum{}, "user_id = ?", userID); err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.Question{}).Error; err != nil {
+		if err := deleteRows(&models.Question{}, "user_id = ?", userID); err != nil {
 			return err
 		}
 		// 媒体资产：先取出对象存储路径，事务提交后按路径清理二进制，避免"记录删了、文件还在"。
 		if err := tx.Where("author_id = ?", userID).Find(&mediaAssets).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("author_id = ?", userID).Delete(&models.MediaAsset{}).Error; err != nil {
+		if err := deleteRows(&models.MediaAsset{}, "author_id = ?", userID); err != nil {
 			return err
 		}
 		var email string
@@ -423,51 +389,82 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 			return err
 		}
 		if email != "" {
-			if err := tx.Where("email = ?", strings.ToLower(email)).Delete(&models.EmailCode{}).Error; err != nil {
+			if err := deleteRows(&models.EmailCode{}, "email = ?", strings.ToLower(email)); err != nil {
 				return err
 			}
 		}
 
+		// 批量按外键分组计数，避免受影响文档/评论逐条 COUNT 的 N+1 查询。
+		countBy := func(model any, column string, ids []uint) (map[uint]int64, error) {
+			counts := make(map[uint]int64, len(ids))
+			if len(ids) == 0 {
+				return counts, nil
+			}
+			var rows []struct {
+				GroupKey uint
+				Total    int64
+			}
+			if err := tx.Model(model).
+				Select(column+" AS group_key, COUNT(*) AS total").
+				Where(column+" IN ?", ids).Group(column).Scan(&rows).Error; err != nil {
+				return nil, err
+			}
+			for _, row := range rows {
+				counts[row.GroupKey] = row.Total
+			}
+			return counts, nil
+		}
+		existingIDs := func(model any, ids []uint) ([]uint, error) {
+			if len(ids) == 0 {
+				return nil, nil
+			}
+			var out []uint
+			err := tx.Model(model).Where("id IN ?", ids).Pluck("id", &out).Error
+			return out, err
+		}
+
 		// 重新计算受影响文档的计数
+		docCandidates := make([]uint, 0, len(affectedDocs))
 		for docID := range affectedDocs {
-			var exists int64
-			if err := tx.Model(&models.Document{}).Where("id = ?", docID).Count(&exists).Error; err != nil {
-				return err
-			}
-			if exists == 0 {
-				continue
-			}
-			var likes, favorites, comments int64
-			if err := tx.Model(&models.Like{}).Where("doc_id = ?", docID).Count(&likes).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&models.Favorite{}).Where("doc_id = ?", docID).Count(&favorites).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&models.Comment{}).Where("doc_id = ?", docID).Count(&comments).Error; err != nil {
-				return err
-			}
+			docCandidates = append(docCandidates, docID)
+		}
+		liveDocs, err := existingIDs(&models.Document{}, docCandidates)
+		if err != nil {
+			return err
+		}
+		likesByDoc, err := countBy(&models.Like{}, "doc_id", liveDocs)
+		if err != nil {
+			return err
+		}
+		favsByDoc, err := countBy(&models.Favorite{}, "doc_id", liveDocs)
+		if err != nil {
+			return err
+		}
+		commentsByDoc, err := countBy(&models.Comment{}, "doc_id", liveDocs)
+		if err != nil {
+			return err
+		}
+		for _, docID := range liveDocs {
 			if err := tx.Model(&models.Document{}).Where("id = ?", docID).Updates(map[string]any{
-				"like_count":     likes,
-				"favorite_count": favorites,
-				"comment_count":  comments,
+				"like_count":     likesByDoc[docID],
+				"favorite_count": favsByDoc[docID],
+				"comment_count":  commentsByDoc[docID],
 			}).Error; err != nil {
 				return err
 			}
 		}
 
 		// 被该用户点过赞、但仍存在的评论，需要重算点赞数
-		for _, commentID := range likedCommentIDs {
-			var exists int64
-			tx.Model(&models.Comment{}).Where("id = ?", commentID).Count(&exists)
-			if exists == 0 {
-				continue
-			}
-			var likes int64
-			if err := tx.Model(&models.CommentLike{}).Where("comment_id = ?", commentID).Count(&likes).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&models.Comment{}).Where("id = ?", commentID).UpdateColumn("like_count", likes).Error; err != nil {
+		liveComments, err := existingIDs(&models.Comment{}, likedCommentIDs)
+		if err != nil {
+			return err
+		}
+		likesByComment, err := countBy(&models.CommentLike{}, "comment_id", liveComments)
+		if err != nil {
+			return err
+		}
+		for _, commentID := range liveComments {
+			if err := tx.Model(&models.Comment{}).Where("id = ?", commentID).UpdateColumn("like_count", likesByComment[commentID]).Error; err != nil {
 				return err
 			}
 		}
@@ -475,7 +472,7 @@ func (a *API) purgeUser(ctx context.Context, userID uint) error {
 		if err := tx.Model(&models.Image{}).Where("user_id = ?", userID).Find(&images).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&models.Image{}).Error; err != nil {
+		if err := deleteRows(&models.Image{}, "user_id = ?", userID); err != nil {
 			return err
 		}
 
