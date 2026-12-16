@@ -1,10 +1,10 @@
 {
-  "name": "知微",
-  "short_name": "知微",
+  "name": "FOLIO",
+  "short_name": "FOLIO",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f2ea",
-  "theme_color": "#2f4f9e",
+  "background_color": "#ffffff",
+  "theme_color": "#d9462b",
   "icons": [
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]

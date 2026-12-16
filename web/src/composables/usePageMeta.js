@@ -86,7 +86,7 @@ export function usePageMeta(getMeta) {
     // canonicalHref 返回空串，把标签摘掉。
     const canonical = canonicalHref(meta, url)
 
-    document.title = title
+    document.title = 'FOLIO'
     setMeta('name', 'description', description)
     setMeta('name', 'robots', meta.noindex ? 'noindex, nofollow' : 'index, follow')
     setMeta('property', 'og:site_name', siteName)

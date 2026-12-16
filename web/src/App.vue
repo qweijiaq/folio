@@ -215,9 +215,9 @@ onBeforeUnmount(() => {
     </div>
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="container header-inner">
-        <RouterLink to="/" class="brand" aria-label="知微首页">
+        <RouterLink to="/" class="brand" aria-label="FOLIO 首页">
           <span class="brand-mark"><BrandMark :animate="route.path === '/'" /></span>
-          <span class="brand-name">{{ site.name }}</span>
+          <span class="brand-name">FOLIO</span>
         </RouterLink>
 
         <nav class="primary-nav" aria-label="主导航">
@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
     <!-- 页脚收成一行落款：链接入口全部归头部导航，页尾不再重复倾倒。 -->
     <footer class="site-footer">
       <div class="container footer-quiet">
-        <span class="footer-quiet-meta">© {{ today }} {{ site.name }}</span>
+        <span class="footer-quiet-meta">© {{ today }} FOLIO</span>
         <nav class="footer-quiet-links" aria-label="页脚链接">
           <a href="/feed.xml">RSS</a>
           <span v-if="site.icpBeian" class="footer-filings">

@@ -60,7 +60,7 @@ func renderHomeShell(payload gin.H) template.HTML {
 
 	b.WriteString(`<div class="page home-page"><div class="container frontpage">`)
 	b.WriteString(`<div class="frontpage-empty">`)
-	fmt.Fprintf(&b, `<h1 class="frontpage-lead-title">%s</h1>`, template.HTMLEscapeString(stringOf(site["name"])))
+	b.WriteString(`<h1 class="frontpage-lead-title">FOLIO</h1>`)
 	b.WriteString(`<div class="frontpage-empty-actions">`)
 	b.WriteString(`<a href="/articles" class="btn btn-primary">文章</a>`)
 	b.WriteString(`<a href="/docs" class="btn btn-ghost">知识库</a>`)

@@ -22,7 +22,7 @@ func TestRenderHomeShellFacade(t *testing.T) {
 	for _, want := range []string{
 		`class="page home-page"`,
 		`class="frontpage-lead-title"`,
-		"知微",
+		"FOLIO",
 		`href="/articles"`,
 		`href="/docs"`,
 		`href="https://github.com/qweijiaq"`,
