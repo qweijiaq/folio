@@ -1,5 +1,6 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { pageData, profilePageSize as docPageSize } from '../router/pageData'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
@@ -30,7 +31,6 @@ const docs = ref([])
 // 「文章 50」却只展示 12 条、后面 38 条无处可看的口径断裂。
 const docPage = ref(1)
 const docTotal = ref(0)
-const docPageSize = 12
 const tabLoading = ref(false)
 
 usePageMeta(() => {
@@ -80,7 +80,7 @@ async function loadProfile() {
   loading.value = true
   notFound.value = false
   const { stale, value, error } = await guardedRun(({ signal }) =>
-    api.get(`/users/${username.value}`, undefined, { signal })
+    pageData(route, signal)
   )
   if (stale) return
   loading.value = false
@@ -89,19 +89,17 @@ async function loadProfile() {
     else toastError(error)
     return
   }
-  profile.value = value
-  docPage.value = 1
-  tab.value = 'articles'
-  await loadTab()
+  profile.value = value[0]
+  docs.value = value[1].items
+  docTotal.value = value[1].total || 0
 }
 
 // loadTab 加载用户主页当前标签的数据。
 async function loadTab() {
   if (!profile.value) return
   tabLoading.value = true
-  docs.value = []
-  const { stale, error } = await guardedRun(async ({ signal }) => {
-    const data = await api.get(
+  const { stale, value, error } = await guardedRun(({ signal }) =>
+    api.get(
       '/docs',
       {
         author: username.value,
@@ -111,12 +109,12 @@ async function loadTab() {
       },
       { signal }
     )
-    docs.value = data.items
-    docTotal.value = data.total || 0
-  })
+  )
   if (stale) return
   tabLoading.value = false
-  if (error) toastError(error)
+  if (error) return toastError(error)
+  docs.value = value.items
+  docTotal.value = value.total || 0
 }
 
 // setTab 切换用户主页标签。
@@ -135,7 +133,6 @@ function changeDocPage(value) {
 }
 
 onMounted(loadProfile)
-watch(username, loadProfile)
 </script>
 
 <template>
@@ -194,7 +191,7 @@ watch(username, loadProfile)
           </button>
         </div>
 
-        <p v-if="tabLoading" class="muted loading-line">正在加载…</p>
+        <p v-if="tabLoading && !docs.length" class="muted loading-line">正在加载…</p>
 
         <template v-else>
           <div>

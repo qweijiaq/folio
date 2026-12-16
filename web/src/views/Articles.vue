@@ -1,9 +1,9 @@
 <script setup>
+import { pageData, articlePageSize as pageSize } from '../router/pageData'
 import SectionSwitch from '../components/SectionSwitch.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toastError } from '../stores/toast'
 import { categories, loadCategories, loadTags } from '../stores/taxonomy'
@@ -26,7 +26,6 @@ const docs = ref([])
 const total = ref(0)
 // 页码以 URL 为唯一事实源：翻页写 route.query.page，由 watch 统一触发加载。
 const page = computed(() => Number(route.query.page) || 1)
-const pageSize = 9
 const loading = ref(true)
 const tags = ref([])
 const tagsExpanded = ref(false)
@@ -79,17 +78,7 @@ usePageMeta(() => ({
 async function load() {
   loading.value = true
   const { stale, value, error } = await guardedRun(({ signal }) =>
-    api.get(
-      '/docs',
-      {
-        kind: 'article',
-        page: page.value,
-        pageSize,
-        tag: activeTag.value || undefined,
-        categoryID: activeCategory.value || undefined,
-      },
-      { signal }
-    )
+    pageData(route, signal)
   )
   if (stale) return
   loading.value = false
@@ -129,11 +118,10 @@ function changePage(p) {
   if (p > 1) query.page = String(p)
   else delete query.page
   router.replace({ query })
-  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 // 筛选/页码统一由 URL 驱动：route.query 变化即重新加载（守卫会取消旧请求）。
-watch(() => route.query, load)
+watch(() => route.query, () => { if (route.name === 'articles') load() })
 
 onMounted(() => {
   load()

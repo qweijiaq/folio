@@ -1,4 +1,5 @@
 <script setup>
+import { usePanelSwap } from '../composables/usePanelSwap'
 import AttachmentsPanel from './admin/AttachmentsPanel.vue'
 import PanelDialog from '../components/PanelDialog.vue'
 import PanelNav from '../components/PanelNav.vue'
@@ -40,8 +41,8 @@ const router = useRouter()
 usePageMeta(() => ({ title: '管理后台', description: '知微管理后台', noindex: true }))
 
 const tab = ref(String(route.query.tab || 'content'))
-const loading = ref(true)
-const tabLoading = ref(false)
+const { visibleTab, changing, panels, onPanelLoaded } = usePanelSwap(tab)
+const tabLoading = ref(tab.value === 'ai')
 const accessRequests = ref([])
 const aiSummaryForm = reactive({
   enabled: false,
@@ -65,11 +66,6 @@ const isSuper = computed(() => auth.user?.role === 'super_admin')
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 // 已拆分出壳的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
 const selfLoadedTabs = new Set(['system', 'attachments', 'invites', 'dashboard', 'content', 'categories', 'series', 'projects', 'images', 'requests', 'users', 'access', 'storage', 'settings', 'logs'])
-
-// onPanelLoaded 在后台子面板首次加载完成后同步当前标签。
-function onPanelLoaded() {
-  loading.value = false
-}
 
 // 每个壳层 loader 一个守卫实例：它们会在 tab 切换/首屏时并发，互不应取消对方。
 const accessRequestsGuard = useGuardedAsync()
@@ -209,9 +205,11 @@ function normalizeTab() {
 }
 
 // loadTab 按标签加载对应后台面板数据。
+let aiRun = 0
 async function loadTab() {
   normalizeTab()
   if (selfLoadedTabs.has(tab.value)) return
+  const run = ++aiRun
   tabLoading.value = true
   try {
     if (tab.value === 'ai') {
@@ -222,16 +220,17 @@ async function loadTab() {
       }
     }
   } finally {
-    tabLoading.value = false
+    if (run === aiRun) {
+      tabLoading.value = false
+      onPanelLoaded('ai')
+    }
   }
 }
 
 // setTab 切换后台标签并同步地址栏。
 function setTab(key) {
   if (tab.value === key) return
-  tab.value = key
   router.replace({ path: '/admin', query: { tab: key } })
-  loadTab()
 }
 
 watch(
@@ -259,8 +258,6 @@ onMounted(async () => {
   normalizeTab()
   await loadTab()
   if (tab.value !== 'requests') loadAccessRequests()
-  // 已拆出的面板挂载后才发 loaded，首屏遮罩由 onPanelLoaded 揭开，时序与原先一致。
-  if (!selfLoadedTabs.has(tab.value)) loading.value = false
 })
 </script>
 
@@ -273,11 +270,7 @@ onMounted(async () => {
       </template>
     </SectionHeading>
 
-    <div v-if="loading" class="container page-loading">
-      <p class="muted loading-line">正在打开后台…</p>
-    </div>
-
-    <div v-if="staff" v-show="!loading" class="container me-layout">
+    <div v-if="staff" class="container me-layout">
       <aside class="me-side">
         <div class="me-card">
           <UserAvatar :username="auth.user.username" :nickname="auth.user.nickname" :size="72" />
@@ -291,9 +284,9 @@ onMounted(async () => {
         <PanelNav :groups="tabGroups" :current="tab" label="后台分区" @select="setTab" />
       </aside>
 
-      <section class="me-main">
-        <PanelNav secondary :groups="tabGroups" :current="tab" @select="setTab" />
-        <div v-if="userSection" class="form-actions">
+      <section class="me-main" :aria-busy="changing || undefined">
+        <PanelNav secondary :groups="tabGroups" :current="visibleTab" @select="setTab" />
+        <div v-if="isSuper && ['users', 'invites'].includes(visibleTab)" class="form-actions" :inert="changing">
           <button type="button" class="btn btn-ghost btn-sm" @click="showDialog('access')">注册设置</button>
           <button type="button" class="btn btn-primary btn-sm" @click="showDialog('invite')">邀请用户</button>
         </div>
@@ -301,102 +294,104 @@ onMounted(async () => {
           <AccessPanel ref="accessPanel" @saved="showDialog()" />
         </PanelDialog>
         <InviteDialog v-if="dialog === 'invite'" @close="showDialog()" @created="inviteVersion++" />
-        <DashboardPanel v-if="tab === 'dashboard' || tab === 'system'" :key="tab" :system="tab === 'system'" @loaded="onPanelLoaded" />
+        <div v-for="pane in panels" :key="pane" v-show="pane === visibleTab" :inert="changing">
+          <DashboardPanel v-if="pane === 'dashboard' || pane === 'system'" :key="pane" :system="pane === 'system'" @loaded="onPanelLoaded(pane)" />
 
-        <ContentsPanel v-else-if="tab === 'content'" :requests="accessRequests" :key="route.fullPath" @loaded="onPanelLoaded" />
+          <ContentsPanel v-else-if="pane === 'content'" :requests="accessRequests" @loaded="onPanelLoaded(pane)" />
 
-        <CategoriesPanel v-else-if="tab === 'categories'" @loaded="onPanelLoaded" />
+          <CategoriesPanel v-else-if="pane === 'categories'" @loaded="onPanelLoaded(pane)" />
 
-        <SeriesPanel v-else-if="tab === 'series'" @loaded="onPanelLoaded" />
+          <SeriesPanel v-else-if="pane === 'series'" @loaded="onPanelLoaded(pane)" />
 
-        <ProjectsPanel v-else-if="tab === 'projects'" @loaded="onPanelLoaded" />
+          <ProjectsPanel v-else-if="pane === 'projects'" @loaded="onPanelLoaded(pane)" />
 
-        <ImagesPanel v-else-if="tab === 'images'" @loaded="onPanelLoaded" />
-
-
-        <RequestsPanel v-else-if="tab === 'requests'" @loaded="onPanelLoaded" @sync="accessRequests = $event" />
-
-        <UsersPanel v-else-if="tab === 'users' && isSuper" @loaded="onPanelLoaded" />
-
-        <SettingsPanel v-else-if="tab === 'settings' && isSuper" @loaded="onPanelLoaded" />
+          <ImagesPanel v-else-if="pane === 'images'" @loaded="onPanelLoaded(pane)" />
 
 
-        <AttachmentsPanel v-else-if="tab === 'attachments'" @loaded="onPanelLoaded" />
-        <AccessPanel v-else-if="tab === 'invites' && isSuper" :key="inviteVersion" invites-only @loaded="onPanelLoaded" />
-        <StoragePanel v-else-if="tab === 'storage' && isSuper" @loaded="onPanelLoaded" />
+          <RequestsPanel v-else-if="pane === 'requests'" @loaded="onPanelLoaded(pane)" @sync="accessRequests = $event" />
 
-        <div v-else-if="tab === 'ai' && isSuper" class="panel">
-          <header class="panel-head">
-            <h2>AI 摘要</h2>
-            <p>配置编辑器里的「AI 摘要」使用哪个服务商。没有配置或关闭时，编辑器不会显示这个按钮。</p>
-          </header>
+          <UsersPanel v-else-if="pane === 'users' && isSuper" @loaded="onPanelLoaded(pane)" />
 
-          <p v-if="tabLoading" class="muted loading-line">正在加载 AI 摘要设置…</p>
-          <form v-else class="settings-form" @submit.prevent="saveAISummary">
-            <div class="storage-current">
-              <span class="badge" :class="aiSummaryInfo.enabled ? 'badge-live' : 'badge-draft'">
-                {{ aiSummaryInfo.enabled ? '已启用' : '未启用' }}
-              </span>
-              <span>配置来源：{{ aiSourceLabel }}</span>
-              <span v-if="aiSummaryInfo.hasKey" class="hint">已保存 API Key，留空保存会保持不变。</span>
-              <span v-if="aiSummaryInfo.error" class="form-error">{{ aiSummaryInfo.error }}</span>
-            </div>
+          <SettingsPanel v-else-if="pane === 'settings' && isSuper" @loaded="onPanelLoaded(pane)" />
 
-            <label class="switch-row">
-              <input v-model="aiSummaryForm.enabled" type="checkbox" />
-              <span>
-                <strong>启用 AI 摘要</strong>
-                <small>只有开启且配置了 Key 时，编辑器才会显示「AI 摘要」。</small>
-              </span>
-            </label>
 
-            <div class="form-row">
+          <AttachmentsPanel v-else-if="pane === 'attachments'" @loaded="onPanelLoaded(pane)" />
+          <AccessPanel v-else-if="pane === 'invites' && isSuper" :key="inviteVersion" invites-only @loaded="onPanelLoaded(pane)" />
+          <StoragePanel v-else-if="pane === 'storage' && isSuper" @loaded="onPanelLoaded(pane)" />
+
+          <div v-else-if="pane === 'ai' && isSuper" class="panel">
+            <header class="panel-head">
+              <h2>AI 摘要</h2>
+              <p>配置编辑器里的「AI 摘要」使用哪个服务商。没有配置或关闭时，编辑器不会显示这个按钮。</p>
+            </header>
+
+            <p v-if="tabLoading" class="muted loading-line">正在加载 AI 摘要设置…</p>
+            <form v-else class="settings-form" @submit.prevent="saveAISummary">
+              <div class="storage-current">
+                <span class="badge" :class="aiSummaryInfo.enabled ? 'badge-live' : 'badge-draft'">
+                  {{ aiSummaryInfo.enabled ? '已启用' : '未启用' }}
+                </span>
+                <span>配置来源：{{ aiSourceLabel }}</span>
+                <span v-if="aiSummaryInfo.hasKey" class="hint">已保存 API Key，留空保存会保持不变。</span>
+                <span v-if="aiSummaryInfo.error" class="form-error">{{ aiSummaryInfo.error }}</span>
+              </div>
+
+              <label class="switch-row">
+                <input v-model="aiSummaryForm.enabled" type="checkbox" />
+                <span>
+                  <strong>启用 AI 摘要</strong>
+                  <small>只有开启且配置了 Key 时，编辑器才会显示「AI 摘要」。</small>
+                </span>
+              </label>
+
+              <div class="form-row">
+                <div class="field">
+                  <label for="ai-summary-provider">服务商</label>
+                  <SelectBox
+                    id="ai-summary-provider"
+                    v-model="aiSummaryForm.provider"
+                    :options="aiProviderSelectOptions"
+                    @update:model-value="onAIProviderChange"
+                  />
+                </div>
+                <div class="field">
+                  <label for="ai-summary-model">模型</label>
+                  <SelectBox id="ai-summary-model" v-model="aiSummaryForm.model" :options="aiModelSelectOptions" />
+                </div>
+              </div>
+
               <div class="field">
-                <label for="ai-summary-provider">服务商</label>
-                <SelectBox
-                  id="ai-summary-provider"
-                  v-model="aiSummaryForm.provider"
-                  :options="aiProviderSelectOptions"
-                  @update:model-value="onAIProviderChange"
+                <label for="ai-summary-key">API Key</label>
+                <PasswordInput
+                  id="ai-summary-key"
+                  v-model="aiSummaryForm.apiKey"
+                  autocomplete="off"
+                  :placeholder="aiSummaryInfo.hasKey ? '已配置，留空保持不变' : '填写服务商的 API Key'"
                 />
+                <span class="hint">
+                  Key 会使用 <code>FOLIO_SECRET</code> 加密保存，接口不会回显。本站不提供 Key，费用由站点账号承担。
+                </span>
               </div>
-              <div class="field">
-                <label for="ai-summary-model">模型</label>
-                <SelectBox id="ai-summary-model" v-model="aiSummaryForm.model" :options="aiModelSelectOptions" />
+
+              <div class="form-actions">
+                <button
+                  v-if="aiSummaryInfo.source === 'database'"
+                  class="btn btn-ghost btn-sm"
+                  type="button"
+                  :disabled="clearingAISummary"
+                  @click="clearAISummary"
+                >
+                  {{ clearingAISummary ? '清除中…' : '清除网页配置' }}
+                </button>
+                <button class="btn btn-primary btn-sm" type="submit" :disabled="savingAISummary">
+                  {{ savingAISummary ? '保存中…' : '保存设置' }}
+                </button>
               </div>
-            </div>
+            </form>
+          </div>
 
-            <div class="field">
-              <label for="ai-summary-key">API Key</label>
-              <PasswordInput
-                id="ai-summary-key"
-                v-model="aiSummaryForm.apiKey"
-                autocomplete="off"
-                :placeholder="aiSummaryInfo.hasKey ? '已配置，留空保持不变' : '填写服务商的 API Key'"
-              />
-              <span class="hint">
-                Key 会使用 <code>FOLIO_SECRET</code> 加密保存，接口不会回显。本站不提供 Key，费用由站点账号承担。
-              </span>
-            </div>
-
-            <div class="form-actions">
-              <button
-                v-if="aiSummaryInfo.source === 'database'"
-                class="btn btn-ghost btn-sm"
-                type="button"
-                :disabled="clearingAISummary"
-                @click="clearAISummary"
-              >
-                {{ clearingAISummary ? '清除中…' : '清除网页配置' }}
-              </button>
-              <button class="btn btn-primary btn-sm" type="submit" :disabled="savingAISummary">
-                {{ savingAISummary ? '保存中…' : '保存设置' }}
-              </button>
-            </div>
-          </form>
+          <LogsPanel v-else-if="pane === 'logs' && isSuper" @loaded="onPanelLoaded(pane)" />
         </div>
-
-        <LogsPanel v-else-if="tab === 'logs' && isSuper" @loaded="onPanelLoaded" />
       </section>
     </div>
   </div>

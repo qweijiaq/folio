@@ -423,7 +423,7 @@ test('旧终端偏好过渡到深色，快捷键不再触发彩蛋', async ({ pa
   for (const key of ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']) await page.keyboard.press(key)
   await expect(root).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('.developer-card')).toHaveCount(0)
-  for (const theme of ['paper','light','dark']) {
+  for (const theme of ['light','dark']) {
     await page.locator('.theme-toggle').click()
     await expect(root).toHaveAttribute('data-theme', theme)
   }

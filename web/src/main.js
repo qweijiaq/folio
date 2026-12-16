@@ -8,7 +8,7 @@ import './styles/controls.css'
 
 const app = createApp(App).use(router)
 // 保留 Go 直出的首页直到路由就绪，避免首屏被空的 RouterView 清掉。
-if (document.querySelector('#app > .home-page')) {
+if (document.querySelector('#app .home-page')) {
   router.isReady().then(() => app.mount('#app'))
 } else {
   app.mount('#app')

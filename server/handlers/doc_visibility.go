@@ -141,6 +141,7 @@ func (c *visibilityCache) invalidate() {
 func (a *API) invalidateVisibility() {
 	a.visibility.invalidate()
 	a.home.invalidate()
+	a.frontpage.invalidate()
 }
 
 // visibilityViewerKey 生成区分查看者角色的缓存键。

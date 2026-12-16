@@ -1,4 +1,5 @@
 <script setup>
+import { usePanelSwap } from '../composables/usePanelSwap'
 import PanelNav from '../components/PanelNav.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -25,7 +26,11 @@ const router = useRouter()
 usePageMeta(() => ({ title: '个人空间', description: '管理知微账号资料', noindex: true }))
 
 const tab = ref(String(route.query.tab || 'profile'))
-const loading = ref(true)
+// 收藏和历史只切数据，复用搜索框、筛选器和键盘焦点。
+const readingTab = ref(tab.value === 'history' ? 'history' : 'favorites')
+const panelKey = computed(() => ['favorites', 'history'].includes(tab.value) ? 'reading' : tab.value)
+const { visibleTab, changing, panels, onPanelLoaded } = usePanelSwap(panelKey)
+const visiblePage = computed(() => visibleTab.value === 'reading' ? readingTab.value : visibleTab.value)
 // emailEnabled 仍在这里拉取：请求时机与拆分前一致（refreshMe 后立即发起，不等面板挂载）。
 const emailEnabled = ref(false)
 
@@ -45,11 +50,6 @@ const tabGroups = computed(() => [{
 const tabs = computed(() => tabGroups.value.flatMap(group =>
   group.items.flatMap(item => item.pages.map(([key]) => ({ key })))))
 
-// 已拆分出的面板：自己负责挂载即加载，壳层不再在 loadTab 里替它拉数据。
-function onPanelLoaded() {
-  loading.value = false
-}
-
 // 回退到实际可用的 tab 时必须同步 URL：否则地址栏仍停在非法 tab 上，
 // 复制链接会回到同一错位状态，点同名 tab 也会被 setTab 的 "值相同就早退" 吞掉。
 function fallbackTab(key) {
@@ -66,9 +66,7 @@ function normalizeTab() {
 // setTab 切换个人中心标签并同步地址栏。
 function setTab(key) {
   if (tab.value === key) return
-  tab.value = key
   router.replace({ path: '/me', query: { tab: key } })
-  // 面板重挂载后自行加载，tabLoading 由面板内部 loading 承担。
 }
 
 watch(
@@ -80,6 +78,7 @@ watch(
       return
     }
     if (next !== tab.value) {
+      if (next === 'favorites' || next === 'history') readingTab.value = next
       tab.value = next
     }
   }
@@ -97,7 +96,6 @@ onMounted(async () => {
   }).catch(() => {
     emailEnabled.value = false
   })
-  // 首屏遮罩由面板 loaded 事件揭开，时序与原 loadTab 后 loading=false 一致。
 })
 </script>
 
@@ -109,11 +107,7 @@ onMounted(async () => {
       </template>
     </SectionHeading>
 
-    <div v-if="loading" class="container page-loading">
-      <p class="muted loading-line">正在整理你的空间…</p>
-    </div>
-
-    <div v-if="auth.user" v-show="!loading" class="container me-layout">
+    <div v-if="auth.user" class="container me-layout">
       <aside class="me-side">
         <div class="me-card">
           <UserAvatar :username="auth.user.username" :nickname="auth.user.nickname" :size="72" />
@@ -130,17 +124,15 @@ onMounted(async () => {
         <PanelNav :groups="tabGroups" :current="tab" label="个人中心分区" @select="setTab" />
       </aside>
 
-      <section class="me-main">
-        <PanelNav secondary :groups="tabGroups" :current="tab" @select="setTab" />
-        <ProfilePanel v-if="tab === 'profile'" @loaded="onPanelLoaded" />
-
-        <SecurityPanel v-else-if="tab === 'security'" :email-enabled="emailEnabled" @loaded="onPanelLoaded" />
-
-        <PrivacyPanel v-else-if="tab === 'privacy'" @loaded="onPanelLoaded" />
-
-
-        <ReadingPanel v-else-if="tab === 'favorites' || tab === 'history'" :history="tab === 'history'" @loaded="onPanelLoaded" />
-        <RequestsPanel v-else-if="tab === 'requests'" @loaded="onPanelLoaded" />
+      <section class="me-main" :aria-busy="changing || undefined">
+        <PanelNav secondary :groups="tabGroups" :current="visiblePage" @select="setTab" />
+        <div v-for="pane in panels" :key="pane" v-show="pane === visibleTab" :inert="changing">
+          <ProfilePanel v-if="pane === 'profile'" @loaded="onPanelLoaded(pane)" />
+          <SecurityPanel v-else-if="pane === 'security'" :email-enabled="emailEnabled" @loaded="onPanelLoaded(pane)" />
+          <PrivacyPanel v-else-if="pane === 'privacy'" @loaded="onPanelLoaded(pane)" />
+          <ReadingPanel v-else-if="pane === 'reading'" :history="readingTab === 'history'" @loaded="onPanelLoaded(pane)" />
+          <RequestsPanel v-else-if="pane === 'requests'" @loaded="onPanelLoaded(pane)" />
+        </div>
       </section>
     </div>
   </div>

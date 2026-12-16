@@ -47,15 +47,14 @@ test('文章旧筛选链接跳转到搜索和公开主页', async ({ page }) => 
   await expect(page.locator('.profile-body')).toBeVisible()
 })
 
-test('移动首页按需展开项目，返回时收起', async ({ page }) => {
-  await page.setViewportSize({width: 375, height: 740})
+test('移动首页直接展示项目，进入头条后可返回', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
   await page.goto('/')
-  await expect(page.locator('#projects')).toHaveCount(0)
-  await page.getByRole('link', {name: '看项目'}).click()
-  await expect(page.locator('#projects h2')).toBeInViewport()
+  await expect(page.locator('#projects h2')).toBeVisible()
   await expect(page.locator('.project-row').first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.locator('.frontpage-lead').click()
+  await expect(page.locator('.article-head h1')).toBeVisible()
   await page.goBack()
-  await expect(page.locator('#projects')).toHaveCount(0)
-  await expect(page.locator('.hero-title')).toBeInViewport()
+  await expect(page.locator('.frontpage-lead-title')).toBeInViewport()
 })

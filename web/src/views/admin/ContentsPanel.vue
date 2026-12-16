@@ -1,8 +1,9 @@
 <script setup>
+import { pageData } from '../../router/pageData'
 import { useRoute } from 'vue-router'
 import SelectBox from '../../components/SelectBox.vue'
 import { categories, loadCategories, invalidate as invalidateTaxonomy } from '../../stores/taxonomy'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { auth } from '../../stores/auth'
 import { toast, toastError } from '../../stores/toast'
@@ -41,10 +42,10 @@ const docTotal = ref(0)
 const isSuper = computed(() => auth.user?.role === 'super_admin')
 
 // loadDocs 加载后台文档列表。
-async function loadDocs(page = docPage.value) {
+async function loadDocs(page = docPage.value, initial = false) {
   docPage.value = page
   const { stale, value, error } = await guardedRun(({ signal }) =>
-    api.get(
+    initial ? pageData(route, signal) : api.get(
       '/admin/docs',
       {
         page,
@@ -135,9 +136,17 @@ function docHref(doc) {
   return kindDetailPath(doc.kind, doc.id)
 }
 
+watch(() => [route.query.kind, route.query.mine], ([kind, own], [prevKind, prevOwn]) => {
+  if (route.name !== 'admin' || (route.query.tab || 'content') !== 'content') return
+  if (kind === prevKind && own === prevOwn) return
+  kindFilter.value = SEARCHABLE_KINDS.includes(kind) ? kind : ''
+  mine.value = own === '1'
+  loadDocs(1)
+})
+
 onMounted(() => {
   loadCategories().catch(toastError)
-  loadDocs(1)
+  loadDocs(1, true)
 })
 </script>
 

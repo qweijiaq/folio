@@ -178,6 +178,7 @@ func (a *API) ProjectCreate(c *gin.Context) {
 	}
 	// 首页项目墙也读 projects，写操作后丢弃首页缓存，避免最多 10 秒的旧数据。
 	a.home.invalidate()
+	a.frontpage.invalidate()
 	a.logAction(c, "创建项目", "project", project.ID, project.Title)
 	c.JSON(http.StatusCreated, gin.H{"project": project})
 }
@@ -236,6 +237,7 @@ func (a *API) ProjectUpdate(c *gin.Context) {
 		return
 	}
 	a.home.invalidate()
+	a.frontpage.invalidate()
 	a.logAction(c, "更新项目", "project", project.ID, project.Title)
 	c.JSON(http.StatusOK, gin.H{"project": project})
 }
@@ -256,6 +258,7 @@ func (a *API) ProjectDelete(c *gin.Context) {
 		return
 	}
 	a.home.invalidate()
+	a.frontpage.invalidate()
 	a.logAction(c, "删除项目", "project", project.ID, project.Title)
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

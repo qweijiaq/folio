@@ -1,4 +1,5 @@
 <script setup>
+import { takeSearchResults, searchPageSize as pageSize } from '../router/pageData'
 import HighlightText from '../components/HighlightText.vue'
 import SectionSwitch from '../components/SectionSwitch.vue'
 import SectionHeading from '../components/SectionHeading.vue'
@@ -27,7 +28,7 @@ const query = ref(String(route.query.q || ''))
 const tab = ref('all')
 // 页码以 URL 为唯一事实源，翻页写 route.query.page 后由 watch 统一触发。
 const page = computed(() => Number(route.query.page) || 1)
-const pageSize = 12
+const initial = takeSearchResults(route)
 const items = ref([])
 const total = ref(0)
 const counts = reactive({ all: 0, article: 0, doc: 0 })
@@ -72,7 +73,9 @@ async function loadResources(next = 1) {
   const q = keyword.value
   if (!q) return
   groupBusy.value = true
-  const { stale, value, error } = await groupRequest.run(({ signal }) => api.get('/search/all', { q, resources: 1, group: tab.value, page: next }, { signal }))
+  const { stale, value, error } = await groupRequest.run(({ signal }) =>
+    initial(1, () => api.get('/search/all', { q, resources: 1, group: tab.value, page: next }, { signal }))
+  )
   if (stale) return
   groupBusy.value = false
   if (error) return toastError(error)
@@ -99,7 +102,7 @@ async function run() {
   loading.value = true
   searched.value = true
   const { stale, value, error } = await guardedRun(({ signal }) =>
-    searchContent({ q: keyword.value, tag: activeTag.value, kind: tab.value, page: page.value, pageSize }, signal)
+    initial(0, () => searchContent({ q: keyword.value, tag: activeTag.value, kind: tab.value, page: page.value, pageSize }, signal))
   )
   if (stale) return
   loading.value = false

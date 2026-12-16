@@ -59,7 +59,7 @@ export function takeBoot() {
 //  2) 刚落地复用：路由组件是异步 chunk，App 那一发常常在它挂载前就已返回，
 //     inflight 已释放；1 秒内复用刚拿到的数据，避免同一轮导航再打一发。
 // /site 是全站唯一一次站点信息请求：并发共享同一个 inflight（App 与各页守卫
-// 可能同时调用），loaded 后彻底短路。首页已静态化，不再有「回访刷新」需求。
+// 可能同时调用），loaded 后彻底短路。首页内容快照由 Home 单独消费。
 let inflight = null
 
 // loadSite 加载站点公开配置。

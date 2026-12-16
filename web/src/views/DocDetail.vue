@@ -1,4 +1,5 @@
 <script setup>
+import { pageData } from '../router/pageData'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -44,7 +45,7 @@ const accessInfo = ref(null)
 const cancellingAccess = ref(false)
 const sideOpen = ref(false)
 const { progress, activeId, refresh: refreshReading } = useReadingProgress()
-const { level: temperatureLevel } = useReadingTemperature(progress)
+const { level: temperatureLevel, dwellSeconds } = useReadingTemperature(progress)
 
 const canEdit = computed(() => {
   if (!doc.value || !auth.user) return false
@@ -122,27 +123,32 @@ usePageMeta(() => {
 })
 
 // load 加载文档详情、目录与系列进度。
+let loadVersion = 0
 async function load() {
-  loading.value = true
+  loading.value = !doc.value
+  const id = route.params.id
+  const version = ++loadVersion
   notFound.value = false
   privateBlocked.value = false
   accessInfo.value = null
   try {
-    const [docData, treeData] = await Promise.all([
-      api.get(`/docs/${route.params.id}`),
-      api.get('/doc-tree')
-    ])
+    const [docData, treeData] = await pageData(route)
+    if (version !== loadVersion || route.params.id !== id) return
     if (docData.doc.kind !== 'doc') {
       // /docs/:id 只服务 doc：文章回 /articles/:id，资源型回各自列表页。
       router.replace(kindDetailPath(docData.doc.kind, docData.doc.id))
       return
     }
+    dwellSeconds.value = 0
+    toc.value = []
     doc.value = docData.doc
     setInteractions(docData)
     treeItems.value = treeData.items
     tree.value = buildTree(treeData.items)
     flat.value = flattenTree(tree.value)
   } catch (err) {
+    if (version !== loadVersion || route.params.id !== id) return
+    doc.value = null
     if (err.status === 403) {
       privateBlocked.value = true
       await loadAccessInfo()
@@ -152,16 +158,21 @@ async function load() {
       toastError(err)
     }
   } finally {
-    loading.value = false
-    nextTick(refreshReading)
+    if (version === loadVersion) {
+      loading.value = false
+      nextTick(refreshReading)
+    }
   }
 }
 
 // loadAccessInfo 加载当前用户对该文档的访问权限。
 async function loadAccessInfo() {
+  const version = loadVersion
   try {
-    accessInfo.value = await api.get(`/docs/${route.params.id}/access`)
+    const data = await api.get(`/docs/${route.params.id}/access`)
+    if (version === loadVersion) accessInfo.value = data
   } catch (err) {
+    if (version !== loadVersion) return
     accessInfo.value = { private: true, canView: false, status: 'none' }
     toastError(err)
   }
@@ -204,8 +215,9 @@ onMounted(load)
 watch(
   () => route.params.id,
   () => {
+    if (route.name !== 'doc') return
+    sideOpen.value = false
     load()
-    window.scrollTo({ top: 0 })
   }
 )
 </script>
@@ -256,7 +268,10 @@ watch(
       </section>
     </div>
 
-    <template v-else-if="doc">
+    <div v-else-if="!doc" class="container page-loading">
+      <button type="button" class="btn btn-ghost" @click="load">重新加载文档</button>
+    </div>
+    <template v-else>
       <div class="container docs-topbar">
         <button class="docs-side-toggle" type="button" @click="sideOpen = !sideOpen">
           <Icon name="layers" :size="16" />
@@ -287,7 +302,7 @@ watch(
           <p v-if="!tree.length" class="muted docs-side-empty">暂无其他文档。</p>
         </aside>
 
-        <article class="docs-article">
+        <article :key="doc.id" class="docs-article">
           <div v-if="doc.status === 'draft'" class="draft-banner">
             <Icon name="info" :size="16" />
             这是草稿，只有你能看到。

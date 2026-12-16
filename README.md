@@ -67,7 +67,7 @@ Open <http://localhost:5173> and sign in with the demo account `weijia / folio12
 - **SEO and syndication**: RSS 2.0, sitemap.xml, robots.txt, server-injected OG and JSON-LD share metadata for every section.
 - **Three themes** — light, dark and paper. The interface supports keyboard navigation and reduced motion.
 
-The main menu links to articles and documentation. Expand projects on the homepage. Find series under Articles and AI answers under Search. Authors can import Markdown or ZIP files in the editor and manage drafts and published work in Content Management. RSS is in the footer.
+The main menu links to articles and documentation. Public projects appear below the knowledge base on the homepage. Find series under Articles and AI answers under Search. Authors can import Markdown or ZIP files in the editor and manage drafts and published work in Content Management. RSS is in the footer.
 
 Personal Space groups favourites and history under My Reading. Login sessions and API tokens can be revoked separately under Security. In the admin console, Content Management includes categories, series and existing reading grants. File Management lists images and article attachments. Manage invitations and registration from Users. Super admins can find system status under Site Settings. Other admins retain direct access to system status.
 

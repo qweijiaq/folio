@@ -66,9 +66,12 @@ func TestHomeSSRShell(t *testing.T) {
 	if end < 0 {
 		t.Fatalf("boot 脚本缺少闭合标签")
 	}
-	// 门面改版：boot 只携带 site（首页不再消费内容数据）。
+	// HTML 和引导数据只包含公开卡片。
 	var boot struct {
 		Site map[string]any `json:"site"`
+		Home struct {
+			Articles []map[string]any `json:"articles"`
+		} `json:"home"`
 	}
 	if err := json.Unmarshal([]byte(rest[:end]), &boot); err != nil {
 		t.Fatalf("boot JSON 不合法: %v (%s)", err, rest[:end])
@@ -76,8 +79,15 @@ func TestHomeSSRShell(t *testing.T) {
 	if boot.Site["name"] != "测试站" {
 		t.Fatalf("boot 中站名异常: %v", boot.Site["name"])
 	}
-	if _, hasHome := boot.Site["home"]; hasHome {
-		t.Fatalf("boot 不应再携带 home 数据")
+	if len(boot.Home.Articles) != 2 || !strings.Contains(page[:start], "首屏直出文章") {
+		t.Fatal("首页缺少文章")
+	}
+	for _, article := range boot.Home.Articles {
+		for _, key := range []string{"content", "draftContent", "attachments", "draftTitle"} {
+			if _, ok := article[key]; ok {
+				t.Fatalf("首屏不应包含 %s", key)
+			}
+		}
 	}
 	if strings.Contains(rest[:end], "</script>") {
 		t.Fatalf("boot JSON 内部不应含裸 </script>")
@@ -149,10 +159,10 @@ func TestHomeConditionalRequestSkipsQueries(t *testing.T) {
 	if first.Code != http.StatusOK || etag == "" {
 		t.Fatalf("首次首页应 200 且带 ETag，实际 %d ETag=%q", first.Code, etag)
 	}
-	// 单屏门面改版：首页只读 site_setting，不再查询 documents。
+	// 首次装载公开内容，条件请求复用同一份快照。
 	warm := queries.Load()
-	if warm != 0 {
-		t.Fatalf("首页门面不应产生 documents 查询，实际 %d", warm)
+	if warm == 0 {
+		t.Fatalf("首页应查询公开内容，实际 %d", warm)
 	}
 
 	second := fetch(etag)
@@ -407,7 +417,7 @@ func TestHomeSSRShellIdentity(t *testing.T) {
 	if !strings.Contains(page, `href="https://github.com/qweijiaq"`) {
 		t.Fatalf("配置 github 后应直出 GitHub 导流按钮: %s", page)
 	}
-	for _, want := range []string{`href="/articles"`, `href="/docs"`, `class="frontpage-lead-title"`} {
+	for _, want := range []string{`href="/articles"`, `href="/docs"`, `class="frontpage-empty"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("门面应直出 %s: %s", want, page)
 		}
@@ -536,5 +546,45 @@ func TestContentManagementFiltersAndScope(t *testing.T) {
 		if code, _, _ := s.raw(t, "GET", path, reader); code != 403 {
 			t.Fatalf("%s: %d", path, code)
 		}
+	}
+}
+
+// 已命中的首屏缓存也必须在父文档转私密时立即失效，包括引导 JSON。
+func TestFrontpageRespectsInheritedPrivacy(t *testing.T) {
+	s := newTestAPI(t)
+	owner, _ := s.register(t, "frontpageowner")
+	engine := homeTestEngine(t, s)
+	render := func() string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+		if rec.Code != 200 {
+			t.Fatal(rec.Code)
+		}
+		return rec.Body.String()
+	}
+	create := func(title string, parent uint) uint {
+		t.Helper()
+		body := map[string]any{"kind": "doc", "title": title, "content": "文档正文", "status": "published"}
+		if parent != 0 {
+			body["parentID"] = parent
+		}
+		status, data := s.do(t, "POST", "/api/docs", owner, body)
+		if status != 201 {
+			t.Fatal(status, data)
+		}
+		return uint(number(obj(data, "doc")["id"]))
+	}
+	id := create("目录样本", 0)
+	create("子项样本", id)
+	if !strings.Contains(render(), "子项样本") {
+		t.Fatal("缺少公开子项")
+	}
+	status, data := s.do(t, "PUT", "/api/docs/"+itoa(id), owner, map[string]any{"kind": "doc", "title": "目录样本", "content": "文档正文", "status": "published", "private": true})
+	if status != 200 {
+		t.Fatal(status, data)
+	}
+	if strings.Contains(render(), "样本") {
+		t.Fatal("私密目录及其子项不应出现在首屏")
 	}
 }

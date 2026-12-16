@@ -1,7 +1,8 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
+import { pageData } from '../router/pageData'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { auth } from '../stores/auth'
 import { toastError } from '../stores/toast'
 import UserAvatar from '../components/UserAvatar.vue'
@@ -92,7 +93,7 @@ async function load() {
   prevArticle.value = null
   nextArticle.value = null
   try {
-    const data = await api.get(`/docs/${route.params.id}`)
+    const data = await pageData(route)
     // 访问边界：/articles/:id 只服务 article。文档去 /docs/:id，问答
     // 没有单篇页，回到各自列表——此前非 article 会被文章样式渲染并写进浏览记录。
     if (data.doc.kind !== 'article') {
@@ -135,10 +136,6 @@ const { liked, favorited, pendingLike, pendingFav, setInteractions, toggleLike, 
   useDocInteractions(doc, { requireLogin })
 
 onMounted(load)
-watch(
-  () => route.params.id,
-  load
-)
 </script>
 
 <template>
@@ -153,7 +150,11 @@ watch(
       </EmptyState>
     </div>
 
-    <article v-else-if="doc" class="container article-container">
+    <div v-else-if="!doc" class="container page-loading">
+      <button class="btn btn-ghost" type="button" @click="load">重新加载文章</button>
+    </div>
+
+    <article v-else class="container article-container">
       <div v-if="doc.status === 'draft'" class="draft-banner">
         <Icon name="info" :size="16" />
         这是草稿，只有你能看到。发布后才会计入文章列表。

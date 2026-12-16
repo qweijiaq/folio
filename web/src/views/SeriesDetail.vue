@@ -1,4 +1,5 @@
 <script setup>
+import { pageData } from '../router/pageData'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -52,7 +53,7 @@ async function load() {
   loading.value = true
   notFound.value = false
   try {
-    const data = await api.get(`/series/${route.params.id}`)
+    const data = await pageData(route)
     series.value = data.series
     items.value = data.items || []
   } catch (err) {
@@ -70,7 +71,6 @@ onMounted(() => {
 watch(() => auth.user, (user) => {
   if (user) loadHistory()
 })
-watch(() => route.params.id, load)
 </script>
 
 <template>

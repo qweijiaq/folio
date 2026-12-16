@@ -2,13 +2,17 @@ package handlers
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
 	"strconv"
 	"strings"
 	"time"
+
+	"folio/server/models"
 
 	"github.com/gin-gonic/gin"
 )
@@ -51,24 +55,86 @@ func stringOf(v any) string {
 	return s
 }
 
-// renderHomeShell 输出与 web/src/views/Home.vue 同构的首屏内容骨架，
-// 去掉口号与装饰摆件，水合后无缝切入头条文章与知识库版面。
+//go:embed frontpage.gohtml
+var frontpageHTML string
+
+var frontpageTemplate = template.Must(template.New("frontpage").Parse(frontpageHTML))
+
 func renderHomeShell(payload gin.H) template.HTML {
 	var b bytes.Buffer
-	site := asMap(payload["site"])
-	owner := asMap(site["owner"])
-
-	b.WriteString(`<div class="page home-page"><div class="container frontpage">`)
-	b.WriteString(`<div class="frontpage-empty">`)
-	b.WriteString(`<h1 class="frontpage-lead-title">FOLIO</h1>`)
-	b.WriteString(`<div class="frontpage-empty-actions">`)
-	b.WriteString(`<a href="/articles" class="btn btn-primary">文章</a>`)
-	b.WriteString(`<a href="/docs" class="btn btn-ghost">知识库</a>`)
-	if github := strings.TrimSpace(stringOf(owner["github"])); github != "" {
-		fmt.Fprintf(&b, `<a href="%s" class="btn btn-ghost" rel="noopener">GitHub</a>`, template.HTMLEscapeString(github))
+	if err := frontpageTemplate.Execute(&b, payload); err != nil {
+		log.Printf("渲染首页失败: %v", err)
+		return ""
 	}
-	b.WriteString(`</div></div></div></div>`)
 	return template.HTML(b.String())
+}
+
+// 首屏只读取公开列表使用的字段，不将正文、附件或未发布的修改写入 HTML。
+func (a *API) frontpageData() (gin.H, error) {
+	if data, ok := a.frontpage.get(); ok {
+		return data, nil
+	}
+	visibility := a.docVisibility(nil)
+	if visibility.failed {
+		return nil, errors.New("读取文档可见性失败")
+	}
+	hidden := []uint{}
+	for id := range visibility.nodes {
+		if !visibility.visible[id] {
+			hidden = append(hidden, id)
+		}
+	}
+	data := gin.H{}
+	for _, section := range []struct {
+		key, kind string
+		limit     int
+	}{{"articles", models.KindArticle, 5}, {"docs", models.KindDoc, 6}} {
+		q := a.DB.Select("id", "title", "abstract", "category_id", "created_at", "published_at", "view_count").Preload("Category").
+			Where("status = ? AND kind = ?", models.StatusPublished, section.kind)
+		if section.kind == models.KindDoc {
+			q = q.Where("search_hidden = ? AND private = ?", false, false)
+			if len(hidden) > 0 {
+				q = q.Where("id NOT IN ?", hidden)
+			}
+		} else {
+			q = q.Order("pinned DESC")
+		}
+		var rows []models.Document
+		if err := q.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(section.limit).Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		cards := make([]gin.H, 0, len(rows))
+		for _, row := range rows {
+			at := row.CreatedAt
+			if row.PublishedAt != nil {
+				at = *row.PublishedAt
+			}
+			card := gin.H{
+				"id": row.ID, "title": row.Title, "abstract": row.Abstract,
+				"publishedAt": at, "dateLabel": shellTimeAgo(at),
+				"viewCount": row.ViewCount, "viewsLabel": formatCount(int64(row.ViewCount)),
+			}
+			if row.Category != nil {
+				card["category"] = gin.H{"name": row.Category.Name}
+			}
+			cards = append(cards, card)
+		}
+		data[section.key] = cards
+	}
+	// 与 HomeProjects 的稳定分组顺序一致，同组沿用项目列表的人工排序。
+	var projects []models.Project
+	if err := a.DB.Select("id", "title", "summary", "outcome", "url", "repo_url", "status", "featured").Where("visible = ?", true).
+		Order("CASE WHEN status = 'archived' THEN 2 WHEN featured THEN 0 ELSE 1 END").Order(projectOrder).Find(&projects).Error; err != nil {
+		return nil, err
+	}
+	items := make([]gin.H, 0, len(projects))
+	for _, p := range projects {
+		items = append(items, gin.H{"id": p.ID, "title": p.Title, "summary": p.Summary, "outcome": p.Outcome,
+			"url": p.URL, "repoURL": p.RepoURL, "status": p.Status, "featured": p.Featured})
+	}
+	data["projects"] = items
+	a.frontpage.put(data)
+	return data, nil
 }
 
 // shellTimeAgo 把 ISO 时间渲染成与前端 timeAgo 同口径的相对时间，
@@ -179,16 +245,16 @@ func injectBootData(document string, bootJSON []byte) string {
 	return document + script
 }
 
-// injectHomeFirstPaint 为首页拼出「门面骨架 + 站点引导数据」。首页已静态化，
-// 只读 site_setting 一行，不再查询内容表。渲染失败记日志并返回原文档：
-// 首屏直出是增益，不是可用性前提。
-func (a *API) injectHomeFirstPaint(c *gin.Context, document string) string {
-	site := a.siteInfo()
-	boot, err := json.Marshal(gin.H{"site": site})
+// 首页 HTML 与 Vue 共用同一份公开快照。
+func (a *API) injectHomeFirstPaint(document string) (string, error) {
+	home, err := a.frontpageData()
 	if err != nil {
-		log.Printf("首页引导数据序列化失败，回落原始 index: %v", err)
-		return document
+		return "", err
 	}
-	page := injectHomeShell(document, renderHomeShell(gin.H{"site": site}))
-	return injectBootData(page, boot)
+	payload := gin.H{"site": a.siteInfo(), "home": home}
+	boot, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	return injectBootData(injectHomeShell(document, renderHomeShell(payload)), boot), nil
 }

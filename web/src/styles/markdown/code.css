@@ -68,6 +68,7 @@
 .hljs-link,
 .hljs-doctag {
   color: var(--hl-keyword);
+  font-weight: 600;
 }
 
 .hljs-string,
@@ -82,8 +83,7 @@
 .hljs-number,
 .hljs-meta,
 .hljs-built_in,
-.hljs-builtin-name,
-.hljs-params {
+.hljs-builtin-name {
   color: var(--hl-number);
 }
 
@@ -164,15 +164,16 @@
   --code-button-border: #cccccc;
   --code-button-text: #4a4a4a;
   --code-button-hover: #0b0b0b;
-  --hl-comment: #737373;
-  --hl-keyword: #000000;
-  --hl-string: #404040;
-  --hl-number: #262626;
-  --hl-title: #0b0b0b;
-  --hl-type: #333333;
-  --hl-variable: #4a4a4a;
-  --hl-tag: #525252;
-  --hl-deletion: #0b0b0b;
+  /* 朱红、松绿与墨蓝只用于语法标记，普通标识符沿用正文墨色。 */
+  --hl-comment: #626462;
+  --hl-keyword: #92392e;
+  --hl-string: #365d4e;
+  --hl-number: #805128;
+  --hl-title: #2d5069;
+  --hl-type: #584666;
+  --hl-variable: #393837;
+  --hl-tag: #515255;
+  --hl-deletion: #92392e;
 }
 
 html[data-theme="dark"] {
@@ -184,15 +185,15 @@ html[data-theme="dark"] {
   --code-button-border: #404040;
   --code-button-text: #a3a3a3;
   --code-button-hover: #ffffff;
-  --hl-comment: #737373;
-  --hl-keyword: #ffffff;
-  --hl-string: #d4d4d4;
-  --hl-number: #e5e5e5;
-  --hl-title: #f5f5f5;
-  --hl-type: #cccccc;
-  --hl-variable: #b3b3b3;
-  --hl-tag: #a3a3a3;
-  --hl-deletion: #f5f5f5;
+  --hl-comment: #a3a5a3;
+  --hl-keyword: #e99b8c;
+  --hl-string: #a1c6b4;
+  --hl-number: #ddbc96;
+  --hl-title: #a5c5df;
+  --hl-type: #c9b6d4;
+  --hl-variable: #d9d7d2;
+  --hl-tag: #bbbdbd;
+  --hl-deletion: #e99b8c;
 }
 
 .code-actions {

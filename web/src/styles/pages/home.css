@@ -305,3 +305,6 @@
     padding-top: 32px;
   }
 }
+
+html:not([data-theme="dark"]) .shell-sun,
+html[data-theme="dark"] .shell-moon { display: none; }

@@ -1,31 +1,48 @@
 import { expect, test } from '@playwright/test'
+import { apiLogin, authHeader, loginHeadersWithIP } from './helpers'
 
-async function firstArticlePath(request) {
-  const res = await request.get('/api/docs?kind=article&pageSize=1')
-  expect(res.ok()).toBeTruthy()
-  const items = (await res.json()).items || []
-  expect(items.length, '库里需要至少一篇文章来验证详情页样式').toBeGreaterThan(0)
-  return `/articles/${items[0].id}`
-}
-
-test.describe('冷启动直接进文章详情，代码块样式完整', () => {
-  test('dark 与 paper 主题的代码块不回落白底', async ({ page, request }) => {
-    const path = await firstArticlePath(request)
-    for (const theme of ['dark', 'paper']) {
-      await page.addInitScript((t) => window.localStorage.setItem('folio.theme', t), theme)
-      await page.goto(path)
-      await expect(page.locator('h1').first()).toBeVisible()
-      const codeBg = await page.evaluate(() => {
-        const el = document.createElement('div')
-        el.className = 'code-block'
-        el.style.position = 'fixed'
-        el.style.left = '-9999px'
-        document.body.appendChild(el)
-        const bg = getComputedStyle(el).backgroundColor
-        el.remove()
-        return bg
-      })
-      expect(codeBg, `${theme} 主题的 --code-bg 落回白底`).not.toBe('rgb(255, 255, 255)')
-    }
+test('文章冷启动：黑白主题的代码保留语法色与正文对比度', async ({ page, request }) => {
+  const headers = authHeader(await apiLogin(request, 'weijia', loginHeadersWithIP('10.41.10.12')))
+  const content = [
+    '```js',
+    '// 记录印刷批次',
+    'function printEdition(name) {',
+    '  const edition = 12',
+    '  return name + " · " + edition',
+    '}',
+    '```'
+  ].join('\n')
+  const res = await request.post('/api/docs', {
+    headers, data: { title: '代码排印示例', kind: 'article', status: 'published', content }
   })
+  expect(res.ok()).toBeTruthy()
+  const { doc } = await res.json()
+  try {
+    for (const theme of ['light', 'dark']) {
+      await page.goto('/articles/' + doc.id)
+      await page.evaluate(value => localStorage.setItem('folio.theme', value), theme)
+      await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      const block = page.locator('.prose pre.hljs').first()
+      await expect(block.locator('.hljs-string')).toBeVisible()
+      const { background, colors, contrasts } = await block.evaluate(el => {
+        const luminance = rgb => rgb.match(/\d+/g).slice(0, 3).reduce((total, channel, index) => {
+          const c = Number(channel) / 255
+          return total + [0.2126, 0.7152, 0.0722][index] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+        }, 0)
+        const background = getComputedStyle(el).backgroundColor
+        const bg = luminance(background)
+        const colors = ['comment', 'keyword', 'title', 'number', 'string'].map(name =>
+          getComputedStyle(el.querySelector('.hljs-' + name)).color)
+        const contrasts = colors.map(luminance).map(fg => (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05))
+        return { background, colors, contrasts }
+      })
+      expect(background).not.toBe('rgb(255, 255, 255)')
+      expect(new Set(colors).size).toBe(5)
+      expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(4.5)
+      if (process.env.FOLIO_CODE_PREVIEW) await page.locator('.code-block').first().screenshot({ path: '/tmp/folio-code-' + theme + '.png' })
+    }
+  } finally {
+    await request.delete('/api/docs/' + doc.id, { headers })
+  }
 })

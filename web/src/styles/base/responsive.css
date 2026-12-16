@@ -104,6 +104,13 @@
   }
 }
 
+/* 登录后顶栏有五个操作，窄屏收紧留白，保留完整按钮尺寸。 */
+@media (max-width: 360px) {
+  .header-inner { padding-inline: var(--space-1); gap: var(--space-half); }
+  .header-actions.signed-in { gap: var(--space-half); }
+  .header-inner .brand { gap: var(--space-half); font-size: var(--fs-body); }
+}
+
 /* 全局动效兜底：系统要求减少动效时，一切过渡与动画都压到 1ms（而不是 none，
    因为部分组件依赖 transitionend 收尾）。reveal 入场额外直接落到终态：
    位移动画被压成瞬时后若初始位移仍在，内容会偏移一帧才归位。 */

@@ -97,3 +97,16 @@
   background: var(--accent-soft);
   color: inherit;
 }
+
+.navigation-status {
+  position: fixed;
+  top: calc(var(--header-h) + var(--space-2));
+  right: var(--gutter);
+  z-index: var(--z-header);
+  padding: var(--space-1) var(--space-2);
+  color: var(--ink-soft);
+  background: var(--surface);
+  font-size: var(--fs-meta);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}

@@ -3,10 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import Icon from '../components/Icon.vue'
-import '../styles/pages/site-misc.css'
+import '../styles/pages/site-misc/search-projects.css'
 
-const projects = ref([])
-const loading = ref(true)
+const props = defineProps({ initial: Array })
+const projects = ref(props.initial ?? [])
+const loading = ref(!props.initial)
 const failed = ref(false)
 
 // 首页按需加载项目。
@@ -22,7 +23,7 @@ function hasLink(project) {
   return Boolean(project.url || project.repoURL)
 }
 
-onMounted(loadProjects)
+onMounted(() => { if (!props.initial) loadProjects() })
 
 async function loadProjects() {
   loading.value = true

@@ -1,4 +1,5 @@
 <script setup>
+import { waitingForPage } from './router/pageData'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth, logout, logoutLocal, refreshInbox, refreshMe } from './stores/auth'
@@ -216,7 +217,7 @@ onBeforeUnmount(() => {
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="container header-inner">
         <RouterLink to="/" class="brand" aria-label="FOLIO 首页">
-          <span class="brand-mark"><BrandMark :animate="route.path === '/'" /></span>
+          <span class="brand-mark"><BrandMark /></span>
           <span class="brand-name">FOLIO</span>
         </RouterLink>
 
@@ -233,7 +234,7 @@ onBeforeUnmount(() => {
           </template>
         </nav>
 
-        <div class="header-actions">
+        <div class="header-actions" :class="{ 'signed-in': auth.user }">
           <button class="icon-btn" type="button" aria-label="搜索" title="搜索（/ 或 ⌘K）" @click="openSearch">
             <Icon name="search" :size="19" />
           </button>
@@ -306,10 +307,11 @@ onBeforeUnmount(() => {
       </Transition>
     </header>
 
-    <main id="main" class="site-main">
+    <div v-if="waitingForPage" class="navigation-status" role="status">正在打开…</div>
+    <main id="main" class="site-main" :aria-busy="waitingForPage || undefined">
       <!-- 路由模块加载完再原位替换，正文与固定定位控件不参与整页淡出或位移。 -->
       <RouterView v-slot="{ Component, route: current }">
-        <component :is="Component" :key="current.path" />
+        <component :is="Component" :key="current.name === 'doc' ? 'doc' : current.path" />
       </RouterView>
     </main>
 

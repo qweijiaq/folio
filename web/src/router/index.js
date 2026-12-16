@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { auth, loggedIn, refreshMe } from '../stores/auth'
 import { toast } from '../stores/toast'
+import { cancelPageLoad, preparePage } from './pageData'
 import Home from '../views/Home.vue'
 
 const routes = [
@@ -70,15 +71,22 @@ function restorePosition(top) {
   })
 }
 
+// 在已滚动的正文中切换目录项，让吸顶目录留在原位，同时让新标题可见。
+const sidebarTop = new WeakMap()
 const router = createRouter({
   history: createWebHistory(),
   routes,
   // scrollBehavior 控制路由切换后的滚动位置与平滑行为。
   scrollBehavior(to, from, saved) {
     if (saved) return restorePosition(saved.top)
+    if (to.name === 'articles' && from.name === 'articles' && to.query.page !== from.query.page) return { top: 0 }
     if (to.hash) {
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       return { el: to.hash, top: 96, behavior: reduce ? 'auto' : 'smooth' }
+    }
+    if (sidebarTop.has(to.meta)) {
+      const layout = document.querySelector('.docs-layout--toc')
+      if (layout) return { top: Math.max(0, window.scrollY + layout.getBoundingClientRect().top - sidebarTop.get(to.meta)) }
     }
     return to.path === from.path ? false : { top: 0 }
   }
@@ -87,6 +95,7 @@ const router = createRouter({
 const STAFF_ROLES = ['super_admin', 'admin']
 
 router.beforeEach(async (to) => {
+  cancelPageLoad()
   cancelRestore?.()
   if (to.name === 'admin' && to.query.tab === 'access') {
     return { name: 'admin', query: { tab: 'users', dialog: 'access' }, replace: true }
@@ -138,8 +147,18 @@ router.beforeEach(async (to) => {
   return true
 })
 
+router.beforeResolve(async (to, from) => {
+  await preparePage(to, from)
+  if (to.name === 'doc' && from.name === 'doc' && to.path !== from.path && window.scrollY > 0) {
+    const side = document.querySelector('.docs-side')
+    if (side && getComputedStyle(side).position === 'sticky') {
+      sidebarTop.set(to.meta, Math.max(parseFloat(getComputedStyle(side).top) || 0, side.getBoundingClientRect().top))
+    }
+  }
+})
+
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · 知微` : '知微'
+  document.title = 'FOLIO'
 })
 
 export default router

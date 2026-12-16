@@ -21,7 +21,7 @@ func TestRenderHomeShellFacade(t *testing.T) {
 
 	for _, want := range []string{
 		`class="page home-page"`,
-		`class="frontpage-lead-title"`,
+		`class="frontpage-empty"`,
 		"FOLIO",
 		`href="/articles"`,
 		`href="/docs"`,

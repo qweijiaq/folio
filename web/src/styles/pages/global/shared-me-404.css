@@ -109,6 +109,8 @@
 
 .me-main {
   min-width: 0;
+  min-height: calc(100svh - var(--header-h));
+  overflow-anchor: none;
 }
 
 .panel {

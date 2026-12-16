@@ -37,7 +37,8 @@ type API struct {
 	Storage *storage.Manager
 	Limiter *rateLimiter
 	// home 是匿名首页数据的短 TTL 缓存（见 site.go 的 homeCache）。
-	home homeCache
+	home      homeCache
+	frontpage homeCache
 	// visibility 是按查看者缓存的文档可见性索引（见 doc_visibility.go）。
 	visibility visibilityCache
 	// settings 是站点设置的短 TTL 缓存（见 settings.go 的 siteSettingCache）。

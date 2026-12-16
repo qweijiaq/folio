@@ -1,28 +1,31 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { pageData } from '../router/pageData'
+import { useRoute } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
 import { mergeSite, takeBoot, site } from '../stores/site'
-import { api } from '../api/client'
 import { dateTimeShort, formatNumber, timeAgo } from '../utils/format'
 import { usePageMeta } from '../composables/usePageMeta'
 
-const HomeProjects = defineAsyncComponent(() => import('../components/HomeProjects.vue'))
+import HomeProjects from '../components/HomeProjects.vue'
+
+const route = useRoute()
 const boot = takeBoot()
 if (boot?.site) mergeSite(boot.site)
 
-const articles = ref([])
-const docs = ref([])
-const loading = ref(true)
+const snapshot = Array.isArray(boot?.home?.articles) && Array.isArray(boot?.home?.docs)
+const articles = ref(snapshot ? boot.home.articles : [])
+const docs = ref(snapshot ? boot.home.docs : [])
+const loading = ref(!snapshot)
 
+const projects = ref(boot?.home?.projects)
 const leadArticle = computed(() => articles.value[0] || null)
 const recentArticles = computed(() => articles.value.slice(1, 5))
 
 onMounted(async () => {
-  loading.value = true
+  if (snapshot) return
   try {
-    const [articleRes, docRes] = await Promise.allSettled([
-      api.get('/docs', { kind: 'article', page: 1, pageSize: 5 }),
-      api.get('/docs', { kind: 'doc', page: 1, pageSize: 6 })
-    ])
+    const [articleRes, docRes, projectRes] = await pageData(route)
+    if (projectRes.status === 'fulfilled') projects.value = projectRes.value.items
     if (articleRes.status === 'fulfilled') articles.value = articleRes.value?.items || []
     if (docRes.status === 'fulfilled') docs.value = docRes.value?.items || []
   } finally {
@@ -61,18 +64,18 @@ usePageMeta(() => ({
         <section v-if="leadArticle" class="frontpage-top" aria-label="头条与近期文章">
           <RouterLink :to="`/articles/${leadArticle.id}`" class="frontpage-lead">
             <div class="frontpage-lead-meta">
-              <span v-if="leadArticle.category">{{ leadArticle.category.name }}</span>
+              <span v-if="leadArticle.category">{{ leadArticle.category.name || '文章' }}</span>
               <span v-else>文章</span>
               <span class="meta-dot">·</span>
               <time
                 :datetime="leadArticle.publishedAt || leadArticle.createdAt || undefined"
                 :title="dateTimeShort(leadArticle.publishedAt || leadArticle.createdAt) || undefined"
               >
-                {{ timeAgo(leadArticle.publishedAt || leadArticle.createdAt) }}
+                {{ leadArticle.dateLabel || timeAgo(leadArticle.publishedAt || leadArticle.createdAt) }}
               </time>
               <template v-if="leadArticle.viewCount">
                 <span class="meta-dot">·</span>
-                <span>{{ formatNumber(leadArticle.viewCount) }} 阅读</span>
+                <span>{{ leadArticle.viewsLabel || formatNumber(leadArticle.viewCount) }} 阅读</span>
               </template>
             </div>
             <h1 class="frontpage-lead-title">{{ leadArticle.title }}</h1>
@@ -98,7 +101,7 @@ usePageMeta(() => ({
                     :datetime="item.publishedAt || item.createdAt || undefined"
                     :title="dateTimeShort(item.publishedAt || item.createdAt) || undefined"
                   >
-                    {{ timeAgo(item.publishedAt || item.createdAt) }}
+                    {{ item.dateLabel || timeAgo(item.publishedAt || item.createdAt) }}
                   </time>
                 </div>
                 <h3 class="rail-item-title">{{ item.title }}</h3>
@@ -130,7 +133,7 @@ usePageMeta(() => ({
                   :datetime="doc.publishedAt || doc.createdAt || undefined"
                   :title="dateTimeShort(doc.publishedAt || doc.createdAt) || undefined"
                 >
-                  {{ timeAgo(doc.publishedAt || doc.createdAt) }}
+                  {{ doc.dateLabel || timeAgo(doc.publishedAt || doc.createdAt) }}
                 </time>
               </div>
               <h3 class="doc-cell-title">{{ doc.title }}</h3>
@@ -150,7 +153,7 @@ usePageMeta(() => ({
     </div>
 
     <section id="projects" class="frontpage-projects" aria-label="项目">
-      <HomeProjects />
+      <HomeProjects v-if="!loading" :initial="projects" />
     </section>
   </div>
 </template>

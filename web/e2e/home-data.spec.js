@@ -10,7 +10,7 @@ test.describe('站点数据请求去重', () => {
     })
 
     await page.goto('/')
-    await expect(page.locator('.hero-inner h1')).toBeVisible()
+    await expect(page.locator('.frontpage-lead-title')).toBeVisible()
     await expect(page.locator('#folio-boot')).toHaveCount(1)
     expect(hits).toHaveLength(0)
 
@@ -18,7 +18,7 @@ test.describe('站点数据请求去重', () => {
     await page.locator('.primary-nav .nav-link', { hasText: '文章' }).click()
     await expect(page.locator('.page')).toBeVisible()
     await page.locator('header .brand').click()
-    await expect(page.locator('.home-page .hero-inner h1')).toBeVisible()
+    await expect(page.locator('.home-page .frontpage-lead-title')).toBeVisible()
     await page.waitForTimeout(600)
     expect(hits).toHaveLength(0)
   })

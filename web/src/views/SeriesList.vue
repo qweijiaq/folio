@@ -1,8 +1,9 @@
 <script setup>
+import { pageData } from '../router/pageData'
+import { useRoute } from 'vue-router'
 import SectionSwitch from '../components/SectionSwitch.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 import { onMounted, ref } from 'vue'
-import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import { dateTimeShort, timeAgo } from '../utils/format'
 import EmptyState from '../components/EmptyState.vue'
@@ -17,12 +18,13 @@ usePageMeta(() => ({
   url: '/series'
 }))
 
+const route = useRoute()
 const series = ref([])
 const loading = ref(true)
 
 onMounted(async () => {
   try {
-    const data = await api.get('/series')
+    const data = await pageData(route)
     series.value = data.items || []
   } catch (err) {
     toastError(err)

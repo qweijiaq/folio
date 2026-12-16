@@ -1,4 +1,6 @@
 <script setup>
+import { pageData, docsPageSize as pageSize } from '../router/pageData'
+import { useRoute } from 'vue-router'
 import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
@@ -14,13 +16,13 @@ import { usePageMeta } from '../composables/usePageMeta'
 import '../styles/pages/docs.css'
 import '../styles/pages/site-misc.css'
 
+const route = useRoute()
 const tree = ref([])
 const docs = ref([])
 const loading = ref(true)
 const loadingMore = ref(false)
 const total = ref(0)
 const page = ref(1)
-const pageSize = 12
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 const hasMore = computed(() => docs.value.length < total.value)
 
@@ -33,10 +35,7 @@ usePageMeta(() => ({
 
 onMounted(async () => {
   try {
-    const [treeData, docData] = await Promise.all([
-      api.get('/doc-tree'),
-      api.get('/docs', { kind: 'doc', pageSize })
-    ])
+    const [treeData, docData] = await pageData(route)
     tree.value = buildTree(treeData.items)
     docs.value = docData.items
     total.value = docData.total || 0

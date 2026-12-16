@@ -14,9 +14,10 @@ import { docHref } from './shared'
 const emit = defineEmits(['loaded'])
 
 const props = defineProps({ history: Boolean })
+const displayedHistory = ref(props.history)
 const keyword = ref('')
 const kind = ref('')
-const filters = [
+const kindOptions = [
   { value: '', label: '全部类型' },
   { value: 'article', label: '文章' },
   { value: 'doc', label: '文档' }
@@ -39,6 +40,7 @@ async function load(next = page.value) {
     api.get(props.history ? '/me/history' : '/me/favorites', { q: keyword.value.trim(), kind: kind.value, page: next, pageSize }, { signal })
   )
   if (stale) return
+  displayedHistory.value = props.history
   failed.value = Boolean(error)
   if (error) toastError(error)
   else {
@@ -54,7 +56,7 @@ async function load(next = page.value) {
 }
 
 onMounted(() => load())
-watch(() => props.history, () => { items.value = []; total.value = 0; load(1) })
+watch(() => props.history, () => load(1))
 watch(kind, () => load(1))
 watch(keyword, (_, __, cleanup) => {
   const timer = setTimeout(() => load(1), 250)
@@ -95,26 +97,26 @@ async function setFavorite(doc, restore = false) {
 </script>
 
 <template>
-  <div class="panel">
+  <div class="panel" :aria-busy="loading">
     <header class="panel-head panel-head--row">
-      <h2 ref="heading" tabindex="-1">{{ history ? '浏览历史' : '我的收藏' }}</h2>
-      <button v-if="history && total" class="text-link danger" type="button" @click="clearHistory">清空历史</button>
+      <h2 ref="heading" tabindex="-1">{{ displayedHistory ? '浏览历史' : '我的收藏' }}</h2>
+      <button v-if="displayedHistory && total" :disabled="loading" class="text-link danger" type="button" @click="clearHistory">清空历史</button>
     </header>
     <form class="admin-search reading-filter" @submit.prevent="load(1)">
       <input v-model="keyword" type="search" aria-label="搜索阅读内容" placeholder="搜索标题或摘要" />
-      <SelectBox v-model="kind" :options="filters" aria-label="阅读类型" />
+      <SelectBox v-model="kind" :options="kindOptions" aria-label="阅读类型" />
     </form>
-    <p v-if="!history && removed" role="status" class="hint">
+    <p v-if="!displayedHistory && removed" role="status" class="hint">
       已取消收藏《{{ removed.title }}》
-      <button ref="undoButton" class="text-link" type="button" :disabled="removing" @click="setFavorite(removed, true)">撤销</button>
+      <button ref="undoButton" class="text-link" type="button" :disabled="removing || loading" @click="setFavorite(removed, true)">撤销</button>
     </p>
     <p v-if="loading && !items.length" class="muted loading-line">正在加载…</p>
     <button v-else-if="failed" class="btn btn-ghost btn-sm" type="button" @click="load()">重新加载</button>
     <EmptyState
       v-else-if="!items.length"
-      :icon="history ? 'clock' : 'bookmark'"
-      :title="keyword || kind ? '没有匹配的内容' : history ? '还没有浏览记录' : '还没有收藏'"
-      :description="keyword || kind ? '试试其他关键词或类型。' : history ? '读过的文章和文档会出现在这里。' : '在阅读时点一下收藏，它就会出现在这里。'"
+      :icon="displayedHistory ? 'clock' : 'bookmark'"
+      :title="keyword || kind ? '没有匹配的内容' : displayedHistory ? '还没有浏览记录' : '还没有收藏'"
+      :description="keyword || kind ? '试试其他关键词或类型。' : displayedHistory ? '读过的文章和文档会出现在这里。' : '在阅读时点一下收藏，它就会出现在这里。'"
     >
       <RouterLink to="/articles" class="btn btn-ghost btn-sm">去读点什么</RouterLink>
     </EmptyState>
@@ -130,8 +132,8 @@ async function setFavorite(doc, restore = false) {
           </div>
         </div>
         <div class="content-row-actions">
-          <RouterLink v-if="history" class="text-link" :to="docHref(doc)">重新阅读</RouterLink>
-          <button v-else class="icon-btn" type="button" aria-label="取消收藏" :disabled="removing" @click="setFavorite(doc)">
+          <RouterLink v-if="displayedHistory" class="text-link" :to="docHref(doc)">重新阅读</RouterLink>
+          <button v-else class="icon-btn" type="button" aria-label="取消收藏" :disabled="removing || loading" @click="setFavorite(doc)">
             <Icon name="bookmark" :size="16" />
           </button>
         </div>
