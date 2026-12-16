@@ -1,7 +1,6 @@
 <script setup>
 import { usePanelSwap } from '../composables/usePanelSwap'
 import PanelNav from '../components/PanelNav.vue'
-import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -101,11 +100,6 @@ onMounted(async () => {
 
 <template>
   <div class="page me-page">
-    <SectionHeading title="个人空间" seal="自留" motif="plum">
-      <template #description>
-        <p class="page-lede">管理个人资料、阅读记录和账号设置。</p>
-      </template>
-    </SectionHeading>
 
     <div v-if="auth.user" class="container me-layout">
       <aside class="me-side">

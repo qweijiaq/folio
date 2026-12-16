@@ -1,7 +1,6 @@
 <script setup>
 import { pageData, docsPageSize as pageSize } from '../router/pageData'
 import { useRoute } from 'vue-router'
-import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { auth } from '../stores/auth'
@@ -68,7 +67,6 @@ async function loadMore() {
 
 <template>
   <div class="page docs-page">
-    <SectionHeading title="知识库" seal="典藏" motif="plum" />
 
     <div class="container docs-layout docs-layout--overview">
       <aside class="docs-side">

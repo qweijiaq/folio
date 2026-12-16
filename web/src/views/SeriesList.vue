@@ -2,7 +2,6 @@
 import { pageData } from '../router/pageData'
 import { useRoute } from 'vue-router'
 import SectionSwitch from '../components/SectionSwitch.vue'
-import SectionHeading from '../components/SectionHeading.vue'
 import { onMounted, ref } from 'vue'
 import { toastError } from '../stores/toast'
 import { dateTimeShort, timeAgo } from '../utils/format'
@@ -36,7 +35,6 @@ onMounted(async () => {
 
 <template>
   <div class="page series-page">
-    <SectionHeading title="文章" seal="文集" />
     <SectionSwitch />
 
     <div class="container">

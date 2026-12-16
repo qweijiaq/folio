@@ -2,7 +2,6 @@
 import { takeSearchResults, searchPageSize as pageSize } from '../router/pageData'
 import HighlightText from '../components/HighlightText.vue'
 import SectionSwitch from '../components/SectionSwitch.vue'
-import SectionHeading from '../components/SectionHeading.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchContent } from '../api/search'
@@ -181,7 +180,6 @@ watch(
 
 <template>
   <div class="page search-page">
-    <SectionHeading title="搜索" seal="寻章" />
     <SectionSwitch search :keyword="query.trim()" />
     <div class="search-hero container">
       <form class="search-form" @submit.prevent="submit">

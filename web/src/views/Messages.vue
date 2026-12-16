@@ -1,5 +1,4 @@
 <script setup>
-import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth, refreshInbox } from '../stores/auth'
@@ -147,7 +146,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page messages-page">
-    <SectionHeading title="消息" seal="尺素" motif="plum" />
 
     <div class="container">
       <div class="tabs">

@@ -1,7 +1,6 @@
 <script setup>
 import { pageData, articlePageSize as pageSize } from '../router/pageData'
 import SectionSwitch from '../components/SectionSwitch.vue'
-import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth } from '../stores/auth'
@@ -131,9 +130,6 @@ onMounted(() => {
 
 <template>
   <div class="page list-page">
-    <SectionHeading title="文章" seal="文集">
-      <span class="page-count">{{ total }} 篇</span>
-    </SectionHeading>
     <SectionSwitch />
 
     <div class="container">
@@ -144,6 +140,7 @@ onMounted(() => {
           <button type="button" class="btn btn-ghost btn-sm" aria-controls="article-tags" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
             {{ filtersOpen ? '收起筛选' : '更多筛选' }}{{ activeTag && !filtersOpen ? ' · ' + activeTag : '' }}
           </button>
+          <span class="page-count">{{ total }} 篇</span>
         </div>
         <div v-show="filtersOpen" id="article-tags" ref="tagRow" class="filter-tags" :class="{ expanded: tagsExpanded }">
           <button class="tag" :aria-pressed="!activeTag" :class="{ 'tag--active': !activeTag }" type="button" @click="setTag('')">全部</button>

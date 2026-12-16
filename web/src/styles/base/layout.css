@@ -21,6 +21,17 @@
   padding-bottom: 24px;
 }
 
+.list-page,
+.docs-page,
+.series-page,
+.me-page,
+.admin-page,
+.messages-page,
+.search-page,
+.ask-page {
+  padding-top: var(--space-4);
+}
+
 .page-lede {
   max-width: 620px;
   margin-top: 12px;

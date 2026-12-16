@@ -1,6 +1,5 @@
 <script setup>
 import SectionSwitch from '../components/SectionSwitch.vue'
-import SectionHeading from '../components/SectionHeading.vue'
 import { defineAsyncComponent } from 'vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useAiAsk } from '../composables/useAiAsk'
@@ -63,7 +62,6 @@ const {
 
 <template>
   <div class="page ask-page">
-    <SectionHeading title="搜索" seal="寻章" />
     <SectionSwitch search :keyword="String($route.query.q || '').trim()" />
 
     <div class="container ask-layout">

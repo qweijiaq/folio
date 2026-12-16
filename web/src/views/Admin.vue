@@ -3,7 +3,6 @@ import { usePanelSwap } from '../composables/usePanelSwap'
 import AttachmentsPanel from './admin/AttachmentsPanel.vue'
 import PanelDialog from '../components/PanelDialog.vue'
 import PanelNav from '../components/PanelNav.vue'
-import SectionHeading from '../components/SectionHeading.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -263,12 +262,6 @@ onMounted(async () => {
 
 <template>
   <div class="page admin-page">
-    <SectionHeading title="管理后台" seal="编务">
-      <RouterLink to="/" class="text-link">返回站点 <Icon name="arrowRight" :size="14" /></RouterLink>
-      <template #description>
-        <p class="page-lede">写作、内容、站点设置与权限。只有超级管理员和管理员可以进入这里。</p>
-      </template>
-    </SectionHeading>
 
     <div v-if="staff" class="container me-layout">
       <aside class="me-side">
