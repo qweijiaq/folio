@@ -177,7 +177,7 @@ onMounted(() => {
       <SelectBox v-if="isSuper" v-model="mine" aria-label="内容范围"
         :options="[{ value: false, label: '全站内容' }, { value: true, label: '我的内容' }]" @update:model-value="applyDocFilter" />
       <SelectBox v-if="!kindFilter || kindFilter === 'article'" v-model="category" :options="categoryOptions" aria-label="内容分类" @update:model-value="applyDocFilter" />
-      <button type="submit" class="btn btn-ghost btn-sm">搜索</button>
+      <button type="submit" class="btn btn-ghost">搜索</button>
     </form>
     <div class="admin-filters">
       <div class="tag-row">
@@ -237,7 +237,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.content-search { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.content-search { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .content-search input { flex: 1 1 14em; min-width: 0; }
 .content-search .select-box { width: auto; max-width: 100%; }
 </style>

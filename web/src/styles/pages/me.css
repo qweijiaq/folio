@@ -85,7 +85,12 @@
 
 .admin-search {
   display: flex;
+  align-items: center;
   gap: 8px;
+}
+
+.panel > .admin-search {
+  margin-bottom: var(--space-3);
 }
 
 .admin-search input {

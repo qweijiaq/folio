@@ -40,7 +40,7 @@ onMounted(() => load(1))
     </header>
     <form class="admin-search" @submit.prevent="load(1)">
       <input v-model="query" type="search" placeholder="搜索所属文章或文档" aria-label="所属内容标题" />
-      <button class="btn btn-ghost btn-sm" type="submit" :disabled="loading">搜索</button>
+      <button class="btn btn-ghost" type="submit" :disabled="loading">搜索</button>
     </form>
     <p v-if="failure" role="alert">{{ failure }}</p>
     <p v-else-if="loading && !rows.length" class="loading-line">正在读取附件…</p>

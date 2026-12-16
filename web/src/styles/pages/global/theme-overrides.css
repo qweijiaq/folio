@@ -94,7 +94,7 @@
 }
 
 .admin-author {
-  color: var(--accent) !important;
+  color: var(--ink-soft) !important;
 }
 
 .admin-users-table .admin-table-head,
