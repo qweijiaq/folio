@@ -63,15 +63,9 @@
 }
 
 .back-to-top:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  background: var(--surface);
-  color: var(--accent);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lg);
-}
-
-.back-to-top:hover svg:not(.scroll-ring) {
-  transform: translateY(-2px);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 @media (max-width: 640px) {
@@ -99,7 +93,7 @@
 
 .highlight-text mark {
   padding: 0 1px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 0;
+  background: var(--accent-soft);
   color: inherit;
 }

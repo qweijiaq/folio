@@ -37,7 +37,7 @@
   align-items: baseline;
   gap: 10px;
   padding: 7px 8px;
-  border-radius: 6px;
+  border-radius: 0;
   text-decoration: none;
   color: inherit;
 }
@@ -50,8 +50,9 @@
   flex-shrink: 0;
   min-width: 52px;
   padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--surface-2, rgba(0, 0, 0, 0.05));
+  border: var(--line-width) solid var(--line);
+  border-radius: 0;
+  background: var(--surface-2);
   color: var(--ink-soft);
   font-size: 12px;
   text-align: center;
@@ -83,26 +84,27 @@
   font-size: 12px;
 }
 
-/* 项目导流行：行高给足呼吸，列表不靠分隔线挤在一起。 */
+/* 项目导流行：等宽编号 + 1px 结构对齐。 */
 .projects-page .compact-list {
   counter-reset: project;
 }
 
-.project-seal {
+.project-index {
   counter-increment: project;
   display: grid;
   place-items: center;
   min-height: var(--space-4);
   color: var(--ink-faint);
-  font: 600 var(--fs-small)/1.2 var(--serif);
-  transition: background var(--dur-base), color var(--dur-base);
+  font: 600 var(--fs-meta)/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--dur-base);
 }
 
-.project-seal::before {
-  content: counter(project, simp-chinese-informal);
+.project-index::before {
+  content: counter(project, decimal-leading-zero);
 }
 
-.project-row:is(:hover, :focus-within) .project-seal { color: var(--accent); }
+.project-row:is(:hover, :focus-within) .project-index { color: var(--ink); }
 
 .project-row {
   padding-block: var(--space-3);

@@ -106,7 +106,7 @@
 
 .storage-migrate-bar {
   height: 6px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--line);
   overflow: hidden;
 }

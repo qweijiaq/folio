@@ -2,7 +2,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
-import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
 import '../styles/pages/site-misc.css'
 
@@ -41,22 +40,16 @@ async function loadProjects() {
 </script>
 
 <template>
-  <div class="projects-page">
+  <div v-if="loading || failed || projects.length" class="projects-page">
 
     <div class="container">
       <h2 class="projects-title">项目</h2>
       <p v-if="loading" class="muted loading-line">正在整理项目…</p>
       <button v-else-if="failed" type="button" class="btn btn-ghost" @click="loadProjects">重新加载项目</button>
-      <EmptyState
-        v-else-if="!projects.length"
-        icon="layers"
-        title="还没有公开的项目"
-        description="想先看看别的，可以从文章或文档开始。"
-      />
 
       <div v-else class="compact-list">
         <div v-for="project in ordered" :key="project.id" class="compact-row project-row">
-          <span class="project-seal" aria-hidden="true"></span>
+          <span class="project-index" aria-hidden="true"></span>
           <div class="compact-main">
             <h3>{{ project.title }}</h3>
             <p v-if="project.outcome">{{ project.outcome }}</p>

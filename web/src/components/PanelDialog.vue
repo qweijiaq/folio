@@ -38,6 +38,7 @@ useModal(ref(true), { containerRef: panel, onClose: close })
   padding: clamp(var(--space-3), 5vw, var(--space-6));
   background: var(--surface);
   color: var(--ink);
+  border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
 }

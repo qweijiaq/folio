@@ -15,9 +15,9 @@
   bottom: 0.15em;
   left: -0.9em;
   width: 2px;
-  border-radius: 2px;
-  background: var(--annotation, #c0392b);
-  opacity: 0.55;
+  border-radius: 0;
+  background: var(--annotation, #0b0b0b);
+  opacity: 0.7;
 }
 
 .article-annotations {
@@ -51,27 +51,23 @@
 
 .annotation-brace path {
   fill: none;
-  stroke: var(--annotation, #c0392b);
+  stroke: var(--annotation, #0b0b0b);
   stroke-width: 2;
-  /* 手绘感：非等比拉伸 + 圆头，括号随块高伸缩也不失真。 */
-  stroke-linecap: round;
+  stroke-linecap: square;
   opacity: 0.85;
 }
 
 .annotation-text {
   margin: 0;
-  color: var(--annotation, #c0392b);
+  color: var(--annotation, #0b0b0b);
   font-size: 13px;
   line-height: 1.6;
-  /* 红字比正文略收紧字距，像铅笔旁注写在纸边。 */
   letter-spacing: 0.01em;
 }
 
-/* 批注色：沿用站点「单一强调色」的习惯之外，单独开一个记号笔红。
-   深色主题下提亮一点，保证红字可读。 */
-:root { --annotation: #c0392b; }
-html[data-theme="dark"] { --annotation: #e08173; }
-html[data-theme="paper"] { --annotation: #a63a24; }
+/* 批注色：瑞士信号红高对比。 */
+:root { --annotation: var(--accent); }
+html[data-theme="dark"] { --annotation: var(--accent); }
 
 
 /* 触屏上阅读工具是主要操作：命中区抬到 36px+。 */

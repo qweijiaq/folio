@@ -240,11 +240,11 @@ onBeforeUnmount(() => {
           <button
             class="icon-btn theme-toggle"
             type="button"
-            :aria-label="`切换主题（当前${currentThemeLabel()}）`"
+            :aria-label="`切换黑白主题（当前${currentThemeLabel()}）`"
             :title="`主题：${currentThemeLabel()}（点击切换）`"
             @click="toggleTheme"
           >
-            <Icon :key="ui.theme" :name="ui.theme === 'dark' ? 'sun' : ui.theme === 'paper' ? 'paper' : 'moon'" :size="18" />
+            <Icon :key="ui.theme" :name="ui.theme === 'dark' ? 'sun' : 'moon'" :size="18" />
           </button>
           <RouterLink v-if="auth.user" to="/messages" class="icon-btn badge-holder" aria-label="消息" title="消息">
             <Icon name="message" :size="19" />

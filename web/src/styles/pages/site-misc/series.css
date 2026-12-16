@@ -14,18 +14,15 @@
   gap: 12px;
   min-height: 214px;
   padding: 26px 28px 24px;
-  border-radius: var(--radius-sm);
+  border: var(--line-width) solid var(--line);
+  border-radius: 0;
   background: var(--surface);
-  box-shadow: var(--shadow-xs);
-  transition:
-    border-color var(--dur-base) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out),
-    transform var(--dur-base) var(--ease-out);
+  box-shadow: none;
+  transition: border-color var(--dur-base) var(--ease-out);
 }
 
 .series-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
+  border-color: var(--line-strong);
 }
 
 .series-card header,
@@ -42,9 +39,9 @@
   display: -webkit-box;
   overflow: hidden;
   margin-top: 4px;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 1.3rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.36;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -181,9 +178,9 @@
 }
 
 .series-article h2 {
-  font-family: var(--serif); /* 卡片内 h2：同上 */
+  font-family: var(--display);
   font-size: 1.35rem;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.35;
   transition: color var(--dur-fast) var(--ease-out);
 }

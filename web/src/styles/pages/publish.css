@@ -83,9 +83,9 @@
   overflow: auto;
   padding: 5px;
   border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm, 8px);
+  border-radius: 0;
   background: var(--surface);
-  box-shadow: 0 14px 34px rgba(20, 18, 14, 0.14);
+  box-shadow: var(--shadow-md);
 }
 
 .doc-suggest-item {
@@ -96,7 +96,7 @@
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -188,10 +188,11 @@
   margin-left: auto;
   padding: 6px 12px;
   border: var(--line-width) solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--surface);
-  color: var(--ink-soft);
+  color: var(--ink);
   font-size: 12px;
+  font-weight: 600;
 }
 
 @media (max-width: 480px) { /* 断点收敛：原 520 */

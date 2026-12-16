@@ -5,8 +5,8 @@
   top: 0;
   right: 0;
   left: 0;
-  z-index: calc(var(--z-header) + 1); /* 原 90：贴在吸顶 header 之上的 3px 进度条，保持"刚好高于 header" */
-  height: 3px;
+  z-index: calc(var(--z-header) + 1);
+  height: 2px;
   pointer-events: none;
 }
 
@@ -14,17 +14,15 @@
   display: block;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--accent-strong)));
+  background: var(--ink);
   transform-origin: 0 50%;
-  /* 例外：进度条跟随滚动位移，属实时反馈。160ms（--dur-fast）会让条子明显落后于滚动，
-     这里刻意脱离三档时长令牌，压到 80ms linear（linear 保证位移与滚动匀速一致）。 */
   transition: transform 80ms linear;
 }
 
 .toc a.active {
-  border-left-color: var(--accent);
-  color: var(--accent);
-  font-weight: 500;
+  border-left-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* ---------- 加载骨架 ---------- */

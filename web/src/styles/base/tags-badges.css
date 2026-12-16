@@ -44,17 +44,17 @@ button.tag {
 }
 
 .tag--active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .tag--active::before {
-  color: var(--accent);
+  color: var(--paper);
 }
 
 .tag--active:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .tag--more::before {
@@ -132,8 +132,8 @@ button.tag {
   background: var(--ink-faint);
 }
 
-.badge.badge-live::before { background: var(--success); }
-.badge.badge-scheduled::before { background: var(--seal); }
+.badge.badge-live::before { background: var(--ink); }
+.badge.badge-scheduled::before { background: var(--accent); }
 
 .badge-admin {
   border-color: var(--accent);

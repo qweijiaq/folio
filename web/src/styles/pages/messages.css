@@ -166,8 +166,8 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
-  background: var(--accent);
+  border-radius: 0;
+  background: var(--ink);
   color: var(--paper);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -288,7 +288,7 @@
 .notif-filter {
   padding: 4px 10px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   color: var(--ink-faint);
   font-size: 12px;
@@ -300,9 +300,9 @@
 }
 
 .notif-filter.active {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+  border-color: var(--ink);
+  color: var(--paper);
+  background: var(--ink);
 }
 
 .notif-filter-count {
@@ -372,10 +372,10 @@
   justify-content: center;
   width: 38px;
   height: 38px;
-  border: var(--line-width) solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent-soft) 60%, transparent);
-  color: var(--accent);
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: 0;
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .notif-line--result {

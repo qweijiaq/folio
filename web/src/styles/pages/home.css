@@ -1,166 +1,307 @@
-/* 首屏直出与 Vue 共用同一幅横卷。画面坐标以 1200 × 720 为准。 */
-.app-shell:has(.home-page) {
+/* 首页：打开即内容，现代瑞士大报分栏版面。 */
+.home-page {
+  padding-bottom: var(--space-8);
+}
+
+.frontpage {
+  padding-top: var(--space-5);
+}
+
+.frontpage-loading {
+  padding: var(--space-10) 0;
+  font-size: var(--fs-small);
+}
+
+/* ---------- 头版区：左 8 列头条 + 右 4 列近期文章 ---------- */
+.frontpage-top {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  gap: 0;
+  align-items: start;
+}
+
+.frontpage-lead {
   display: flex;
-  min-height: 100svh;
+  flex-direction: column;
+  padding-right: var(--space-6);
+  padding-bottom: var(--space-3);
+  color: inherit;
+}
+
+.frontpage-lead-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--space-3);
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.frontpage-lead-title {
+  padding-left: 20px;
+  border-left: 8px solid var(--accent);
+  font-family: var(--display);
+  font-size: clamp(1.9rem, 3.2vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.frontpage-lead:hover .frontpage-lead-title {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+
+.frontpage-lead-abstract {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  max-width: 42rem;
+  margin-top: var(--space-3);
+  color: var(--ink-soft);
+  font-size: var(--fs-body);
+  line-height: 1.85;
+}
+
+.frontpage-lead-more {
+  margin-top: var(--space-4);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* ---------- 右侧近期文章栏 ---------- */
+.frontpage-rail {
+  padding-left: var(--space-5);
+  border-left: var(--line-width) solid var(--line);
+}
+
+.frontpage-rail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--ink);
+}
+
+.frontpage-rail-head h2 {
+  font-family: var(--display);
+  font-size: var(--fs-subtitle);
+  font-weight: 700;
+}
+
+.frontpage-rail-list {
+  display: flex;
   flex-direction: column;
 }
 
-.site-main:has(.home-page) {
+.frontpage-rail-item {
   display: flex;
-  flex: 1;
-  min-height: 0;
+  flex-direction: column;
+  gap: 5px;
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-width) solid var(--line);
+  color: inherit;
 }
 
-/* Go 直出没有导航与页脚，留出相应高度，避免水合时题头跳位。 */
-#app > .home-page {
-  display: flex;
-  min-height: 100svh;
-  padding-block: calc(var(--header-h) + var(--line-width)) var(--space-6);
+.frontpage-rail-item:last-child {
+  border-bottom: 0;
 }
 
-.site-main > .home-page {
+.rail-item-meta {
   display: flex;
-  width: 100%;
-  padding: 0;
-}
-
-.home-page .hero {
-  position: relative;
-  isolation: isolate;
-  display: grid;
   align-items: center;
-  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-item-title {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
-.hero-inner {
-  width: 100%;
-  max-width: var(--max);
-  margin: auto;
-  padding: var(--space-6) var(--gutter) var(--space-10);
+.frontpage-rail-item:hover .rail-item-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
 }
 
-.home-art {
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  right: 0;
-  width: min(84%, 1510px, 205svh);
-  aspect-ratio: 5 / 3;
-  transform: translateY(-50%);
-  pointer-events: none;
+.rail-item-abstract {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.65;
 }
 
-.art-ridges, .art-skiff {
-  position: absolute;
-  inset: 0;
-  background: var(--landscape);
-  mask: url('../../assets/mountains.webp') center / contain no-repeat;
+.frontpage-rail-empty {
+  padding: var(--space-3) 0;
+  font-size: var(--fs-small);
 }
 
-.art-skiff {
-  mask-image: url('../../assets/skiff.svg');
-  background: var(--ink);
+/* ---------- 下方知识库区：2px 实黑章节线 + 50px 留白 ---------- */
+.frontpage-section {
+  margin-top: 50px;
+  padding-top: 44px;
+  border-top: 2px solid var(--ink);
 }
 
-.art-sun {
-  position: absolute;
-  top: 20%;
-  left: 58%;
-  width: 7.2%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(var(--seal), color-mix(in srgb, var(--seal) 46%, transparent));
-}
-
-.hero-kicker {
+.frontpage-section-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
-  color: var(--ink-soft);
-  font: 500 var(--fs-small)/1.8 var(--serif);
-  letter-spacing: .19em;
 }
 
-.hero-kicker-line { display: none; }
-
-.hero-inner h1 {
+.frontpage-section-head h2 {
   font-family: var(--display);
-  font-size: var(--fs-display);
-  font-weight: 600;
-  line-height: 1.43;
-  letter-spacing: .035em;
+  font-size: 1.5rem;
+  font-weight: 700;
 }
 
-.hero-inner .hero-actions {
+.frontpage-docs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: var(--line-width) solid var(--line);
+  border-left: var(--line-width) solid var(--line);
+}
+
+.frontpage-doc-cell {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-6);
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--space-3);
+  border-right: var(--line-width) solid var(--line);
+  border-bottom: var(--line-width) solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  transition: background var(--dur-fast) var(--ease-out);
 }
 
-.hero-inner .btn {
-  height: var(--space-6);
-  padding-inline: var(--space-3);
-  font-size: var(--fs-small);
-  letter-spacing: .06em;
-  flex: none;
+.frontpage-doc-cell:hover {
+  background: var(--paper-soft);
 }
 
-.hero-inner .hero-github {
-  background: transparent;
-  border-color: transparent;
+.doc-cell-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-cell-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.frontpage-doc-cell:hover .doc-cell-title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+}
+
+.doc-cell-abstract {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: auto;
   color: var(--ink-soft);
-  padding-inline: var(--space-1);
+  font-size: var(--fs-small);
+  line-height: 1.75;
 }
 
-.hero-inner .hero-github:hover { color: var(--accent); }
-.hero-btn-primary:hover svg { transform: translateX(20%); }
+/* ---------- 空态与项目区 ---------- */
+.frontpage-empty {
+  padding: var(--space-10) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
 
-@media (max-width: 760px), (max-width: 900px) and (orientation: portrait) {
-  .home-page .hero {
-    --landscape-width: clamp(110vw, 95svh, 147vw);
-    align-items: start;
+.frontpage-empty-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.frontpage-projects:has(.projects-page) {
+  margin-top: 50px;
+  padding-top: 44px;
+  border-top: 2px solid var(--ink);
+}
+
+.home-page .projects-title {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: var(--space-4);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 960px) {
+  .frontpage-top {
+    grid-template-columns: 1fr;
+    gap: var(--space-5);
   }
-  .hero-inner {
-    margin: 0 auto;
-    padding-block: clamp(var(--space-5), 9svh, var(--space-12)) calc(var(--landscape-width) * .5 + var(--space-2));
-    text-align: center;
+  .frontpage-lead {
+    padding-right: 0;
   }
-  .hero-inner h1 { font-size: var(--fs-mobile-hero); }
-  .hero-kicker, .hero-inner .hero-actions { justify-content: center; }
-  .hero-kicker { gap: var(--space-1); font-size: var(--fs-meta); }
-  .hero-inner .hero-actions { margin-top: var(--space-4); gap: var(--space-1); }
-  .hero-inner .btn {
-    min-width: 0;
-    padding-inline: var(--space-1);
-    font-size: var(--fs-meta);
-    height: var(--space-5);
+  .frontpage-rail {
+    padding-left: 0;
+    padding-top: var(--space-4);
+    border-left: 0;
+    border-top: var(--line-width) solid var(--line);
   }
-  .home-art { top: auto; bottom: 0; width: var(--landscape-width); transform: none; }
-}
-
-@media (max-width: 359px) {
-  .hero-inner .btn { gap: var(--space-half); letter-spacing: normal; }
-  .hero-inner .hero-github { padding-inline: var(--space-half); }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :where(.app-shell .home-page:not(.from-shell)) :is(.hero-kicker, .hero-title, .hero-actions) {
-    animation: page-in var(--dur-slow) var(--ease-out) backwards;
+  .frontpage-docs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .hero-title { animation-delay: 80ms; }
-  .hero-inner .hero-actions { animation-delay: 160ms; }
-  .art-skiff { animation: crossing 18s ease-in-out infinite alternate; }
 }
 
-@keyframes crossing {
-  from { transform: translateX(1%); }
-  to { transform: translateX(-2%); }
+@media (max-width: 640px) {
+  .frontpage {
+    padding-top: var(--space-4);
+  }
+  .frontpage-lead-title {
+    padding-left: 14px;
+    border-left-width: 6px;
+    font-size: var(--fs-mobile-hero);
+  }
+  .frontpage-docs-grid {
+    grid-template-columns: 1fr;
+  }
+  .frontpage-section,
+  .frontpage-projects:has(.projects-page) {
+    margin-top: 36px;
+    padding-top: 32px;
+  }
 }
-
-.home-page:has(#projects) { flex-direction: column; }
-.home-page:has(#projects) .hero { min-height: calc(100svh - var(--header-h) - var(--space-10)); }
-.home-page #projects { min-height: calc(100svh - var(--header-h)); padding-block: var(--space-6); }
-.home-page .projects-title { font-family: var(--serif); font-size: var(--fs-heading); margin-bottom: var(--space-5); }

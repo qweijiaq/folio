@@ -1,12 +1,11 @@
 // 主题解析与循环的纯逻辑：ui.js 与 theme-boot.js（首帧脚本）共用同一口径。
-// 三个主题 light → dark → paper → light；存储值非法时回退系统偏好。
+// 仅保留黑白双主题 light ↔ dark；历史缓存值 paper/terminal 向下兼容，非法值回退系统偏好。
 export const THEME_KEY = 'folio.theme'
-export const THEMES = ['light', 'dark', 'paper']
+export const THEMES = ['light', 'dark']
 
 export const THEME_META = {
-  light: { label: '浅色', color: '#f7f6f2' },
-  dark: { label: '深色', color: '#111918' },
-  paper: { label: '纸张', color: '#f5efe4' }
+  light: { label: '浅色', color: '#ffffff' },
+  dark: { label: '深色', color: '#0a0a0a' }
 }
 
 // isTheme 判断取值是否为受支持的主题名。
@@ -17,6 +16,7 @@ export function isTheme(value) {
 // stored 是 localStorage 原值；prefersDark 由调用方传入（浏览器环境读 matchMedia）。
 export function resolveTheme(stored, prefersDark) {
   if (stored === 'terminal') return 'dark'
+  if (stored === 'paper') return 'light'
   if (isTheme(stored)) return stored
   return prefersDark ? 'dark' : 'light'
 }

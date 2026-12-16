@@ -1,16 +1,12 @@
-/* 笺纸、界栏与朱印。交互状态只变色或绘制描边，保持控件尺寸不变。 */
-:root {
-  --seal-text: color-mix(in srgb, var(--seal) 76%, var(--ink));
-}
-
+/* 瑞士结构线与黑白高对比交互。状态变化仅通过反色、边框与线宽表达。 */
 .btn, .select-box-trigger, .select-box-menu, .page-num {
-  border-radius: var(--radius-xs);
+  border-radius: 0;
 }
 
 .btn:not(.icon-btn) {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 600;
-  letter-spacing: .05em;
+  letter-spacing: .04em;
 }
 
 .btn:focus-visible, button.select-box-trigger:focus-visible {
@@ -19,9 +15,9 @@
 }
 
 .btn.btn-ghost:hover:not(:disabled) {
-  background: var(--accent-wash);
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 
 button.btn:disabled, button.btn:disabled:hover {
@@ -54,8 +50,8 @@ button.btn:disabled, button.btn:disabled:hover {
 .filter-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .admin-filters .tag, .filter-tags .tag, .article-tags .tag .tag {
-  border-radius: var(--line-width-heavy);
-  font: 500 var(--fs-small)/1.8 var(--serif);
+  border-radius: 0;
+  font: 500 var(--fs-small)/1.8 var(--sans);
 }
 
 :is(.admin-filters, .filter-tags, .article-tags) .tag:not(.tag--more)::before {
@@ -63,44 +59,44 @@ button.btn:disabled, button.btn:disabled:hover {
 }
 
 :is(.admin-filters, .filter-tags) .tag.tag--active, .reading-tabs .reading-tab.active {
-  color: var(--accent-strong);
-  background: var(--accent-soft);
+  color: var(--paper);
+  background: var(--ink);
   font-weight: 600;
   box-shadow: none;
   border-color: transparent;
 }
 
 .reading-tabs .reading-tab {
-  font-family: var(--serif);
-  border-radius: var(--radius-xs);
+  font-family: var(--sans);
+  border-radius: 0;
 }
 
 div.segmented {
-  border-radius: var(--radius-xs);
+  border-radius: 0;
   border-color: var(--line-strong);
   background: var(--paper-soft);
 }
 
 .segmented button.active {
-  border-radius: var(--line-width-heavy);
-  background: var(--accent);
+  border-radius: 0;
+  background: var(--ink);
   color: var(--paper);
-  box-shadow: var(--shadow-xs);
+  box-shadow: none;
 }
 
 .select-box.open .select-box-trigger {
-  border-color: var(--accent);
-  box-shadow: inset 0 calc(-1 * var(--line-width-heavy)) var(--accent);
+  border-color: var(--ink);
+  box-shadow: inset 0 calc(-1 * var(--line-width-heavy)) var(--ink);
 }
 
 .select-box-menu[role=listbox] {
-  border-radius: var(--radius-xs);
+  border-radius: 0;
   padding: var(--space-1);
 }
 
 .select-box-menu .select-box-option.selected {
-  color: var(--accent-strong);
-  background: var(--accent-soft);
+  color: var(--paper);
+  background: var(--ink);
   font-weight: 600;
 }
 
@@ -111,8 +107,8 @@ div.segmented {
 
 .admin-table .admin-table-head {
   border-bottom: var(--rule);
-  font-family: var(--serif);
-  color: var(--accent);
+  font-family: var(--sans);
+  color: var(--ink);
 }
 
 .admin-table-row, .compact-list .compact-row {
@@ -126,15 +122,15 @@ div.segmented {
 
 .field > label:first-child, .field > .field-label {
   color: var(--ink-soft);
-  font: 600 var(--fs-small)/1.65 var(--serif);
+  font: 600 var(--fs-small)/1.65 var(--sans);
   letter-spacing: .04em;
 }
 
-.field:focus-within > label:first-child { color: var(--accent); }
+.field:focus-within > label:first-child { color: var(--ink); }
 
 input:not([type=file]), textarea {
   appearance: none;
-  caret-color: var(--seal);
+  caret-color: var(--ink);
 }
 
 input[type=number] { appearance: textfield; }
@@ -190,24 +186,13 @@ input:is([type=checkbox],[type=radio]):checked::before { transform: scale(1); }
 input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allowed; }
 
 :is(.command-panel, .confirm-panel, .revision-panel)[aria-modal=true] {
-  border-radius: var(--radius-sm);
-  border: none;
+  border-radius: 0;
+  border: var(--line-width) solid var(--line-strong);
 }
 
 .confirm-panel, .command-panel .command-empty {
   position: relative;
   isolation: isolate;
-}
-
-.confirm-panel::before, .command-panel .command-empty::before {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background: var(--landscape);
-  mask: url('../assets/mountains.webp') right bottom / 100% auto no-repeat;
-  opacity: .13;
-  content: "";
 }
 
 .confirm-panel .confirm-actions, .command-panel .command-foot {
@@ -220,7 +205,7 @@ input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allo
 }
 
 .command-panel .command-text strong {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 600;
 }
 
@@ -252,19 +237,6 @@ input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allo
 .auth-card {
   position: relative;
   isolation: isolate;
-}
-
-.auth-card::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto auto;
-  width: 42%;
-  aspect-ratio: 2.5;
-  background: var(--landscape);
-  mask: url('../assets/bamboo.svg') top right / contain no-repeat;
-  opacity: .27;
-  pointer-events: none;
-  content: "";
 }
 
 .auth-card .auth-form {

@@ -491,8 +491,8 @@ export function drawAvatar(canvas, { seed = 'folio', label = '' } = {}) {
   ctx.fillStyle = colors.tints[h % colors.tints.length]
   ctx.fillRect(0, 0, size, size)
 
-  ctx.fillStyle = h % 4 === 0 ? colors.accent : colors.ink
-  ctx.font = `500 ${Math.round(size * 0.44)}px ${coverHandFont}`
+  ctx.fillStyle = colors.ink
+  ctx.font = `600 ${Math.round(size * 0.44)}px ${coverHandFont}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(firstGlyph(label || seed), size / 2, size * 0.53)
@@ -544,17 +544,18 @@ export function drawAccent(svg, variant = 'underline', tone = 'accent') {
   svg.appendChild(svgPath(svg, 'M4 11 H 196', { stroke, strokeWidth: 2 }))
 }
 
-// drawBrandMark 在封面上绘制站点品牌印记。
+// drawBrandMark 在封面上绘制站点品牌印记（瑞士红底 + 白色几何网格构图）。
 export function drawBrandMark(svg) {
   if (!svg) return
   svg.innerHTML = ''
-  // 朱文山印，山脊留白，底部一笔作水纹。
-  const ink = { stroke: 'var(--paper)', strokeWidth: 2.2 }
-  svg.appendChild(svgPath(svg, 'M7 3L33 2.5Q37 3 37 7L37.5 33Q37 37 33 37L7 37.5Q3 37 3 33L2.5 7Q3 3 7 3Z', {
-    fill: 'var(--seal)', stroke: 'none'
+  // 瑞士信号红方块标志：几何网格十字与斜切结构，零装饰折线。
+  const ink = { stroke: '#ffffff', strokeWidth: 2.2 }
+  svg.appendChild(svgPath(svg, 'M2 2H38V38H2Z', {
+    fill: 'var(--accent)', stroke: 'none'
   }))
-  svg.appendChild(svgPath(svg, 'M8 25L15 15L20 22M17 26L26 11L32 23M10 30Q20 28 30 29', ink))
-  svg.appendChild(svgPath(svg, 'M10 10h2', { ...ink, strokeWidth: 3 }))
+  svg.appendChild(svgPath(svg, 'M20 8V32M8 20H32', ink))
+  svg.appendChild(svgPath(svg, 'M10 10H16V16H10Z', { fill: '#ffffff', stroke: 'none' }))
+  svg.appendChild(svgPath(svg, 'M24 24L31 31', { ...ink, strokeWidth: 2.6 }))
 }
 
 // 404 迷路动物：一只歪歪的小猫 + 头顶问号气泡。viewBox 0 0 120 120。

@@ -18,7 +18,7 @@
 }
 
 .toc a:hover {
-  border-left-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  border-left-color: var(--line-strong);
   color: var(--ink);
 }
 
@@ -38,6 +38,12 @@
   max-height: calc(100vh - 120px);
   overflow-y: auto;
   scrollbar-width: thin;
+  opacity: 0.62;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.aside-sticky:is(:hover, :focus-within) {
+  opacity: 1;
 }
 
 .aside-sticky h4 {

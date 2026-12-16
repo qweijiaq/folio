@@ -90,7 +90,10 @@
 
 .docs-article-head h1 {
   margin-top: 14px;
-  font-size: var(--fs-title);
+  padding-left: 20px;
+  border-left: 8px solid var(--accent);
+  font-size: clamp(1.75rem, 2.5vw, 2rem);
+  font-weight: 700;
   line-height: 1.22;
 }
 
@@ -107,8 +110,8 @@
 }
 
 .search-summary strong {
-  color: var(--accent);
-  font-family: var(--serif);
+  color: var(--ink);
+  font-family: var(--display);
   font-size: 1.1em;
 }
 
@@ -138,13 +141,13 @@
 .docs-layout--overview .docs-side-head {
   justify-content: center;
   border-bottom: var(--rule);
-  color: var(--accent);
-  font: 600 var(--fs-body)/1.6 var(--serif);
-  letter-spacing: .24em;
+  color: var(--ink);
+  font: 600 var(--fs-body)/1.6 var(--sans);
+  letter-spacing: .2em;
 }
 
 .doc-tree:not(.doc-tree--nested) > .doc-tree-item > .doc-tree-row .tree-link {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-weight: 600;
 }
 

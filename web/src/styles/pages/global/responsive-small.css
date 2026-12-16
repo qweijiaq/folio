@@ -98,9 +98,9 @@
 }
 
 .related-main strong {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 1.1rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .related-main span {
@@ -182,7 +182,7 @@
 }
 
 .article-head h1 {
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .article-abstract {
@@ -214,8 +214,8 @@
 }
 
 .author-card-name a {
-  font-family: var(--serif);
-  font-weight: 500;
+  font-family: var(--display);
+  font-weight: 600;
 }
 
 .draft-banner {
@@ -269,20 +269,20 @@
 }
 
 .pager-link strong {
-  font-family: var(--serif);
-  font-weight: 500;
+  font-family: var(--display);
+  font-weight: 600;
 }
 
 .search-form {
-  border: var(--line-width) solid var(--line-input);
-  border-radius: 999px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: 0;
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .search-form:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow-sm);
+  border-color: var(--ink);
+  box-shadow: inset var(--line-width-heavy) 0 var(--ink);
 }
 
 .search-hint kbd {
@@ -314,6 +314,6 @@
 }
 
 .profile-stats strong {
-  font-family: var(--serif);
-  font-weight: 500;
+  font-family: var(--display);
+  font-weight: 700;
 }

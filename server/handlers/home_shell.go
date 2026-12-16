@@ -51,37 +51,25 @@ func stringOf(v any) string {
 	return s
 }
 
-// renderHomeShell 输出与 web/src/views/Home.vue 同构的单屏门面：
-// 标语、山水插画（与 HomePathArt.vue 同一份标记）与三个出口。
-// 作者介绍不再上首页；入口由按钮与顶部导航承担，爬虫沿导航与 sitemap 收录内页。
-// 所有来自数据库的文本走 html/template 自动转义。
+// renderHomeShell 输出与 web/src/views/Home.vue 同构的首屏内容骨架，
+// 去掉口号与装饰摆件，水合后无缝切入头条文章与知识库版面。
 func renderHomeShell(payload gin.H) template.HTML {
 	var b bytes.Buffer
 	site := asMap(payload["site"])
 	owner := asMap(site["owner"])
 
-	b.WriteString(`<div class="page home-page"><section class="hero"><div class="hero-inner">`)
-	// 题签与 h1 class 与 Home.vue 同构：水合后不跳版。
-	fmt.Fprintf(&b, `<p class="hero-kicker"><span class="hero-kicker-line" aria-hidden="true"></span><span>%s · 文章与手册</span></p>`,
-		template.HTMLEscapeString(stringOf(site["name"])))
-	b.WriteString(`<h1 class="hero-title">读到的、写下的，<br />都留在这里。</h1>`)
-	b.WriteString(homeArt)
-	b.WriteString(`<div class="hero-actions">`)
-	b.WriteString(`<a href="/articles" class="btn btn-primary">读文章<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>`)
-	b.WriteString(`<a href="/docs" class="btn btn-ghost">翻手册</a><a href="/#projects" class="btn btn-ghost">看项目</a>`)
+	b.WriteString(`<div class="page home-page"><div class="container frontpage">`)
+	b.WriteString(`<div class="frontpage-empty">`)
+	fmt.Fprintf(&b, `<h1 class="frontpage-lead-title">%s</h1>`, template.HTMLEscapeString(stringOf(site["name"])))
+	b.WriteString(`<div class="frontpage-empty-actions">`)
+	b.WriteString(`<a href="/articles" class="btn btn-primary">文章</a>`)
+	b.WriteString(`<a href="/docs" class="btn btn-ghost">知识库</a>`)
 	if github := strings.TrimSpace(stringOf(owner["github"])); github != "" {
-		fmt.Fprintf(&b, `<a href="%s" class="btn btn-ghost hero-github" rel="noopener">GitHub</a>`, template.HTMLEscapeString(github))
+		fmt.Fprintf(&b, `<a href="%s" class="btn btn-ghost" rel="noopener">GitHub</a>`, template.HTMLEscapeString(github))
 	}
-	b.WriteString(`</div></div></section></div>`)
+	b.WriteString(`</div></div></div></div>`)
 	return template.HTML(b.String())
 }
-
-// 首屏与 HomePathArt.vue 共用 home.css 和静态画稿。
-const homeArt = `<div class="home-art" role="img" aria-label="远山云雾间，飞鸟掠过落日，一叶扁舟行于江上">
-    <span class="art-sun"></span>
-    <span class="art-ridges"></span>
-    <span class="art-skiff"></span>
-  </div>`
 
 // shellTimeAgo 把 ISO 时间渲染成与前端 timeAgo 同口径的相对时间，
 // 保证「最近更新 X 天前」在禁 JS 首屏与水合之后是同一句话。

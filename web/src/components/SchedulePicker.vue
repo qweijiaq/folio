@@ -102,7 +102,7 @@ function save() {
 <style scoped>
 .schedule, .actions, .month { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
 .calendar { width: 100%; max-width: 22rem; padding: var(--space-1); background: var(--surface); border: var(--line-width) solid var(--line-strong); border-top: var(--rule); }
-.month { justify-content: space-between; color: var(--accent); font-family: var(--serif); }
+.month { justify-content: space-between; color: var(--ink); font-family: var(--sans); }
 .month button:first-child { transform: rotate(180deg); }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: var(--fs-meta); color: var(--ink-soft); }
 .days button { background: transparent; color: var(--ink); border: none; border-radius: var(--radius-xs); min-height: var(--space-4); font: inherit; cursor: pointer; }

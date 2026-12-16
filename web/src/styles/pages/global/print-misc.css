@@ -90,7 +90,7 @@
     opacity: 0.06;
     pointer-events: none;
     transform: rotate(-24deg);
-    font-family: var(--serif);
+    font-family: var(--display);
   }
 
   .print-watermark strong {
@@ -105,44 +105,15 @@
   }
 }
 
-/* 内页的题花只落在标题右上，保留正文和批注的原始行宽。 */
+/* 内页题头保持简洁结构线与索引排版，不添加装饰图腾。 */
 .article-head, .docs-article-head, .series-hero {
   position: relative;
   isolation: isolate;
 }
 
-.article-head::before, .docs-article-head::before, .docs-article-head::after,
-.series-hero::before {
-  position: absolute;
-  inset: 0 0 auto auto;
-  z-index: -1;
-  width: min(34%, 20rem);
-  aspect-ratio: 2.6;
-  background: var(--landscape);
-  mask: url('../../../assets/bamboo.svg') top right / contain no-repeat;
-  opacity: .26;
-  pointer-events: none;
-  content: "";
-}
-
-.docs-article-head::before {
-  mask-image: url('../../../assets/plum-branch.svg');
-}
-
-.docs-article-head::after {
-  mask-image: url('../../../assets/plum-blooms.svg');
-  background: var(--seal);
-  opacity: .45;
-}
-
 .article-kicker .kicker-link {
-  color: var(--accent);
-  font: 600 var(--fs-meta)/1.7 var(--serif);
-}
-
-@media (max-width: 640px) {
-  .article-head::before, .docs-article-head::before, .docs-article-head::after,
-  .series-hero::before {
-    opacity: .16;
-  }
+  color: var(--ink);
+  font: 600 var(--fs-meta)/1.7 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }

@@ -134,9 +134,7 @@
 }
 
 .pager-link:hover {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--line-strong);
 }
 
 .pager-link svg {
@@ -168,7 +166,7 @@
 
 .pager-link strong {
   color: var(--ink);
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 14px;
   font-weight: 600;
 }
@@ -180,11 +178,11 @@
   max-width: 720px;
   margin-top: 24px;
   padding: 8px 8px 8px 20px;
-  border: var(--line-width) solid var(--line);
-  border-radius: 999px;
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: 0;
   background: var(--surface);
   color: var(--ink-faint);
-  transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+  transition: border-color var(--dur-base) var(--ease-out);
 }
 
 .search-form:focus-within {

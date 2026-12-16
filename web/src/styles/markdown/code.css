@@ -20,7 +20,9 @@
 }
 
 .code-lang {
+  color: var(--ink-soft);
   font-family: var(--mono);
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -154,63 +156,43 @@
 /* ---------- 代码块主题与折叠（--code-… 与 --hl-… 为代码区唯一色源，暗色值即原手写配色） ---------- */
 
 :root {
-  --code-bg: #faf9f6;
-  --code-head-bg: #f2f0ea;
-  --code-border: #e4e1d8;
-  --code-head-text: #646158;
-  --code-text: #181816;
-  --code-button-border: #d8d4ca;
-  --code-button-text: #52504a;
-  --code-button-hover: var(--accent);
-  --hl-comment: #6f6a5e;
-  --hl-keyword: #a64232;
-  --hl-string: #2f6c52;
-  --hl-number: #8a5a1f;
-  --hl-title: var(--accent);
-  --hl-type: #7b4f7a;
-  --hl-variable: #57564f;
-  --hl-tag: #4f5d6b;
-  --hl-deletion: #a64232;
+  --code-bg: #f8f8f8;
+  --code-head-bg: #f0f0f0;
+  --code-border: #e5e5e5;
+  --code-head-text: #525252;
+  --code-text: #0b0b0b;
+  --code-button-border: #cccccc;
+  --code-button-text: #4a4a4a;
+  --code-button-hover: #0b0b0b;
+  --hl-comment: #737373;
+  --hl-keyword: #000000;
+  --hl-string: #404040;
+  --hl-number: #262626;
+  --hl-title: #0b0b0b;
+  --hl-type: #333333;
+  --hl-variable: #4a4a4a;
+  --hl-tag: #525252;
+  --hl-deletion: #0b0b0b;
 }
 
 html[data-theme="dark"] {
-  --code-bg: #151615;
-  --code-head-bg: #1d1e1c;
-  --code-border: #2a2b28;
-  --code-head-text: #9d9990;
-  --code-text: #ebe7df;
-  --code-button-border: #3a3b36;
-  --code-button-text: #b8b3a8;
-  --code-button-hover: #efece6;
-  --hl-comment: #7f7b72;
-  --hl-keyword: #e58e73;
-  --hl-string: #8ec9a4;
-  --hl-number: #d9b26a;
-  --hl-title: #8aa8ea;
-  --hl-type: #c9a3c0;
-  --hl-variable: #d7c6a3;
-  --hl-tag: #9aa6b2;
-  --hl-deletion: #e47d70;
-}
-
-html[data-theme="paper"] {
-  --code-bg: #f8f3ea;
-  --code-head-bg: #efe6d8;
-  --code-border: #e2d6c2;
-  --code-head-text: #6c5b49;
-  --code-text: #2e241b;
-  --code-button-border: #d5c5ad;
-  --code-button-text: #5f4e3d;
-  --code-button-hover: #7b2716;
-  --hl-comment: #6b5a4c;
-  --hl-keyword: #9a3420;
-  --hl-string: #356650;
-  --hl-number: #8a5a1f;
-  --hl-title: #7b2716;
-  --hl-type: #6d3f6c;
-  --hl-variable: #57564f;
-  --hl-tag: #4f5d6b;
-  --hl-deletion: #9a3420;
+  --code-bg: #111111;
+  --code-head-bg: #181818;
+  --code-border: #262626;
+  --code-head-text: #a3a3a3;
+  --code-text: #f5f5f5;
+  --code-button-border: #404040;
+  --code-button-text: #a3a3a3;
+  --code-button-hover: #ffffff;
+  --hl-comment: #737373;
+  --hl-keyword: #ffffff;
+  --hl-string: #d4d4d4;
+  --hl-number: #e5e5e5;
+  --hl-title: #f5f5f5;
+  --hl-type: #cccccc;
+  --hl-variable: #b3b3b3;
+  --hl-tag: #a3a3a3;
+  --hl-deletion: #f5f5f5;
 }
 
 .code-actions {
@@ -279,8 +261,8 @@ html[data-theme="paper"] {
 .image-lightbox-figure img {
   max-width: 92vw;
   max-height: 76vh;
-  border: 1px solid rgba(244, 243, 238, 0.25);
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 0;
   object-fit: contain;
   cursor: default;
 }
@@ -387,7 +369,6 @@ html[data-theme="paper"] {
 @keyframes tools-step {
   from {
     opacity: 0.35;
-    transform: translateY(-2px);
   }
 }
 

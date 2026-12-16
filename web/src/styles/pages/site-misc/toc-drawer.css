@@ -9,23 +9,22 @@
   align-items: center;
   gap: 6px;
   padding: 10px 16px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-sm);
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: 0;
   background: var(--surface);
-  color: var(--ink-soft);
-  box-shadow: var(--shadow-md);
+  color: var(--ink);
+  box-shadow: none;
   font-family: var(--sans);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .toc-fab:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  color: var(--accent);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-lg);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .toc-drawer-overlay {
@@ -45,9 +44,9 @@
   height: 100%;
   padding: 22px 20px calc(24px + env(safe-area-inset-bottom));
   overflow-y: auto;
-  border-left: var(--line-width) solid var(--line);
+  border-left: var(--line-width) solid var(--line-strong);
   background: var(--surface);
-  box-shadow: -8px 0 30px rgba(20, 19, 16, 0.12);
+  box-shadow: var(--shadow-lg);
   outline: none;
 }
 

@@ -22,9 +22,9 @@
    固定 1.5rem(24px) 在 375 档与 h1(25.6px) 只差 1.6px，等于同层。 */
 .project-section-head h2 {
   margin: 0;
-  font-family: var(--serif); /* 分组标题：非页级标题，显式走衬线 */
+  font-family: var(--display);
   font-size: var(--fs-heading);
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .project-section--archived .project-section-head h2 {
@@ -47,18 +47,15 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--radius);
+  border: var(--line-width) solid var(--line);
+  border-radius: 0;
   background: var(--surface);
-  box-shadow: var(--shadow-xs);
-  transition:
-    border-color var(--dur-base) var(--ease-out),
-    box-shadow var(--dur-base) var(--ease-out),
-    transform var(--dur-base) var(--ease-out);
+  box-shadow: none;
+  transition: border-color var(--dur-base) var(--ease-out);
 }
 
 .project-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
+  border-color: var(--line-strong);
 }
 
 .project-card:hover .project-cover img {
@@ -109,12 +106,12 @@
 }
 
 .project-index {
-  color: var(--accent);
-  font-family: var(--serif);
-  font-size: 3.6rem;
-  font-weight: 600;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 3.2rem;
+  font-weight: 700;
   line-height: 1;
-  opacity: 0.82;
+  opacity: 0.88;
 }
 
 .project-cover-line {
@@ -220,7 +217,7 @@
 .project-badge {
   padding: 1px 8px;
   border: var(--line-width) solid var(--line);
-  border-radius: 999px;
+  border-radius: 0;
   color: var(--ink-faint);
   font-size: 12px;
   letter-spacing: 0.02em;

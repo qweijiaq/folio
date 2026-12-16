@@ -1,34 +1,32 @@
-/* 登录与注册的画廊题笺 */
+/* 登录与注册的瑞士网格题板 */
 .auth-art {
   position: relative;
   min-height: 560px;
   padding: 48px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-lg);
+  border: var(--line-width) solid var(--line-strong);
+  border-radius: 0;
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
   overflow: hidden;
   align-items: flex-end;
 }
 
 .auth-art::before {
   position: absolute;
-  inset: 0 0 42%;
-  background: var(--landscape);
-  mask: url('../../../assets/mountains.webp') right center / cover no-repeat;
-  opacity: .85;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 64px 64px;
   content: "";
 }
 
 .auth-art::after {
   position: absolute;
-  top: 12%;
-  left: 36%;
-  width: var(--space-6);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--seal);
-  opacity: .8;
+  top: 48px;
+  right: 48px;
+  width: 64px;
+  height: 64px;
+  background: var(--accent);
   content: "";
 }
 
@@ -44,10 +42,12 @@
 .auth-art-inner blockquote {
   margin: 0;
   color: var(--ink);
-  font-family: var(--serif);
-  font-size: clamp(1.8rem, 2.7vw, 2.4rem);
-  font-weight: 500;
-  line-height: 1.45;
+  font-family: var(--display);
+  font-size: clamp(1.6rem, 2.2vw, 2.05rem);
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 .auth-art-inner p {
@@ -212,7 +212,7 @@
 }
 
 .title-input {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 1.2rem;
 }
 

@@ -4,14 +4,14 @@
   position: sticky;
   top: 0;
   z-index: var(--z-header);
-  border-bottom: var(--line-width) solid var(--line);
+  border-bottom: 2px solid var(--ink);
+  box-shadow: 0 2px 0 var(--paper), 0 3px 0 var(--line-strong);
   background: var(--paper);
-  transition: border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
+  transition: border-color var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
 }
 
 .site-header.is-scrolled {
-  border-bottom-color: var(--line);
-  box-shadow: 0 4px 20px -6px color-mix(in srgb, var(--ink) 8%, transparent);
+  border-bottom-color: var(--ink);
 }
 
 .header-inner {
@@ -28,8 +28,8 @@
   font-family: var(--display);
   font-size: var(--fs-brand);
   white-space: nowrap;
-  font-weight: 600;
-  letter-spacing: .09em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--ink);
   transition: opacity var(--dur-fast) var(--ease-out);
 }
@@ -85,8 +85,8 @@
   bottom: 0;
   left: 0;
   height: var(--line-width-heavy);
-  border-radius: var(--radius-xs);
-  background: var(--seal);
+  border-radius: 0;
+  background: var(--accent);
   content: "";
   transform: scaleX(0);
   transform-origin: left;
@@ -103,8 +103,8 @@
 }
 
 .nav-link.is-active {
-  color: var(--accent);
-  font-weight: 500;
+  color: var(--ink);
+  font-weight: 700;
 }
 
 @media (hover: none) {
@@ -157,22 +157,23 @@
 }
 
 .nav-login {
-  padding: var(--space-half) var(--space-2);
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  padding: var(--space-half) var(--space-1);
+  border: var(--line-width) solid transparent;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink-soft);
   font-family: var(--sans);
   font-size: 13.5px;
   font-weight: 500;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .nav-login:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: var(--shadow-xs);
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .badge-holder {
@@ -187,8 +188,8 @@
   height: 18px;
   padding: 0 5px;
   border: var(--line-width) solid var(--paper);
-  border-radius: 999px;
-  background: var(--accent);
+  border-radius: 0;
+  background: var(--ink);
   color: var(--paper);
   /* 数字角标不能再压到 10px 这种不可读档：把圆点撑到 18px、字号留 12px，
      既读得清又不会撑破角标。 */

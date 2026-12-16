@@ -85,7 +85,7 @@
 }
 
 .profile-stats strong {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 1.4rem;
 }
 
@@ -130,26 +130,26 @@
   justify-content: flex-end;
   gap: 18px;
   padding: 44px;
-  background: linear-gradient(to top, rgba(30, 27, 23, 0.74), rgba(30, 27, 23, 0.04) 66%);
-  color: #f7f2e8;
+  background: linear-gradient(to top, rgba(11, 11, 11, 0.86), rgba(11, 11, 11, 0.12) 66%);
+  color: #ffffff;
 }
 
 .auth-art-overlay blockquote {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: clamp(1.6rem, 2.6vw, 2.3rem);
-  line-height: 1.42;
+  line-height: 1.32;
 }
 
 .auth-art-overlay p {
   max-width: 400px;
-  color: rgba(247, 242, 232, 0.78);
+  color: rgba(255, 255, 255, 0.8);
   font-size: 13.5px;
   line-height: 1.75;
 }
 
 .auth-art-overlay .eyebrow {
-  color: #e8b49f;
+  color: #e5e5e5;
 }
 
 .auth-panel {
@@ -247,8 +247,8 @@
   display: block;
   margin: 8px 0;
   padding: 8px;
-  border-radius: 6px;
-  background: var(--surface-2, rgba(0, 0, 0, 0.05));
+  border-radius: 0;
+  background: var(--surface-2);
   font-size: 12px;
   word-break: break-all;
 }

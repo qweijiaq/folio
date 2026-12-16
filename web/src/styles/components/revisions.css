@@ -32,9 +32,9 @@
 
 .revision-head h2 {
   margin-top: 3px;
-  font-family: var(--serif); /* 面板内 h2：手写体只保页级标题，面板标题走衬线 */
+  font-family: var(--display);
   font-size: 1.35rem;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .revision-panel.history-panel {

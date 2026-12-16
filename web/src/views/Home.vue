@@ -1,17 +1,34 @@
 <script setup>
-import { useRoute } from 'vue-router'
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { mergeSite, takeBoot, site } from '../stores/site'
-import HomePathArt from '../components/HomePathArt.vue'
-import Icon from '../components/Icon.vue'
+import { api } from '../api/client'
+import { dateTimeShort, formatNumber, timeAgo } from '../utils/format'
 import { usePageMeta } from '../composables/usePageMeta'
 
-const route = useRoute()
 const HomeProjects = defineAsyncComponent(() => import('../components/HomeProjects.vue'))
 const boot = takeBoot()
 if (boot?.site) mergeSite(boot.site)
 
-const github = computed(() => (site.owner?.github || '').trim())
+const articles = ref([])
+const docs = ref([])
+const loading = ref(true)
+
+const leadArticle = computed(() => articles.value[0] || null)
+const recentArticles = computed(() => articles.value.slice(1, 5))
+
+onMounted(async () => {
+  loading.value = true
+  try {
+    const [articleRes, docRes] = await Promise.allSettled([
+      api.get('/docs', { kind: 'article', page: 1, pageSize: 5 }),
+      api.get('/docs', { kind: 'doc', page: 1, pageSize: 6 })
+    ])
+    if (articleRes.status === 'fulfilled') articles.value = articleRes.value?.items || []
+    if (docRes.status === 'fulfilled') docs.value = docRes.value?.items || []
+  } finally {
+    loading.value = false
+  }
+})
 
 usePageMeta(() => ({
   title: '',
@@ -34,38 +51,105 @@ usePageMeta(() => ({
 
 <template>
   <div class="page home-page" :class="{ 'from-shell': boot }">
-    <section class="hero">
-      <div class="hero-inner">
-        <p class="hero-kicker">
-          <span class="hero-kicker-line" aria-hidden="true"></span>
-          <span>{{ site.name || '知微' }} · 文章与手册</span>
-        </p>
-        <h1 class="hero-title">
-          读到的、写下的，<br />
-          都留在这里。
-        </h1>
-        <HomePathArt />
-        <div class="hero-actions">
-          <RouterLink to="/articles" class="btn btn-primary hero-btn-primary">
-            读文章
-            <Icon name="arrowRight" :size="16" />
-          </RouterLink>
-          <RouterLink to="/docs" class="btn btn-ghost">翻手册</RouterLink>
-          <RouterLink to="/#projects" class="btn btn-ghost">看项目</RouterLink>
-          <a
-            v-if="github"
-            class="btn btn-ghost hero-github"
-            :href="github"
-            target="_blank"
-            rel="noopener"
-          >
-            <Icon name="github" :size="15" />
-            GitHub
-          </a>
-        </div>
+    <div class="container frontpage">
+      <div v-if="loading" class="frontpage-loading" aria-busy="true">
+        <span class="muted">正在加载内容…</span>
       </div>
-    </section>
-    <section v-if="route.hash === '#projects'" id="projects" aria-label="项目">
+
+      <template v-else>
+        <!-- 头版主区：左 8 列头条文章 + 右 4 列近期文章目录 -->
+        <section v-if="leadArticle" class="frontpage-top" aria-label="头条与近期文章">
+          <RouterLink :to="`/articles/${leadArticle.id}`" class="frontpage-lead">
+            <div class="frontpage-lead-meta">
+              <span v-if="leadArticle.category">{{ leadArticle.category.name }}</span>
+              <span v-else>文章</span>
+              <span class="meta-dot">·</span>
+              <time
+                :datetime="leadArticle.publishedAt || leadArticle.createdAt || undefined"
+                :title="dateTimeShort(leadArticle.publishedAt || leadArticle.createdAt) || undefined"
+              >
+                {{ timeAgo(leadArticle.publishedAt || leadArticle.createdAt) }}
+              </time>
+              <template v-if="leadArticle.viewCount">
+                <span class="meta-dot">·</span>
+                <span>{{ formatNumber(leadArticle.viewCount) }} 阅读</span>
+              </template>
+            </div>
+            <h1 class="frontpage-lead-title">{{ leadArticle.title }}</h1>
+            <p v-if="leadArticle.abstract" class="frontpage-lead-abstract">{{ leadArticle.abstract }}</p>
+            <span class="frontpage-lead-more">阅读全文 →</span>
+          </RouterLink>
+
+          <aside class="frontpage-rail" aria-label="近期文章">
+            <div class="frontpage-rail-head">
+              <h2>近期文章</h2>
+              <RouterLink to="/articles" class="text-link">全部 →</RouterLink>
+            </div>
+            <div v-if="recentArticles.length" class="frontpage-rail-list">
+              <RouterLink
+                v-for="item in recentArticles"
+                :key="item.id"
+                :to="`/articles/${item.id}`"
+                class="frontpage-rail-item"
+              >
+                <div class="rail-item-meta">
+                  <span>{{ item.category?.name || '文章' }}</span>
+                  <time
+                    :datetime="item.publishedAt || item.createdAt || undefined"
+                    :title="dateTimeShort(item.publishedAt || item.createdAt) || undefined"
+                  >
+                    {{ timeAgo(item.publishedAt || item.createdAt) }}
+                  </time>
+                </div>
+                <h3 class="rail-item-title">{{ item.title }}</h3>
+                <p v-if="item.abstract" class="rail-item-abstract">{{ item.abstract }}</p>
+              </RouterLink>
+            </div>
+            <div v-else class="frontpage-rail-empty muted">
+              更多文章整理中
+            </div>
+          </aside>
+        </section>
+
+        <!-- 知识库区：2px 实黑章节线 + 50px 留白 + 3 列 1px 栏线网格 -->
+        <section v-if="docs.length" class="frontpage-section" aria-label="知识库">
+          <div class="frontpage-section-head">
+            <h2>知识库</h2>
+            <RouterLink to="/docs" class="text-link">全部 →</RouterLink>
+          </div>
+          <div class="frontpage-docs-grid">
+            <RouterLink
+              v-for="doc in docs"
+              :key="doc.id"
+              :to="`/docs/${doc.id}`"
+              class="frontpage-doc-cell"
+            >
+              <div class="doc-cell-meta">
+                <span>{{ doc.category?.name || '手册' }}</span>
+                <time
+                  :datetime="doc.publishedAt || doc.createdAt || undefined"
+                  :title="dateTimeShort(doc.publishedAt || doc.createdAt) || undefined"
+                >
+                  {{ timeAgo(doc.publishedAt || doc.createdAt) }}
+                </time>
+              </div>
+              <h3 class="doc-cell-title">{{ doc.title }}</h3>
+              <p v-if="doc.abstract" class="doc-cell-abstract">{{ doc.abstract }}</p>
+            </RouterLink>
+          </div>
+        </section>
+
+        <section v-if="!leadArticle && !docs.length" class="frontpage-empty">
+          <p class="muted">暂无已发布内容。</p>
+          <div class="frontpage-empty-actions">
+            <RouterLink to="/articles" class="btn btn-primary">文章</RouterLink>
+            <RouterLink to="/docs" class="btn btn-ghost">知识库</RouterLink>
+          </div>
+        </section>
+      </template>
+    </div>
+
+    <section id="projects" class="frontpage-projects" aria-label="项目">
       <HomeProjects />
     </section>
   </div>

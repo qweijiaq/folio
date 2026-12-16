@@ -24,7 +24,6 @@
 
 .avatar-group-item:hover {
   z-index: 2;
-  transform: translateY(-1px);
 }
 
 .avatar-group-more {
@@ -228,8 +227,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .theme-toggle svg { animation: turn-ink var(--dur-slow) var(--ease-out); }
-  .action-btn.active:not([aria-busy]) svg { animation: seal-press var(--dur-slow) var(--ease-out); }
-  .comment-actions button.active:not([aria-busy]) svg { animation: seal-press var(--dur-slow) var(--ease-out); }
   .action-btn .action-count,
   .comment-actions .like-count { animation: count-pop var(--dur-base) var(--ease-out); }
   .command-item.active kbd { animation: key-in var(--dur-base) var(--ease-out); }
@@ -244,12 +241,6 @@
 
 @keyframes turn-ink {
   from { transform: rotate(-75deg) scale(.76); }
-}
-
-@keyframes seal-press {
-  0% { transform: scale(.76) rotate(-8deg); }
-  42% { transform: scale(1.25) rotate(5deg); }
-  72% { transform: scale(.97); }
 }
 
 @keyframes key-in {

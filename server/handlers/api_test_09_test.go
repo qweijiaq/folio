@@ -37,8 +37,8 @@ func TestHomeSSRShell(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("首页应返回 200，实际 %d", rec.Code)
 	}
-	if !strings.Contains(page, `class="hero-inner"`) {
-		t.Fatalf("首屏应包含 hero-inner 骨架: %s", page)
+	if !strings.Contains(page, `class="container frontpage"`) {
+		t.Fatalf("首屏应包含 frontpage 骨架: %s", page)
 	}
 	if !strings.Contains(page, "测试站") {
 		t.Fatalf("首屏应包含站名: %s", page)
@@ -164,8 +164,8 @@ func TestHomeConditionalRequestSkipsQueries(t *testing.T) {
 	}
 	// 数据仍然完整：304 只是省传输，页面内容由缓存渲染后比对 ETag。
 	third := fetch("")
-	if third.Code != http.StatusOK || !strings.Contains(third.Body.String(), "hero-inner") {
-		t.Fatalf("缓存命中的首页仍应直出 hero 骨架: %d", third.Code)
+	if third.Code != http.StatusOK || !strings.Contains(third.Body.String(), "frontpage") {
+		t.Fatalf("缓存命中的首页仍应直出 frontpage 骨架: %d", third.Code)
 	}
 }
 
@@ -407,7 +407,7 @@ func TestHomeSSRShellIdentity(t *testing.T) {
 	if !strings.Contains(page, `href="https://github.com/qweijiaq"`) {
 		t.Fatalf("配置 github 后应直出 GitHub 导流按钮: %s", page)
 	}
-	for _, want := range []string{`href="/articles"`, `href="/docs"`, `class="home-art"`} {
+	for _, want := range []string{`href="/articles"`, `href="/docs"`, `class="frontpage-lead-title"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("门面应直出 %s: %s", want, page)
 		}

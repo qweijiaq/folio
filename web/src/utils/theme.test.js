@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { isTheme, nextTheme, resolveTheme, themeColor, themeLabel, THEMES } from './theme.js'
 
 describe('resolveTheme', () => {
-  it('显式存储值优先', () => {
+  it('显式存储值优先，历史值向下兼容', () => {
     expect(resolveTheme('dark', false)).toBe('dark')
     expect(resolveTheme('terminal', false)).toBe('dark')
-    expect(resolveTheme('paper', true)).toBe('paper')
+    expect(resolveTheme('paper', true)).toBe('light')
   })
 
   it('非法值跟随系统偏好', () => {
@@ -17,11 +17,11 @@ describe('resolveTheme', () => {
 })
 
 describe('nextTheme', () => {
-  it('三态循环 light → dark → paper → light', () => {
+  it('黑白二态循环 light → dark → light', () => {
     expect(nextTheme('light')).toBe('dark')
-    expect(nextTheme('dark')).toBe('paper')
+    expect(nextTheme('dark')).toBe('light')
     expect(isTheme('terminal')).toBe(false)
-    expect(nextTheme('paper')).toBe('light')
+    expect(isTheme('paper')).toBe(false)
   })
 
   it('未知值落到第一个主题', () => {
