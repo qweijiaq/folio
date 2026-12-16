@@ -6,7 +6,8 @@ import { computeCoverSize, drawAvatar } from '../utils/sketch'
 const props = defineProps({
   username: { type: String, default: '' },
   nickname: { type: String, default: '' },
-  size: { type: Number, default: 40 }
+  size: { type: Number, default: 40 },
+  eager: Boolean
 })
 
 const canvas = ref(null)
@@ -30,7 +31,9 @@ function render() {
 }
 
 onMounted(() => {
-  requestAnimationFrame(render)
+  // 顶栏接管时同步绘制，列表中的头像仍批量延后到下一帧。
+  if (props.eager) render()
+  else requestAnimationFrame(render)
 })
 
 watch(

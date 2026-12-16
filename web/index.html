@@ -4,13 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" as="image" href="/folio-mark-v2.svg" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/folio-mark-v2.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest?v=2" />
     <link rel="alternate" type="application/rss+xml" title="FOLIO RSS" href="/feed.xml" />
     <!--folio:meta-->
     <title>FOLIO</title>
     <!-- 同步首帧主题脚本（CSP script-src 'self' 禁止内联，走 public 原样拷贝的外部脚本） -->
-    <script src="/theme-boot.js"></script>
+    <script src="/theme-boot.js?v=2"></script>
   </head>
   <body>
     <div id="app"></div>

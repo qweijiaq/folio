@@ -226,7 +226,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .theme-toggle svg { animation: turn-ink var(--dur-slow) var(--ease-out); }
+  .theme-toggle svg { transition: transform var(--dur-fast) var(--ease-out); }
+  .theme-toggle:active svg { transform: rotate(-12deg); }
   .action-btn .action-count,
   .comment-actions .like-count { animation: count-pop var(--dur-base) var(--ease-out); }
   .command-item.active kbd { animation: key-in var(--dur-base) var(--ease-out); }
@@ -237,10 +238,6 @@
   :is(.doc-grid, .reading-list, .search-results, .revision-preview)[aria-busy="true"] {
     animation: waiting-ink var(--dur-loop) var(--ease-in-out) var(--dur-base) infinite;
   }
-}
-
-@keyframes turn-ink {
-  from { transform: rotate(-75deg) scale(.76); }
 }
 
 @keyframes key-in {

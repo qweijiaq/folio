@@ -70,6 +70,8 @@ func (a *API) ServeIndex(c *gin.Context, dist string) {
 			fail(c, 500, "读取首页失败")
 			return
 		}
+	} else {
+		page = injectAppShell(page, renderHeader(path))
 	}
 	body := []byte(page)
 	etag := etagFor(body)

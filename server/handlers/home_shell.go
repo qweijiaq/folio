@@ -55,6 +55,24 @@ func stringOf(v any) string {
 	return s
 }
 
+//go:embed header.gohtml
+var headerHTML string
+
+var headerTemplate = template.Must(template.New("header").Parse(headerHTML))
+
+func renderHeader(path string) template.HTML {
+	section, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
+	if section == "series" {
+		section = "articles"
+	}
+	var b bytes.Buffer
+	if err := headerTemplate.Execute(&b, struct{ Section, Path string }{section, path}); err != nil {
+		log.Printf("渲染顶栏失败: %v", err)
+		return ""
+	}
+	return template.HTML(b.String())
+}
+
 //go:embed frontpage.gohtml
 var frontpageHTML string
 
@@ -62,6 +80,7 @@ var frontpageTemplate = template.Must(template.New("frontpage").Parse(frontpageH
 
 func renderHomeShell(payload gin.H) template.HTML {
 	var b bytes.Buffer
+	b.WriteString(string(renderHeader("/")))
 	if err := frontpageTemplate.Execute(&b, payload); err != nil {
 		log.Printf("渲染首页失败: %v", err)
 		return ""
@@ -207,9 +226,9 @@ func trimZero(value string) string {
 	return strings.TrimSuffix(value, ".0")
 }
 
-// injectHomeShell 把首屏骨架塞进 SPA 挂载点。找不到 <div id="app"></div> 时
+// injectAppShell 把首屏骨架塞进 SPA 挂载点。找不到 <div id="app"></div> 时
 // 原样返回，让 index.html 的异常结构不会把整页变成空白。
-func injectHomeShell(document string, shell template.HTML) string {
+func injectAppShell(document string, shell template.HTML) string {
 	const marker = `<div id="app"></div>`
 	if !strings.Contains(document, marker) {
 		return document
@@ -256,5 +275,5 @@ func (a *API) injectHomeFirstPaint(document string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return injectBootData(injectHomeShell(document, renderHomeShell(payload)), boot), nil
+	return injectBootData(injectAppShell(document, renderHomeShell(payload)), boot), nil
 }

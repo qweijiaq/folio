@@ -4,10 +4,13 @@ import { nextTheme as computeNextTheme, resolveTheme, themeColor, themeLabel, TH
 const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
 const prefersDark = darkMedia && darkMedia.matches
 
+function storedTheme() {
+  try { return localStorage.getItem(THEME_KEY) } catch { return null }
+}
 
-// 三态主题（浅 / 深 / 纸张）。存储值非法时跟随系统；手动切换后写入显式值。
+// 存储值非法时跟随系统；手动切换后写入显式值。
 export const ui = reactive({
-  theme: resolveTheme(localStorage.getItem(THEME_KEY), prefersDark),
+  theme: resolveTheme(storedTheme(), prefersDark),
   navOpen: false,
   searchOpen: false
 })
@@ -22,7 +25,7 @@ export function applyTheme() {
 // setTheme 保存并应用指定主题。
 export function setTheme(theme) {
   ui.theme = theme
-  localStorage.setItem(THEME_KEY, theme)
+  try { localStorage.setItem(THEME_KEY, theme) } catch { /* 仅当前页面生效 */ }
   applyTheme()
 }
 
@@ -40,7 +43,7 @@ export function currentThemeLabel() {
 // 用户手动 toggle 写入显式值后，监听内不再覆盖（判断依据是 localStorage 有没有 key）。
 if (darkMedia && darkMedia.addEventListener) {
   darkMedia.addEventListener('change', (e) => {
-    if (localStorage.getItem(THEME_KEY)) return
+    if (storedTheme()) return
     ui.theme = e.matches ? 'dark' : 'light'
     applyTheme()
   })

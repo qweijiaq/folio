@@ -189,6 +189,8 @@ func main() {
 	}
 
 	if serveWeb {
+		// 旧书签和历史页面仍可能请求原图标路径。
+		r.StaticFile("/favicon.svg", filepath.Join(dist, "folio-mark-v2.svg"))
 		// 构建产物名带 contenthash，交给 StaticAssets 打一年 immutable 头。
 		// HEAD 与 GET 同注册，保持 r.Static 原有的语义。
 		assets := handlers.StaticAssets(filepath.Join(dist, "assets"))

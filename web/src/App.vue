@@ -9,7 +9,6 @@ import { applyTheme, currentThemeLabel, toggleTheme, ui } from './stores/ui'
 import { lockBodyScroll, unlockBodyScroll } from './composables/useModal'
 import { toast } from './stores/toast'
 import Icon from './components/Icon.vue'
-import BrandMark from './components/BrandMark.vue'
 import UserAvatar from './components/UserAvatar.vue'
 import ToastHost from './components/ToastHost.vue'
 // 跨路由共享基线（按钮/表单/面板/文章头部/me 骨架等）；页面专属样式随路由 chunk 懒加载
@@ -217,7 +216,7 @@ onBeforeUnmount(() => {
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="container header-inner">
         <RouterLink to="/" class="brand" aria-label="FOLIO 首页">
-          <span class="brand-mark"><BrandMark /></span>
+          <img class="brand-mark" src="/folio-mark-v2.svg" width="32" height="32" alt="" />
           <span class="brand-name">FOLIO</span>
         </RouterLink>
 
@@ -234,7 +233,7 @@ onBeforeUnmount(() => {
           </template>
         </nav>
 
-        <div class="header-actions" :class="{ 'signed-in': auth.user }">
+        <div class="header-actions">
           <button class="icon-btn" type="button" aria-label="搜索" title="搜索（/ 或 ⌘K）" @click="openSearch">
             <Icon name="search" :size="19" />
           </button>
@@ -245,7 +244,7 @@ onBeforeUnmount(() => {
             :title="`主题：${currentThemeLabel()}（点击切换）`"
             @click="toggleTheme"
           >
-            <Icon :key="ui.theme" :name="ui.theme === 'dark' ? 'sun' : 'moon'" :size="18" />
+            <Icon :name="ui.theme === 'dark' ? 'sun' : 'moon'" :size="18" />
           </button>
           <RouterLink v-if="auth.user" to="/messages" class="icon-btn badge-holder" aria-label="消息" title="消息">
             <Icon name="message" :size="19" />
@@ -253,7 +252,7 @@ onBeforeUnmount(() => {
           </RouterLink>
           <div v-if="auth.user" class="user-menu">
             <button ref="userTrigger" :aria-expanded="menuOpen" class="avatar-button" type="button" aria-label="用户菜单" @click.stop="mobileOpen = false; menuOpen = !menuOpen">
-              <UserAvatar :username="auth.user.username" :nickname="auth.user.nickname" :size="32" />
+              <UserAvatar eager :username="auth.user.username" :nickname="auth.user.nickname" :size="32" />
             </button>
             <Transition name="dropdown">
               <div v-if="menuOpen" class="user-dropdown">
@@ -276,7 +275,8 @@ onBeforeUnmount(() => {
               </div>
             </Transition>
           </div>
-          <RouterLink v-else class="nav-login" :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
+          <RouterLink v-else-if="auth.ready" class="nav-login" :to="{ path: '/login', query: { redirect: route.fullPath } }">登录</RouterLink>
+          <span v-else class="account-slot" aria-hidden="true"></span>
 
           <button class="icon-btn mobile-toggle" type="button" aria-label="菜单" :aria-expanded="mobileOpen" aria-controls="mobile-menu" ref="mobileTrigger" @click.stop="menuOpen = false; mobileOpen = !mobileOpen">
             <Icon :name="mobileOpen ? 'close' : 'menu'" :size="21" />
@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
               {{ item.label }}
             </RouterLink>
             <RouterLink v-if="auth.user" to="/me" class="mobile-link">我的</RouterLink>
-            <RouterLink v-else :to="{ path: '/login', query: { redirect: route.fullPath } }" class="mobile-link">登录</RouterLink>
+            <RouterLink v-else-if="auth.ready" :to="{ path: '/login', query: { redirect: route.fullPath } }" class="mobile-link">登录</RouterLink>
           </div>
         </nav>
       </Transition>

@@ -107,7 +107,7 @@
 /* 登录后顶栏有五个操作，窄屏收紧留白，保留完整按钮尺寸。 */
 @media (max-width: 360px) {
   .header-inner { padding-inline: var(--space-1); gap: var(--space-half); }
-  .header-actions.signed-in { gap: var(--space-half); }
+  .header-actions { --action-gap: var(--space-half); }
   .header-inner .brand { gap: var(--space-half); font-size: var(--fs-body); }
 }
 

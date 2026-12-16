@@ -5,7 +5,7 @@ const STATIC_CACHE = `${VERSION}-static`
 const PAGE_CACHE = `${VERSION}-pages`
 const API_CACHE = `${VERSION}-api`
 
-const STATIC_PREFIXES = ['/assets/', '/theme-boot.js', '/favicon.svg', '/manifest.webmanifest']
+const STATIC_PREFIXES = ['/assets/', '/theme-boot.js', '/folio-mark-v2.svg', '/favicon.ico', '/apple-touch-icon.png', '/manifest.webmanifest']
 const PUBLIC_API_PREFIXES = ['/api/docs', '/api/site', '/api/doc-tree', '/api/art/']
 const DENY_PREFIXES = ['/api/me', '/api/messages', '/api/inbox', '/api/notifications', '/api/notices', '/api/ai', '/api/admin', '/api/ws', '/api/auth']
 
@@ -29,6 +29,9 @@ self.addEventListener('activate', (event) => {
       // 清理旧版本缓存。
       const keys = await caches.keys()
       await Promise.all(keys.filter((k) => k.startsWith('folio-v') && !k.startsWith(VERSION + '-')).map((k) => caches.delete(k)))
+      // 保留离线页面依赖的构建资源，仅移除旧图标。
+      const assets = await caches.open(STATIC_CACHE)
+      await assets.delete('/favicon.svg', { ignoreSearch: true })
       await self.clients.claim()
     })()
   )

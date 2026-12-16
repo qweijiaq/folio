@@ -544,20 +544,6 @@ export function drawAccent(svg, variant = 'underline', tone = 'accent') {
   svg.appendChild(svgPath(svg, 'M4 11 H 196', { stroke, strokeWidth: 2 }))
 }
 
-// drawBrandMark 在封面上绘制站点品牌印记（瑞士红底 + 白色几何网格构图）。
-export function drawBrandMark(svg) {
-  if (!svg) return
-  svg.innerHTML = ''
-  // 瑞士信号红方块标志：几何网格十字与斜切结构，零装饰折线。
-  const ink = { stroke: '#ffffff', strokeWidth: 2.2 }
-  svg.appendChild(svgPath(svg, 'M2 2H38V38H2Z', {
-    fill: 'var(--accent)', stroke: 'none'
-  }))
-  svg.appendChild(svgPath(svg, 'M20 8V32M8 20H32', ink))
-  svg.appendChild(svgPath(svg, 'M10 10H16V16H10Z', { fill: '#ffffff', stroke: 'none' }))
-  svg.appendChild(svgPath(svg, 'M24 24L31 31', { ...ink, strokeWidth: 2.6 }))
-}
-
 // 404 迷路动物：一只歪歪的小猫 + 头顶问号气泡。viewBox 0 0 120 120。
 // 线条取 --ink / --accent，与全站手绘语言一致；无 SVG 时直接返回不抛错。
 function svgEllipse(svg, cx, cy, rx, ry, { stroke, strokeWidth = 1.6, fill = 'none' } = {}) {

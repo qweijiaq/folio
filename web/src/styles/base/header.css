@@ -40,11 +40,10 @@
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  color: var(--accent);
+  display: block;
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
 }
 
 .primary-nav {
@@ -61,11 +60,6 @@
     gap: var(--space-2);
     margin-left: 0;
   }
-}
-
-
-@media (max-width: 359px) {
-  .header-actions { gap: var(--space-half); }
 }
 
 .nav-link {
@@ -149,11 +143,22 @@
   }
 }
 
+html:not([data-theme="dark"]) .shell-sun,
+html[data-theme="dark"] .shell-moon { display: none; }
+
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  --action-gap: calc(var(--space-half) * 1.5);
+  gap: var(--action-gap);
   margin-left: auto;
+}
+
+/* 登录前后的账号区等宽，消息和头像出现时不挤动搜索与主题按钮。 */
+.header-actions > .nav-login,
+.header-actions > .account-slot {
+  width: calc(2 * var(--size-icon-btn) + var(--action-gap));
+  text-align: center;
 }
 
 .nav-login {
@@ -205,7 +210,9 @@
 
 .user-menu {
   position: relative;
-  margin-left: 4px;
+  display: grid;
+  place-items: center;
+  width: var(--size-icon-btn);
 }
 
 .avatar-button {
