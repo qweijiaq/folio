@@ -223,14 +223,15 @@ const {
               </div>
               <p v-if="message.pending && !message.content" class="muted loading-line">{{ loadingStage || '正在生成回答…' }}</p>
               <div v-if="message.content" class="ask-answer" @click="onAnswerClick">
-                <MarkdownView :source="message.content" />
+                <MarkdownView :source="message.content" :citation-count="message.sources?.length || 0"
+                  :cite-prefix="`answer-${index}-cite-`" />
               </div>
               <p v-if="message.error" class="form-error">{{ message.error }}</p>
               <section v-if="message.sources?.length" class="ask-sources">
                 <h3>引用资料 <span class="hint">正文里的 [n] 可点回这里</span></h3>
                 <details
                   v-for="(source, sourceIndex) in message.sources"
-                  :id="citeId(sourceIndex + 1)"
+                  :id="`answer-${index}-${citeId(sourceIndex + 1)}`"
                   :key="source.ref || sourceIndex"
                   class="ask-source-item"
                   :class="{ 'is-uncited': message.content && !isCited(message, sourceIndex) }"

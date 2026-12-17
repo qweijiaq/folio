@@ -123,12 +123,13 @@ func validateSchedule(status string, publishAt, current *time.Time) error {
 }
 
 var (
-	reFence  = regexp.MustCompile("(?s)```.*?```")
-	reImage  = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
-	reLink   = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
-	reHTML   = regexp.MustCompile(`<[^>]+>`)
-	reMarks  = regexp.MustCompile("[#>*_`~]+")
-	reSpaces = regexp.MustCompile(`\s+`)
+	reFence      = regexp.MustCompile("(?s)```.*?```")
+	reAnnotation = regexp.MustCompile(`(?m)^[ \t]*\^\^\[[^\n]*\][ \t]*\r?$`)
+	reImage      = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
+	reLink       = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	reHTML       = regexp.MustCompile(`<[^>]+>`)
+	reMarks      = regexp.MustCompile("[#>*_`~]+")
+	reSpaces     = regexp.MustCompile(`\s+`)
 )
 
 // plainTextLimit 是摘要/元描述类调用所用的默认截断长度。
@@ -142,6 +143,7 @@ const plainTextLimit = 120
 func plainText(md string, max int) string {
 	s := reFence.ReplaceAllString(md, " ")
 	s = reImage.ReplaceAllString(s, " ")
+	s = models.WikiLabels(reAnnotation.ReplaceAllString(s, " "))
 	s = reLink.ReplaceAllString(s, "$1")
 	s = reHTML.ReplaceAllString(s, " ")
 	s = reMarks.ReplaceAllString(s, " ")

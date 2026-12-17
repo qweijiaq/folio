@@ -31,7 +31,7 @@ function resolveTarget() {
 // 量一次：对每个 note，找到带 data-annotated 的块，取其顶部偏移，并防止相邻批注彼此重叠。
 function measure() {
   const el = resolveTarget()
-  if (!el || !props.notes.length) {
+  if (window.matchMedia('(max-width: 1240px)').matches || !el || !props.notes.length) {
     items.value = []
     return
   }

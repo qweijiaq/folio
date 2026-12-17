@@ -30,6 +30,13 @@ useModal(ref(true), { containerRef: panel, onClose: close })
 
 <style scoped>
 .panel-shade { z-index: var(--z-modal); padding: var(--space-3); }
+.panel-dialog > .panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+.panel-dialog > .panel-head h2 { font-size: var(--fs-subtitle); letter-spacing: normal; }
 .panel-dialog {
   width: min(100%, 34rem);
   max-height: calc(100dvh - var(--space-6));

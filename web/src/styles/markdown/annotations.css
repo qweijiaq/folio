@@ -53,3 +53,26 @@ html[data-theme="dark"] { --annotation: var(--accent); }
     padding-block: 8px;
   }
 }
+
+.prose .annotation-ref { display: none; }
+@media (max-width: 1240px) {
+  .prose .annotation-ref {
+    display: block;
+    margin-top: var(--space-half);
+    padding: var(--space-1) 0;
+    background: transparent;
+    border: 0;
+    color: var(--accent-strong);
+    font: 600 var(--fs-meta)/1.5 var(--sans);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .prose .annotation-ref[aria-expanded=true] { text-decoration: underline; text-underline-offset: .25em; }
+}
+.md-note-preview.is-author p {
+  display: block;
+  overflow-y: auto;
+  max-height: 35dvh;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+}

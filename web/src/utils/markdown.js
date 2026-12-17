@@ -1,3 +1,9 @@
+import { truncateMiddle } from './format'
+import { addSections, wikiLink } from './markdownSections'
+import { codeLines } from './codeLines'
+import { markdownExtensions } from './markdownExtensions'
+import { tex } from '@mdit/plugin-tex'
+import { installHtml } from './markdownHtml'
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js/lib/core'
 import javascript from 'highlight.js/lib/languages/javascript'
@@ -25,12 +31,21 @@ hljs.registerLanguage('md', markdown)
 hljs.registerLanguage('yml', yaml)
 
 const md = new MarkdownIt({
-  html: false,
+  html: true,
   linkify: true,
   breaks: false,
   typographer: false
 })
 md.enable(['table', 'strikethrough'])
+const cleanHtml = installHtml(md)
+md.use(markdownExtensions)
+function formula(source, display, attrs = '') {
+  const tag = display ? 'div' : 'span'
+  return `<${tag} class="folio-math"${attrs}>${md.utils.escapeHtml(source.trim())}</${tag}>`
+}
+md.use(tex, { delimiters: 'all', render: (source, display) => formula(source, display) })
+md.renderer.rules.math_block = (tokens, i, options, env, self) =>
+  formula(tokens[i].content, true, self.renderAttrs(tokens[i]))
 
 md.inline.ruler.before('link', 'wiki_link', (state, silent) => {
   const start = state.pos
@@ -54,15 +69,8 @@ md.inline.ruler.before('link', 'wiki_link', (state, silent) => {
   return true
 })
 
-md.renderer.rules.wiki_link = (tokens, idx, options, env) => {
-  const title = tokens[idx].content.trim()
-  const item = (env?.linkMap || {})[title.toLowerCase()]
-  if (!item) {
-    return `<span class="wiki-link wiki-link--missing" title="没有找到同名内容">[[${md.utils.escapeHtml(title)}]]</span>`
-  }
-  const kind = item.kind === 'doc' ? 'docs' : 'articles'
-  return `<a class="wiki-link" href="/${kind}/${item.id}">${md.utils.escapeHtml(title)}</a>`
-}
+md.renderer.rules.wiki_link = (tokens, idx, options, env) =>
+  wikiLink(tokens[idx].content, env.linkMap, md.utils.escapeHtml)
 
 // 引用标号 [1]：AI 回答里的资料来源编号。渲染成指向证据列表的锚点，
 // 而不是留着一段没人能点的纯文本。
@@ -75,6 +83,7 @@ md.inline.ruler.before('link', 'citation', (state, silent) => {
   if (end < 0) return false
   const inner = state.src.slice(start + 1, end)
   if (!/^\d{1,3}$/.test(inner)) return false
+  if (!state.env?.citationCount || Number(inner) < 1 || Number(inner) > state.env.citationCount) return false
   const next = state.src.charCodeAt(end + 1)
   // ( = 普通链接，: = 引用式链接定义，都让位。
   if (next === 0x28 || next === 0x3a) return false
@@ -87,7 +96,7 @@ md.inline.ruler.before('link', 'citation', (state, silent) => {
     const prefix = state.env?.citePrefix || 'cite-'
     const token = state.push('citation', 'a', 0)
     token.content = inner
-    token.meta = { href: `#${prefix}${inner}` }
+    token.meta = { href: `#${prefix}${Number(inner)}` }
   }
   state.pos = end + 1
   return true
@@ -113,7 +122,7 @@ function findPreviousBlockToken(tokens, index) {
   for (let j = index - 1; j >= 0; j--) {
     const t = tokens[j]
     if (t.hidden) continue
-    if (t.level === 0 && (t.type === 'fence' || t.type === 'code_block')) {
+    if (t.level === 0 && (t.type === 'fence' || t.type === 'code_block' || t.type === 'math_block')) {
       return t
     }
     if (t.level === 0 && SUPPORTED_ANNOTATION_CLOSES.has(t.type)) {
@@ -158,28 +167,47 @@ md.core.ruler.after('inline', 'author_annotations', (state) => {
     const id = `note-${annotations.length + 1}`
     target.attrSet('data-annotated', id)
     annotations.push({ id, text })
-    tokens.splice(i, 3)
-    i--
+    if (state.env.articleNotes) {
+      const marker = new state.Token('annotation_ref', 'button', 0)
+      marker.meta = { id, number: annotations.length }
+      tokens.splice(i, 3, marker)
+    } else {
+      tokens.splice(i, 3)
+      i--
+    }
   }
 })
+
+md.renderer.rules.annotation_ref = (tokens, i, options, env) => {
+  const { id, number } = tokens[i].meta
+  return `<button type="button" class="annotation-ref" id="${env.docId}-${id}" aria-expanded="false" data-note="${number}">批注 ${String(number).padStart(2, '0')}</button>`
+}
 
 md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   const token = tokens[idx]
   const info = (token.info || '').trim()
-  // 只对显式的 html-book 围栏放行原始 HTML；其他内容仍按 html:false 转义。
-  // 这个围栏只应该出现在受信任的编辑内容里（图解书导出）。
-  if (info === 'html-book') return token.content
-  const lang = info.replace(/^run:/i, '').split(/\s+/)[0] || ''
+  if (info === 'html-book') return cleanHtml(token.content)
+  if (/^(math|latex|tex)$/i.test(info)) return formula(token.content, true, self.renderAttrs(token))
+  if (/^mermaid$/i.test(info)) {
+    return `<figure class="folio-diagram"${self.renderAttrs(token)}><pre>${md.utils.escapeHtml(token.content.trim())}</pre></figure>`
+  }
+  const title = info.match(/(?:^|\s)title=(?:"([^"]*)"|'([^']*)')/)
+  const meta = title ? info.replace(title[0], ' ').trim() : info
+  const filename = (title?.[1] || title?.[2] || '').trim()
+  const ranges = meta.match(/(?:^|\s)\{(\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*)\}(?=\s|$)/)?.[1]
+  const lang = meta.replace(/^run:/i, '').match(/^[\w+#.-]+/)?.[0] || ''
   let body
   if (lang && hljs.getLanguage(lang)) {
     body = hljs.highlight(token.content, { language: lang, ignoreIllegals: true }).value
   } else {
     body = md.utils.escapeHtml(token.content)
   }
+  body = codeLines(body, ranges)
+  const file = filename ? `<span class="code-filename" title="${md.utils.escapeHtml(filename)}">${md.utils.escapeHtml(truncateMiddle(filename, 42))}</span>` : ''
   const label = lang ? md.utils.escapeHtml(lang) : 'text'
   const annotated = token.attrGet('data-annotated')
   const annotatedAttr = annotated ? ` data-annotated="${md.utils.escapeHtml(annotated)}"` : ''
-  return `<div class="code-block"${annotatedAttr}><div class="code-head"><span class="code-lang">${label}</span><span class="code-actions"><button class="code-toggle" type="button" aria-expanded="true">收起</button><button class="code-copy" type="button">复制</button></span></div><pre class="hljs"><code class="language-${label}">${body}</code></pre></div>`
+  return `<div class="code-block"${annotatedAttr}><div class="code-head"><span class="code-lang">${label}</span>${file}<span class="code-actions"><button class="code-toggle" type="button" aria-expanded="true">收起</button><button class="code-copy" type="button">复制</button></span></div><pre class="hljs"><code class="language-${label}">${body}</code></pre></div>`
 }
 
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
@@ -192,9 +220,10 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 }
 
 // renderMarkdown 渲染 Markdown 并生成目录、批注与图片增强。
-export function renderMarkdown(source, linkMap = {}) {
+export function renderMarkdown(source, linkMap = {}, instance = 'main', { articleNotes = false, citationCount = 0, citePrefix = 'cite-' } = {}) {
   const annotations = []
-  let html = md.render(source || '', { linkMap, annotations })
+  const docId = instance.replace(/[^a-zA-Z0-9_-]/g, '')
+  let html = md.render(source || '', { linkMap, annotations, docId, articleNotes, citationCount, citePrefix })
   // 给单独成段的图片和图注加上类名，方便统一居中（保留可能已注入的 data-annotated）
   html = html.replace(/<p((?: [^>]*)?)>\s*(<img[^>]*>)\s*<\/p>/g, '<p$1 class="md-image">$2</p>')
   html = html.replace(
@@ -202,12 +231,7 @@ export function renderMarkdown(source, linkMap = {}) {
     '<p class="md-caption"><em>$1</em></p>'
   )
   const toc = []
-  html = html.replace(/<h([1-4])((?: [^>]*)?)>(.*?)<\/h\1>/g, (match, level, attrs, inner) => {
-    const id = `h-${toc.length + 1}`
-    const text = inner.replace(/<[^>]+>/g, '')
-    toc.push({ level: Number(level), text, id })
-    return `<h${level}${attrs} id="${id}">${inner}<a class="heading-anchor" href="#${id}" aria-label="复制本节链接" title="复制本节链接">#</a></h${level}>`
-  })
+  html = addSections(html, toc, md.utils)
   html = html.replace(/<img /g, '<img loading="lazy" tabindex="0" ')
   return { html, toc, annotations }
 }

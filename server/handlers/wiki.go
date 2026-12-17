@@ -1,9 +1,9 @@
 package handlers
 
 import (
+	"errors"
 	"log"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
@@ -48,29 +48,10 @@ func (a *API) DocLinks(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": items, "truncated": truncated})
 }
 
-// wikiLinkPattern 匹配正文里的 [[标题]]。
-var wikiLinkPattern = regexp.MustCompile(`\[\[([^\[\]\n]{1,200})\]\]`)
-
-// extractWikiLinks 提取正文里引用的标题（去重、保序、限 200 条）。
-func extractWikiLinks(content string) []string {
-	matches := wikiLinkPattern.FindAllStringSubmatch(content, 200)
-	seen := make(map[string]bool, len(matches))
-	out := make([]string, 0, len(matches))
-	for _, m := range matches {
-		title := strings.TrimSpace(m[1])
-		if title == "" || seen[title] {
-			continue
-		}
-		seen[title] = true
-		out = append(out, title)
-	}
-	return out
-}
-
 // rebuildDocReferences 在内容写入后刷新该文档的引用索引。
 // 失败只记日志：反链查询还有正文 LIKE 兜底，不该让正文保存因此失败。
 func (a *API) rebuildDocReferences(doc *models.Document) {
-	titles := extractWikiLinks(doc.Content)
+	titles := models.WikiTitles(doc.Content)
 	err := a.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("source_id = ?", doc.ID).Delete(&models.DocReference{}).Error; err != nil {
 			return err
@@ -97,7 +78,11 @@ func (a *API) DocBacklinks(c *gin.Context) {
 	}
 	var doc models.Document
 	if err := a.DB.First(&doc, id).Error; err != nil {
-		fail(c, http.StatusNotFound, "内容不存在")
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(c, http.StatusNotFound, "内容不存在")
+		} else {
+			fail(c, http.StatusInternalServerError, "读取文档失败")
+		}
 		return
 	}
 	viewer := currentUser(c)
@@ -119,7 +104,10 @@ func (a *API) DocBacklinks(c *gin.Context) {
 	// 优先走引用索引；老内容还没建索引时退回正文 LIKE，保证反链不丢。
 	var sourceIDs []uint
 	if err := a.DB.Model(&models.DocReference{}).
-		Where("lower(title) = lower(?)", title).
+		// 旧索引将别名与章节一并存入 title；按字面前缀兼容，不要求用户重新发布。
+		Where("lower(title) = lower(?) OR lower(title) LIKE lower(?) ESCAPE '!' OR lower(title) LIKE lower(?) ESCAPE '!'",
+			title, strings.TrimPrefix(likePattern(title+"#"), "%"), strings.TrimPrefix(likePattern(title+"|"), "%")).
+		Distinct("source_id").
 		Order("source_id DESC").Limit(200).Pluck("source_id", &sourceIDs).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "读取反向链接失败")
 		return
@@ -127,7 +115,8 @@ func (a *API) DocBacklinks(c *gin.Context) {
 	if len(sourceIDs) > 0 {
 		q = q.Where("id IN ?", sourceIDs)
 	} else {
-		q = q.Where("content LIKE ? ESCAPE '!'", likePattern("[["+title+"]]"))
+		q = q.Where("content LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!'",
+			likePattern("[["+title+"]]"), likePattern("[["+title+"#"), likePattern("[["+title+"|"))
 	}
 	if hidden := a.hiddenDocIDs(viewer); len(hidden) > 0 {
 		q = q.Where("id NOT IN ?", hidden)

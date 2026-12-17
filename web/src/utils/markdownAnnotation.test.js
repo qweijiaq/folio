@@ -19,7 +19,7 @@ describe('作者批注语法 ^^[…]', () => {
   it('批注紧跟在标题后也能配对并保留目录锚点', () => {
     const r = renderMarkdown('## 小节\n\n^^[这一节的批注]')
     expect(r.annotations).toHaveLength(1)
-    expect(r.toc).toEqual([{ level: 2, text: '小节', id: 'h-1' }])
+    expect(r.toc).toEqual([{ level: 2, text: '小节', id: 'sec-小节' }])
     expect(r.html).toContain('data-annotated="note-1"')
     expect(r.html).toContain('id="h-1"')
   })

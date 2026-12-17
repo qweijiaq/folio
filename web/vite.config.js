@@ -3,6 +3,19 @@ import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/highlight.js/')) return 'syntax-highlight'
+        }
+      }
+    }
+  },
+  worker: { format: 'es', rollupOptions: { output: {
+    entryFileNames: 'assets/diagram-[name]-[hash].js',
+    chunkFileNames: 'assets/diagram-[name]-[hash].js'
+  } } },
   server: {
     port: 5173,
     strictPort: true,

@@ -12,6 +12,8 @@ const BUDGET = {
   firstVisitKB: 140,
   maxChunkGzipKB: 90,
   totalJsKB: 1300,
+  diagramJsKB: 2800,
+  diagramEntryGzipKB: 120,
   totalCssKB: 350
 }
 
@@ -29,13 +31,20 @@ const check = (label, actual, limit) => {
 }
 
 check('首访', metrics.firstVisitKB ?? 0, BUDGET.firstVisitKB)
-check('JS 总量', metrics.jsKB ?? 0, BUDGET.totalJsKB)
+// 独立 Worker 的按图种分包不进入页面模块图，单独限制其全集和入口。
+const chunks = metrics.routeChunks || []
+const diagramKB = Math.round(chunks.filter(c => /^diagram-.*\.js$/.test(c.name))
+  .reduce((sum, c) => sum + c.raw, 0) / 1024)
+check('应用 JS', metrics.jsKB - diagramKB, BUDGET.totalJsKB)
+check('图表 Worker 全部图种 JS', diagramKB, BUDGET.diagramJsKB)
 check('CSS 总量', metrics.cssKB ?? 0, BUDGET.totalCssKB)
 
-const oversized = (metrics.routeChunks || []).filter((chunk) => (chunk.gzipKB ?? 0) > BUDGET.maxChunkGzipKB)
+const chunkLimit = chunk => chunk.name.startsWith('diagram-diagramWorker-')
+  ? BUDGET.diagramEntryGzipKB : BUDGET.maxChunkGzipKB
+const oversized = chunks.filter(chunk => chunk.gzipKB > chunkLimit(chunk))
 for (const chunk of oversized) {
-  failures.push(`chunk ${chunk.name}（${chunk.route || '未知路由'}）${chunk.gzipKB}KB 超过 ${BUDGET.maxChunkGzipKB}KB`)
-  console.log(`[bundle-budget] FAIL chunk ${chunk.name}: ${chunk.gzipKB}KB / 预算 ${BUDGET.maxChunkGzipKB}KB`)
+  failures.push(`chunk ${chunk.name}（${chunk.route || '未知路由'}）${chunk.gzipKB}KB 超过 ${chunkLimit(chunk)}KB`)
+  console.log(`[bundle-budget] FAIL chunk ${chunk.name}: ${chunk.gzipKB}KB / 预算 ${chunkLimit(chunk)}KB`)
 }
 
 if (failures.length) {

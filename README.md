@@ -61,7 +61,8 @@ Open <http://localhost:5173> and sign in with the demo account `weijia / folio12
 - **Reading** — adjust type size and line width. The tag filter collapses to fit the screen.
 - **Real interaction**: two-level comments, comment likes, content likes, favourites, text messages, in-app notifications.
 - **Knowledge-base features**: documentation tree, private subtrees with existing access grants, wiki links and backlinks, version diffs, scheduled publishing.
-- **Writing** — edit Markdown with a live preview, complete tags with the keyboard and schedule publication using a calendar.
+- **Writing** — preview Markdown, insert examples from the syntax guide, and schedule publication. Articles support footnotes, mobile author notes, Mermaid diagrams, KaTeX formulas, filtered HTML and highlighted code lines.
+- **Section links** — use `[[Title#Section|Label]]` to link to a heading by name. Legacy numbered anchors still resolve by position.
 - **AI Q&A with your own key**: chunked retrieval over your own content, site-grounded answers, follow-up turns, streaming answers, cited sources.
 - **Fast by default**: Go-rendered home shell, gzip and immutable caching, route-split CSS, scroll restoration.
 - **SEO and syndication**: RSS 2.0, sitemap.xml, robots.txt, server-injected OG and JSON-LD share metadata for every section.
@@ -103,7 +104,7 @@ The site is then at <http://localhost:8080>; MySQL and Redis stay bound to local
 | Auth | password, email code, optional QQ login; optional captcha; JWT (30 days) + optional Redis deny-list |
 | Frontend | Vue 3 · Vite · Vue Router |
 | Visuals | SVG illustrations, ink landscapes and CSS design tokens |
-| Rendering | markdown-it + highlight.js |
+| Rendering | markdown-it + highlight.js, KaTeX, Mermaid and DOMPurify |
 | Realtime | WebSocket (gorilla/websocket) with 10-second polling as a fallback |
 | SEO | RSS 2.0, sitemap.xml, robots.txt, OG / JSON-LD |
 | Styling | plain CSS, light and dark themes, responsive |

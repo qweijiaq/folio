@@ -1,0 +1,51 @@
+/* 图、式、表沿用正文列，不额外加卡片或装饰标题。 */
+.prose figure { margin-inline: 0; }
+.prose .folio-diagram {
+  overflow-x: auto;
+  padding-block: var(--space-2);
+}
+.prose .folio-diagram img {
+  display: block;
+  width: min(100%, var(--diagram-width));
+  margin: 0 auto;
+  cursor: zoom-in;
+  border: 0;
+}
+.prose .folio-diagram:not(.diagram-ready, .rich-error) {
+  min-height: var(--space-12);
+  background: var(--paper-soft);
+}
+.prose .folio-diagram:not(.rich-error) pre { display: none; }
+.prose .rich-error {
+  color: var(--ink-soft);
+  font: var(--fs-small)/1.75 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prose .rich-error::before {
+  content: attr(title) " ";
+  font: var(--fs-meta)/1.75 var(--sans);
+  color: var(--accent-strong);
+}
+.prose .folio-math[aria-busy="true"] { visibility: hidden; }
+.image-lightbox-figure img[src^="data:image/svg+xml"] {
+  background: var(--paper);
+  width: min(92vw, var(--diagram-width, 92vw));
+  border: 0;
+  padding: var(--space-2);
+}
+.prose div.folio-math {
+  padding-block: var(--space-2);
+  overflow-x: auto;
+}
+.prose .folio-math .katex-display { margin: 0; width: max-content; min-width: 100%; }
+.prose .folio-math .katex { font-size: 1.08em; letter-spacing: normal; }
+.prose mark { color: var(--ink); background: var(--selection); }
+.prose figcaption, .prose caption {
+  color: var(--ink-soft);
+  font-size: var(--fs-small);
+  line-height: 1.75;
+  text-align: left;
+}
+.prose dt { font-weight: 600; }
+.prose dd { margin: var(--space-half) 0 var(--space-2); }

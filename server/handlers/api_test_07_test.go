@@ -321,6 +321,8 @@ func TestWikiLinksAndBacklinks(t *testing.T) {
 	}
 	targetID := create("目标文章", "这是目标内容。", "published", false)
 	sourceID := create("引用文章", "延伸阅读：[[目标文章]]。", "published", false)
+	aliasID := create("带章节的双链", "[[目标文章#第二节|详情]] 和 [[目标文章|原文]]。", "published", false)
+	create("私密引用", "[[目标文章#开头|私密]]", "published", true)
 	create("草稿标题", "草稿内容", "draft", false)
 	statusCode, privateData := s.do(t, "POST", "/api/docs", ownerToken, map[string]any{
 		"kind": "doc", "title": "私密文档", "content": "私密内容", "status": "published", "private": true,
@@ -332,7 +334,11 @@ func TestWikiLinksAndBacklinks(t *testing.T) {
 
 	status, data := s.do(t, "GET", fmt.Sprintf("/api/docs/%d/backlinks", targetID), "", nil)
 	items := list(data, "items")
-	if status != http.StatusOK || len(items) != 1 || uint(number(items[0].(map[string]any)["id"])) != sourceID {
+	got := map[uint]bool{}
+	for _, item := range items {
+		got[uint(number(item.(map[string]any)["id"]))] = true
+	}
+	if status != http.StatusOK || len(items) != 2 || !got[sourceID] || !got[aliasID] {
 		t.Fatalf("反向链接不正确: %d %v", status, data)
 	}
 

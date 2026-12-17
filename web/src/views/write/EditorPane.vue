@@ -7,6 +7,8 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch }
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 // 预览区只在切换到预览时才挂载：渲染器 chunk 也等到那时再拉。
+const MarkdownHelp = defineAsyncComponent(() => import('./MarkdownHelp.vue'))
+const showHelp = ref(false)
 const MarkdownView = defineAsyncComponent(() => import('../../components/MarkdownView.vue'))
 import { categories } from '../../stores/taxonomy'
 
@@ -170,6 +172,18 @@ function insertSnippet(snippet) {
   insertAtPosition(snippet)
 }
 
+// 插入示例不覆盖原选区，块级语法与相邻段落隔开。
+function insertExample({ source, inline }) {
+  showHelp.value = false
+  const at = textarea.value.selectionEnd
+  const before = form.content.slice(0, at)
+  const after = form.content.slice(at)
+  const lead = !inline && before ? '\n\n'.slice(before.match(/\n{0,2}$/)[0].length) : ''
+  const tail = !inline && after ? '\n\n'.slice(after.match(/^\n{0,2}/)[0].length) : ''
+  lastPushAt = -Infinity
+  insertAtPosition(lead + source + tail, at)
+}
+
 // insertLink 在光标处插入链接语法。
 function insertLink() {
   wrap('[', '](https://)', '链接文字')
@@ -288,7 +302,10 @@ async function aiAnalyze() {
       </button>
       <button type="button" title="无序列表" @click="prefix('- ')">列表</button>
       <button type="button" title="代码块" @click="insertSnippet('\n```go\n\n```\n')">代码块</button>
+      <button type="button" title="插入 Mermaid 流程图" @click="insertSnippet('\n\n```mermaid\nflowchart LR\n  A[采集] --> B[编辑] --> C[发布]\n```\n\n')">图表</button>
+      <button type="button" title="插入 LaTeX 公式" @click="insertSnippet('\n\n$$\nE = mc^2\n$$\n\n')">公式</button>
       <button type="button" title="分割线" @click="insertSnippet('\n\n---\n\n')">分割线</button>
+      <button class="preview-toggle" type="button" aria-haspopup="dialog" @click="showHelp = true">语法帮助</button>
       <span class="toolbar-spacer"></span>
       <button
         type="button"
@@ -311,6 +328,7 @@ async function aiAnalyze() {
       <button type="button" class="preview-toggle" @click="preview = !preview">{{ preview ? '隐藏预览' : '显示预览' }}</button>
     </div>
 
+    <MarkdownHelp v-if="showHelp" :content="form.content" @insert="insertExample" @close="showHelp = false" />
     <div class="editor-split" :class="{ 'no-preview': !preview }">
       <textarea
         ref="textarea"

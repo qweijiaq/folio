@@ -376,3 +376,26 @@ html[data-theme="dark"] {
 .reading-tools button:disabled {
   opacity: 0.35;
 }
+
+.code-head { gap: var(--space-compact); }
+.code-head .code-filename {
+  flex: 1;
+  min-width: 0;
+  font: var(--fs-meta)/1.5 var(--mono);
+  overflow-wrap: anywhere;
+  color: var(--code-head-text);
+}
+.code-head .code-lang { max-width: 30%; overflow-wrap: anywhere; }
+.code-head .code-actions { flex: none; }
+.prose pre code:has(.code-line) {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+.code-line {
+  display: inline-block;
+  vertical-align: top;
+  min-width: 100%;
+}
+.code-line.is-marked { background: var(--selection); }
+.legacy-heading { scroll-margin-top: calc(var(--header-h) + var(--space-3)); }

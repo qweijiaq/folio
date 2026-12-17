@@ -217,6 +217,7 @@ onMounted(load)
             />
 
             <MarkdownView
+              article-notes
               :source="doc.content"
               @toc="toc = $event"
               @annotations="annotations = $event"

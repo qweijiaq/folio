@@ -3,3 +3,5 @@
 @import './markdown/typography.css';
 @import './markdown/code.css';
 @import './markdown/annotations.css';
+@import './markdown/rich.css';
+@import './markdown/extensions.css';

@@ -1,14 +1,20 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, useId, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { renderMarkdown } from '../utils/markdown'
+import { ui } from '../stores/ui'
+import { enhanceMarkdown } from '../utils/markdownRich'
 import { toast } from '../stores/toast'
 import { useModal } from '../composables/useModal'
+import FootnotePreview from './FootnotePreview.vue'
 import Icon from './Icon.vue'
 import { useDocLinks } from '../composables/useDocLinks'
 import '../styles/markdown.css'
 
 const props = defineProps({
   source: { type: String, default: '' },
+  articleNotes: Boolean,
+  citationCount: Number,
+  citePrefix: String
 })
 const emit = defineEmits(['toc', 'annotations'])
 
@@ -58,7 +64,8 @@ onBeforeUnmount(() => {
   }
 })
 
-const rendered = computed(() => renderMarkdown(renderSource.value, linkMap.value))
+const instance = useId()
+const rendered = computed(() => renderMarkdown(renderSource.value, linkMap.value, instance, props))
 watch(
   () => rendered.value.toc,
   (toc) => emit('toc', toc),
@@ -70,6 +77,15 @@ watch(
   (notes) => emit('annotations', notes || []),
   { immediate: true }
 )
+
+const prose = ref(null)
+const diagramCache = new Map()
+watch([prose, () => rendered.value.html, () => ui.theme], ([root], _, cleanup) => {
+  if (!root) return
+  const controller = new AbortController()
+  cleanup(() => controller.abort())
+  enhanceMarkdown(root, controller.signal, diagramCache)
+}, { flush: 'post' })
 
 // openLightbox 打开正文图片预览。
 function openLightbox(image) {
@@ -98,6 +114,13 @@ onMounted(() => {
 
 // onClick 处理正文内的链接、图片与代码块交互。
 function onClick(event) {
+  const fold = event.target.closest('.md-fold-toggle')
+  if (fold) {
+    const body = fold.nextElementSibling
+    body.hidden = !body.hidden
+    fold.setAttribute('aria-expanded', String(!body.hidden))
+    return
+  }
   const anchor = event.target.closest('.heading-anchor')
   if (anchor) {
     event.preventDefault()
@@ -135,7 +158,7 @@ function onClick(event) {
   }
   const button = event.target.closest('.code-copy')
   if (!button) return
-  const code = button.closest('.code-block')?.querySelector('code')?.innerText || ''
+  const code = button.closest('.code-block')?.querySelector('code')?.textContent || ''
   if (!navigator.clipboard) {
     toast('当前浏览器不支持复制', 'error')
     return
@@ -153,7 +176,9 @@ function onClick(event) {
 </script>
 
 <template>
-  <div class="prose" v-html="rendered.html" @click="onClick" @keydown="onKeydown"></div>
+  <div ref="prose" class="prose" v-html="rendered.html" @click="onClick" @keydown="onKeydown"></div>
+  <FootnotePreview v-if="rendered.html.includes('footnote-ref') || (articleNotes && rendered.annotations.length)"
+    :root="prose" :html="rendered.html" :annotations="rendered.annotations" />
   <Teleport to="body">
     <Transition name="image-lightbox">
       <div
@@ -173,7 +198,7 @@ function onClick(event) {
           <img :src="lightbox.src" :alt="lightbox.alt" />
           <figcaption v-if="lightbox.alt">{{ lightbox.alt }}</figcaption>
         </figure>
-        <a class="image-lightbox-link" :href="lightbox.src" target="_blank" rel="noopener">查看原图</a>
+        <a v-if="!lightbox.src.startsWith('data:')" class="image-lightbox-link" :href="lightbox.src" target="_blank" rel="noopener">查看原图</a>
       </div>
     </Transition>
   </Teleport>

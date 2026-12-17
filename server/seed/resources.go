@@ -1,7 +1,6 @@
 package seed
 
 import (
-	"strings"
 	"time"
 
 	"folio/server/models"
@@ -100,29 +99,7 @@ func seedAllDocReferences(gdb *gorm.DB) error {
 // 正常发布走 handler 里的 rebuildDocReferences；种子绕过它，若不补索引，
 // 反链只能靠正文 LIKE 兜底。
 func seedDocReferences(gdb *gorm.DB, doc *models.Document) error {
-	titles := make([]string, 0)
-	seen := map[string]bool{}
-	rest := doc.Content
-	for {
-		start := strings.Index(rest, "[[")
-		if start < 0 {
-			break
-		}
-		end := strings.Index(rest[start:], "]]")
-		if end < 0 {
-			break
-		}
-		title := strings.TrimSpace(rest[start+2 : start+end])
-		rest = rest[start+end+2:]
-		if title == "" || seen[title] || len([]rune(title)) > 200 {
-			continue
-		}
-		seen[title] = true
-		titles = append(titles, title)
-		if len(titles) == 200 {
-			break
-		}
-	}
+	titles := models.WikiTitles(doc.Content)
 	if len(titles) == 0 {
 		return nil
 	}

@@ -4,11 +4,11 @@ import { renderMarkdown } from './markdown'
 describe('markdown rendering', () => {
   it('adds heading ids and a table of contents', () => {
     const { html, toc } = renderMarkdown('# 标题\n\n## 小节\n\n正文')
-    expect(html).toContain('<h1 id="h-1">标题<a class="heading-anchor"')
-    expect(html).toContain('<h2 id="h-2">小节<a class="heading-anchor"')
+    expect(html).toContain('<h1 id="sec-标题"><span id="h-1"')
+    expect(html).toContain('<h2 id="sec-小节"><span id="h-2"')
     expect(toc).toEqual([
-      { level: 1, text: '标题', id: 'h-1' },
-      { level: 2, text: '小节', id: 'h-2' }
+      { level: 1, text: '标题', id: 'sec-标题' },
+      { level: 2, text: '小节', id: 'sec-小节' }
     ])
   })
 
@@ -55,15 +55,22 @@ describe('markdown rendering', () => {
 })
 
 describe('引用标号 [n]', () => {
+  const renderAnswer = source => renderMarkdown(source, {}, 'answer', { citationCount: 3 })
+
+  it('普通文章或不存在的来源不产生失效链接', () => {
+    expect(renderMarkdown('示例 [1] 和数组 arr[2]').html).not.toContain('class="cite"')
+    expect(renderAnswer('[0] [4]').html).not.toContain('class="cite"')
+  })
+
   it('把 [1] 渲染成指向证据列表的锚点', () => {
-    const { html } = renderMarkdown('先看结论 [1]，再看细节 [2]。')
+    const { html } = renderAnswer('先看结论 [1]，再看细节 [2]。')
     expect(html).toContain('<a href="#cite-1" class="cite"')
     expect(html).toContain('<a href="#cite-2" class="cite"')
     expect(html).toContain('>[1]</a>')
   })
 
   it('普通链接与代码段里的方括号不受影响', () => {
-    const { html } = renderMarkdown('见 [1](https://example.com) 和 `arr[1]`')
+    const { html } = renderAnswer('见 [1](https://example.com) 和 `arr[1]`')
     // Markdown 链接保持原样，不被引用规则吞掉
     expect(html).toContain('href="https://example.com"')
     expect(html).not.toContain('href="#cite-1"')
@@ -72,12 +79,12 @@ describe('引用标号 [n]', () => {
   })
 
   it('引用式链接定义 [1]: url 不被当成引用标号', () => {
-    const { html } = renderMarkdown('[1]: https://example.com\n\n正文见 [1]')
+    const { html } = renderAnswer('[1]: https://example.com\n\n正文见 [1]')
     expect(html).not.toContain('href="#cite-1"')
   })
 
   it('强调、列表、表格里的引用标号同样渲染成锚点', () => {
-    const { html } = renderMarkdown('**重点 [1]**\n\n- 条目 [2]\n\n| 列 | 值 |\n| --- | --- |\n| 甲 | [3] |')
+    const { html } = renderAnswer('**重点 [1]**\n\n- 条目 [2]\n\n| 列 | 值 |\n| --- | --- |\n| 甲 | [3] |')
     expect(html).toContain('href="#cite-1"')
     expect(html).toContain('href="#cite-2"')
     expect(html).toContain('href="#cite-3"')

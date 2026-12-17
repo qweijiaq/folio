@@ -46,13 +46,16 @@ const routes = [
 
 // 内容异步挂载时，等页面足够高再恢复历史位置。用户主动滚动或再次导航即取消。
 let cancelRestore
-// restorePosition 等待内容撑开页面后恢复历史滚动位置。
-function restorePosition(top) {
-  if (document.documentElement.scrollHeight >= top + window.innerHeight) return { top }
+// 历史位置等页面高度，章节链接等目标元素；二者共用取消和超时清理。
+function waitForPosition(locate, fallback, byId = false) {
+  const current = locate()
+  if (current) return current
   return new Promise((resolve) => {
     const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
-    const observer = new ResizeObserver(() => {
-      if (document.documentElement.scrollHeight >= top + window.innerHeight) finish({ top })
+    const Observer = byId ? MutationObserver : ResizeObserver
+    const observer = new Observer(() => {
+      const position = locate()
+      if (position) finish(position)
     })
     // cancel 取消滚动位置恢复并清理监听。
     const cancel = () => finish(false)
@@ -65,9 +68,10 @@ function restorePosition(top) {
       resolve(position)
     }
     cancelRestore = cancel
-    const timer = setTimeout(() => finish({ top }), 1800)
+    const timer = setTimeout(() => finish(fallback), 1800)
     events.forEach(type => window.addEventListener(type, cancel, { passive: true }))
-    observer.observe(document.body)
+    if (byId) observer.observe(document.body, { childList: true, subtree: true })
+    else observer.observe(document.body)
   })
 }
 
@@ -78,11 +82,24 @@ const router = createRouter({
   routes,
   // scrollBehavior 控制路由切换后的滚动位置与平滑行为。
   scrollBehavior(to, from, saved) {
-    if (saved) return restorePosition(saved.top)
+    if (saved) {
+      const position = { top: saved.top }
+      return waitForPosition(() => document.documentElement.scrollHeight >= saved.top + window.innerHeight && position, position)
+    }
     if (to.name === 'articles' && from.name === 'articles' && to.query.page !== from.query.page) return { top: 0 }
     if (to.hash) {
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      return { el: to.hash, top: 96, behavior: reduce ? 'auto' : 'smooth' }
+      return waitForPosition(() => {
+        const target = document.getElementById(to.hash.slice(1))
+        if (!target) return null
+        for (let el = target.parentElement; el; el = el.parentElement) {
+          if (el.matches('.md-fold-body[hidden]')) {
+            el.hidden = false
+            el.previousElementSibling.setAttribute('aria-expanded', 'true')
+          }
+        }
+        return { el: target.closest('h1,h2,h3,h4') || target, top: 96, behavior: reduce || !from.name ? 'auto' : 'smooth' }
+      }, false, true)
     }
     if (sidebarTop.has(to.meta)) {
       const layout = document.querySelector('.docs-layout--toc')
