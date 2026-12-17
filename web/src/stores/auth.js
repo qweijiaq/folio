@@ -134,7 +134,7 @@ export function clearUserData(uid) {
     if (ss) {
       for (let i = ss.length - 1; i >= 0; i -= 1) {
         const key = ss.key(i)
-        if (key && key.startsWith('folio.ai.key.')) ss.removeItem(key)
+        if (key && (key.startsWith('folio.ai.key.') || key.startsWith(`folio.refresh:${uid}:`))) ss.removeItem(key)
       }
     }
   } catch {

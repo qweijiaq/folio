@@ -166,6 +166,7 @@ function onTagPaste(event) {
 function removeTag(tag) {
   form.tags = form.tags.filter((item) => item !== tag)
 }
+defineExpose({ get busy() { return categoryCreating.value || creatingCategory.value } })
 </script>
 
 <template>

@@ -187,15 +187,18 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   const token = tokens[idx]
   const info = (token.info || '').trim()
   if (info === 'html-book') return cleanHtml(token.content)
-  if (/^(math|latex|tex)$/i.test(info)) return formula(token.content, true, self.renderAttrs(token))
-  if (/^mermaid$/i.test(info)) {
-    return `<figure class="folio-diagram"${self.renderAttrs(token)}><pre>${md.utils.escapeHtml(token.content.trim())}</pre></figure>`
-  }
   const title = info.match(/(?:^|\s)title=(?:"([^"]*)"|'([^']*)')/)
   const meta = title ? info.replace(title[0], ' ').trim() : info
   const filename = (title?.[1] || title?.[2] || '').trim()
   const ranges = meta.match(/(?:^|\s)\{(\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*)\}(?=\s|$)/)?.[1]
-  const lang = meta.replace(/^run:/i, '').match(/^[\w+#.-]+/)?.[0] || ''
+  // 粘贴可能带入零宽字符。图表、公式和代码标签共用语言识别，原稿与块内容保持不变。
+  const language = meta.replace(/[\u200b-\u200f\u2060\ufeff]/g, '').trim()
+  const lang = language.replace(/^run:/i, '').match(/^[\w+#.-]+/)?.[0] || ''
+  const richLang = /^run:/i.test(language) ? '' : lang
+  if (/^(math|latex|tex)$/i.test(richLang)) return formula(token.content, true, self.renderAttrs(token))
+  if (/^mermaid$/i.test(richLang)) {
+    return `<figure class="folio-diagram"${self.renderAttrs(token)}><pre>${md.utils.escapeHtml(token.content.trim())}</pre></figure>`
+  }
   let body
   if (lang && hljs.getLanguage(lang)) {
     body = hljs.highlight(token.content, { language: lang, ignoreIllegals: true }).value

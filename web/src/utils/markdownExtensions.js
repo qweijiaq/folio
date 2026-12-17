@@ -6,6 +6,15 @@ import sup from 'markdown-it-sup'
 
 const labels = { NOTE: '说明', TIP: '提示', IMPORTANT: '重要', WARNING: '警告', CAUTION: '注意' }
 
+// 提示符号使用固定几何图形，文字标签保留完整语义。
+const symbols = {
+  NOTE: 'M10 2h4v4h-4zM10 9h4v13h-4z',
+  TIP: 'M5 3h16v16h-3.5V9L5 21.5 2.5 19 15 6.5H5z',
+  IMPORTANT: 'M10.3 1h3.4v8.1l7-4 1.7 2.9-7 4 7 4-1.7 2.9-7-4V23h-3.4v-8.1l-7 4L1.6 16l7-4-7-4 1.7-2.9 7 4z',
+  WARNING: 'M12 1 24 22H0zM10.6 8v7h2.8V8zM10.6 17v2.8h2.8V17z',
+  CAUTION: 'M7 1h10l6 6v10l-6 6H7l-6-6V7zM6 10.5v3h12v-3z'
+}
+
 // 只认独立的 details 块。标题按纯文本转义，正文交回同一条 Markdown 解析链。
 function disclosure(state, start, end, silent) {
   const line = i => state.src.slice(state.bMarks[i] + state.tShift[i], state.eMarks[i]).trimEnd()
@@ -89,14 +98,17 @@ export function markdownExtensions(md) {
         if (!alert) return
         const type = alert[1].toUpperCase()
         block.attrJoin('class', 'md-alert md-alert-' + type.toLowerCase())
-        block.meta = { label: labels[type] }
+        block.meta = { alertType: type }
         text.content = text.content.slice(alert[0].length)
       }
     })
   })
   md.renderer.rules.blockquote_open = (tokens, i, options, env, self) => {
-    const label = tokens[i].meta?.label
-    return self.renderToken(tokens, i, options) + (label ? `<strong class="md-alert-title">${label}</strong>` : '')
+    const type = tokens[i].meta?.alertType
+    const open = self.renderToken(tokens, i, options)
+    if (!type) return open
+    const icon = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="${symbols[type]}"/></svg>`
+    return open + `<strong class="md-alert-title">${icon}${labels[type]}</strong>`
   }
   md.renderer.rules.list_item_open = (tokens, i, options, env, self) => {
     const done = tokens[i].attrGet('data-complete')

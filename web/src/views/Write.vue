@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { prepareEditorRefresh } from '../composables/useVersionCheck'
+import { createDraftStorage } from './write/draftStorage'
 import { api } from '../api/client'
 import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
@@ -81,7 +83,13 @@ const draftAvailable = ref(null)
 const revisionOpen = ref(false)
 const draftSavedAt = ref(0)
 const fieldsCollapsed = ref(readStoredFlag('folio.editor.fieldsCollapsed'))
+const editorPane = ref(null)
+const sidebar = ref(null)
+const drafts = createDraftStorage()
 let autoSaveTimer = null
+let prepared = ''
+let composing = false
+let owner = null
 
 // readStoredFlag 读取本地保存的开关状态。
 function readStoredFlag(key) {
@@ -152,7 +160,6 @@ const autoSavedTime = computed(() => timeAgo(draftSavedAt.value))
 
 // draftKey 生成当前草稿的本地存储键。
 function draftKey() {
-  const owner = auth.user?.id || 0
   return editingId.value ? `folio.draft:${owner}:${editingId.value}` : `folio.draft:${owner}:new:${form.kind}`
 }
 
@@ -184,25 +191,26 @@ function loadLocalDraft() {
   try {
     const raw = localStorage.getItem(draftKey())
     if (!raw) return
+    drafts.claim(draftKey(), raw)
     const data = JSON.parse(raw)
     if (!data || !data.savedAt) {
-      localStorage.removeItem(draftKey())
+      drafts.clear(draftKey())
       return
     }
     if (isEdit.value && doc.value) {
       const serverTime = new Date(doc.value.updatedAt).getTime()
       if (Number(data.savedAt) < serverTime) {
-        localStorage.removeItem(draftKey())
+        drafts.clear(draftKey())
         return
       }
     }
-    if (JSON.stringify(draftFields(data)) === snapshot()) {
-      localStorage.removeItem(draftKey())
+    if (!data.tagInput && JSON.stringify(draftFields(data)) === snapshot()) {
+      drafts.clear(draftKey())
       return
     }
-    draftAvailable.value = { ...draftFields(data), savedAt: data.savedAt }
+    draftAvailable.value = { ...draftFields(data), savedAt: data.savedAt, tagInput: data.tagInput }
   } catch {
-    localStorage.removeItem(draftKey())
+    // 存储被禁用或数据损坏时保留原文。
   }
 }
 
@@ -211,6 +219,7 @@ function restoreLocalDraft() {
   if (importing.value) closeImport()
   if (!draftAvailable.value) return
   Object.assign(form, draftFields(draftAvailable.value))
+  tagsUI.input = draftAvailable.value.tagInput || ''
   draftAvailable.value = null
   toast('已恢复本地草稿，记得保存')
 }
@@ -218,34 +227,93 @@ function restoreLocalDraft() {
 // discardLocalDraft 丢弃本地暂存草稿。
 function discardLocalDraft() {
   draftAvailable.value = null
-  try {
-    localStorage.removeItem(draftKey())
-  } catch {
-    /* ignore */
-  }
+  drafts.clear(draftKey())
   toast('已丢弃本地草稿')
 }
 
-// autoSaveLocalDraft 在编辑过程中自动保存本地草稿。
+const hasChanges = computed(() => dirty.value || Boolean(tagsUI.input))
+
+// 仅表单内容发生变化时重新序列化，长文空闲时不重复写入。
+const localDraft = computed(() => {
+  const savedAt = Date.now()
+  return { raw: JSON.stringify({ ...draftFields(form), tagInput: tagsUI.input, savedAt }), savedAt }
+})
+
 function autoSaveLocalDraft() {
+  if (loading.value || saving.value || draftAvailable.value || !owner || owner !== auth.user?.id) return
   try {
-    const key = draftKey()
-    if (loading.value || saving.value || !dirty.value) {
-      if (!loading.value && !draftAvailable.value) localStorage.removeItem(key)
-      if (!draftAvailable.value) draftSavedAt.value = 0
+    if (!hasChanges.value) {
+      if (draftSavedAt.value) drafts.clear(draftKey())
+      draftSavedAt.value = 0
       return
     }
-    const savedAt = Date.now()
-    localStorage.setItem(key, JSON.stringify({ ...draftFields(form), savedAt }))
+    const { raw, savedAt } = localDraft.value
+    drafts.write(draftKey(), raw)
     draftSavedAt.value = savedAt
   } catch {
-    /* localStorage 不可用时静默降级 */
+    draftSavedAt.value = 0
   }
+}
+
+// 标签页备份按账号和写作地址隔离。切换文章/文档类型后，URL 仍可能是 /write。
+function refreshKey() {
+  return `folio.refresh:${owner}:${route.fullPath}`
+}
+
+function prepareRefresh() {
+  if (loading.value || saving.value || importing.value || composing || revisionOpen.value ||
+      editorPane.value?.busy || sidebar.value?.busy || !owner || owner !== auth.user?.id) {
+    toast('请先完成当前编辑或上传，再刷新页面')
+    return false
+  }
+  if (draftAvailable.value) {
+    toast('请先处理待恢复的本地草稿')
+    return false
+  }
+  if (!hasChanges.value) return true
+  try {
+    const { raw } = localDraft.value
+    drafts.write(draftKey(), raw)
+    const backup = JSON.stringify({ raw, baseline: baselineUpdatedAt.value })
+    sessionStorage.setItem(refreshKey(), backup)
+    if (sessionStorage.getItem(refreshKey()) !== backup) throw new Error('备份校验失败')
+    prepared = raw
+    return true
+  } catch {
+    toast('无法安全备份，已取消刷新。请检查可用空间和其他写作窗口', 'error')
+    return false
+  }
+}
+
+function restoreRefresh() {
+  try {
+    const backup = sessionStorage.getItem(refreshKey())
+    if (!backup) return false
+    const { raw, baseline } = JSON.parse(backup)
+    const data = JSON.parse(raw)
+    if (!data.savedAt || !WRITABLE_KINDS.includes(data.kind)) return false
+    Object.assign(form, draftFields(data))
+    tagsUI.input = data.tagInput || ''
+    baselineUpdatedAt.value = baseline
+    drafts.claim(draftKey(), raw)
+    draftSavedAt.value = data.savedAt
+    sessionStorage.removeItem(refreshKey())
+    toast('已恢复刷新前的草稿')
+    return true
+  } catch {
+    return false
+  }
+}
+
+function onVisibilityChange() {
+  if (document.hidden && !prepared) autoSaveLocalDraft()
 }
 
 // load 加载待编辑文档或初始化新文档。
 async function load({ signal } = {}) {
   loading.value = true
+  owner = auth.user?.id
+  let loaded = false
   try {
     const taxonomyReady = loadCategories()
     const [treeData, mine, seriesData] = await Promise.all([
@@ -304,6 +372,7 @@ async function load({ signal } = {}) {
         toast('已载入未发布的改稿草稿；线上仍是上次发布的版本')
       }
     }
+    loaded = true
   } catch (err) {
     // 被更新的编辑对象取消的旧加载：静默丢弃，不弹错也不覆盖表单。
     if (err.aborted || signal?.aborted) return
@@ -313,7 +382,7 @@ async function load({ signal } = {}) {
     if (!signal?.aborted) {
       loading.value = false
       savedSnapshot.value = snapshot()
-      loadLocalDraft()
+      if (loaded && !restoreRefresh()) loadLocalDraft()
       if (route.query.attachments === '1' && isEdit.value) {
         fieldsCollapsed.value = false
         await nextTick()
@@ -390,11 +459,7 @@ async function save(status = 'draft') {
           updatedAt: data.doc.draftUpdatedAt
         }
         savedSnapshot.value = snapshot()
-        try {
-          localStorage.removeItem(draftKey())
-        } catch {
-          /* ignore */
-        }
+        drafts.clear(draftKey())
         draftSavedAt.value = 0
         toast('改稿已保存为草稿，线上仍是上一版；点「更新并发布」才会生效')
         return
@@ -404,11 +469,7 @@ async function save(status = 'draft') {
       form.status = data.doc.status || status
       form.publishAt = data.doc.status === 'scheduled' && data.doc.publishAt ? toLocalInput(data.doc.publishAt) : ''
       savedSnapshot.value = snapshot()
-      try {
-        localStorage.removeItem(draftKey())
-      } catch {
-        /* ignore */
-      }
+      drafts.clear(draftKey())
       draftSavedAt.value = 0
       toast(form.status === 'scheduled' ? '已更新定时发布' : form.status === 'published' ? '已更新并保持发布' : '已转为草稿')
     } else {
@@ -416,11 +477,7 @@ async function save(status = 'draft') {
       form.status = data.doc.status || status
       form.publishAt = data.doc.status === 'scheduled' && data.doc.publishAt ? toLocalInput(data.doc.publishAt) : ''
       savedSnapshot.value = snapshot()
-      try {
-        localStorage.removeItem(draftKey())
-      } catch {
-        /* ignore */
-      }
+      drafts.clear(draftKey())
       draftSavedAt.value = 0
       toast(form.status === 'scheduled' ? `已安排在 ${dateTimeShort(form.publishAt)} 发布` : form.status === 'published' ? '已发布' : '草稿已保存')
       if (form.status === 'published') {
@@ -473,11 +530,7 @@ function onRevisionRestored(restored) {
   form.sort = restored.sort || 0
   savedSnapshot.value = snapshot()
   draftAvailable.value = null
-  try {
-    localStorage.removeItem(draftKey())
-  } catch {
-    /* ignore */
-  }
+  drafts.clear(draftKey())
   revisionOpen.value = false
   toast('已恢复历史版本')
 }
@@ -491,13 +544,14 @@ function goBack() {
 
 onBeforeRouteLeave(() => {
   if (importPanel.value?.busy) return false
-  if (!dirty.value) return true
+  if (!hasChanges.value) return true
   return confirmDialog({ title: '离开编辑器？', message: '这篇内容还有未保存的修改，确定离开吗？', confirmText: '离开', cancelText: '继续编辑', danger: true })
 })
 
 // onBeforeUnload 在离开页面前提示未保存修改。
 function onBeforeUnload(event) {
-  if (!dirty.value) return
+  if (!hasChanges.value || (prepared && prepared === localDraft.value.raw)) return
+  autoSaveLocalDraft()
   event.preventDefault()
   event.returnValue = ''
 }
@@ -516,12 +570,16 @@ watch(editingId, reload)
 
 onMounted(() => {
   reload()
+  prepareEditorRefresh.value = prepareRefresh
+  document.addEventListener('visibilitychange', onVisibilityChange)
   autoSaveTimer = window.setInterval(autoSaveLocalDraft, 3000)
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('beforeunload', onBeforeUnload)
 })
 
 onBeforeUnmount(() => {
+  if (prepareEditorRefresh.value === prepareRefresh) prepareEditorRefresh.value = null
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   if (autoSaveTimer) window.clearInterval(autoSaveTimer)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('beforeunload', onBeforeUnload)
@@ -572,8 +630,8 @@ onBeforeUnmount(() => {
       <p v-if="loading" class="muted loading-line">正在准备编辑器…</p>
 
       <WriteImport v-else-if="importing && !draftAvailable" ref="importPanel" :docs="parentItems" :kind="form.kind" :parent-i-d="form.parentID" @insert="insertImport" @close="closeImport" />
-      <div v-else class="editor-shell" :class="{ 'fields-collapsed': fieldsCollapsed }">
-        <SettingsSidebar
+      <div v-else class="editor-shell" @compositionstart="composing = true" @compositionend="composing = false" :class="{ 'fields-collapsed': fieldsCollapsed }">
+        <SettingsSidebar ref="sidebar"
           :form="form"
           :is-edit="isEdit"
           :editing-id="editingId"
@@ -585,7 +643,7 @@ onBeforeUnmount(() => {
           @series-created="onSeriesCreated"
         />
 
-        <EditorPane :form="form" :ai-enabled="aiEnabled" :auto-saved-time="autoSavedTime" />
+        <EditorPane ref="editorPane" :form="form" :ai-enabled="aiEnabled" :auto-saved-time="autoSavedTime" />
       </div>
       <RevisionHistory v-if="revisionOpen" :doc-id="editingId" @close="revisionOpen = false" @restored="onRevisionRestored" />
     </div>

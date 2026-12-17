@@ -24,26 +24,48 @@
   transform: rotate(45deg);
 }
 
+/* 按提示块自身宽度排版，分栏写作与移动端都保留正文行宽。 */
 .prose blockquote.md-alert {
-  border: 0;
-  font-size: inherit;
+  container: alert / inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   margin: var(--space-4) 0;
-  padding: var(--space-inset) clamp(var(--space-2), 4vw, var(--space-3));
-  background: var(--paper-soft);
+  padding: var(--space-inset) clamp(var(--space-2), 4%, var(--space-4));
+  border: 0;
+  background: var(--surface-2);
   color: var(--ink);
+  font-size: inherit;
+  line-height: 1.85;
 }
-.prose :is(.md-alert-tip, .md-alert-important, .md-alert-warning).md-alert {
-  background: transparent;
-  padding: 0;
+.prose .md-alert > * {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
-.prose .md-alert-title {
-  display: block;
-  font: 600 var(--fs-small)/1.5 var(--sans);
+.prose .md-alert > .md-alert-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 700;
+  letter-spacing: .04em;
   margin-bottom: var(--space-1);
 }
-.prose .md-alert-important .md-alert-title { font-size: inherit; font-weight: 700; }
-.prose :is(.md-alert-warning, .md-alert-caution) .md-alert-title { color: var(--accent-strong); }
-.prose blockquote.md-alert-caution { background: var(--accent-wash); }
+.prose .md-alert-title svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.prose .md-alert-note > .md-alert-title { color: var(--ink-soft); }
+.prose blockquote.md-alert-important { background: color-mix(in srgb, var(--ink) 8%, var(--paper)); }
+.prose .md-alert-important > .md-alert-title svg,
+.prose :is(.md-alert-warning, .md-alert-caution) > .md-alert-title { color: var(--accent-strong); }
+.prose blockquote.md-alert-caution { background: var(--accent-soft); }
+@container alert (min-width: 30em) {
+  .prose .md-alert > * { grid-column: 2; }
+  .prose .md-alert > .md-alert-title {
+    grid-column: 1;
+    margin: 0 var(--space-4) 0 0;
+  }
+}
 .prose .md-fold-toggle {
   display: flex;
   align-items: baseline;

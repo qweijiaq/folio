@@ -91,6 +91,7 @@ function moveAttachment(index, delta) {
   ;[list[index], list[target]] = [list[target], list[index]]
   props.form.attachments = list
 }
+defineExpose({ get busy() { return attachmentUploading.value || attachmentLinkOpen.value } })
 </script>
 
 <template>

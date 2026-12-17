@@ -29,7 +29,9 @@ test('语法不影响代码、删除线、公式和普通引用', () => {
 test('五种提示块保留段落、嵌套列表和行内格式', () => {
   for (const type of ['NOTE','TIP','IMPORTANT','WARNING','CAUTION']) {
     const el = render('> [!' + type + ']\n> **提示**\n>\n> - 条目')
-    expect(el.querySelector('.md-alert-' + type.toLowerCase() + ' p strong').textContent).toBe('提示')
+    const alert = el.querySelector('.md-alert-' + type.toLowerCase())
+    expect(alert.querySelector('.md-alert-title svg[aria-hidden="true"] path')).not.toBeNull()
+    expect(alert.querySelector('p strong').textContent).toBe('提示')
     expect(el.querySelector('blockquote li').textContent).toBe('条目')
   }
 })

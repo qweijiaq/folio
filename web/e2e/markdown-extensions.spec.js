@@ -27,6 +27,16 @@ for (const mobile of [false, true]) {
         await expect(page.locator('.md-task-box')).toHaveCount(2)
         await expect(page.locator('mark')).toHaveText('面积')
         await expect(page.locator('.md-alert-title')).toHaveText('说明')
+        const alert = page.locator('.md-alert-note')
+        const label = await alert.locator('.md-alert-title').boundingBox()
+        const body = await alert.locator('p').boundingBox()
+        if (mobile) {
+          expect(body.y).toBeGreaterThan(label.y + label.height)
+          expect(body.x).toBeCloseTo(label.x, 0)
+        } else {
+          expect(body.x).toBeGreaterThan(label.x + label.width)
+          expect(body.y).toBeCloseTo(label.y, 0)
+        }
         await expect(page.locator('.prose dt')).toHaveText('长宽比')
         if (process.env.FOLIO_PROOF) {
           await page.locator('.md-alert-title').click()

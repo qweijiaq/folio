@@ -31,6 +31,8 @@ const emit = defineEmits(['toggle', 'series-created'])
 const form = props.form
 const route = useRoute()
 
+const fields = ref(null)
+const attachments = ref(null)
 const seriesCreating = ref(false)
 const seriesTitle = ref('')
 const creatingSeries = ref(false)
@@ -80,6 +82,7 @@ async function createSeriesInline() {
   }
 }
 
+defineExpose({ get busy() { return seriesCreating.value || creatingSeries.value || fields.value?.busy || attachments.value?.busy } })
 </script>
 
 <template>
@@ -95,7 +98,7 @@ async function createSeriesInline() {
     </div>
 
 
-    <ContentFields :form="form" :is-edit="isEdit" :editing-id="editingId" :parent-items="parentItems" :tags-ui="tagsUi" />
+    <ContentFields ref="fields" :form="form" :is-edit="isEdit" :editing-id="editingId" :parent-items="parentItems" :tags-ui="tagsUi" />
     <details class="disclosure-panel" :open="advancedSummary.length > 0 || route.query.attachments === '1'">
       <summary class="disclosure-summary">
         <span>更多发布与高级设置</span>
@@ -125,7 +128,7 @@ async function createSeriesInline() {
           </div>
         </div>
 
-        <AttachmentPanel :form="form" />
+        <AttachmentPanel ref="attachments" :form="form" />
 
         <div class="field">
           <label for="editor-publish-at">定时发布 <span class="hint">可选</span></label>

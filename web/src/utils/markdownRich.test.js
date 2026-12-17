@@ -27,3 +27,17 @@ test('公式分隔符与代码示例互不干扰', () => {
   expect(html).toContain('<code>$code$</code>')
   expect(html).not.toContain('<mark>原文</mark>')
 })
+
+test('粘贴时语言标记里的零宽字符与附加说明不影响图表和公式识别', () => {
+  const { html } = renderMarkdown([
+    '```mermaid\u200b\nflowchart LR\n A --> B\n```',
+    '```Mermaid title="流程" {1}\nflowchart LR\n A --> B\n```',
+    '```\u2060LaTeX {1}\nx^2\n```',
+    '```mermaid-example\n示例\n```',
+    '```run:mermaid\n示例\n```',
+    '````markdown\n```mermaid\n示例\n```\n````'
+  ].join('\n\n'))
+  expect(html.match(/class="folio-diagram"/g)).toHaveLength(2)
+  expect(html.match(/class="folio-math"/g)).toHaveLength(1)
+  expect(html.match(/class="code-block"/g)).toHaveLength(3)
+})

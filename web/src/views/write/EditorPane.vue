@@ -3,12 +3,12 @@
 // AI 摘要。契约：form 是壳层的 reactive 表单引用，正文与
 // 标题/摘要/标签就地修改；aiEnabled 由壳层 load() 拉取（保持原请求时机）；
 // autoSavedTime 是壳层派生展示值，只读。
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
-// 预览区只在切换到预览时才挂载：渲染器 chunk 也等到那时再拉。
 const MarkdownHelp = defineAsyncComponent(() => import('./MarkdownHelp.vue'))
 const showHelp = ref(false)
+// MarkdownView 已合并连续输入，隐藏时由 v-if 卸载，避免旧定时器覆盖最新预览。
 const MarkdownView = defineAsyncComponent(() => import('../../components/MarkdownView.vue'))
 import { categories } from '../../stores/taxonomy'
 
@@ -99,29 +99,6 @@ function onEditorKeydown(event) {
   }
 }
 
-// ── 预览渲染节流 ──────────────────────────────────────────────
-// 旧实现每敲一个字整篇重渲 markdown（highlight.js + 表格/代码块插件全跑一遍）。
-// 这里把「预览源」与「输入」解耦：输入后 160ms 才刷新预览，且预览隐藏时完全不渲染。
-const previewSource = ref(form.content || '')
-let previewTimer = 0
-watch(
-  () => form.content,
-  (value) => {
-    if (!preview.value) return
-    if (previewTimer) clearTimeout(previewTimer)
-    previewTimer = setTimeout(() => {
-      previewTimer = 0
-      previewSource.value = value
-    }, 160)
-  }
-)
-watch(preview, (visible) => {
-  if (visible) previewSource.value = form.content || ''
-})
-
-onBeforeUnmount(() => {
-  if (previewTimer) clearTimeout(previewTimer)
-})
 const coverCategory = computed(
   () => categories.value.find((item) => String(item.id) === String(form.categoryID))?.name || ''
 )
@@ -282,6 +259,7 @@ async function aiAnalyze() {
     aiLoading.value = false
   }
 }
+defineExpose({ get busy() { return uploading.value || aiLoading.value || showHelp.value } })
 </script>
 
 <template>
@@ -341,7 +319,7 @@ async function aiAnalyze() {
         @keydown="onEditorKeydown"
       ></textarea>
       <div v-if="preview" class="editor-preview">
-        <MarkdownView :source="previewSource" />
+        <MarkdownView :source="form.content" :article-notes="form.kind === 'article'" />
       </div>
     </div>
 

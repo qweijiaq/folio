@@ -51,6 +51,8 @@ describe('logoutLocal 用户数据清理', () => {
     ls.setItem('folio.ai.provider', 'deepseek')
     ls.setItem('folio.editor.fieldsCollapsed', '1')
     ss.setItem('folio.ai.key.deepseek', 'sk-test')
+    ss.setItem('folio.refresh:7:/write', 'draft')
+    ss.setItem('folio.refresh:8:/write', 'other')
     ss.setItem('folio.other.session', 'keep')
 
     auth.user = { id: 7, username: 'jia' }
@@ -70,6 +72,8 @@ describe('logoutLocal 用户数据清理', () => {
     expect(ls.getItem('folio.ai.provider')).toBe('deepseek')
     expect(ls.getItem('folio.editor.fieldsCollapsed')).toBe('1')
     expect(ss.getItem('folio.ai.key.deepseek')).toBeNull()
+    expect(ss.getItem('folio.refresh:7:/write')).toBeNull()
+    expect(ss.getItem('folio.refresh:8:/write')).toBe('other')
     expect(ss.getItem('folio.other.session')).toBe('keep')
   })
 
