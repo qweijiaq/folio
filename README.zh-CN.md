@@ -459,6 +459,7 @@ cd /opt/folio
 | `FOLIO_QINIU_REGION` | 空 | 空间区域；留空自动查询 |
 | `FOLIO_QINIU_PREFIX` | `folio` | 对象键前缀 |
 | `FOLIO_UPLOAD_MAX_MB` | `10` | 单张图片大小上限（MB） |
+| `FOLIO_ATTACHMENT_MAX_MB` | `50` | 单个附件上限（MB），未设置时兼容更高的图片上传上限 |
 | `FOLIO_AI_API_KEY` | 空 | 旧版 AI 摘要 Key；现在优先在后台「AI 摘要」配置，只有数据库没有配置时才作为兼容回退 |
 | `FOLIO_AI_MODEL` | `claude-opus-5-5` | 旧版 AI 摘要模型回退值 |
 | `FOLIO_AI_BASE_URL` | 空 | 可选，Anthropic 兼容网关地址（旧版 AI 摘要与 Anthropic 问答共用） |

@@ -64,3 +64,36 @@ test('移动批注、代码行和跨页章节双链', async ({page, request, con
     for (const id of ids.reverse()) await request.delete('/api/docs/' + id, {headers})
   }
 })
+
+test('长代码标题保留全文，单行横向滚动时语言和操作固定', async ({ page }) => {
+  const title = 'client.py（包装 list_tools 并返回 get_available_tools 的调用结果）'
+  await page.route('**/api/docs/2', async route => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.doc.content = '```python title="' + title + '"\npass\n```'
+    await route.fulfill({ response, json })
+  })
+  await page.goto('/articles/2')
+  const name = page.locator('.code-filename')
+  const actions = page.locator('.code-actions')
+  await expect(name).toHaveText(title)
+  for (const width of [480, 320]) {
+    await page.setViewportSize({width, height: 820})
+    const before = await actions.boundingBox()
+    expect(before.x + before.width).toBeLessThanOrEqual(width)
+    expect(await name.evaluate(el => el.scrollWidth > el.clientWidth && el.scrollHeight === el.clientHeight)).toBe(true)
+    if (process.env.FOLIO_PROOF) await page.locator('.code-head').screenshot({path: '/tmp/folio-head-' + width + '.png'})
+    await name.press('ArrowRight')
+    await expect.poll(() => name.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+    expect(await name.evaluate(el => {
+      el.scrollLeft = el.scrollWidth
+      return el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+    })).toBe(true)
+    expect((await actions.boundingBox()).x).toBe(before.x)
+    await name.evaluate(el => { el.scrollLeft = 0 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.locator('.theme-toggle').click()
+  }
+  await page.locator('.code-toggle').click()
+  await expect(page.locator('.code-toggle')).toHaveText('展开')
+})

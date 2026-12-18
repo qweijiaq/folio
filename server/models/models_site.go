@@ -97,6 +97,7 @@ type AboutMilestone struct {
 // SiteSetting 是单行站点设置，后台修改后立即生效。
 type SiteSetting struct {
 	Base
+	HomeLeadID    *uint  `json:"homeLeadID"` // nil 为未迁移，0 跟随列表，其他值固定文章。
 	SiteName      string `gorm:"size:64" json:"siteName"`
 	SiteDesc      string `gorm:"size:255" json:"siteDesc"`
 	SiteOwner     string `gorm:"size:64" json:"siteOwner"`

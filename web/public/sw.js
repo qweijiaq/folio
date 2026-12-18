@@ -80,6 +80,8 @@ async function staleWhileRevalidate(request, cacheName) {
       return response
     })
     .catch(() => cached)
+  // 头条切换后站内返回首页应与直达一致，只有离线时才回退缓存。
+  if (new URL(request.url).searchParams.get('sort') === 'home') return (await network) || Response.error()
   return cached || network
 }
 

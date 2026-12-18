@@ -32,7 +32,6 @@
 }
 
 .article-head {
-  max-width: calc(var(--reading-width, 54rem) + 104px);
   margin: 44px 0 28px;
 }
 
@@ -48,7 +47,13 @@
   color: var(--accent);
 }
 
+/* 标题使用整页可用行宽；阅读行宽只约束正文和署名栏。 */
+.article-head .article-byline {
+  max-width: calc(var(--reading-width, 54rem) + 104px);
+}
+
 .article-head h1 {
+  overflow-wrap: anywhere;
   margin-top: 18px;
   padding-left: 20px;
   border-left: 8px solid var(--accent);

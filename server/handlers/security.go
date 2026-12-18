@@ -40,21 +40,25 @@ func SecurityHeaders(cfg config.Config) gin.HandlerFunc {
 }
 
 // BodyLimit 限制请求体大小：普通 JSON 2MB，图片/附件上传为配置上限再加 1MB 的 multipart 余量。
-func BodyLimit(maxUploadMB int) gin.HandlerFunc {
-	if maxUploadMB < 1 {
-		maxUploadMB = 10
+func BodyLimit(cfg config.Config) gin.HandlerFunc {
+	imageMB := cfg.MaxUploadMB
+	if imageMB < 1 {
+		imageMB = 10
 	}
-	jsonLimit := int64(2 << 20)
-	uploadLimit := int64(maxUploadMB)*(1<<20) + (1 << 20)
 	return func(c *gin.Context) {
-		limit := jsonLimit
-		// 图片与附件都是 multipart 大文件上传，否则附件会被 2MB 硬截断，
-		// handler 里基于 MaxUploadMB 的校验永远触发不到。
-		if p := c.Request.URL.Path; strings.HasPrefix(p, "/api/images") || strings.HasPrefix(p, "/api/attachments") {
-			limit = uploadLimit
+		limit := int64(2 << 20)
+		message := "请求体不能超过 2MB"
+		switch c.Request.URL.Path {
+		case "/api/attachments":
+			mb := cfg.AttachmentLimitMB()
+			limit = (int64(mb) + 1) << 20
+			message = fmt.Sprintf("附件不能超过 %dMB", mb)
+		case "/api/images":
+			limit = (int64(imageMB) + 1) << 20
+			message = fmt.Sprintf("图片不能超过 %dMB", imageMB)
 		}
 		if c.Request.ContentLength > limit {
-			fail(c, http.StatusRequestEntityTooLarge, fmt.Sprintf("请求体不能超过 %dMB", limit>>20))
+			fail(c, http.StatusRequestEntityTooLarge, message)
 			return
 		}
 		if c.Request.Body != nil {

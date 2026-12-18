@@ -1,4 +1,3 @@
-import { truncateMiddle } from './format'
 import { addSections, wikiLink } from './markdownSections'
 import { codeLines } from './codeLines'
 import { markdownExtensions } from './markdownExtensions'
@@ -206,7 +205,8 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     body = md.utils.escapeHtml(token.content)
   }
   body = codeLines(body, ranges)
-  const file = filename ? `<span class="code-filename" title="${md.utils.escapeHtml(filename)}">${md.utils.escapeHtml(truncateMiddle(filename, 42))}</span>` : ''
+  const escapedName = md.utils.escapeHtml(filename)
+  const file = filename ? `<span class="code-filename" tabindex="0" title="${escapedName}">${escapedName}</span>` : ''
   const label = lang ? md.utils.escapeHtml(lang) : 'text'
   const annotated = token.attrGet('data-annotated')
   const annotatedAttr = annotated ? ` data-annotated="${md.utils.escapeHtml(annotated)}"` : ''

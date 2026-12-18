@@ -3,6 +3,7 @@
 // 契约：form 直接传壳层的 reactive 表单对象引用，附件的增删排序就地改
 // form.attachments，与拆分前壳层内联实现完全一致（不复制、不 emit）。
 import { reactive, ref } from 'vue'
+import { site } from '../../stores/site'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { formatBytes, truncateMiddle } from '../../utils/format'
@@ -22,6 +23,10 @@ async function uploadAttachments(files) {
   if (!files.length || attachmentUploading.value) return
   if (props.form.attachments.length + files.length > 12) {
     toast('最多添加 12 个附件')
+    return
+  }
+  if (site.maxAttachmentMB && files.some(file => file.size > site.maxAttachmentMB * 1024 * 1024)) {
+    toast(`单个附件不能超过 ${site.maxAttachmentMB} MB`, 'error')
     return
   }
   attachmentUploading.value = true
@@ -97,7 +102,7 @@ defineExpose({ get busy() { return attachmentUploading.value || attachmentLinkOp
 <template>
   <div class="field attachment-field">
     <div class="field-label-row">
-      <label>附件 <span class="hint">最多 12 个</span></label>
+      <label>附件 <span class="hint">最多 12 个<template v-if="site.maxAttachmentMB">，单个 ≤ {{ site.maxAttachmentMB }} MB</template></span></label>
       <button class="text-link" type="button" @click="attachmentLinkOpen = !attachmentLinkOpen">
         {{ attachmentLinkOpen ? '收起链接' : '+ 添加链接' }}
       </button>

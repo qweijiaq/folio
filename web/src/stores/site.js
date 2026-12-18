@@ -7,6 +7,7 @@ export const site = reactive({
   // owner 是站主身份对象（服务端 siteInfo 已改成结构），name 供页脚等旧位置取用。
   owner: { name: 'weijia', github: '' },
   allowRegister: true,
+  maxAttachmentMB: null,
   icpBeian: '',
   policeBeian: '',
   year: new Date().getFullYear(),

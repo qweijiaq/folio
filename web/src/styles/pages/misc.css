@@ -1,101 +1,84 @@
 /* ---------- 个人主页 ---------- */
 
-.profile-banner {
-  position: relative;
-  overflow: hidden;
-}
-
-.profile-banner .cover-img {
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.92;
-}
-
-.profile-banner-fade {
-  position: absolute;
-  inset: 0;
+.profile-page {
+  padding-top: clamp(var(--space-4), 4vw, var(--space-7));
 }
 
 .profile-head {
-  position: relative;
-  z-index: 2; /* 保留：profile 区块内局部相对层叠 */
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 24px;
-}
-
-.profile-avatar {
-  padding: 6px;
-  border-radius: 50%;
-  background: var(--paper);
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .profile-identity {
   flex: 1;
-  min-width: 240px;
-  padding-bottom: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .profile-name-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-half) var(--space-compact);
 }
 
 .profile-name-row h1 {
   font-size: var(--fs-title);
+  font-weight: 600;
 }
 
-.profile-handle {
-  color: var(--ink-faint);
-  font-size: 13px;
+.profile-handle,
+.profile-joined,
+.profile-role {
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+}
+
+.profile-role {
+  font-weight: 600;
 }
 
 .profile-bio {
-  max-width: 560px;
-  margin-top: 8px;
+  max-width: 36em;
+  margin-top: var(--space-1);
   color: var(--ink-soft);
-  font-size: 14.5px;
-  line-height: 1.75;
+  font-size: var(--fs-small);
+  line-height: 1.8;
 }
 
 .profile-joined {
-  margin-top: 6px;
-  color: var(--ink-faint);
-  font-size: 12px;
+  margin-top: var(--space-half);
 }
 
-.profile-actions {
-  display: flex;
-  gap: 10px;
-  padding-bottom: 8px;
-}
-
-.profile-stats {
-  margin-top: 30px;
-  padding: 18px 0;
-}
-
-.profile-stats div {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.profile-stats strong {
-  font-family: var(--display);
-  font-size: 1.4rem;
-}
-
-.profile-stats span {
-  color: var(--ink-faint);
-  font-size: 12px;
+.profile-actions:empty {
+  display: none;
 }
 
 .profile-body {
-  margin-top: 36px;
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 640px) {
+  .profile-head {
+    display: grid;
+    grid-template-columns: var(--space-7) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-2);
+  }
+
+  .profile-avatar .avatar {
+    max-width: var(--space-7);
+    max-height: var(--space-7);
+  }
+
+  .profile-actions {
+    grid-column: 2;
+  }
+
+  .profile-body {
+    margin-top: var(--space-3);
+  }
 }
 
 /* ---------- 登录 / 注册 ---------- */

@@ -57,10 +57,6 @@
     max-width: none;
   }
 
-  .profile-banner {
-    height: 210px;
-  }
-
   .auth-layout {
     grid-template-columns: 1fr;
     gap: 36px;

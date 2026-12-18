@@ -146,15 +146,6 @@
   max-width: 960px;
 }
 
-.profile-head {
-  margin-top: -58px;
-}
-
-.profile-stats {
-  display: flex;
-  gap: 48px;
-}
-
 .auth-layout {
   grid-template-columns: 1fr 1fr;
   gap: 70px;

@@ -388,6 +388,16 @@ test('个人主页、私人收藏和文字私信', async ({ page }) => {
   await loginFresh(page, 'chen')
   await page.goto('/u/weijia')
   await expect(page.locator('.profile-body .tabs button')).toHaveCount(2)
+  await expect(page.locator('.profile-banner')).toHaveCount(0)
+  for (const width of [1440, 320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const nav = await page.locator('.site-header').boundingBox()
+    const head = await page.locator('.profile-head').boundingBox()
+    const gap = head.y - nav.y - nav.height
+    expect(gap).toBeGreaterThan(0)
+    expect(gap).toBeLessThan(80)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
   await expect(page.locator('.profile-page')).not.toContainText(/关注|粉丝列表|公开收藏夹/)
   await page.locator('.profile-actions').getByText('私信').click()
   const box = page.getByRole('textbox', { name: '私信内容' })

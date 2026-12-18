@@ -88,6 +88,9 @@ func renderHomeShell(payload gin.H) template.HTML {
 	return template.HTML(b.String())
 }
 
+// 先从已发布文章中选头条，再按列表置顶和发布时间排序。固定文章不可见时自然回退。
+const homeArticleOrder = "CASE WHEN id = (SELECT home_lead_id FROM site_settings WHERE id = 1) THEN 1 ELSE 0 END DESC, pinned DESC"
+
 // 首屏只读取公开列表使用的字段，不将正文、附件或未发布的修改写入 HTML。
 func (a *API) frontpageData() (gin.H, error) {
 	if data, ok := a.frontpage.get(); ok {
@@ -116,7 +119,7 @@ func (a *API) frontpageData() (gin.H, error) {
 				q = q.Where("id NOT IN ?", hidden)
 			}
 		} else {
-			q = q.Order("pinned DESC")
+			q = q.Order(homeArticleOrder)
 		}
 		var rows []models.Document
 		if err := q.Order("COALESCE(published_at, created_at) DESC, id DESC").Limit(section.limit).Find(&rows).Error; err != nil {

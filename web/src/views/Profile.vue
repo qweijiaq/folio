@@ -6,7 +6,6 @@ import { api } from '../api/client'
 import { auth } from '../stores/auth'
 import { toastError } from '../stores/toast'
 import { formatDate, roleLabel } from '../utils/format'
-import CoverImage from '../components/CoverImage.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import DocCard from '../components/DocCard.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -147,20 +146,15 @@ onMounted(loadProfile)
     </div>
 
     <template v-else-if="profile">
-      <div class="profile-banner">
-        <CoverImage :seed="profile.user.username" :title="profile.user.nickname" kind="user" />
-        <div class="profile-banner-fade"></div>
-      </div>
-
       <div class="container profile-head">
         <div class="profile-avatar">
-          <UserAvatar :username="profile.user.username" :nickname="profile.user.nickname" :size="104" />
+          <UserAvatar :username="profile.user.username" :nickname="profile.user.nickname" :size="80" eager />
         </div>
         <div class="profile-identity">
           <div class="profile-name-row">
             <h1>{{ profile.user.nickname }}</h1>
             <span class="profile-handle">@{{ profile.user.username }}</span>
-            <span v-if="['super_admin', 'admin'].includes(profile.user.role)" class="badge badge-admin">
+            <span v-if="['super_admin', 'admin'].includes(profile.user.role)" class="profile-role">
               {{ roleLabel(profile.user.role) }}
             </span>
           </div>

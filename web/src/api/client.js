@@ -136,7 +136,7 @@ export const api = {
   // uploadImage 上传图片文件。
   uploadImage: (file, extra) => uploadFile('/api/images', file, '图片上传失败', 'image', extra),
   // uploadAttachment 上传附件文件。
-  uploadAttachment: (file, extra) => uploadFile('/api/attachments', file, '附件上传失败', 'attachment', extra),
+  uploadAttachment: (file, extra) => uploadFile('/api/attachments', file, '附件上传失败', 'attachment', { timeout: 600000, ...extra }),
 }
 
 // 上传走同一内核，只放宽默认超时（大文件 20 秒容易误伤）。

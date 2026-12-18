@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,13 +93,18 @@ func (m *Manager) For(provider string) Storage {
 
 // Put 将数据写入默认存储并返回访问信息。
 func (m *Manager) Put(ctx context.Context, key string, data []byte, mime string) (Object, error) {
+	return m.PutReader(ctx, key, bytes.NewReader(data), int64(len(data)), mime)
+}
+
+// PutReader 按当前配置写入数据流，避免在内存中复制整个附件。
+func (m *Manager) PutReader(ctx context.Context, key string, reader io.Reader, size int64, mime string) (Object, error) {
 	m.mu.RLock()
-	target := Storage(m.local)
+	target := m.local.putReader
 	if m.active == "qiniu" && m.qiniu != nil {
-		target = m.qiniu
+		target = m.qiniu.putReader
 	}
 	m.mu.RUnlock()
-	return target.Put(ctx, key, data, mime)
+	return target(ctx, key, reader, size, mime)
 }
 
 // Local 把图片写到 FOLIO_UPLOAD_DIR，通过 /uploads 静态访问。
@@ -118,7 +124,11 @@ func (l *Local) URL(key string) string {
 }
 
 // Put 将数据写入本地目录并返回公开地址。
-func (l *Local) Put(_ context.Context, key string, data []byte, _ string) (Object, error) {
+func (l *Local) Put(ctx context.Context, key string, data []byte, mime string) (Object, error) {
+	return l.putReader(ctx, key, bytes.NewReader(data), int64(len(data)), mime)
+}
+
+func (l *Local) putReader(_ context.Context, key string, reader io.Reader, size int64, _ string) (Object, error) {
 	rel, err := safeRelativeKey(key)
 	if err != nil {
 		return Object{}, err
@@ -131,14 +141,34 @@ func (l *Local) Put(_ context.Context, key string, data []byte, _ string) (Objec
 	// 截断文件都不能当成有效缓存，否则数据库会记下一个不可用的 key。
 	skip := false
 	if info, err := os.Stat(full); err == nil {
-		skip = !info.IsDir() && info.Size() == int64(len(data))
+		skip = !info.IsDir() && info.Size() == size
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return Object{}, fmt.Errorf("检查图片文件失败: %w", err)
 	}
 	if !skip {
-		if err := os.WriteFile(full, data, 0o644); err != nil {
-			return Object{}, fmt.Errorf("保存图片失败: %w", err)
+		tmp, err := os.CreateTemp(filepath.Dir(full), ".upload-*")
+		if err != nil {
+			return Object{}, err
 		}
+		defer os.Remove(tmp.Name())
+		n, err := io.Copy(tmp, reader)
+		closeErr := tmp.Close()
+		if err != nil {
+			return Object{}, err
+		}
+		if closeErr != nil {
+			return Object{}, closeErr
+		}
+		if n != size {
+			return Object{}, fmt.Errorf("文件大小不匹配: %d / %d", n, size)
+		}
+		if err := os.Chmod(tmp.Name(), 0644); err != nil {
+			return Object{}, err
+		}
+		if err := os.Rename(tmp.Name(), full); err != nil {
+			return Object{}, err
+		}
+
 	}
 	return Object{Provider: "local", Key: rel, URL: l.URL(rel)}, nil
 }
@@ -285,6 +315,10 @@ func (q *Qiniu) resolveRegion() (storage.Region, error) {
 
 // Put 上传对象到七牛并返回访问信息。
 func (q *Qiniu) Put(ctx context.Context, key string, data []byte, mime string) (Object, error) {
+	return q.putReader(ctx, key, bytes.NewReader(data), int64(len(data)), mime)
+}
+
+func (q *Qiniu) putReader(ctx context.Context, key string, reader io.Reader, size int64, mime string) (Object, error) {
 	if err := q.ensure(); err != nil {
 		return Object{}, err
 	}
@@ -297,7 +331,7 @@ func (q *Qiniu) Put(ctx context.Context, key string, data []byte, mime string) (
 	uploader := storage.NewFormUploader(q.cfg)
 	ret := storage.PutRet{}
 	extra := &storage.PutExtra{MimeType: mime}
-	if err := uploader.Put(ctx, &ret, upToken, objectKey, bytes.NewReader(data), int64(len(data)), extra); err != nil {
+	if err := uploader.Put(ctx, &ret, upToken, objectKey, reader, size, extra); err != nil {
 		return Object{}, fmt.Errorf("上传到七牛失败: %w", err)
 	}
 	return Object{Provider: "qiniu", Key: objectKey, URL: q.URL(objectKey)}, nil

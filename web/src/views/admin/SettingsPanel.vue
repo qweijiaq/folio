@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
 import { mergeSite } from '../../stores/site'
+import SelectBox from '../../components/SelectBox.vue'
 
 
 // 站点信息和首页链接分别保存，登录开关统一在用户管理的注册设置中维护。
@@ -13,6 +14,7 @@ const loadFailed = ref(false)
 // 远端基线：用于判断每张卡是否有未保存修改（不做深比较，按卡片快照）。
 const baseline = reactive({})
 const settingsForm = reactive({
+  homeLeadID: 0,
   siteName: '',
   siteDesc: '',
   siteOwner: '',
@@ -30,6 +32,7 @@ const cardState = reactive({
 function cardPayload(card) {
   if (card === 'site') {
     return {
+      homeLeadID: settingsForm.homeLeadID,
       siteName: settingsForm.siteName.trim(),
       siteDesc: settingsForm.siteDesc.trim(),
       siteOwner: settingsForm.siteOwner.trim(),
@@ -55,6 +58,7 @@ const anyDirty = computed(
 
 // applySettings 将服务端设置填入表单。
 function applySettings(setting) {
+  settingsForm.homeLeadID = setting.homeLeadID || 0
   settingsForm.siteName = setting.siteName || ''
   settingsForm.siteDesc = setting.siteDesc || ''
   settingsForm.siteOwner = setting.siteOwner || ''
@@ -72,6 +76,16 @@ function resetBaseline(data) {
   if (data?.site) mergeSite(data.site)
 }
 
+const leadArticles = ref([])
+const leadOptions = computed(() => {
+  const options = [{ value: 0, label: '自动跟随文章列表' }, ...leadArticles.value]
+  const id = settingsForm.homeLeadID
+  if (id && !leadArticles.value.some(item => item.value === id)) {
+    options.push({ value: id, label: '原头条已下线，当前自动显示', disabled: true })
+  }
+  return options
+})
+
 let loadController = null
 // loadSettings 加载站点设置。
 async function loadSettings() {
@@ -81,6 +95,7 @@ async function loadSettings() {
   loadController = new AbortController()
   try {
     const data = await api.get('/admin/settings', undefined, { signal: loadController.signal })
+    leadArticles.value = data.leadArticles || []
     resetBaseline(data)
   } catch (err) {
     if (!err?.aborted) loadFailed.value = true
@@ -120,6 +135,7 @@ async function saveCard(card) {
 // 只动本卡字段，绝不整表单覆盖。
 function mergeServerCard(card, setting) {
   if (card === 'site') {
+    settingsForm.homeLeadID = setting.homeLeadID || 0
     settingsForm.siteName = setting.siteName || ''
     settingsForm.siteDesc = setting.siteDesc || ''
     settingsForm.siteOwner = setting.siteOwner || ''
@@ -190,6 +206,12 @@ const statusText = (card) => {
           <label for="setting-desc">站点描述</label>
           <textarea id="setting-desc" v-model="settingsForm.siteDesc" rows="3" maxlength="120" placeholder="一句话说明这个站点…"></textarea>
           <span class="hint">{{ settingsForm.siteDesc.length }} / 120</span>
+        </div>
+        <div class="field">
+          <label for="setting-home-lead">首页头条</label>
+          <SelectBox id="setting-home-lead" v-model="settingsForm.homeLeadID" :options="leadOptions"
+            aria-label="首页头条" :disabled="loadFailed || cardState.site.status === 'saving'" />
+          <p class="hint">固定后，置顶其他文章不会替换头条。头条下线时自动显示列表首篇。</p>
         </div>
         <details class="disclosure-panel" :open="Boolean(settingsForm.icpBeian || settingsForm.policeBeian)">
           <summary class="disclosure-summary">

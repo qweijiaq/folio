@@ -162,10 +162,11 @@ func (a *API) siteInfo() gin.H {
 			"name":   settingText(setting.SiteOwner, a.Cfg.SiteOwner),
 			"github": settingText(setting.OwnerGithub, a.Cfg.SiteGithub),
 		},
-		"year":          time.Now().Year(),
-		"allowRegister": setting.AllowRegister,
-		"icpBeian":      setting.ICPBeian,
-		"policeBeian":   setting.PoliceBeian,
+		"year":            time.Now().Year(),
+		"allowRegister":   setting.AllowRegister,
+		"maxAttachmentMB": a.Cfg.AttachmentLimitMB(),
+		"icpBeian":        setting.ICPBeian,
+		"policeBeian":     setting.PoliceBeian,
 		// 仅演示模式携带：Mock 模式从命令到 health 通过的实测秒数，非 demo 恒为 0。
 		"demoBootSeconds": a.demoBootSeconds(),
 	}
@@ -173,9 +174,23 @@ func (a *API) siteInfo() gin.H {
 
 // AdminSettings 返回后台站点设置。
 func (a *API) AdminSettings(c *gin.Context) {
-	setting := a.siteSetting()
+	setting, err := a.siteSettingRow()
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "读取站点设置失败")
+		return
+	}
+	var articles []struct {
+		ID    uint   `json:"value"`
+		Title string `json:"label"`
+	}
+	if err := a.DB.Model(&models.Document{}).Select("id", "title").
+		Where("kind = ? AND status = ?", models.KindArticle, models.StatusPublished).
+		Order("pinned DESC, COALESCE(published_at, created_at) DESC, id DESC").Find(&articles).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "读取头条候选文章失败")
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
-		// 管理端回显同样把切片归一成 []：后台表单直接绑定列表，null 会让循环报错。
+		"leadArticles": articles,
 		"settings":     setting,
 		"qqConfigured": a.Cfg.QQEnabled(),
 		"qqLogin":      a.qqLoginEnabled(),
@@ -248,6 +263,7 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	var in struct {
 		// 三个站点字段改为指针：前端按卡片分次保存，只提交本卡字段时，
 		// nil 表示「这次不改」，不能被零值覆盖成空串（站点名清空会让前台标题消失）。
+		HomeLeadID    *uint   `json:"homeLeadID"`
 		SiteName      *string `json:"siteName"`
 		SiteDesc      *string `json:"siteDesc"`
 		SiteOwner     *string `json:"siteOwner"`
@@ -312,6 +328,21 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "读取站点设置失败")
 		return
 	}
+	if in.HomeLeadID != nil && (setting.HomeLeadID == nil || *setting.HomeLeadID != *in.HomeLeadID) {
+		if *in.HomeLeadID != 0 {
+			var count int64
+			if err := a.DB.Model(&models.Document{}).Where("id = ? AND kind = ? AND status = ?",
+				*in.HomeLeadID, models.KindArticle, models.StatusPublished).Count(&count).Error; err != nil {
+				fail(c, http.StatusInternalServerError, "读取头条文章失败")
+				return
+			}
+			if count == 0 {
+				bad(c, "首页头条只能选择已发布的文章")
+				return
+			}
+		}
+		setting.HomeLeadID = in.HomeLeadID
+	}
 	if in.SiteName != nil {
 		setting.SiteName = *in.SiteName
 	}
@@ -345,5 +376,6 @@ func (a *API) AdminSettingsUpdate(c *gin.Context) {
 	// 站点设置会出现在首页 payload 的 site 里：管理员改名/关注册后期望立刻看到，
 	// 不能等 10 秒 TTL 自然过期。内容写入不失效（个人站可接受 10 秒内的陈旧）。
 	a.home.invalidate()
+	a.frontpage.invalidate()
 	c.JSON(http.StatusOK, gin.H{"settings": setting, "site": a.siteInfo()})
 }

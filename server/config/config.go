@@ -33,6 +33,7 @@ type Config struct {
 	StorageProvider string
 	UploadDir       string
 	MaxUploadMB     int
+	MaxAttachmentMB int
 
 	QiniuAccessKey string
 	QiniuSecretKey string
@@ -274,6 +275,7 @@ func Load() Config {
 		StorageProvider: provider,
 		UploadDir:       getenv("FOLIO_UPLOAD_DIR", "./data/uploads"),
 		MaxUploadMB:     uploadMB,
+		MaxAttachmentMB: positiveInt(os.Getenv("FOLIO_ATTACHMENT_MAX_MB")),
 
 		QiniuAccessKey: getenv("FOLIO_QINIU_ACCESS_KEY", ""),
 		QiniuSecretKey: getenv("FOLIO_QINIU_SECRET_KEY", ""),
@@ -326,4 +328,12 @@ func Load() Config {
 		AdminUsername:  getenv("FOLIO_ADMIN_USERNAME", ""),
 		AdminPassword:  os.Getenv("FOLIO_ADMIN_PASSWORD"),
 	}
+}
+
+// AttachmentLimitMB 独立控制单个附件，兼容原先已调高上传上限的站点。
+func (c Config) AttachmentLimitMB() int {
+	if c.MaxAttachmentMB > 0 {
+		return c.MaxAttachmentMB
+	}
+	return max(50, c.MaxUploadMB)
 }

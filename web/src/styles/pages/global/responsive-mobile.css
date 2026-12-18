@@ -30,19 +30,6 @@
     flex-wrap: wrap;
   }
 
-  .profile-head {
-    margin-top: -44px;
-  }
-
-  .profile-stats {
-    gap: 28px;
-    justify-content: space-between;
-  }
-
-  .profile-actions {
-    flex-basis: 100%;
-  }
-
   .editor-head {
     align-items: flex-start;
   }

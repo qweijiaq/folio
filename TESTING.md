@@ -433,7 +433,7 @@ docker compose restart app
 - [ ] 「复制链接」得到可直接访问的 `/uploads/...` 地址；
 - [ ] 删除图片后，图片列表移除且该 URL 返回 404；
 - [ ] 普通读者不能进入编辑器，调用图片上传接口返回 403；
-- [ ] 超过 `FOLIO_UPLOAD_MAX_MB` 的文件会被拒绝。
+- [ ] 超过 `FOLIO_UPLOAD_MAX_MB` 的正文图片和超过 `FOLIO_ATTACHMENT_MAX_MB` 的附件会分别被拒绝。
 
 ### AI 摘要（仅在配置了 `FOLIO_AI_API_KEY` 时）
 

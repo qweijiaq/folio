@@ -3,6 +3,7 @@ package handlers
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -93,18 +94,29 @@ func sameAttachments(a, b []models.Attachment) bool {
 // AttachmentUpload 上传一个通用附件。文件和图片共用同一套存储，
 // 但附件只把 URL 和展示信息随文档保存，不单独落一张附件表。
 func (a *API) AttachmentUpload(c *gin.Context) {
+	mb := a.Cfg.AttachmentLimitMB()
+	// 大附件由 multipart 暂存到磁盘，请求结束后由 net/http 清理。
+	if err := c.Request.ParseMultipartForm(4 << 20); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			fail(c, http.StatusRequestEntityTooLarge, fmt.Sprintf("附件不能超过 %dMB", mb))
+		} else {
+			bad(c, "无法读取附件，请重新选择文件")
+		}
+		return
+	}
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
 		bad(c, "请选择附件文件")
 		return
 	}
-	maxBytes := int64(a.Cfg.MaxUploadMB) * 1024 * 1024
+	maxBytes := int64(mb) * 1024 * 1024
 	if fileHeader.Size <= 0 {
 		bad(c, "附件文件为空")
 		return
 	}
 	if fileHeader.Size > maxBytes {
-		bad(c, fmt.Sprintf("附件不能超过 %dMB", a.Cfg.MaxUploadMB))
+		bad(c, fmt.Sprintf("附件不能超过 %dMB", mb))
 		return
 	}
 	ext := strings.ToLower(filepath.Ext(fileHeader.Filename))
@@ -118,32 +130,33 @@ func (a *API) AttachmentUpload(c *gin.Context) {
 		return
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
-	if err != nil {
-		fail(c, http.StatusBadRequest, "读取附件失败")
-		return
-	}
-	if int64(len(data)) > maxBytes {
-		bad(c, fmt.Sprintf("附件不能超过 %dMB", a.Cfg.MaxUploadMB))
-		return
-	}
-
 	user := currentUser(c)
 	if ok, retry := a.Limiter.Allow(userRateKey("attachment", user.ID), 20, 10*time.Minute); !ok {
 		tooMany(c, retry)
 		return
 	}
 
-	sum := sha256.Sum256(data)
-	hash := hex.EncodeToString(sum[:])
+	digest := sha256.New()
+	size, err := io.Copy(digest, file)
+	if err != nil || size != fileHeader.Size {
+		bad(c, "读取附件失败")
+		return
+	}
+	var sample [512]byte
+	n, err := file.ReadAt(sample[:], 0)
+	if err != nil && err != io.EOF {
+		bad(c, "读取附件失败")
+		return
+	}
+	hash := hex.EncodeToString(digest.Sum(nil))
 	relPath := fmt.Sprintf("attachments/%s/%s%s", time.Now().Format("2006/01"), hash[:24], ext)
-	mimeType := http.DetectContentType(data)
+	mimeType := http.DetectContentType(sample[:n])
 	if mimeType == "application/octet-stream" {
 		if byExt := mime.TypeByExtension(ext); byExt != "" {
 			mimeType = byExt
 		}
 	}
-	object, err := a.Storage.Put(c.Request.Context(), relPath, data, mimeType)
+	object, err := a.Storage.PutReader(c.Request.Context(), relPath, io.NewSectionReader(file, 0, size), size, mimeType)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "保存附件失败")
 		return
@@ -155,7 +168,7 @@ func (a *API) AttachmentUpload(c *gin.Context) {
 			Kind:  "file",
 			Title: title,
 			URL:   object.URL,
-			Size:  int64(len(data)),
+			Size:  size,
 			MIME:  mimeType,
 		},
 	})

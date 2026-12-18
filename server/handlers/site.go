@@ -249,7 +249,7 @@ func (a *API) loadHomeData(viewer *models.User) (gin.H, error) {
 	// 只有真的没有文章（ErrRecordNotFound）才算“无头条”，查询错误要上报。
 	if err := a.DB.Preload("Category").Preload("Author", authorSelect).
 		Where("status = ? AND kind = ?", models.StatusPublished, models.KindArticle).
-		Order("pinned DESC, COALESCE(published_at, created_at) DESC, id DESC").First(&featured).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		Order(homeArticleOrder + ", COALESCE(published_at, created_at) DESC, id DESC").First(&featured).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
 

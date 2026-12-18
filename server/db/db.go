@@ -190,14 +190,28 @@ func EnsureBootstrapAdmin(gdb *gorm.DB, cfg config.Config) (bool, error) {
 
 // EnsureSiteSetting 为老库补一条站点设置，之后以数据库里的值为准。
 func EnsureSiteSetting(gdb *gorm.DB, cfg config.Config) error {
-	var count int64
-	if err := gdb.Model(&models.SiteSetting{}).Count(&count).Error; err != nil {
+	var existing models.SiteSetting
+	if err := gdb.Select("id", "home_lead_id").Limit(1).Find(&existing).Error; err != nil {
 		return err
 	}
-	if count > 0 {
-		return nil
+	if existing.ID != 0 {
+		// 老站仅首次升级时接管已置顶的欢迎文。之后只按 ID 定位，改名或手动切回自动均不重置。
+		if existing.HomeLeadID != nil {
+			return nil
+		}
+		var ids []uint
+		if err := gdb.Model(&models.Document{}).Where("kind = ? AND status = ? AND pinned = ? AND title = ?",
+			models.KindArticle, models.StatusPublished, true, "欢迎来到知微").Limit(2).Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		var lead uint
+		if len(ids) == 1 {
+			lead = ids[0]
+		}
+		return gdb.Model(&existing).Where("home_lead_id IS NULL").UpdateColumn("home_lead_id", lead).Error
 	}
 	setting := models.SiteSetting{
+		HomeLeadID:    new(uint),
 		SiteName:      cfg.SiteName,
 		SiteDesc:      cfg.SiteDesc,
 		SiteOwner:     cfg.SiteOwner,

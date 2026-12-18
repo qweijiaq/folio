@@ -141,7 +141,7 @@ func main() {
 		gin.Recovery(),
 		handlers.SecurityHeaders(cfg),
 		handlers.Gzip(),
-		handlers.BodyLimit(cfg.MaxUploadMB),
+		handlers.BodyLimit(cfg),
 		handlers.CORS(cfg),
 	)
 	api.Routes(r)

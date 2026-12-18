@@ -1,12 +1,6 @@
 @media (max-width: 480px) { /* 断点收敛：原 520 */
   /* 首页 h1 的固定 2.35/2.45rem 覆盖已删：--fs-display 的 2.2rem 下限就是
      小屏取值，同层级不再分叉出第三套字号。 */
-  .profile-stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-  }
-
   .filter-bar {
     align-items: flex-start;
     flex-direction: column;
@@ -289,31 +283,4 @@
   border: var(--line-width) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
-}
-
-.profile-banner {
-  height: 210px;
-  border-bottom: var(--line-width) solid var(--line-strong);
-}
-
-.profile-banner-fade {
-  background: none;
-}
-
-.profile-avatar {
-  border: var(--line-width) solid var(--line-strong);
-  background: var(--paper);
-}
-
-.profile-name-row h1 {
-  font-weight: 500;
-}
-
-.profile-stats {
-  border-top: var(--line-width) solid var(--line);
-}
-
-.profile-stats strong {
-  font-family: var(--display);
-  font-weight: 700;
 }

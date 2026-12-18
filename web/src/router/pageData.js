@@ -20,7 +20,7 @@ function fetchPage(route, signal) {
   switch (route.name) {
     case 'home':
       return Promise.allSettled([
-        get('/docs', { kind: 'article', page: 1, pageSize: 5 }),
+        get('/docs', { kind: 'article', sort: 'home', page: 1, pageSize: 5 }),
         get('/docs', { kind: 'doc', page: 1, pageSize: 6 }),
         get('/projects')
       ])

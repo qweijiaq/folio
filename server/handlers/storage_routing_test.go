@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"folio/server/config"
 )
 
 // 图片和附件上传都必须经过 storage.Manager 并各归子目录：images/ / attachments/。
@@ -41,4 +43,18 @@ var minimalPNG = []byte{
 	0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
 	0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
 	0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+}
+
+func TestIndependentAttachmentLimit(t *testing.T) {
+	s := newTestAPI(t, func(cfg *config.Config) { cfg.MaxUploadMB = 1; cfg.MaxAttachmentMB = 2 })
+	token, _ := s.register(t, "uploadlimit")
+	payload := make([]byte, 2<<20)
+	status, data := s.uploadTo(t, "/api/attachments", token, "file", "book.pdf", payload)
+	if status != http.StatusCreated || obj(data, "attachment")["size"] != float64(len(payload)) {
+		t.Fatalf("limit: %d %v", status, data)
+	}
+	status, data = s.uploadTo(t, "/api/attachments", token, "file", "book.pdf", append(payload, 0))
+	if status != http.StatusBadRequest || data["error"] != "附件不能超过 2MB" {
+		t.Fatalf("over limit: %d %v", status, data)
+	}
 }

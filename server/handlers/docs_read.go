@@ -105,8 +105,10 @@ func (a *API) DocList(c *gin.Context) {
 		return
 	}
 
-	switch c.Query("sort") {
-	case "oldest":
+	switch {
+	case kind == models.KindArticle && c.Query("sort") == "home":
+		q = q.Order(homeArticleOrder).Order("COALESCE(published_at, created_at) DESC, id DESC")
+	case c.Query("sort") == "oldest":
 		q = q.Order("created_at ASC")
 	default:
 		q = q.Order("CASE WHEN kind = 'article' THEN pinned ELSE 0 END DESC, COALESCE(published_at, created_at) DESC, id DESC")

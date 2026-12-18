@@ -44,3 +44,38 @@ func TestEnsureSiteSettingPreservesHistoricalSettings(t *testing.T) {
 		t.Fatalf("启动时更改了旧版设置: %v", err)
 	}
 }
+
+func TestWelcomeLeadMigrationRunsOnce(t *testing.T) {
+	cfg := config.Config{DBDriver: "memory", Secret: "test-secret"}
+	gdb, err := db.Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setting := models.SiteSetting{SiteName: "知微"}
+	if err := gdb.Create(&setting).Error; err != nil {
+		t.Fatal(err)
+	}
+	welcome := models.Document{Kind: models.KindArticle, Title: "欢迎来到知微", Pinned: true, Status: models.StatusPublished}
+	if err := gdb.Create(&welcome).Error; err != nil {
+		t.Fatal(err)
+	}
+	newer := models.Document{Kind: models.KindArticle, Title: "新文章", Pinned: true, Status: models.StatusPublished}
+	if err := gdb.Create(&newer).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []uint{welcome.ID, 0} {
+		if err := db.EnsureSiteSetting(gdb, cfg); err != nil {
+			t.Fatal(err)
+		}
+		var got models.SiteSetting
+		if err := gdb.First(&got).Error; err != nil {
+			t.Fatal(err)
+		}
+		if got.HomeLeadID == nil || *got.HomeLeadID != want {
+			t.Fatalf("头条应为 %d，实际为 %v", want, got.HomeLeadID)
+		}
+		if err := gdb.Model(&setting).UpdateColumn("home_lead_id", 0).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+}
