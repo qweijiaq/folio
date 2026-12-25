@@ -5,12 +5,14 @@ const props = defineProps({ root: Object, html: String, annotations: Array })
 const tip = ref(null)
 const note = ref(null)
 let trigger
+let anchorRect
 let dismiss
 
 function close() {
   clearTimeout(dismiss)
   trigger?.removeAttribute('aria-describedby')
   if (trigger?.matches('.annotation-ref')) trigger.setAttribute('aria-expanded', 'false')
+  anchorRect = null
   trigger = null
   note.value = null
 }
@@ -47,6 +49,7 @@ async function show(link) {
   await nextTick()
   if (trigger !== link || !tip.value) return
   const rect = link.getBoundingClientRect()
+  anchorRect = rect
   const box = tip.value.getBoundingClientRect()
   const x = Math.max(16, Math.min(rect.left - 16, innerWidth - box.width - 16))
   const y = rect.bottom + box.height + 12 < innerHeight ? rect.bottom + 6 : rect.top - box.height - 6
@@ -88,7 +91,10 @@ function click(event) {
   else show(link)
 }
 function onScroll(event) {
-  if (!tip.value?.contains(event.target)) close()
+  if (!trigger || !anchorRect || tip.value?.contains(event.target)) return
+  // 点击前的滚动事件可能延迟送达。只在锚点实际移动后收起。
+  const rect = trigger.getBoundingClientRect()
+  if (rect.top !== anchorRect.top || rect.left !== anchorRect.left) close()
 }
 function outside(event) {
   if (!tip.value?.contains(event.target) && !trigger?.contains(event.target)) close()
