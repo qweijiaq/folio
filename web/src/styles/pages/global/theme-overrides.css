@@ -42,7 +42,7 @@
 .admin-stat strong {
   font-family: var(--display);
   font-size: 1.95rem;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
@@ -50,7 +50,7 @@
 .admin-note {
   margin-top: 18px;
   padding: 14px 16px;
-  border: var(--line-width) solid var(--line-strong);
+  background: var(--surface-2);
   border-radius: var(--radius-sm);
 }
 
@@ -128,9 +128,7 @@
 }
 
 @media (max-width: 640px) {
-  .auth-art {
-    padding: 30px;
-  }
+
 
   .filter-right {
     width: 100%;

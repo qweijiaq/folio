@@ -155,17 +155,18 @@ onMounted(() => {
     <header class="panel-head panel-head--row">
       <div>
         <h2>内容管理</h2>
-        <p>{{ isSuper && !mine ? '管理全站文章与文档。' : '这里只显示你创建的内容。' }}</p>
+        <p v-if="mine || !isSuper">这里只显示你创建的内容。</p>
       </div>
       <div class="admin-actions">
         <button
           class="btn btn-ghost btn-sm"
           type="button"
           :disabled="exporting"
+          aria-label="导出全站归档（zip）"
           title="导出全站归档（zip）：正文、项目和历史归档，上传文件需另行备份"
           @click="exportContent"
         >
-          {{ exporting ? '导出中…' : '导出全站归档（zip）' }}
+          {{ exporting ? '导出中…' : '导出归档' }}
         </button>
         <RouterLink to="/write" class="btn btn-ghost btn-sm">写文章</RouterLink>
         <RouterLink to="/write?kind=doc" class="btn btn-primary btn-sm">新建文档</RouterLink>

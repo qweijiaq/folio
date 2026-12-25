@@ -125,14 +125,7 @@
 @media (max-width: 640px) {
   .prose {
     font-size: 16.5px;
-    line-height: 1.95;
-  }
-
-  /* 手机上纸卡贴边：内边距收窄，纸感保留。 */
-  .article-body .prose-sheet,
-  .docs-article .prose-sheet {
-    padding: 24px 18px 24px;
-    background-image: none;
+    line-height: 1.9;
   }
 
   .prose h2 {
@@ -374,7 +367,11 @@ html[data-theme="dark"] {
 }
 
 .reading-tools button:disabled {
-  opacity: 0.35;
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: .65;
 }
 
 .code-head {

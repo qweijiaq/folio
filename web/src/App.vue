@@ -25,6 +25,9 @@ const menuOpen = ref(false)
 const mobileOpen = ref(false)
 const scrolled = ref(false)
 const showBackTop = ref(false)
+const mobileViewport = ref(false)
+const reader = computed(() => route.name === 'article' || route.name === 'doc')
+const headerTop = computed(() => mobileViewport.value && reader.value)
 // 首次打开后保持挂载：浮层的关闭动画与焦点归还依赖组件仍活着。
 const paletteReady = ref(false)
 const confirmReady = ref(false)
@@ -34,6 +37,8 @@ let inboxTimer = null
 
 const unreadTotal = computed(() => (auth.unread.messages || 0) + (auth.unread.notifications || 0))
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
+// 导航、预加载与站点图标共用公开地址，避免开发环境内联旧版图片。
+const brandMark = '/folio-mark-v2.svg'
 const primaryNav = [
   { label: '文章', to: '/articles' },
   { label: '知识库', to: '/docs' },
@@ -76,7 +81,7 @@ function openSearch() {
 
 // onNavClick 处理移动端导航点击并收起菜单。
 function onNavClick(path) {
-  if (route.path === path) backToTop()
+  if (route.path === path || (path === '/docs' && route.name === 'doc')) backToTop()
 }
 
 // 高亮口径：前缀匹配（/docs/123 归到知识库），但只认整段路径边界，
@@ -159,6 +164,7 @@ watch(mobileOpen, (open) => (open ? lockBodyScroll() : unlockBodyScroll()))
 let wideViewport = null
 // onWideViewport 根据视口宽度切换桌面与移动导航状态。
 function onWideViewport(event) {
+  mobileViewport.value = !event.matches
   if (event.matches) mobileOpen.value = false
 }
 
@@ -176,6 +182,7 @@ onMounted(() => {
   // 用 901px 的 min-width 表达「>900」，与 CSS 的 max-width: 900px 严格互补，不留窄带空档。
   if (window.matchMedia) {
     wideViewport = window.matchMedia('(min-width: 901px)')
+    mobileViewport.value = !wideViewport.matches
     if (wideViewport.addEventListener) wideViewport.addEventListener('change', onWideViewport)
     else if (wideViewport.addListener) wideViewport.addListener(onWideViewport) // 老 Safari
   }
@@ -216,10 +223,15 @@ onBeforeUnmount(() => {
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="container header-inner">
         <RouterLink to="/" class="brand" aria-label="FOLIO 首页">
-          <img class="brand-mark" src="/folio-mark-v2.svg" width="32" height="32" alt="" />
+          <img class="brand-mark" :src="brandMark" width="32" height="32" alt="" />
           <span class="brand-name">FOLIO</span>
         </RouterLink>
 
+        <Transition name="back-top">
+          <button v-if="showBackTop && headerTop" class="icon-btn reader-top" type="button" aria-label="回到顶部" @click="backToTop">
+            <Icon name="arrowUp" :size="18" />
+          </button>
+        </Transition>
         <nav class="primary-nav" aria-label="主导航">
           <template v-for="item in primaryNav" :key="item.label">
             <RouterLink
@@ -234,6 +246,7 @@ onBeforeUnmount(() => {
         </nav>
 
         <div class="header-actions">
+          <span id="article-toc-slot"></span>
           <button class="icon-btn" type="button" aria-label="搜索" title="搜索（/ 或 ⌘K）" @click="openSearch">
             <Icon name="search" :size="19" />
           </button>
@@ -330,8 +343,8 @@ onBeforeUnmount(() => {
     </footer>
 
     <Transition name="back-top">
-      <button v-if="showBackTop" class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" @click="backToTop">
-        <svg class="scroll-ring" viewBox="0 0 44 44" aria-hidden="true">
+      <button v-if="showBackTop && !headerTop" class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" @click="backToTop">
+        <svg v-if="!reader" class="scroll-ring" viewBox="0 0 44 44" aria-hidden="true">
           <circle cx="22" cy="22" r="21" pathLength="100" />
         </svg>
         <Icon name="arrowUp" :size="18" />

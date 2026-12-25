@@ -37,7 +37,7 @@
   align-items: baseline;
   gap: 10px;
   padding: 7px 8px;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   text-decoration: none;
   color: inherit;
 }
@@ -51,7 +51,7 @@
   min-width: 52px;
   padding: 1px 7px;
   border: var(--line-width) solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
   font-size: 12px;
@@ -131,3 +131,9 @@
   .project-row { grid-template-columns: var(--space-3) minmax(0, 1fr); }
   .project-row .project-row-links { grid-column: 2; }
 }
+
+.search-page .search-group-row { padding-inline: 0; }
+.search-page .search-group-head h2 { font-size: var(--fs-small); color: var(--ink-faint); }
+.search-page .search-group-main strong { font-size: var(--fs-body); font-weight: 500; }
+.search-page .search-group-main > span { font-size: var(--fs-small); line-height: 1.75; }
+.search-page .search-group-main strong span { font: inherit; color: inherit; white-space: normal; overflow-wrap: anywhere; }

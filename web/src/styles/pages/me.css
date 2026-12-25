@@ -146,3 +146,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.me-main .user-create { margin-bottom: var(--space-3); }
+
+.me-main .project-editor { margin-bottom: var(--space-3); }
+
+/* 内容范围和分类在窄屏独占一行，搜索按钮紧跟输入框。 */
+.me-main .admin-actions { gap: var(--space-1); }
+.me-main .admin-actions > button:first-child { background: transparent; color: var(--ink-faint); padding-inline: var(--space-half); }
+.me-main .admin-actions > button:first-child:hover { color: var(--ink); }
+@media (max-width: 640px) {
+  .me-main .content-search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: var(--space-1); }
+  .content-search > input { grid-column: 1 / 3; min-width: 0; }
+  .content-search > button { grid-area: 1 / 3; }
+  .me-main .content-search > .select-box { grid-column: span 1; min-width: 0; width: auto; }
+  .me-main .content-search > .select-box:last-of-type { grid-column: span 2; }
+  .me-main .content-search > .select-box:only-of-type { grid-column: 1 / -1; }
+  .me-main .content-search > .select-box:first-of-type:not(:last-of-type) { grid-column: 1 / 2; }
+  .me-main .content-search:has(.select-box + .select-box) { grid-template-columns: minmax(0, 1fr) minmax(0, .45fr) minmax(0, .55fr); }
+  .me-main .panel-head--row { gap: var(--space-compact); }
+  .me-main .admin-actions .btn { padding-inline: var(--space-field); }
+}

@@ -215,13 +215,7 @@
 }
 
 /* 按钮反馈只作用于图形，按钮本身和附近文字保持原位。 */
-.action-btn[aria-pressed] .action-label {
-  min-width: 3em;
-  text-align: center;
-}
-
 .action-count {
-  min-width: 2ch;
   font-variant-numeric: tabular-nums;
 }
 

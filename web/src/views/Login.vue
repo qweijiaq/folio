@@ -164,31 +164,21 @@ function fillDemo() {
 <template>
   <div class="page auth-page">
     <div class="auth-layout container">
-      <aside class="auth-art">
-        <div class="auth-art-inner">
-          <span class="eyebrow">知微 · 文章与手册</span>
-          <blockquote>长文章、速查手册，<br />还有一些没想清楚的问题。</blockquote>
-          <p>文章与文档共用一套账号与互动。登录后可以评论、收藏和私信。</p>
-        </div>
-      </aside>
-
       <section class="auth-panel">
         <div class="auth-card">
           <h1>继续阅读</h1>
-          <p class="auth-sub">
-            {{ mode === 'email' ? '用邮箱验证码登录，不用记密码。' : '用用户名和密码登录你的账号。' }}
-          </p>
+          <p v-if="mode === 'email'" class="auth-sub">验证码将发送到你的注册邮箱。</p>
 
           <div v-if="emailEnabled" class="auth-modes">
-            <button type="button" :class="{ active: mode === 'password' }" @click="switchMode('password')">密码登录</button>
-            <button type="button" :class="{ active: mode === 'email' }" @click="switchMode('email')">邮箱验证码</button>
+            <button type="button" :aria-pressed="mode === 'password'" :class="{ active: mode === 'password' }" @click="switchMode('password')">密码登录</button>
+            <button type="button" :aria-pressed="mode === 'email'" :class="{ active: mode === 'email' }" @click="switchMode('email')">邮箱验证码</button>
           </div>
 
           <form class="auth-form" @submit.prevent="submit">
             <template v-if="mode === 'password'">
               <div class="field">
                 <label for="login-username">用户名</label>
-                <TextField clearable id="login-username" v-model="username" type="text" autocomplete="username" placeholder="your_name" />
+                <TextField clearable id="login-username" v-model="username" type="text" autocomplete="username" placeholder="输入用户名" />
               </div>
               <div class="field">
                 <label for="login-password">密码</label>
@@ -210,7 +200,7 @@ function fillDemo() {
               </div>
             </template>
 
-            <p v-if="error" class="form-error">{{ error }}</p>
+            <p v-if="error" role="alert" class="form-error">{{ error }}</p>
 
             <button class="btn btn-primary btn-block" type="submit" :disabled="submitting">
               {{ submitting ? '登录中…' : mode === 'email' ? '验证码登录' : '登录' }}

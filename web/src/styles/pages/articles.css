@@ -25,48 +25,172 @@
   text-underline-offset: 3px;
 }
 
-/* ---------- 文章详情 ---------- */
-
+/* 大屏保持正文轴线稳定。侧栏不会随着合集或批注加载挤动段落。 */
 .article-container {
-  max-width: 1368px;
+  --rail: 14.5rem;
+  --rail-gap: var(--space-8);
+  --measure: var(--reading-width, var(--reader-standard));
+  max-width: calc(var(--measure) + var(--rail) + var(--rail-gap) + 2 * var(--gutter));
+  padding-top: var(--space-7);
 }
-
-.article-head {
-  margin: 44px 0 28px;
+.article-container .draft-banner {
+  border: 0;
+  background: var(--surface-2);
+  margin: 0 0 var(--space-3);
 }
-
-.article-container:has(.article-layout.has-annotations) {
-  max-width: 1420px;
-}
-
-.kicker-category {
-  color: var(--ink-soft);
-}
-
-.kicker-category:hover {
-  color: var(--accent);
-}
-
-/* 标题使用整页可用行宽；阅读行宽只约束正文和署名栏。 */
-.article-head .article-byline {
-  max-width: calc(var(--reading-width, 54rem) + 104px);
-}
-
-.article-head h1 {
-  overflow-wrap: anywhere;
-  margin-top: 18px;
-  padding-left: 20px;
-  border-left: 8px solid var(--accent);
-  font-size: clamp(1.75rem, 2.5vw, 2rem);
-  font-weight: 700;
-  line-height: 1.22;
-}
-
 .article-layout {
   display: grid;
-  justify-content: center;
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  gap: var(--rail-gap);
+  align-items: start;
+}
+.article-body { position: relative; min-width: 0; }
+.series-rail, .article-layout > .article-annotations { display: none; }
+
+/* 同一份篇目在桌面左侧和窄屏抽屉中复用，长合集只滚动篇目区。 */
+.series-rail-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-compact);
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+  overflow-wrap: anywhere;
+}
+.series-rail-heading:hover { color: var(--ink); }
+.series-rail-heading span + span {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.series-entries {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: var(--space-half);
+  padding-block: var(--space-half);
+}
+.series-rail-entry {
+  display: grid;
+  grid-template-columns: var(--space-3) minmax(0, 1fr);
+  gap: var(--space-half);
+  padding: var(--space-field) var(--space-compact);
+  border-radius: var(--radius-sm);
+  color: var(--ink-faint);
+  transition: color var(--dur-fast), background var(--dur-base);
+}
+.series-rail-entry span:first-child {
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+.series-rail-entry span + span { text-wrap: balance; overflow-wrap: anywhere; }
+.series-rail-entry:hover { color: var(--ink); background: var(--hover); }
+.series-rail-entry[aria-current] { color: var(--ink); font-weight: 500; background: var(--surface-2); }
+.series-rail-entry[aria-current] span:first-child { color: var(--accent-strong); }
+.series-rail-entry:focus-visible { outline-offset: calc(-1 * var(--line-width-heavy)); }
+.drawer-series {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: var(--fs-field);
+  line-height: 1.65;
+}
+.drawer-series [role="status"] {
+  color: var(--ink-faint);
+  padding: var(--space-compact);
+}
+.article-pager[aria-busy="true"] { min-height: var(--space-10); }
+.article-pager strong { text-wrap: balance; }
+@media (max-width: 640px) {
+  .article-body .article-pager {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding-top: var(--space-2);
+  }
+  .article-pager .pager-link {
+    display: grid;
+    grid-template-columns: 4.5em minmax(0, 1fr);
+    grid-column: 1;
+    align-items: baseline;
+    gap: var(--space-half);
+    text-align: left;
+    padding-block: var(--space-1);
+  }
+  .article-pager .pager-link--right .pager-label { flex-direction: row-reverse; justify-content: flex-end; }
+  .article-pager .pager-label { white-space: nowrap; }
+  .article-pager[aria-busy="true"] { min-height: calc(var(--space-10) + var(--space-3)); }
+}
+@media screen and (min-width: 1241px) {
+  .article-container {
+    max-width: calc(var(--measure) + 2 * (var(--rail) + var(--rail-gap) + var(--gutter)));
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr) var(--rail);
+    column-gap: var(--rail-gap);
+  }
+  .article-container > :not(.series-rail) { grid-column: 2 / -1; }
+  .article-container > .series-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-half);
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin-inline-end: calc(-1 * var(--space-3));
+    align-self: start;
+    position: sticky;
+    top: calc(var(--header-h) + var(--space-5));
+    max-height: calc(100svh - var(--header-h) - var(--space-10));
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-small);
+    line-height: 1.65;
+  }
+  /* 有旁批时右栏留给笔迹，本页目录换到左边；正文和标题始终对齐。 */
+  .article-container > .article-layout.has-annotations {
+    grid-column: 1 / -1;
+    grid-template-columns: var(--rail) minmax(0, 1fr) var(--rail);
+  }
+  .has-annotations > .article-aside { grid-column: 1; grid-row: 1; }
+  .has-annotations > .article-body { grid-column: 2; grid-row: 1; }
+  .has-annotations > .article-annotations { grid-column: 3; grid-row: 1; display: block; }
 }
 
+@media screen and (max-width: 1100px) {
+  .article-container {
+    max-width: calc(var(--measure) + 2 * var(--gutter));
+    padding-top: var(--space-4);
+  }
+  .article-container .article-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+.article-container .article-aside .toc {
+  border: 0;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+}
+.article-aside .aside-toc h4 { font: 400 var(--fs-meta)/1.7 var(--sans); color: var(--ink-faint); margin-bottom: var(--space-compact); }
+.article-aside .toc a {
+  position: relative;
+  border: 0;
+  margin: 0;
+  padding: var(--space-half) 0 var(--space-half) var(--space-2);
+  overflow-wrap: anywhere;
+  color: var(--ink-faint);
+  line-height: 1.5;
+}
+.article-aside .toc a::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-half) auto var(--space-half) 0;
+  width: var(--line-width-heavy);
+  background: var(--line);
+  transition: background var(--dur-base);
+}
+.article-aside .toc a.active,
+.article-aside .toc a:hover { color: var(--ink); }
+.article-aside .toc a.active::before { background: var(--ink); }
+.article-aside .toc a:hover::before { background: var(--ink-soft); }
+.article-aside .toc a.toc-level-3 { font-size: var(--fs-meta); }
 
 .article-body {
   position: relative;
@@ -75,56 +199,20 @@
 
 .article-aside {
   position: sticky;
-  top: 96px;
+  top: calc(var(--header-h) + var(--space-5));
   align-self: start;
   min-width: 0;
-  max-height: calc(100vh - 120px);
+  max-height: calc(100vh - var(--header-h) - var(--space-8));
   flex-direction: column;
-  gap: 16px;
-  overflow: hidden;
+  gap: var(--space-4);
+  overflow: auto;
 }
 
-.article-actions {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 30px;
-}
-
-/* .action-btn / .action-count 基础盒型已移入 global.css（DocActions 被 DocDetail 复用，
-   那边不加载 articles.css）；本文件只留列表页/详情页特有的间距与排布。 */
-
-.author-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  margin-top: 44px;
-  padding: 24px 26px;
-}
-
-.author-card-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.author-card-name {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.author-card-name a {
-  font-family: var(--display);
-  font-size: var(--fs-body);
-}
-
-.author-card-name span {
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.author-card-main p {
-  margin-top: 6px;
-  color: var(--ink-soft);
-  font-size: 13.5px;
-  line-height: 1.75;
+.articles-index .filter-right { gap: var(--space-1); padding: 0; margin: 0; border: 0; flex-direction: row; justify-content: flex-start; align-items: center; }
+.articles-index .filter-right .page-count { margin-left: var(--space-1); }
+.articles-index .filter-right .btn { overflow-wrap: anywhere; white-space: normal; height: auto; min-height: var(--size-icon-btn); }
+.articles-index .filter-note { margin-block: 0 var(--space-3); }
+@media (max-width: 640px) {
+  .articles-index .filter-right .page-count { margin-left: auto; }
+  .articles-index .filter-right .category-select { flex: 0 1 8rem; min-width: 0; }
 }

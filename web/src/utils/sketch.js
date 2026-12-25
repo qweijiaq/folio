@@ -37,7 +37,7 @@ function cssColors(el) {
     accent: read('--accent', '#2f4f9e'),
     accentSoft: read('--accent-soft', '#e2e7f5'),
     line: read('--line', '#d9d6cb'),
-    tints: [1, 2, 3, 4].map((i) => read(`--tint-${i}`, '#efeee7'))
+    tints: [1, 2, 3, 4].map((i) => read(`--tint-${i}`, read('--surface', '#efeee7')))
   }
 }
 

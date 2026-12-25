@@ -45,7 +45,7 @@ function disclosure(state, start, end, silent) {
   }
   if (silent) return true
   const open = state.push('fold_open', 'div', 1)
-  open.meta = { title: title[1].trim(), expanded: !!match[1] }
+  open.meta = { title: title[1].trim().replace(/\\([._-])/g, '$1'), expanded: !!match[1] }
   if (compact) {
     const text = state.push('inline', '', 0)
     text.content = compact[1]
@@ -61,10 +61,43 @@ function disclosure(state, start, end, silent) {
   return true
 }
 
+// 标点紧挨下一个汉字时，默认规则会把 ** 当成另一处开头。
+// 只校正解析器认出的双星号，代码、转义与嵌套格式仍由原规则处理。
+function chineseStrong(state) {
+  function pair(delimiters) {
+    for (let i = 0; i < delimiters.length - 1; i++) {
+      const first = delimiters[i]
+      if (first.marker !== 42 || first.length !== 2) continue
+      const last = delimiters[i + 1]
+      if (last.token !== first.token + 1 || last.marker !== first.marker) continue
+      const before = state.tokens[first.token - 1]
+      const after = state.tokens[last.token + 1]
+      if (before?.type === 'text' && after?.type === 'text' &&
+          /[。！？；：，）】」』》”’]$/u.test(before.content) && /^\p{Script=Han}/u.test(after.content)) {
+        first.close = last.close = true
+      }
+      i++
+    }
+  }
+  pair(state.delimiters)
+  for (const meta of state.tokens_meta) if (meta?.delimiters) pair(meta.delimiters)
+}
+
+// 只提取已有的短标题，普通句子里的冒号保持原样。
+const noteHeading = /^(?:\*\*([\p{Script=Han}]{2,9})\*\*|(原书说明|原书提醒|原书提示|原书的?核心结论|真实案例|说明|提示|注意|警告|重要))[：:][ \t]*/u
+
 export function markdownExtensions(md) {
+  md.inline.ruler2.before('balance_pairs', 'chinese_strong', chineseStrong)
   md.use(footnote).use(deflist).use(mark).use(sub).use(sup)
   // ^[行内脚注] 与已有的 ^^[作者批注] 冲突，仅启用标准命名脚注。
   md.inline.ruler.disable('footnote_inline')
+  // 句中提到的旁批语法保持字面量，不能被上标规则吞掉一半。
+  md.inline.ruler.before('sup', 'annotation_marker', (state, silent) => {
+    if (!state.src.startsWith('^^[', state.pos)) return false
+    if (!silent) state.pending += '^^'
+    state.pos += 2
+    return true
+  })
   md.renderer.rules.footnote_block_open = () =>
     '<section class="footnotes" aria-label="脚注"><strong>脚注</strong><ol class="footnotes-list">'
   const backref = md.renderer.rules.footnote_anchor
@@ -82,7 +115,7 @@ export function markdownExtensions(md) {
   }
   md.renderer.rules.fold_close = () => '</div></div>\n'
 
-  md.core.ruler.before('inline', 'markdown_labels', ({ tokens }) => {
+  md.core.ruler.before('inline', 'markdown_labels', ({ tokens, env }) => {
     tokens.forEach((block, i) => {
       const text = tokens[i + 2]
       if (tokens[i + 1]?.type !== 'paragraph_open' || text?.type !== 'inline') return
@@ -100,6 +133,17 @@ export function markdownExtensions(md) {
         block.attrJoin('class', 'md-alert md-alert-' + type.toLowerCase())
         block.meta = { alertType: type }
         text.content = text.content.slice(alert[0].length)
+        const label = env.articleNotes && noteHeading.exec(text.content)
+        if (label) {
+          block.meta.heading = label[1] || label[2]
+          block.attrSet('aria-label', labels[type])
+          text.content = text.content.slice(label[0].length)
+        }
+        // 提示名后可能直接开始列表或代码，此时不留下空白段落。
+        if (!text.content && tokens[i + 3]?.type === 'paragraph_close') {
+          tokens[i + 1].hidden = true
+          tokens[i + 3].hidden = true
+        }
       }
     })
   })
@@ -108,7 +152,8 @@ export function markdownExtensions(md) {
     const open = self.renderToken(tokens, i, options)
     if (!type) return open
     const icon = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="${symbols[type]}"/></svg>`
-    return open + `<strong class="md-alert-title">${icon}${labels[type]}</strong>`
+    const heading = tokens[i].meta.heading || labels[type]
+    return open + `<strong class="md-alert-title">${icon}${md.utils.escapeHtml(heading)}</strong>`
   }
   md.renderer.rules.list_item_open = (tokens, i, options, env, self) => {
     const done = tokens[i].attrGet('data-complete')

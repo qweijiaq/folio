@@ -16,8 +16,8 @@ export const HAND_FONT_STACK =
 export const SERIF_FONT_STACK =
   '"Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "SimSun", Georgia, serif'
 
-// 无衬线（正文 / 表单 / 注脚）：PingFang → 冬青 → Noto 系（Linux/Android）→ 雅黑（Windows）。
+// 无衬线用于界面与正文，与 base/tokens.css 同序。
 export const SANS_FONT_STACK =
-  '"PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+  '"Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif'
 
 export default HAND_FONT_STACK

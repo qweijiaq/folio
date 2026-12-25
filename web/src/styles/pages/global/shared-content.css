@@ -4,51 +4,6 @@
   align-items: center;
 }
 
-/* 线预算：正文纸卡是全站唯一重线容器；其余分隔一律细线（--line）。
-/* 正文主列 67rem：容纳最宽行档（60rem 文字 + 纸边 52px×2），行宽三档全部可见。+ 目录 220px。
-   有作者批注时（.has-annotations）多出一列批注栏，放在正文与目录之间——
-   这样大括号贴在正文右侧，而不会压到目录。 */
-.article-layout {
-  grid-template-columns: minmax(0, 67rem) 220px;
-  gap: 56px;
-  justify-content: center;
-}
-
-.article-layout.has-annotations {
-  grid-template-columns: minmax(0, 64rem) 200px 220px;
-  gap: 28px 44px;
-}
-
-/* 批注大括号要贴着纸卡右缘：把批注列向左压回 28px（列 gap 44 → 视觉 16）。 */
-.article-layout.has-annotations > .article-annotations {
-  margin-left: -28px;
-}
-
-/* 三列只在足够宽的屏上启用；1280 以下改回两列（正文+目录），隐藏批注列，
-   免得正文被三列挤到只剩 700 出头。 */
-@media (max-width: 1240px) {
-  .article-layout.has-annotations {
-    grid-template-columns: minmax(0, 67rem) 220px;
-  }
-
-  .article-layout.has-annotations > .article-annotations {
-    display: none;
-  }
-}
-
-/* 窄屏排不下三列：隐藏独立的批注列（手机上没有「页边」，正文里的红色竖线提示
-   仍在，读者也能看到被注段落的标记）。断点与下方「正文单列」的 1100 对齐，
-   否则 has-annotations 的两列模板会覆盖 1100 的单列，正文被挤成窄条。 */
-@media (max-width: 1100px) {
-  .article-layout.has-annotations {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .article-layout.has-annotations > .article-annotations {
-    display: none;
-  }
-}
-
 /* .action-btn / .action-count 基础盒型：DocActions 组件被 ArticleDetail 与 DocDetail
    共用，后者只引 docs+site-misc，放在这里才对两条路由同时成立。
    articles.css 只保留列表页/详情页特有的间距部分。 */
@@ -78,7 +33,7 @@
 
 .action-btn:hover:not(:disabled) {
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+  background: var(--hover);
 }
 
 .action-btn:hover:not(:disabled) svg {
@@ -95,9 +50,7 @@
 }
 
 .action-btn.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .action-btn.active svg {
@@ -118,47 +71,16 @@
   display: none;
 }
 
-.docs-layout {
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 56px;
-}
-
-.docs-layout--overview {
-  grid-template-columns: 230px minmax(0, 1fr);
-}
-
-/* 知识库两栏：左树导航 + 正文纸卡。页内目录由浮动 TocDrawer 承担。 */
-.docs-layout--toc {
-  grid-template-columns: 230px minmax(0, 1fr);
-  gap: 44px;
-}
-
 .docs-side {
   position: sticky;
-  max-height: calc(100vh - 120px);
-}
-
-.docs-side .docs-side-close {
-  display: none;
+  max-height: calc(100svh - var(--header-h) - var(--space-8));
 }
 
 .docs-article {
   max-width: 960px;
 }
 
-.auth-layout {
-  grid-template-columns: 1fr 1fr;
-  gap: 70px;
-  min-height: 640px;
-}
 
-.auth-art {
-  display: flex;
-}
-
-.auth-panel {
-  max-width: 440px;
-}
 
 .editor-head {
   align-items: center;

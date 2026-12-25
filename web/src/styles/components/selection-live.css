@@ -1,4 +1,9 @@
-/* ---------- 文章详情底部返回（正文末尾、评论之前） ---------- */
-.article-back {
-  margin: var(--space-5) 0 var(--space-2);
+.article-back-row .article-back {
+  color: var(--ink-faint);
+  text-decoration: none;
+  font-weight: 400;
+}
+
+.article-back-row .article-back:hover {
+  color: var(--accent-strong);
 }

@@ -1,112 +1,39 @@
 <script setup>
-import { pageData, docsPageSize as pageSize } from '../router/pageData'
-import { useRoute } from 'vue-router'
 import { computed, onMounted, ref } from 'vue'
-import { api } from '../api/client'
+import { useRoute, useRouter } from 'vue-router'
 import { auth } from '../stores/auth'
-import { toastError } from '../stores/toast'
-import { buildTree } from '../utils/tree'
-import DocTree from '../components/DocTree.vue'
-import DocCard from '../components/DocCard.vue'
-import DocCardSkeleton from '../components/DocCardSkeleton.vue'
-import EmptyState from '../components/EmptyState.vue'
-import Icon from '../components/Icon.vue'
+import { pageData } from '../router/pageData'
 import { usePageMeta } from '../composables/usePageMeta'
-import '../styles/pages/docs.css'
-import '../styles/pages/site-misc.css'
+import EmptyState from '../components/EmptyState.vue'
 
 const route = useRoute()
-const tree = ref([])
-const docs = ref([])
-const loading = ref(true)
-const loadingMore = ref(false)
-const total = ref(0)
-const page = ref(1)
+const router = useRouter()
 const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
-const hasMore = computed(() => docs.value.length < total.value)
+const failed = ref(false)
+const ready = ref(false)
+usePageMeta(() => ({ title: '知识库', description: '按主题整理的长期笔记', url: '/docs' }))
 
-usePageMeta(() => ({
-  title: '知识库',
-  description: '按主题整理的长期笔记：手册、速查、清单。',
-  image: '/api/art/cover.png?seed=docs&kind=site',
-  url: '/docs'
-}))
-
+// 非空目录已由路由守卫打开具体文档。这里区分空目录与加载失败。
 onMounted(async () => {
   try {
-    const [treeData, docData] = await pageData(route)
-    tree.value = buildTree(treeData.items)
-    docs.value = docData.items
-    total.value = docData.total || 0
-    page.value = 1
-  } catch (err) {
-    toastError(err)
+    await pageData(route)
+  } catch {
+    failed.value = true
   } finally {
-    loading.value = false
+    ready.value = true
   }
 })
-
-// loadMore 加载更多知识库文档。
-async function loadMore() {
-  if (loadingMore.value || !hasMore.value) return
-  loadingMore.value = true
-  try {
-    const data = await api.get('/docs', { kind: 'doc', page: page.value + 1, pageSize })
-    // 翻页期间新文档会把旧页整体后移，追加时按 id 去重防重复渲染。
-    const seen = new Set(docs.value.map((doc) => doc.id))
-    docs.value = [...docs.value, ...(data.items || []).filter((doc) => !seen.has(doc.id))]
-    page.value = Number(data.page) || page.value + 1
-    total.value = data.total || 0
-  } catch (err) {
-    toastError(err)
-  } finally {
-    loadingMore.value = false
-  }
-}
 </script>
 
 <template>
   <div class="page docs-page">
-
-    <div class="container docs-layout docs-layout--overview">
-      <aside class="docs-side">
-        <div class="docs-side-head">
-          <span>目录</span>
-        </div>
-        <DocTree :nodes="tree" />
-        <p v-if="!tree.length && !loading" class="muted docs-side-empty">还没有建立文档目录。</p>
-      </aside>
-
-      <div class="docs-content">
-        <div v-if="loading || docs.length" class="section-head section-head--tight">
-          <div>
-            <h2>全部文档</h2>
-          </div>
-          <RouterLink v-if="staff" to="/write?kind=doc" class="text-link">新建文档 <Icon name="plus" :size="14" /></RouterLink>
-        </div>
-        <div v-if="loading" class="doc-grid">
-          <DocCardSkeleton v-for="i in 4" :key="i" />
-        </div>
-        <EmptyState
-          v-else-if="!docs.length"
-          icon="book"
-          title="知识库还是空的"
-          description="先创建一篇文档，再用「上级文档」把它组织成树。"
-        >
-          <RouterLink v-if="staff" to="/write?kind=doc" class="btn btn-primary btn-sm">新建文档</RouterLink>
-        </EmptyState>
-        <template v-else>
-          <div class="doc-grid">
-            <DocCard v-for="doc in docs" :key="doc.id" :doc="doc" />
-          </div>
-          <div v-if="hasMore" class="docs-more">
-            <button class="btn btn-ghost" type="button" :disabled="loadingMore" @click="loadMore">
-              {{ loadingMore ? '加载中…' : '加载更多' }}
-              <Icon v-if="!loadingMore" name="chevronDown" :size="15" />
-            </button>
-          </div>
-        </template>
-      </div>
+    <div v-if="ready" class="container page-loading">
+      <EmptyState v-if="failed" icon="info" title="暂时无法加载目录">
+        <button type="button" class="btn btn-ghost" @click="router.go(0)">重新加载目录</button>
+      </EmptyState>
+      <EmptyState v-else icon="book" title="知识库还是空的" :description="staff ? '写下第一篇文档，之后可以用上级文档组织目录。' : '暂时没有可以阅读的文档。'">
+        <RouterLink v-if="staff" to="/write?kind=doc" class="btn btn-primary btn-sm">新建文档</RouterLink>
+      </EmptyState>
     </div>
   </div>
 </template>

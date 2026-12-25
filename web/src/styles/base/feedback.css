@@ -6,7 +6,7 @@
   align-items: center;
   gap: 12px;
   padding: 72px 28px;
-  border: var(--line-width) solid var(--line);
+  border: 0;
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--surface) 60%, transparent);
   text-align: center;
@@ -78,7 +78,7 @@
 }
 
 .page-num.active {
-  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  border-color: transparent;
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;

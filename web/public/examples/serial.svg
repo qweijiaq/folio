@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 320" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="22">
+  <style>
+    svg { color: #474747; fill: currentColor }
+    .plot { fill: #f5f5f6 }
+    .bar { fill: #444 }
+    .end { fill: #bf422b }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #d6d6d6 }
+      .plot { fill: #1f1f22 }
+      .bar { fill: #cecece }
+      .end { fill: #ff795d }
+    }
+  </style>
+  <rect class="plot" width="700" height="320"/>
+  <text x="32" y="42">完成时间 (ms)</text>
+  <path d="M98 254h550" stroke="currentColor" opacity=".18"/><text x="76" y="261" font-size="20" text-anchor="end">0</text>
+  <path d="M98 194h550" stroke="currentColor" opacity=".18"/><text x="76" y="201" font-size="20" text-anchor="end">200</text>
+  <path d="M98 134h550" stroke="currentColor" opacity=".18"/><text x="76" y="141" font-size="20" text-anchor="end">400</text>
+  <path d="M98 74h550" stroke="currentColor" opacity=".18"/><text x="76" y="81" font-size="20" text-anchor="end">600</text>
+  <text x="166" y="294" text-anchor="middle">文章</text><rect class="bar" x="128" y="194" width="76" height="60" rx="4"/>
+  <text x="356" y="294" text-anchor="middle">作者</text><rect class="bar" x="318" y="134" width="76" height="120" rx="4"/>
+  <text x="546" y="294" text-anchor="middle">评论</text><rect class="end" x="508" y="74" width="76" height="180" rx="4"/>
+</svg>

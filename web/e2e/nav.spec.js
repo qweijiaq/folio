@@ -7,7 +7,7 @@ import { apiLogin, authHeader, loginHeadersWithIP } from './helpers'
 // 既省配额，也不依赖登录页的表单时序。
 async function loginAs(page, request, username, ip) {
   const token = await apiLogin(request, username, loginHeadersWithIP(ip))
-  await page.context().addCookies([{ name: 'folio_token', value: token, url: 'http://127.0.0.1:8091' }])
+  await page.context().addCookies([{ name: 'folio_token', value: token, url: test.info().project.use.baseURL }])
 }
 
 test('移动菜单限高自滚，390×260 下能滚到底部点到「我的」', async ({ page, request }) => {
@@ -46,6 +46,8 @@ test('admin 角色下拉开合时没有横向跳变', async ({ page, request }) 
   await loginAs(page, request, 'weijia', '10.9.7.31')
   await page.goto('/admin?tab=users')
   const trigger = page.locator('#new-user-role')
+  await expect(trigger).toBeHidden()
+  await page.locator('.user-create summary').press('Enter')
   await expect(trigger).toBeVisible()
   // 先手动滚进视口并等停：SelectBox 把「页面滚动」当成菜单该关的信号
   // （onWindowScroll），若等到 click() 自己触发滚动对齐，菜单会开完立刻被关。
@@ -146,6 +148,6 @@ test('桌面主导航保留文章和知识库，头像菜单支持键盘返回',
 test('旧书签跳转到保留栏目', async ({ page }) => {
   for (const [oldPath, target] of [['collections/17','series'], ['reading','articles'], ['reports','articles'], ['media/video',''], ['watch',''], ['links',''], ['changelog',''], ['trajectory',''], ['questions',''], ['shouts','']]) {
     await page.goto('/' + oldPath + '?page=9')
-    await expect(page).toHaveURL('http://127.0.0.1:8091/' + target)
+    await expect(page).toHaveURL('/' + target)
   }
 })

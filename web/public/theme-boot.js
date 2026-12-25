@@ -5,7 +5,7 @@
 (function () {
   try {
     var KEY = 'folio.theme';
-    var COLORS = { light: '#ffffff', dark: '#0a0a0a' };
+    var COLORS = { light: '#ffffff', dark: '#18181b' };
     var stored = null;
     try {
       stored = localStorage.getItem(KEY);

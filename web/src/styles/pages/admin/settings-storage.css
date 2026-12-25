@@ -1,10 +1,6 @@
 /* 设置拆卡（第 30 条）：每卡独立保存 + 状态行 */
 .settings-card {
-  margin: 18px 0;
-  padding: 18px 20px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  margin-block: var(--space-5);
 }
 
 .settings-card-head {
@@ -46,18 +42,18 @@
 }
 
 .settings-subcard {
-  padding: 12px;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-sm, 8px);
-  margin: 10px 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  margin-block: var(--space-compact);
+  background: var(--surface-2);
 }
 
 /* 存储面板：本地磁盘的不备份代价显式提示（第 33 条） */
 .storage-warning {
   margin: 12px 0 0;
   padding: 10px 12px;
-  border-left: 3px solid var(--danger, #b4452e);
-  background: rgba(180, 69, 46, 0.06);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
   color: var(--ink-soft);
   font-size: 13px;
   line-height: 1.7;
@@ -106,7 +102,7 @@
 
 .storage-migrate-bar {
   height: 6px;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--line);
   overflow: hidden;
 }

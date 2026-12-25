@@ -1,4 +1,5 @@
 <script setup>
+import Icon from '../../components/Icon.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
@@ -32,6 +33,8 @@ const projectStatusOptions = [
   { value: 'active', label: '在做（active）' },
   { value: 'archived', label: '已归档（archived）' }
 ]
+const editor = ref(null)
+const titleField = ref(null)
 const editingProject = ref(0)
 const savingProject = ref(false)
 
@@ -47,6 +50,10 @@ async function loadProjectsAdmin() {
 
 // resetProjectForm 重置项目编辑表单。
 function resetProjectForm() {
+  if (editor.value) {
+    editor.value.open = false
+    editor.value.querySelector('summary')?.focus({ preventScroll: true })
+  }
   editingProject.value = 0
   projectForm.title = ''
   projectForm.summary = ''
@@ -79,6 +86,9 @@ function editProject(item) {
   projectForm.featured = item.featured === true
   projectForm.status = item.status === 'archived' ? 'archived' : 'active'
   projectForm.sort = item.sort || 0
+  editor.value.open = true
+  titleField.value.focus({ preventScroll: true })
+  titleField.value.scrollIntoView({ block: 'center' })
 }
 
 // parseProjectTags 解析项目标签输入。
@@ -170,11 +180,16 @@ onMounted(loadProjectsAdmin)
       <p>项目墙上的卡片。可以链接到项目主页或 GitHub，也可以只放一张说明卡片。</p>
     </header>
 
-    <form class="settings-form project-admin-form" @submit.prevent="saveProject">
+    <details class="disclosure-panel project-editor" ref="editor">
+      <summary class="disclosure-summary">
+        {{ editingProject ? '编辑项目' : '新建项目' }}
+        <Icon name="chevronDown" class="disclosure-arrow" :size="14" />
+      </summary>
+    <form class="disclosure-body settings-form project-admin-form" @submit.prevent="saveProject">
       <div class="form-row">
         <div class="field">
           <label for="project-title">项目名称</label>
-          <input id="project-title" v-model="projectForm.title" maxlength="80" placeholder="例如：知微" />
+          <input ref="titleField" id="project-title" v-model="projectForm.title" maxlength="80" placeholder="例如：知微" />
         </div>
         <div class="field">
           <label for="project-sort">排序 <span class="hint">数字越小越靠前</span></label>
@@ -243,6 +258,7 @@ onMounted(loadProjectsAdmin)
         </button>
       </div>
     </form>
+    </details>
 
     <p v-if="loading" class="muted loading-line">正在加载项目…</p>
     <EmptyState

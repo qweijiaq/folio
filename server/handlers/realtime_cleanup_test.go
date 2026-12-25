@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -157,5 +158,32 @@ func TestWebSocketHandshakeFailureReleasesHeartbeat(t *testing.T) {
 	// 允许少量抖动（net/http 空闲连接清理等），但不能整批滞留。
 	if after-before > rounds/3 {
 		t.Fatalf("就绪帧写失败后 goroutine 滞留：修复前 %d，之后 %d（%d 轮）", before, after, rounds)
+	}
+}
+
+func TestAttachmentProgressIsPrivate(t *testing.T) {
+	api := &API{Hub: newWSHub()}
+	owner, other := newWSClient(nil, "a"), newWSClient(nil, "b")
+	api.Hub.add(1, owner)
+	api.Hub.add(2, other)
+	progress := api.attachmentProgress(1, "file-one")
+	progress(100, 20)
+	progress(100, 100)
+	for _, sent := range []int{20, 100} {
+		select {
+		case raw := <-owner.send:
+			var frame struct {
+				Type, ID    string
+				Sent, Total int
+			}
+			if err := json.Unmarshal(raw, &frame); err != nil || frame.Type != "attachment.progress" || frame.ID != "file-one" || frame.Sent != sent || frame.Total != 100 {
+				t.Fatalf("进度错误 %s", raw)
+			}
+		default:
+			t.Fatal("没有收到进度")
+		}
+	}
+	if len(other.send) != 0 {
+		t.Fatal("不应向其他用户发送进度")
 	}
 }

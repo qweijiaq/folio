@@ -1,23 +1,13 @@
-/* 瑞士结构线与黑白高对比交互。状态变化仅通过反色、边框与线宽表达。 */
-.btn, .select-box-trigger, .select-box-menu, .page-num {
-  border-radius: 0;
-}
-
+/* 表单、菜单与工具栏共用控件状态。 */
 .btn:not(.icon-btn) {
   font-family: var(--sans);
-  font-weight: 600;
-  letter-spacing: .04em;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .btn:focus-visible, button.select-box-trigger:focus-visible {
   outline: var(--line-width-heavy) solid var(--accent);
   outline-offset: var(--line-width-heavy);
-}
-
-.btn.btn-ghost:hover:not(:disabled) {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
 }
 
 button.btn:disabled, button.btn:disabled:hover {
@@ -30,7 +20,8 @@ button.btn:disabled, button.btn:disabled:hover {
   transform: none;
 }
 
-.list-page .filter-bar {
+.list-page .index-tags {
+  display: flex;
   align-items: center;
   padding: 0;
   border: none;
@@ -38,7 +29,7 @@ button.btn:disabled, button.btn:disabled:hover {
   gap: var(--space-2);
 }
 
-.filter-bar .filter-tags {
+.index-tags .filter-tags {
   min-width: 0;
   flex: 1 1 30rem;
   gap: var(--space-half);
@@ -49,9 +40,9 @@ button.btn:disabled, button.btn:disabled:hover {
 .filter-tags button:is(:first-child, .tag--more), .filter-tags .tag-count { flex: none; }
 .filter-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.admin-filters .tag, .filter-tags .tag, .article-tags .tag .tag {
-  border-radius: 0;
-  font: 500 var(--fs-small)/1.8 var(--sans);
+:is(.admin-filters, .filter-tags, .article-tags) .tag {
+  border-radius: var(--radius-sm);
+  font: 400 var(--fs-control)/1.8 var(--sans);
 }
 
 :is(.admin-filters, .filter-tags, .article-tags) .tag:not(.tag--more)::before {
@@ -59,45 +50,40 @@ button.btn:disabled, button.btn:disabled:hover {
 }
 
 :is(.admin-filters, .filter-tags) .tag.tag--active, .reading-tabs .reading-tab.active {
-  color: var(--paper);
-  background: var(--ink);
-  font-weight: 600;
-  box-shadow: none;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  font-weight: 500;
   border-color: transparent;
 }
 
-.reading-tabs .reading-tab {
-  font-family: var(--sans);
-  border-radius: 0;
-}
-
 div.segmented {
-  border-radius: 0;
-  border-color: var(--line-strong);
-  background: var(--paper-soft);
+  border: 0;
+  border-radius: var(--radius-sm);
+  gap: var(--space-half);
+  padding: var(--space-half);
+  background: var(--surface-2);
 }
 
 .segmented button.active {
-  border-radius: 0;
-  background: var(--ink);
-  color: var(--paper);
-  box-shadow: none;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-sm);
 }
 
 .select-box.open .select-box-trigger {
-  border-color: var(--ink);
-  box-shadow: inset 0 calc(-1 * var(--line-width-heavy)) var(--ink);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .select-box-menu[role=listbox] {
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: var(--space-1);
 }
 
 .select-box-menu .select-box-option.selected {
-  color: var(--paper);
-  background: var(--ink);
-  font-weight: 600;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
 }
 
 .select-box-option.active:not(:disabled) {
@@ -122,8 +108,8 @@ div.segmented {
 
 .field > label:first-child, .field > .field-label {
   color: var(--ink-soft);
-  font: 600 var(--fs-small)/1.65 var(--sans);
-  letter-spacing: .04em;
+  font: 500 var(--fs-small)/1.65 var(--sans);
+  letter-spacing: 0;
 }
 
 .field:focus-within > label:first-child { color: var(--ink); }
@@ -138,14 +124,14 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button,
 input::-webkit-search-cancel-button { appearance: none; }
 
 .field :is(input:not([type=checkbox],[type=file],[type=radio]),textarea) {
-  border-radius: var(--radius-xs);
-  background-color: color-mix(in srgb, var(--surface) 80%, var(--paper));
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
 }
 
 .field :is(input, textarea):not([type=checkbox],[type=radio]):focus {
   background-color: var(--surface);
   border-color: var(--accent);
-  box-shadow: inset var(--line-width-heavy) 0 var(--accent), 0 0 0 var(--line-width-heavy) var(--accent-wash);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .field :is(input,textarea):disabled, .select-box.disabled .select-box-trigger {
@@ -186,8 +172,9 @@ input:is([type=checkbox],[type=radio]):checked::before { transform: scale(1); }
 input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allowed; }
 
 :is(.command-panel, .confirm-panel, .revision-panel)[aria-modal=true] {
-  border-radius: 0;
-  border: var(--line-width) solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  border: var(--rule);
+  box-shadow: var(--shadow-lg);
 }
 
 .confirm-panel, .command-panel .command-empty {
@@ -210,19 +197,19 @@ input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allo
 }
 
 @media (max-width: 640px) {
-  .list-page .filter-bar { padding-inline: var(--space-half); }
-  .filter-bar .filter-tags { flex-basis: 100%; width: 100%; }
-  .filter-bar .filter-right { width: 100%; }
+  .list-page .index-tags { padding-inline: var(--space-half); }
+  .index-tags .filter-tags { flex-basis: 100%; width: 100%; }
+  .articles-index .filter-right { width: 100%; }
 }
 
-/* 书目行保留原有操作区，以浅底标记当前阅读位置。 */
+/* 列表在悬停和键盘操作时突出当前行。 */
 .content-list .content-row {
   padding-inline: var(--space-compact);
   transition: background-color var(--dur-base), box-shadow var(--dur-base);
 }
 
 .content-list .content-row-title {
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -250,5 +237,5 @@ input:is([type=checkbox],[type=radio]):disabled { opacity: .55; cursor: not-allo
 
 .field .tag-editor:focus-within {
   border-color: var(--accent);
-  box-shadow: inset var(--line-width-heavy) 0 var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }

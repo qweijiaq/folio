@@ -2,7 +2,7 @@
 // 编辑器设置栏里的附件管理块（上传文件 / 添加链接 / 排序 / 移除）。
 // 契约：form 直接传壳层的 reactive 表单对象引用，附件的增删排序就地改
 // form.attachments，与拆分前壳层内联实现完全一致（不复制、不 emit）。
-import { reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import { site } from '../../stores/site'
 import { api } from '../../api/client'
 import { toast, toastError } from '../../stores/toast'
@@ -14,7 +14,30 @@ const props = defineProps({
 })
 
 const attachmentInput = ref(null)
-const attachmentUploading = ref(false)
+const uploadButton = ref(null)
+const transfer = ref(null)
+const attachmentUploading = computed(() => !!transfer.value)
+const percent = computed(() => Math.floor(transfer.value.ratio * 100))
+const phase = computed(() => {
+  if (transfer.value.cloud) return percent.value === 100 ? '等待云端确认' : '保存到云端'
+  return percent.value === 100 ? '服务器处理中' : '上传到服务器'
+})
+let controller
+let timer
+function onCloudProgress({ detail }) {
+  const current = transfer.value
+  if (!current || detail?.type !== 'attachment.progress' || detail.id !== current.id || !detail.total) return
+  current.cloud = true
+  current.ratio = Math.min(1, detail.sent / detail.total)
+}
+function stopTracking() {
+  clearInterval(timer)
+  window.removeEventListener('folio:ws', onCloudProgress)
+}
+onBeforeUnmount(() => {
+  controller?.abort()
+  stopTracking()
+})
 const attachmentLinkOpen = ref(false)
 const attachmentLink = reactive({ title: '', url: '' })
 
@@ -29,20 +52,41 @@ async function uploadAttachments(files) {
     toast(`单个附件不能超过 ${site.maxAttachmentMB} MB`, 'error')
     return
   }
-  attachmentUploading.value = true
+  controller = new AbortController()
+  const { signal } = controller
+  let added = 0
+  window.addEventListener('folio:ws', onCloudProgress)
+  timer = setInterval(() => {
+    if (transfer.value) transfer.value.seconds = Math.floor((Date.now() - transfer.value.started) / 1000)
+  }, 1000)
   try {
-    let added = 0
     for (const file of files) {
       if (props.form.attachments.length >= 12) break
-      const item = await api.uploadAttachment(file)
+      const id = crypto.getRandomValues(new Uint32Array(4)).join('-')
+      transfer.value = {
+        id, name: file.name, size: file.size, index: added + 1, count: files.length,
+        ratio: 0, cloud: false, seconds: 0, started: Date.now()
+      }
+      const item = await api.uploadAttachment(file, {
+        signal, uploadId: id,
+        onProgress(ratio) {
+          if (transfer.value?.id === id && !transfer.value.cloud) transfer.value.ratio = ratio
+        }
+      })
+      if (signal.aborted) return
       props.form.attachments.push({ ...item, kind: 'file' })
       added += 1
     }
     if (added) toast(`已添加 ${added} 个附件`)
   } catch (err) {
-    toastError(err)
+    if (signal.aborted) {
+      if (uploadButton.value) toast(added ? `已取消，保留已添加的 ${added} 个附件` : '已取消上传')
+    } else toastError(err)
   } finally {
-    attachmentUploading.value = false
+    stopTracking()
+    controller = null
+    transfer.value = null
+    if (signal.aborted) await nextTick(() => uploadButton.value?.focus())
   }
 }
 
@@ -96,7 +140,7 @@ function moveAttachment(index, delta) {
   ;[list[index], list[target]] = [list[target], list[index]]
   props.form.attachments = list
 }
-defineExpose({ get busy() { return attachmentUploading.value || attachmentLinkOpen.value } })
+defineExpose({ uploading: attachmentUploading, get busy() { return attachmentUploading.value || attachmentLinkOpen.value } })
 </script>
 
 <template>
@@ -124,10 +168,29 @@ defineExpose({ get busy() { return attachmentUploading.value || attachmentLinkOp
       </div>
     </div>
     <div class="attachment-editor-actions-row">
-      <button class="btn btn-ghost btn-sm" type="button" :disabled="attachmentUploading" @click="attachmentInput?.click()">
-        {{ attachmentUploading ? '上传中…' : '上传文件' }}
+      <button ref="uploadButton" class="btn btn-ghost btn-sm" type="button" :disabled="attachmentUploading" @click="attachmentInput?.click()">
+        上传文件
       </button>
-      <span class="hint">PDF、Office、压缩包、Markdown、图片等</span>
+      <button v-if="transfer" class="text-link" type="button" @click="controller?.abort()">取消上传</button>
+      <span v-else class="hint">PDF、Office、压缩包、Markdown、图片等</span>
+    </div>
+    <div v-if="transfer" class="attachment-upload">
+      <div class="attachment-upload-line">
+        <span :title="transfer.name">{{ truncateMiddle(transfer.name, 24) }}</span>
+        <span v-if="transfer.count > 1">{{ transfer.index }} / {{ transfer.count }}</span>
+      </div>
+      <div class="attachment-upload-line">
+        <span role="status">{{ phase }}</span>
+        <strong v-if="percent < 100">{{ percent }}%</strong>
+      </div>
+      <div class="attachment-upload-track" role="progressbar"
+           :aria-label="phase" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100">
+        <div :style="{ transform: 'scaleX(' + transfer.ratio + ')' }"></div>
+      </div>
+      <div class="attachment-upload-line hint">
+        <span>{{ formatBytes(Math.floor(transfer.ratio * transfer.size)) }} / {{ formatBytes(transfer.size) }}</span>
+        <span>{{ transfer.seconds }} 秒</span>
+      </div>
     </div>
     <div v-if="attachmentLinkOpen" class="attachment-link-form">
       <input v-model="attachmentLink.title" maxlength="120" placeholder="链接名称（留空用域名）" />

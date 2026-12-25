@@ -44,17 +44,17 @@ button.tag {
 }
 
 .tag--active {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .tag--active::before {
-  color: var(--paper);
+  color: var(--accent-strong);
 }
 
 .tag--active:hover {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .tag--more::before {
@@ -105,9 +105,9 @@ button.tag {
   display: inline-flex;
   align-items: center;
   padding: 1px 8px;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: transparent;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
   color: var(--ink-soft);
   font-family: var(--sans);
   font-size: 12px;
@@ -136,8 +136,8 @@ button.tag {
 .badge.badge-scheduled::before { background: var(--accent); }
 
 .badge-admin {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 /* ---------- 标签页 ---------- */
@@ -145,8 +145,8 @@ button.tag {
 .tabs {
   display: flex;
   gap: 6px;
-  margin-bottom: 28px;
-  border-bottom: var(--line-width) solid var(--line);
+  margin-bottom: var(--space-4);
+  padding: var(--space-half);
   overflow-x: auto;
 }
 
@@ -154,10 +154,9 @@ button.tag {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-bottom: -1px;
-  padding: 10px 14px;
+  padding: var(--space-1) var(--space-2);
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--ink-soft);
   font-family: var(--sans);
@@ -169,13 +168,14 @@ button.tag {
 }
 
 .tabs button:hover {
+  background: var(--hover);
   color: var(--ink);
 }
 
 .tabs button.active {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
+  background: var(--current);
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .tabs button > span {

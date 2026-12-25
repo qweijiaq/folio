@@ -180,7 +180,7 @@ onMounted(loadProfile)
 
       <div class="container profile-body">
         <div class="tabs">
-          <button v-for="item in tabs" :key="item.key" type="button" :class="{ active: tab === item.key }" @click="setTab(item.key)">
+          <button v-for="item in tabs" :key="item.key" type="button" :class="{ active: tab === item.key }" :aria-pressed="tab === item.key" @click="setTab(item.key)">
             {{ item.label }} <span>{{ item.count }}</span>
           </button>
         </div>
@@ -196,7 +196,7 @@ onMounted(loadProfile)
               description="内容会在这里按时间排列。"
             />
             <div v-else-if="docs.length" class="doc-grid">
-              <DocCard v-for="doc in docs" :key="doc.id" :doc="doc" />
+              <DocCard v-for="doc in docs" :key="doc.id" :doc="doc" hide-author />
             </div>
           </div>
           <Pagination v-if="docTotal > docPageSize" :page="docPage" :total="docTotal" :page-size="docPageSize" @change="changeDocPage" />

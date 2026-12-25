@@ -2,11 +2,13 @@ package storage
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"folio/server/config"
@@ -80,6 +82,7 @@ func TestQiniuUploadWithFakeEndpoint(t *testing.T) {
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Reqid", "fake-reqid")
+		io.Copy(io.Discard, r.Body)
 		uploads++
 		_, _ = w.Write([]byte(`{"key":"folio/2026/10/a.png","hash":"fake"}`))
 	}))
@@ -102,6 +105,20 @@ func TestQiniuUploadWithFakeEndpoint(t *testing.T) {
 	if uploads != 1 || object.Key != "folio/2026/10/a.png" || object.URL != "https://cdn.example.com/folio/2026/10/a.png" {
 		t.Fatalf("七牛上传结果不正确: uploads=%d object=%#v", uploads, object)
 	}
+	const size = 2 << 20
+	var intermediate, finished atomic.Bool
+	_, err = q.putReader(context.Background(), "attachments/manual.pdf", strings.NewReader(strings.Repeat("a", size)), size, "application/pdf", func(total, sent int64) {
+		if total == size && sent > 0 && sent < total {
+			intermediate.Store(true)
+		}
+		if total == size && sent == total {
+			finished.Store(true)
+		}
+	})
+	if err != nil || !intermediate.Load() || !finished.Load() {
+		t.Fatalf("七牛进度 intermediate=%t finished=%t err=%v", intermediate.Load(), finished.Load(), err)
+	}
+
 }
 
 func TestManagerRuntimeConfigure(t *testing.T) {

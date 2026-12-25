@@ -105,6 +105,8 @@ test('旧发布助手进入写作导入，单篇直接回填编辑器', async ({
 test('the mobile menu lists the main nav items, search, and highlights the current page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/docs')
+  await expect(page).toHaveURL(/\/docs\/\d+$/)
+  const docPath = new URL(page.url()).pathname
   await page.locator('.mobile-toggle').click()
   const nav = page.locator('.mobile-nav')
   await expect(nav).toBeVisible()
@@ -122,7 +124,7 @@ test('the mobile menu lists the main nav items, search, and highlights the curre
   await nav.getByRole('button', { name: '搜索' }).click()
   await expect(page.locator('.command-panel')).toBeVisible()
   await expect(nav).toHaveCount(0)
-  expect(new URL(page.url()).pathname).toBe('/docs')
+  expect(new URL(page.url()).pathname).toBe(docPath)
 })
 
 test('登录后窄屏只在标签栏内部滚动，管理和个人页面不横溢', async ({ page }) => {
@@ -187,4 +189,19 @@ test('搜索可切换到 AI，保留关键词且不自动发送问题', async ({
   await page.getByRole('link', { name: '搜索结果', exact: true }).click()
   await expect(page.locator('.search-form input')).toHaveValue('Vue')
   expect(requests).toHaveLength(0)
+})
+
+test('小屏私信列表完整显示时间和未读数，进入对话后可返回', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await login(page)
+  await page.goto('/messages?tab=messages')
+  const first = page.locator('.conv-item').first()
+  await expect(first.locator('time')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.thread-panel')).toBeHidden()
+  const bounds = await page.locator('.conv-panel').boundingBox()
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320)
+  await first.click()
+  await expect(page.locator('.conv-panel')).toBeHidden()
+  await page.getByRole('button', { name: '返回会话列表' }).click()
+  await expect(first).toBeVisible()
 })

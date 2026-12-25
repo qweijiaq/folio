@@ -14,13 +14,13 @@
   font-size: 12px;
 }
 
-/* 文章底部：返回列表 + 订阅，并排放在正文末尾（12px 弱化，不与正文竞争） */
+/* 翻页之后仍可直接回到文章索引。 */
 .article-back-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 30px;
-  font-size: 12px;
+  margin-top: var(--space-3);
+  font-size: var(--fs-meta);
 }

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { apiLogin, login, loginHeadersWithIP } from './helpers'
 
 // 间距与封面残留守卫（2026-12-09 复盘）：
-// ① 文章页头部各块必须保持呼吸间距——负 margin 曾把「收录于合集」顶到 byline 上；
+// ① 文章页头部各块保持间距，合集标题只在未显示篇目栏时放在标题上方。
 // ② 站内封面已整体下线（分享卡/编辑器/列表卡），cover-img 不得回流。
 
 test.describe('间距与封面残留守卫', () => {
@@ -16,12 +16,11 @@ test.describe('间距与封面残留守卫', () => {
         const r = el.getBoundingClientRect()
         return { top: r.top + scrollY, bottom: r.bottom + scrollY }
       }
-      const chain = ['.article-kicker', '.article-head h1', '.article-abstract', '.article-byline', '.article-series-note', '.prose-sheet']
-        .map(y)
+      const chain = ['.article-series-note', '.article-head h1', '.article-abstract', '.article-byline', '.prose-sheet']
+        .map(y).filter(Boolean)
       const out = []
       for (let i = 1; i < chain.length; i++) {
-        // 合集行可能未配置（无 series）：跳过缺失环节。
-        if (chain[i] && chain[i - 1]) out.push(chain[i].top - chain[i - 1].bottom)
+        out.push(chain[i].top - chain[i - 1].bottom)
       }
       return out
     })

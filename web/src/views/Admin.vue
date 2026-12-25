@@ -9,10 +9,8 @@ import { api } from '../api/client'
 import { auth, refreshMe } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { confirmDialog } from '../stores/confirm'
-import { roleLabel } from '../utils/format'
 import { useGuardedAsync } from '../composables/useRequest'
-import UserAvatar from '../components/UserAvatar.vue'
-import Icon from '../components/Icon.vue'
+import WorkspaceIdentity from '../components/WorkspaceIdentity.vue'
 import PasswordInput from '../components/PasswordInput.vue'
 import SelectBox from '../components/SelectBox.vue'
 import DashboardPanel from './admin/DashboardPanel.vue'
@@ -265,15 +263,7 @@ onMounted(async () => {
 
     <div v-if="staff" class="container me-layout">
       <aside class="me-side">
-        <div class="me-card">
-          <UserAvatar :username="auth.user.username" :nickname="auth.user.nickname" :size="72" />
-          <h2>{{ auth.user.nickname }}</h2>
-          <span class="me-handle">@{{ auth.user.username }}</span>
-          <span class="badge badge-admin">{{ roleLabel(auth.user.role) }}</span>
-          <p>{{ isSuper ? '你可以写作、管理全部内容，并设置管理员。' : '你可以写作和管理自己的内容。' }}</p>
-          <RouterLink :to="`/u/${auth.user.username}`" class="text-link">查看公开主页</RouterLink>
-        </div>
-
+        <WorkspaceIdentity admin />
         <PanelNav :groups="tabGroups" :current="tab" label="后台分区" @select="setTab" />
       </aside>
 

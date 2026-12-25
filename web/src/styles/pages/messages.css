@@ -12,6 +12,7 @@
 }
 
 .conv-panel {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -23,7 +24,6 @@
   align-items: center;
   gap: 8px;
   padding: 12px;
-  border-bottom: var(--line-width) solid var(--line);
   color: var(--ink-faint);
 }
 
@@ -103,7 +103,7 @@
   width: 100%;
   padding: 14px 16px;
   border: 0;
-  border-bottom: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
   background: none;
   text-align: left;
   cursor: pointer;
@@ -134,6 +134,9 @@
 }
 
 .conv-top strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13.5px;
 }
 
@@ -166,7 +169,7 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--ink);
   color: var(--paper);
   font-size: 12px;
@@ -275,7 +278,7 @@
   gap: 12px;
   padding: 12px 24px;
   border-top: var(--line-width) solid var(--line);
-  border-bottom: var(--line-width) solid var(--line);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
 }
 
@@ -287,8 +290,8 @@
 
 .notif-filter {
   padding: 4px 10px;
-  border: 1px solid transparent;
-  border-radius: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-faint);
   font-size: 12px;
@@ -296,13 +299,12 @@
 
 .notif-filter:hover {
   color: var(--ink);
-  border-color: var(--line-strong);
+  background: var(--hover);
 }
 
 .notif-filter.active {
-  border-color: var(--ink);
-  color: var(--paper);
-  background: var(--ink);
+  color: var(--ink);
+  background: var(--current);
 }
 
 .notif-filter-count {
@@ -373,7 +375,7 @@
   width: 38px;
   height: 38px;
   border: var(--line-width) solid var(--line-strong);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink);
 }
@@ -405,4 +407,27 @@
 .notif-icon {
   margin-top: 4px;
   color: var(--ink-faint);
+}
+
+.messages-heading { display: flex; align-items: center; gap: var(--space-4); margin-block: var(--space-2) var(--space-3); }
+.messages-heading h1 { font: 520 var(--fs-reader-headline)/1.4 var(--display); }
+.messages-heading .tabs { margin: 0; }
+.messages-page .messages-layout { background: var(--paper); gap: var(--space-4); min-height: 0; }
+.messages-layout .conv-panel { background: transparent; }
+.messages-page .conv-search { margin: 0 0 var(--space-compact); border-radius: var(--radius-sm); padding-block: var(--space-half); }
+.conv-search .text-field { flex: 1; }
+.conv-search .text-field input { box-shadow: none; }
+.conv-search:focus-within { box-shadow: inset 0 0 0 var(--line-width) var(--accent); }
+.messages-page .conv-item { border-radius: var(--radius-sm); }
+.thread-panel > .empty-state { background: transparent; margin-block: auto; }
+.messages-page .thread-head--simple { min-height: 0; padding-block: var(--space-1); justify-content: flex-end; border: none; }
+.messages-page .thread-compose textarea { min-height: 3lh; max-height: 8lh; }
+@media (min-width: 641px) {
+  .messages-page .messages-layout:not(.messages-layout--single) { height: max(26rem, calc(100svh - var(--header-h) - 10rem)); }
+  .messages-page :is(.thread-panel, .conv-panel, .conv-list, .thread-body) { min-height: 0; }
+  .messages-page .thread-body { max-height: none; }
+}
+@media (max-width: 640px) {
+  .messages-heading { margin-block: 0 var(--space-2); gap: var(--space-2); }
+  .messages-page .messages-layout { gap: 0; }
 }

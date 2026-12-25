@@ -14,7 +14,7 @@
   .reading-bar,
   .back-to-top,
   .reading-tools,
-  .toc-fab,
+  .docs-topbar,
   .toc-drawer-overlay,
   .doc-actions,
   .revision-overlay,
@@ -109,11 +109,4 @@
 .article-head, .docs-article-head, .series-hero {
   position: relative;
   isolation: isolate;
-}
-
-.article-kicker .kicker-link {
-  color: var(--ink);
-  font: 600 var(--fs-meta)/1.7 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }

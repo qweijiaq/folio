@@ -82,9 +82,10 @@ const router = createRouter({
   routes,
   // scrollBehavior 控制路由切换后的滚动位置与平滑行为。
   scrollBehavior(to, from, saved) {
-    if (saved) {
-      const position = { top: saved.top }
-      return waitForPosition(() => document.documentElement.scrollHeight >= saved.top + window.innerHeight && position, position)
+    const listTop = to.name === 'articles' && from.name === 'article' && window.history.state?.articleListTop
+    if (saved || Number.isFinite(listTop)) {
+      const position = { top: saved?.top ?? listTop }
+      return waitForPosition(() => document.documentElement.scrollHeight >= position.top + window.innerHeight && position, position)
     }
     if (to.name === 'articles' && from.name === 'articles' && to.query.page !== from.query.page) return { top: 0 }
     if (to.hash) {
@@ -165,7 +166,16 @@ router.beforeEach(async (to) => {
 })
 
 router.beforeResolve(async (to, from) => {
-  await preparePage(to, from)
+  const target = await preparePage(to, from)
+  if (target !== undefined) return target
+  // 只在连续阅读文章时传递列表上下文，分享地址保持干净。
+  if (to.name === 'article') {
+    if (from.name === 'articles') {
+      to.meta.articleList = { name: 'articles', query: from.query, state: { articleListTop: window.scrollY } }
+    } else if (from.name === 'article') {
+      to.meta.articleList = from.meta.articleList
+    }
+  }
   if (to.name === 'doc' && from.name === 'doc' && to.path !== from.path && window.scrollY > 0) {
     const side = document.querySelector('.docs-side')
     if (side && getComputedStyle(side).position === 'sticky') {

@@ -4,13 +4,15 @@ import HighlightText from '../components/HighlightText.vue'
 import SectionSwitch from '../components/SectionSwitch.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { loadTags } from '../stores/taxonomy'
+import { searchExcerpt } from '../utils/searchExcerpt'
 import { searchContent } from '../api/search'
 import { api } from '../api/client'
 import { toastError } from '../stores/toast'
 import DocCard from '../components/DocCard.vue'
 import DocCardSkeleton from '../components/DocCardSkeleton.vue'
 import EmptyState from '../components/EmptyState.vue'
-import Icon from '../components/Icon.vue'
+import SearchField from '../components/SearchField.vue'
 import Pagination from '../components/Pagination.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useGuardedAsync } from '../composables/useRequest'
@@ -35,6 +37,12 @@ const counts = reactive({ all: 0, article: 0, doc: 0 })
 const SEARCH_TABS = SEARCHABLE_KINDS.map((kind) => ({ key: kind, label: kindLabel(kind) }))
 const visibleTabs = computed(() => SEARCH_TABS.filter((item) => (counts[item.key] || 0) > 0))
 const relatedTags = ref([])
+const suggestions = ref([])
+const expanded = ref(false)
+const topics = computed(() => searched.value ? relatedTags.value : suggestions.value)
+const shortList = computed(() => expanded.value ? topics.value : topics.value.slice(0, 3))
+const publicTags = tags => (tags || []).filter(tag => tag.name && !tag.name.includes(':'))
+
 // 全站分组结果：内容、项目与合集各成一组，一眼看清命中哪些类型。
 const groups = ref([])
 const groupPage = ref(1)
@@ -96,6 +104,7 @@ async function run() {
     items.value = []
     total.value = 0
     searched.value = false
+    if (!suggestions.value.length) suggestions.value = publicTags(await loadTags()).slice(0, 12)
     return
   }
   loading.value = true
@@ -106,11 +115,11 @@ async function run() {
   if (stale) return
   loading.value = false
   if (error) return toastError(error)
-  items.value = value.items || []
+  items.value = (value.items || []).map(item => ({ ...item, abstract: searchExcerpt(item.abstract) }))
   total.value = value.total || 0
   Object.assign(counts, { all: 0, article: 0, doc: 0 }, value.counts || {})
   // 过滤 rating:5 / type:book 这类内部系统标签：它们不是读者会搜的词，泄漏出来满是机器味。
-  relatedTags.value = (value.tags || []).filter((tag) => !tag.name?.includes(':'))
+  relatedTags.value = publicTags(value.tags)
 }
 
 // URL 里只保留 page>1；返回 false 表示目标与当前 query 相同（watch 不会触发，需自行 run）。
@@ -165,6 +174,7 @@ watch(
     query.value = keyword.value
     // q/tag 变化视为新检索：回到全部 tab（page 变化只翻页，不重置 tab）。
     if (!prev || prev[0] !== q || prev[1] !== tag) {
+      expanded.value = false
       tab.value = 'all'
       items.value = []
       relatedTags.value = []
@@ -182,12 +192,8 @@ watch(
   <div class="page search-page">
     <SectionSwitch search :keyword="query.trim()" />
     <div class="search-hero container">
-      <form class="search-form" @submit.prevent="submit">
-        <Icon name="search" :size="20" />
-        <input v-model="query" type="search" placeholder="输入标题、摘要、正文或标签…" aria-label="搜索" />
-        <button class="btn btn-primary" type="submit">搜索</button>
-      </form>
-      <p v-if="searched" class="search-summary">
+      <SearchField v-model="query" @submit="submit" />
+      <p v-if="searched" role="status" class="search-summary">
         <template v-if="activeTag">标签「{{ activeTag }}」相关的内容共 <strong>{{ counts.all }}</strong> 条</template>
         <template v-else>与「{{ keyword }}」相关的内容共 <strong>{{ resultCount }}</strong> 条</template>
         <span class="search-sort-hint">{{ keyword ? '按相关度排序' : '按更新时间排序' }}</span>
@@ -196,26 +202,28 @@ watch(
 
     <div class="container">
       <div v-if="searched" class="tabs">
-        <button type="button" :class="{ active: tab === 'all' }" @click="setTab('all')">全部 <span>{{ resultCount }}</span></button>
+        <button type="button" :aria-pressed="tab === 'all'" :class="{ active: tab === 'all' }" @click="setTab('all')">全部 <span>{{ resultCount }}</span></button>
         <button
           v-for="item in visibleTabs"
           :key="item.key"
           type="button"
-          :class="{ active: tab === item.key }"
+          :aria-pressed="tab === item.key" :class="{ active: tab === item.key }"
           @click="setTab(item.key)"
         >
           {{ item.label }} <span>{{ counts[item.key] }}</span>
         </button>
-        <button v-for="group in groups" :key="group.key" type="button" :class="{ active: tab === group.key }" @click="setTab(group.key)">
+        <button v-for="group in groups" :key="group.key" type="button" :aria-pressed="tab === group.key" :class="{ active: tab === group.key }" @click="setTab(group.key)">
           {{ group.label }} <span>{{ group.total }}</span>
         </button>
       </div>
 
-      <div v-if="searched && relatedTags.length" class="search-related-tags">
-        <span>相关标签</span>
-        <button v-for="tag in relatedTags" :key="tag.name" type="button" class="tag" @click="searchTag(tag.name)">
+      <div v-if="topics.length" class="search-related-tags" :class="{ expanded }">
+        <span>{{ searched ? '相关标签' : '常用标签' }}</span>
+        <button v-for="tag in shortList" :key="tag.name" type="button" class="tag" @click="searchTag(tag.name)">
           {{ tag.name }} <span class="tag-count">{{ tag.count }}</span>
         </button>
+        <button v-if="topics.length > 3" type="button" class="tag tag--more" :aria-expanded="expanded"
+          @click="expanded = !expanded">{{ expanded ? '收起' : '+' + (topics.length - 3) }}</button>
       </div>
 
       <!-- 全站分组结果：命中哪些资源类型一目了然，每类前几条 + 查看全部。 -->
@@ -236,7 +244,7 @@ watch(
               :target="item.external ? '_blank' : undefined"
               :rel="item.external ? 'noopener noreferrer' : undefined"
             >
-              <span class="search-group-badge">{{ item.badge }}</span>
+              <span v-if="item.badge && item.badge !== group.label" class="search-group-badge">{{ item.badge }}</span>
               <span class="search-group-main">
                 <strong><HighlightText :text="item.title" :query="keyword" /></strong>
                 <span v-if="item.summary">{{ item.summary }}</span>
@@ -268,7 +276,11 @@ watch(
 
       <section v-if="!searched" class="search-discovery">
         <div class="search-hint">
-          <Icon name="search" :size="24" />
+          <nav aria-label="浏览内容">
+            <RouterLink to="/articles">全部文章</RouterLink>
+            <RouterLink to="/series">专题合集</RouterLink>
+            <RouterLink to="/docs">知识库</RouterLink>
+          </nav>
           <p>按 <kbd>/</kbd> 或 <kbd>⌘K</kbd> 打开快捷搜索。</p>
         </div>
       </section>

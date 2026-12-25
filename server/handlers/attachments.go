@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"folio/server/models"
@@ -91,9 +93,31 @@ func sameAttachments(a, b []models.Attachment) bool {
 	return true
 }
 
+// 云端进度只发给上传者。每秒最多推送四次常规更新，避免挤占私信队列。
+func (a *API) attachmentProgress(userID uint, id string) func(int64, int64) {
+	if a.Hub == nil || id == "" || len(id) > 64 {
+		return nil
+	}
+	var mu sync.Mutex
+	var last time.Time
+	return func(total, sent int64) {
+		if total <= 0 {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if sent < total && time.Since(last) < 250*time.Millisecond {
+			return
+		}
+		last = time.Now()
+		a.Hub.send([]uint{userID}, gin.H{"type": "attachment.progress", "id": id, "total": total, "sent": sent})
+	}
+}
+
 // AttachmentUpload 上传一个通用附件。文件和图片共用同一套存储，
 // 但附件只把 URL 和展示信息随文档保存，不单独落一张附件表。
 func (a *API) AttachmentUpload(c *gin.Context) {
+	started := time.Now()
 	mb := a.Cfg.AttachmentLimitMB()
 	// 大附件由 multipart 暂存到磁盘，请求结束后由 net/http 清理。
 	if err := c.Request.ParseMultipartForm(4 << 20); err != nil {
@@ -136,6 +160,7 @@ func (a *API) AttachmentUpload(c *gin.Context) {
 		return
 	}
 
+	received := time.Now()
 	digest := sha256.New()
 	size, err := io.Copy(digest, file)
 	if err != nil || size != fileHeader.Size {
@@ -156,7 +181,12 @@ func (a *API) AttachmentUpload(c *gin.Context) {
 			mimeType = byExt
 		}
 	}
-	object, err := a.Storage.PutReader(c.Request.Context(), relPath, io.NewSectionReader(file, 0, size), size, mimeType)
+	progress := a.attachmentProgress(user.ID, c.GetHeader("X-Upload-ID"))
+	saving := time.Now()
+	object, err := a.Storage.PutReader(c.Request.Context(), relPath, io.NewSectionReader(file, 0, size), size, mimeType, progress)
+	if time.Since(started) >= 5*time.Second {
+		log.Printf("attachment bytes=%d receive=%s prepare=%s storage=%s success=%t", size, received.Sub(started).Round(time.Millisecond), saving.Sub(received).Round(time.Millisecond), time.Since(saving).Round(time.Millisecond), err == nil)
+	}
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "保存附件失败")
 		return

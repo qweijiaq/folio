@@ -34,6 +34,13 @@
   border: 0;
   padding: var(--space-2);
 }
+/* 长行内公式在自己的范围内滚动，保留 KaTeX 的内部排版。 */
+.prose span.folio-math {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  vertical-align: middle;
+}
 .prose div.folio-math {
   padding-block: var(--space-2);
   overflow-x: auto;

@@ -1,17 +1,8 @@
 /* ---------- 响应式 ---------- */
 
 @media (max-width: 1100px) {
-  .article-layout {
-    grid-template-columns: minmax(0, 760px);
-    gap: 0;
-  }
-
-.article-aside {
+  .article-aside {
     display: none;
-  }
-
-  .docs-layout--toc {
-    grid-template-columns: 220px minmax(0, 1fr);
   }
 
   .editor-shell {
@@ -20,14 +11,12 @@
   }
 
   .me-layout {
-    grid-template-columns: 250px minmax(0, 1fr);
-    gap: 36px;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: var(--space-4);
   }
 }
 
 @media (max-width: 900px) { /* 断点收敛：原 920 */
-  .docs-layout,
-  .docs-layout--overview,
   .docs-layout--toc {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -47,30 +36,11 @@
     display: inline-flex;
   }
 
-  .docs-side .docs-side-close {
-    display: inline-flex;
-    width: 36px;
-    height: 36px;
-  }
-
   .docs-article {
     max-width: none;
   }
 
-  .auth-layout {
-    grid-template-columns: 1fr;
-    gap: 36px;
-    min-height: 0;
-  }
 
-  .auth-art {
-    display: none;
-  }
-
-  .auth-panel {
-    max-width: 480px;
-    margin: 0 auto;
-  }
 
   .editor-shell,
   .editor-shell.fields-collapsed {
@@ -109,27 +79,8 @@
     min-width: 0;
     position: static;
     gap: var(--space-2);
-  }
-
-  .me-card {
-    flex-direction: row;
-    gap: 14px;
-    padding: 18px 20px;
-    text-align: left;
-    flex-wrap: wrap;
-  }
-
-  .me-card h2 {
-    margin-top: 0;
-  }
-
-  .me-card p {
-    flex-basis: 100%;
-    margin-top: 0;
-  }
-
-  .me-card .text-link {
-    margin-top: 0;
+    max-height: none;
+    overflow: visible;
   }
 
   .me-nav {
@@ -137,6 +88,7 @@
     scroll-padding: var(--space-1);
     flex-direction: row;
     overflow-x: auto;
+    max-width: 100%;
   }
 
   .me-nav-group {

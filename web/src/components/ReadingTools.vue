@@ -6,12 +6,11 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 const SIZE_KEY = 'folio.reading.fontSize'
 const WIDTH_KEY = 'folio.reading.width'
 const sizes = [15, 17, 19, 21]
-/* 三档与 markdown.css 的正文行宽同一把尺：标准 = 54rem（CSS 默认值），
-   窄/宽各退进一档，改口径时两边一起改。 */
+// 存储键沿用原先的三档，实际排版由全站阅读列的设计变量控制。
 const widths = [
-  { value: '46rem', label: '窄' },
-  { value: '54rem', label: '标准' },
-  { value: '60rem', label: '宽' }
+  { value: '46rem', measure: 'var(--reader-narrow)', label: '窄' },
+  { value: '54rem', measure: 'var(--reader-standard)', label: '标准' },
+  { value: '60rem', measure: 'var(--reader-wide)', label: '宽' }
 ]
 
 // readNumber 从本地存储读取数值设置。
@@ -33,15 +32,16 @@ function readString(key, fallback) {
   }
 }
 
-const fontSize = ref(readNumber(SIZE_KEY, 17))
+const savedSize = readNumber(SIZE_KEY, 17)
+const fontSize = ref(sizes.includes(savedSize) ? savedSize : 17)
 const savedWidth = readString(WIDTH_KEY, '54rem')
-// 老版本存过 50rem：它在新的三档里已不是合法档，回落到标准档 54rem。
+// 早期版本记录的未知档位回落到标准行宽。
 const width = ref(widths.some((item) => item.value === savedWidth) ? savedWidth : '54rem')
 
 // apply 将阅读设置应用到页面并持久化。
 function apply() {
   document.documentElement.style.setProperty('--reading-font-size', `${fontSize.value}px`)
-  document.documentElement.style.setProperty('--reading-width', width.value)
+  document.documentElement.style.setProperty('--reading-width', widths.find(item => item.value === width.value).measure)
   try {
     localStorage.setItem(SIZE_KEY, String(fontSize.value))
     localStorage.setItem(WIDTH_KEY, width.value)
@@ -50,19 +50,35 @@ function apply() {
   }
 }
 
+// 排版变化时保留靠近视口上方的段落及段内位置，首页题头仍在视野中时保持原位。
+function applyInPlace() {
+  const prose = document.querySelector('.prose-sheet > .prose')
+  const line = Math.min(160, window.innerHeight / 3)
+  const rect = prose?.getBoundingClientRect()
+  if (!rect || rect.top >= line || rect.bottom <= line) return apply()
+  const block = Array.from(prose.children).find(el => el.getBoundingClientRect().bottom >= line)
+  if (!block) return apply()
+  const before = block.getBoundingClientRect()
+  const offset = Math.max(0, line - before.top) / (before.height || 1)
+  apply()
+  const after = block.getBoundingClientRect()
+  const delta = after.top - before.top + offset * (after.height - before.height)
+  if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' })
+}
+
 // changeSize 调整正文字号。
 function changeSize(delta) {
   const index = sizes.indexOf(fontSize.value)
   const next = Math.min(sizes.length - 1, Math.max(0, index + delta))
   fontSize.value = sizes[next]
-  apply()
+  applyInPlace()
 }
 
 // cycleWidth 切换正文栏宽模式。
 function cycleWidth() {
   const index = widths.findIndex((item) => item.value === width.value)
   width.value = widths[(index + 1) % widths.length].value
-  apply()
+  applyInPlace()
 }
 
 onMounted(apply)

@@ -123,6 +123,11 @@
     scroll-behavior: auto !important;
   }
 
+  /* 单独设置时长会让默认的 transition-property: all 也生效。
+     布局变化同步完成，组件显式指定的过渡仍按上方时长收尾。 */
+  :where(*), :where(*)::before, :where(*)::after {
+    transition-property: none;
+  }
 }
 
 @keyframes page-in {

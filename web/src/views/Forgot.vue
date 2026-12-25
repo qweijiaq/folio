@@ -71,23 +71,14 @@ async function submit() {
 <template>
   <div class="page auth-page">
     <div class="auth-layout container">
-      <aside class="auth-art">
-        <div class="auth-art-inner">
-          <span class="eyebrow">知微 · 文章与手册</span>
-          <blockquote>用注册邮箱收验证码，<br />再设一个新密码。</blockquote>
-          <p>验证码会发送到账号绑定的邮箱，10 分钟内有效，用后即失效。</p>
-        </div>
-      </aside>
-
       <section class="auth-panel">
         <div class="auth-card">
-          <span class="eyebrow">找回密码</span>
           <h1>重新设置密码</h1>
-          <p class="auth-sub">用注册邮箱接收验证码，然后设置一个新密码。</p>
+          <p v-if="!checking && emailEnabled" class="auth-sub">验证码将发到注册邮箱，10 分钟内有效，只能使用一次。</p>
 
           <p v-if="checking" class="muted loading-line">正在检查邮件服务…</p>
           <div v-else-if="!emailEnabled" class="empty-note">
-            站点还没有配置邮件服务，暂时不能通过邮箱找回密码。请联系超级管理员重置。
+            暂时无法通过邮箱找回密码。请联系站点管理员重置。
           </div>
 
           <form v-else class="auth-form" @submit.prevent="submit">
@@ -108,17 +99,13 @@ async function submit() {
               <PasswordInput id="forgot-confirm" v-model="form.confirm" autocomplete="new-password" />
             </div>
 
-            <p v-if="error" class="form-error">{{ error }}</p>
+            <p v-if="error" role="alert" class="form-error">{{ error }}</p>
 
             <button class="btn btn-primary btn-block" type="submit" :disabled="submitting">
               {{ submitting ? '提交中…' : '重置密码' }}
             </button>
           </form>
 
-          <p class="auth-switch">
-            想起来了？
-            <RouterLink to="/login">返回登录</RouterLink>
-          </p>
         </div>
 
         <RouterLink to="/login" class="auth-back">

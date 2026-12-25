@@ -1,51 +1,62 @@
-/* ============================================================
-   作者页边批注：瑞士大报边注风格（顶发丝线 + 等宽编目号 + 无左右竖线）
-   ============================================================ */
-
+/* 括号占用正文和旁批之间的留白。笔迹和文字不改变正文列的尺寸。 */
 .article-annotations {
-  /* 作为 grid 的独立列：与正文列同起点，内部按量出的段落偏移绝对定位。
-     不设宽度——由 .article-layout 的列宽决定（见 global.css 的三列规则）。 */
   position: relative;
   align-self: start;
-  /* 栏本身不拦截点击：批注只读，避免挡住正文交互。 */
   pointer-events: none;
-  font-family: var(--sans);
+  --note-size: 1rem;
+  --note-delay: 580ms; /* 加上可见性确认的 120ms，曝光后 700ms 开始淡入。 */
 }
 
-/* 窄屏放不下三列时整栏由布局隐藏（见 global.css），这里不再重复做静态降级。 */
+/* 重新测量只校正坐标，不让全局的过渡时长使 top 也发生补间。 */
+.annotation, .annotation-brace {
+  transition-property: none;
+}
 
 .annotation {
   position: absolute;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  inset-inline: 0;
 }
 
-.annotation-index {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  color: var(--annotation, var(--accent));
+.annotation-brace {
+  position: absolute;
+  left: calc((var(--rail-gap) + var(--space-inset)) / -2);
+  color: var(--ink-soft);
+  overflow: visible;
 }
 
 .annotation-text {
   margin: 0;
-  color: var(--ink-soft);
-  font-size: 13px;
-  line-height: 1.65;
-  letter-spacing: 0.01em;
+  font: 400 var(--note-size)/1.375 var(--hand);
+  color: var(--pen);
+  transform: rotate(-1deg);
+  transform-origin: left center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-/* 批注编目号色：瑞士信号红高对比。 */
-:root { --annotation: var(--accent); }
-html[data-theme="dark"] { --annotation: var(--accent); }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .annotation[data-phase="waiting"] { opacity: 0; }
+  .annotation[data-phase="drawing"] path {
+    stroke-dasharray: 1;
+    animation: note-brace var(--dur-slow) ease-out both;
+  }
+  .annotation[data-phase="drawing"] .annotation-text {
+    animation: note-reveal var(--dur-slow) ease-out var(--note-delay) both;
+  }
+  .md-note-preview.is-author p {
+    animation: note-reveal var(--dur-base) ease-out both;
+  }
+}
 
+@keyframes note-brace {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes note-reveal {
+  from { opacity: 0; translate: 0 3px; }
+  to { opacity: 1; translate: 0 0; }
+}
 
 /* 触屏上阅读工具是主要操作：命中区抬到 36px+。 */
 @media (pointer: coarse) {
@@ -60,7 +71,7 @@ html[data-theme="dark"] { --annotation: var(--accent); }
   padding: var(--space-1) 0;
   background: transparent;
   border: 0;
-  color: var(--accent-strong);
+  color: var(--pen);
   font: 600 var(--fs-meta)/1.5 var(--sans);
   font-variant-numeric: tabular-nums;
   cursor: pointer;

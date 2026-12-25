@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth, refreshInbox } from '../stores/auth'
 import { timeAgo, shortDate } from '../utils/format'
+import TextField from '../components/TextField.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
@@ -148,13 +149,16 @@ onBeforeUnmount(() => {
   <div class="page messages-page">
 
     <div class="container">
-      <div class="tabs">
-        <button type="button" :class="{ active: tab === 'messages' }" @click="switchTab('messages')">私信</button>
-        <button type="button" :class="{ active: tab === 'notifications' }" @click="switchTab('notifications')">
+      <header class="messages-heading">
+        <h1>消息</h1>
+        <div class="tabs">
+        <button type="button" :aria-pressed="tab === 'messages'" :class="{ active: tab === 'messages' }" @click="switchTab('messages')">私信</button>
+        <button type="button" :aria-pressed="tab === 'notifications'" :class="{ active: tab === 'notifications' }" @click="switchTab('notifications')">
           通知
           <span v-if="notifUnread" class="tab-badge">{{ notifUnread }}</span>
         </button>
-      </div>
+        </div>
+      </header>
 
       <div
         class="messages-layout"
@@ -163,7 +167,7 @@ onBeforeUnmount(() => {
         <aside v-if="tab === 'messages'" class="conv-panel">
           <div class="conv-search">
             <Icon name="search" :size="16" />
-            <input v-model="userQuery" type="search" placeholder="搜索用户，发起私信" />
+            <TextField v-model="userQuery" clearable type="search" aria-label="搜索用户" placeholder="搜索用户，发起私信" />
             <div v-if="userQuery" class="user-results">
               <p v-if="searchingUsers" class="hint">搜索中…</p>
               <template v-else>
@@ -279,10 +283,8 @@ onBeforeUnmount(() => {
           </template>
 
           <template v-else>
-            <header class="thread-head thread-head--simple">
-              <strong>通知</strong>
+            <header v-if="notifUnread" class="thread-head thread-head--simple">
               <button
-                v-if="notifUnread > 0"
                 class="text-link"
                 type="button"
                 @click="markAllNotificationsRead"

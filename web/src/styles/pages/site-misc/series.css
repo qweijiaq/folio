@@ -4,25 +4,25 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
-  gap: 24px;
-  padding-bottom: 70px;
+  gap: var(--space-4);
+  padding-bottom: var(--space-7);
 }
 
 .series-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-height: 214px;
-  padding: 26px 28px 24px;
-  border: var(--line-width) solid var(--line);
-  border-radius: 0;
-  background: var(--surface);
+  gap: var(--space-compact);
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
   box-shadow: none;
-  transition: border-color var(--dur-base) var(--ease-out);
+  transition: background var(--dur-base) var(--ease-out);
 }
 
 .series-card:hover {
-  border-color: var(--line-strong);
+  background: var(--surface-3);
 }
 
 .series-card header,
@@ -40,8 +40,8 @@
   overflow: hidden;
   margin-top: 4px;
   font-family: var(--display);
-  font-size: 1.3rem;
-  font-weight: 700;
+  font-size: var(--fs-heading);
+  font-weight: 500;
   line-height: 1.36;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -61,7 +61,6 @@
 .series-card footer {
   margin-top: 8px;
   padding-top: 12px;
-  border-top: var(--line-width) solid color-mix(in srgb, var(--line) 72%, transparent);
 }
 
 .series-card footer svg {
@@ -69,9 +68,7 @@
 }
 
 .series-hero {
-  padding-top: var(--space-8);
-  padding-bottom: var(--space-10);
-  border-bottom: var(--line-width) solid var(--line);
+  padding-block: var(--space-6) var(--space-3);
 }
 
 .series-hero h1 {
@@ -114,7 +111,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-width: 220px;
+  min-width: min(9rem, 100%);
   flex: 1;
   max-width: 420px;
 }
@@ -155,8 +152,7 @@
   display: flex;
   align-items: flex-start;
   gap: 18px;
-  padding: 22px 4px;
-  border-bottom: var(--line-width) solid var(--line);
+  padding-block: var(--space-3);
   color: var(--ink);
 }
 
@@ -164,9 +160,17 @@
   color: var(--accent);
 }
 
+.series-resume {
+  display: inline-block;
+  margin-left: var(--space-2);
+  color: var(--accent-strong);
+  font: 500 var(--fs-meta)/1.6 var(--sans);
+}
+.series-article.is-next .series-index { color: var(--accent-strong); }
 .series-index {
-  flex: 0 0 36px;
-  color: var(--accent);
+  flex: 0 0 var(--space-4);
+  padding-top: var(--space-half);
+  color: var(--ink-faint);
   font-family: var(--mono);
   font-size: 12px;
   letter-spacing: 0.04em;
@@ -179,8 +183,9 @@
 
 .series-article h2 {
   font-family: var(--display);
-  font-size: 1.35rem;
-  font-weight: 700;
+  font-size: var(--fs-subtitle);
+  overflow-wrap: anywhere;
+  font-weight: 500;
   line-height: 1.35;
   transition: color var(--dur-fast) var(--ease-out);
 }
@@ -188,8 +193,8 @@
 .series-article p {
   margin-top: 6px;
   color: var(--ink-soft);
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: var(--fs-field);
+  line-height: 1.8;
 }
 
 .series-article-meta {
@@ -210,23 +215,30 @@
 
 .article-series-note {
   display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
+  gap: var(--space-compact);
+  margin-bottom: var(--space-2);
+  color: var(--ink-faint);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+.article-series-note a { color: var(--ink-soft); }
+.article-series-note button {
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  margin: 20px 0 28px;
-  color: var(--ink-faint);
-  font-size: 12px;
+  gap: var(--space-half);
+  margin-block: calc(-1 * var(--space-1));
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  transition: color var(--dur-fast);
 }
-
-.article-series-note a {
-  color: var(--accent);
-  font-family: var(--sans);
-  font-size: 13px;
-}
-
-.article-series-note span:last-child {
-  color: var(--ink-faint);
-}
+.article-series-note button:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--ink); }
+.article-series-note a:hover { color: var(--accent-strong); }
 
 @media (max-width: 640px) { /* 断点收敛：原 700 */
   .series-grid {

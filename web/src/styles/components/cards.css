@@ -1,178 +1,79 @@
-/* ============================================================
-   知微 · 核心组件（画廊卡片 / 目录 / 评论 / 弹层）
-   ============================================================ */
-
-/* ---------- 内容卡片 ---------- */
+/* 文章索引、搜索与个人主页共用同一条阅读列。 */
+:is(.articles-index, .profile-page, .series-page, .series-detail-page, .search-page) > .container {
+  max-width: var(--index-width);
+}
 
 .doc-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 0;
-  border-top: 2px solid var(--ink);
-  border-left: var(--line-width) solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .doc-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 0;
-  border-right: var(--line-width) solid var(--line);
-  border-bottom: var(--line-width) solid var(--line);
-  border-radius: 0;
-  background: var(--surface);
-  box-shadow: none;
-  transition: background var(--dur-fast) var(--ease-out);
+  display: block;
+  color: inherit;
+  border-radius: var(--radius-sm);
 }
-
-@media (min-width: 960px) {
-  .doc-grid:has(> .doc-card:nth-child(4)) > .doc-card:first-child {
-    grid-column: span 2;
-  }
-  .doc-grid:has(> .doc-card:nth-child(4)) > .doc-card:first-child .doc-card-title {
-    font-size: var(--fs-heading);
-    line-height: 1.25;
-  }
-}
-
-@media (hover: hover) {
-  .doc-card:hover {
-    background: var(--paper-soft);
-    color: inherit;
-  }
-}
-
-.doc-card:active {
-  background: var(--surface-2);
-}
-
-.doc-card::after {
-  content: none;
-}
-
-.doc-card--skeleton::after {
-  content: none;
-}
-
+.doc-card:is(:focus-visible, :hover) { color: inherit; }
 .doc-card-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-compact);
-  padding: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  padding-block: var(--space-1);
 }
-
-.doc-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+.doc-card-body > * { grid-column: 1; }
+.doc-card-body .doc-card-date {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
+  white-space: nowrap;
 }
-
-.doc-category {
-  color: var(--ink-faint);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.doc-category--quiet {
-  color: var(--ink-soft);
-}
-
-.doc-card-date {
-  flex-shrink: 0;
-  color: var(--ink-faint);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.doc-card-title {
-  display: -webkit-box;
-  overflow: hidden;
-  font-family: var(--display);
-  font-size: var(--fs-subtitle);
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  transition: color var(--dur-fast) var(--ease-out);
-}
-
-.doc-card:is(:hover, :focus-visible) .doc-card-title {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1.5px;
-}
-
+.doc-card-title,
 .doc-card-abstract {
   display: -webkit-box;
-  overflow: hidden;
-  color: var(--ink-soft);
-  font-size: var(--fs-small);
-  line-height: 1.8;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
-
+.doc-card-title {
+  font: 520 var(--fs-heading)/1.42 var(--display);
+  letter-spacing: -.015em;
+  text-wrap: balance;
+  transition: color var(--dur-fast);
+}
+.doc-card:is(:hover, :focus-visible) .doc-card-title { color: var(--accent-strong); }
+.doc-card-abstract {
+  color: var(--ink-soft);
+  font-size: var(--fs-field);
+  line-height: 1.8;
+}
+.doc-card-date,
 .doc-card-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: var(--space-2);
   color: var(--ink-faint);
-  font-size: 12px;
+  font: 400 var(--fs-meta)/1.7 var(--sans);
   font-variant-numeric: tabular-nums;
 }
-
-.doc-card-author {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
+.doc-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-half) var(--space-2);
+  margin-top: var(--space-half);
 }
-
-.doc-card-meta .author {
-  overflow: hidden;
-  color: var(--ink-soft);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.doc-card-stats {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.doc-category {
+.doc-card-meta > span {
+  max-width: 15em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-faint);
-  font-size: var(--fs-meta);
-  letter-spacing: .06em;
-  font-weight: 600;
 }
-
-.doc-card--row {
-  flex-direction: row;
-  align-items: stretch;
-}
-
-.doc-card--row .doc-card-body {
-  padding: 22px 24px;
+@media (max-width: 640px) {
+  .doc-grid { gap: var(--space-3); }
+  .doc-card-title { font-size: var(--fs-subtitle); }
+  .doc-card-body { column-gap: var(--space-1); }
+  .doc-card-body :is(.doc-card-abstract, .doc-card-meta) { grid-column: 1 / -1; }
+  .doc-card-meta { column-gap: var(--space-compact); }
 }
 
 /* ---------- 横向紧凑列表 ---------- */

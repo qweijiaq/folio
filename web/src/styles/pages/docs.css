@@ -1,20 +1,18 @@
 /* ---------- 文档页 ---------- */
 
 .docs-topbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: none;
   align-items: center;
-  gap: 20px;
-  margin-bottom: 32px;
-  padding-top: 28px;
-  padding-bottom: 12px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .breadcrumb {
   display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
+  margin-bottom: var(--space-compact);
   align-items: center;
-  gap: 8px;
+  gap: var(--space-1);
   color: var(--ink-faint);
   font-size: var(--fs-meta);
 }
@@ -31,70 +29,72 @@
   color: var(--ghost);
 }
 
-.crumb-current {
-  color: var(--ink);
-}
-
 .docs-side-toggle {
   align-items: center;
-  gap: 7px;
-  padding: 7px 13px;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-compact);
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--fs-meta);
   cursor: pointer;
 }
 
 .docs-layout {
   display: grid;
   align-items: start;
+  max-width: calc(var(--reading-width, var(--reader-standard)) + 15rem + var(--space-8) + 2 * var(--gutter));
 }
 
 .docs-side {
-  top: 92px;
-  overflow-y: auto;
-  padding: 18px 16px 24px;
-  border-radius: var(--radius);
-  background: var(--surface);
+  top: calc(var(--header-h) + var(--space-3));
+  min-width: 0;
 }
 
 .docs-side-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
-  padding-bottom: 12px;
-  border-bottom: var(--line-width) solid var(--line);
-  color: var(--ink-faint);
-  font-weight: 600;
+  min-height: var(--space-5);
+  margin-bottom: var(--space-1);
+  padding-inline: var(--space-1);
+  color: var(--ink-soft);
+  font-weight: 500;
   /* 内容是中文「目录」：uppercase 对汉字无效，0.16em 只会把两个字推散。 */
   letter-spacing: 0;
 }
 
-.docs-side-head a {
-  color: var(--ink-faint);
+.breadcrumb > a {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.breadcrumb a:first-child, .docs-create, .docs-side-toggle { flex-shrink: 0; }
+.docs-create { margin-left: auto; font-size: var(--fs-meta); }
+.docs-tree-panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.docs-side #reading-side { margin-top: var(--space-3); }
+
+@media (min-width: 901px) {
+  .docs-page { padding-top: var(--space-7); }
+  .docs-layout--toc { grid-template-columns: 15rem minmax(0, 1fr); gap: var(--space-8); }
+  .docs-side { display: flex; flex-direction: column; }
+  .docs-side-head .docs-create { color: var(--ink-soft); }
+  .docs-side-head .docs-create:hover { color: var(--accent); }
+}
+@media (max-width: 900px) {
+  .docs-layout, .docs-topbar { max-width: calc(var(--reading-width, var(--reader-standard)) + 2 * var(--gutter)); }
+  .docs-topbar { display: flex; gap: var(--space-compact); }
+  .docs-side .docs-side-head { display: none; }
+  .docs-side #reading-side { display: none; }
+  .docs-tree-panel { max-height: 50svh; }
+  .docs-page:has(.docs-side.open) { overflow-anchor: none; }
 }
 
 .docs-side-empty {
-  margin-top: 16px;
-  font-size: 13px;
+  margin-top: var(--space-2);
+  font-size: var(--fs-meta);
 }
 
-.docs-content,
 .docs-article {
   min-width: 0;
-}
-
-.docs-article-head {
-  margin-bottom: var(--space-3);
-}
-
-.docs-article-head h1 {
-  margin-top: 14px;
-  padding-left: 20px;
-  border-left: 8px solid var(--accent);
-  font-size: clamp(1.75rem, 2.5vw, 2rem);
-  font-weight: 700;
-  line-height: 1.22;
 }
 
 /* ---------- 搜索 ---------- */
@@ -104,7 +104,7 @@
 }
 
 .search-summary {
-  margin-top: 16px;
+  margin-top: var(--space-2);
   color: var(--ink-soft);
   font-size: 13.5px;
 }
@@ -138,21 +138,43 @@
   font-size: 12px;
 }
 
-.docs-layout--overview .docs-side-head {
-  justify-content: center;
-  border-bottom: var(--rule);
-  color: var(--ink);
-  font: 600 var(--fs-body)/1.6 var(--sans);
-  letter-spacing: .2em;
-}
-
 .doc-tree:not(.doc-tree--nested) > .doc-tree-item > .doc-tree-row .tree-link {
   font-family: var(--sans);
-  font-weight: 600;
+  font-weight: 500;
 }
 
-.docs-more {
-  display: flex;
-  justify-content: center;
-  margin-top: 28px;
+.search-page .search-hero { padding-bottom: var(--space-3); }
+.search-page .search-form { max-width: none; margin-top: 0; }
+.search-page .search-summary { overflow-wrap: anywhere; }
+.search-page .tabs { flex-wrap: wrap; margin-bottom: var(--space-2); padding-inline: 0; }
+.search-page .search-related-tags {
+  gap: var(--space-1);
+  margin-block: 0 var(--space-4);
+  font-size: var(--fs-meta);
+}
+.search-related-tags:not(.expanded) { flex-wrap: nowrap; }
+.search-related-tags > span, .search-related-tags .tag--more { flex: none; }
+.search-related-tags .tag { min-width: 0; max-width: 100%; }
+.search-related-tags .tag:not(.tag--more) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.search-page .search-hint { align-items: flex-start; gap: var(--space-4); padding: 0; }
+.search-hint nav { display: flex; flex-wrap: wrap; gap: var(--space-3); color: var(--ink-soft); }
+.search-hint nav a:hover { color: var(--accent-strong); }
+@media (max-width: 640px) {
+  .search-page .tabs { gap: var(--space-half); }
+  .search-page .tabs button { gap: var(--space-half); padding-inline: var(--space-1); font-size: var(--fs-small); }
+  .search-page .search-related-tags { gap: var(--space-half); }
+  .search-related-tags .tag-count, .search-hint p { display: none; }
+}
+
+.docs-side-head .tree-find { margin-left: var(--space-half); color: var(--ink-faint); }
+.docs-side-head .tree-find:is(:hover, [aria-expanded=true]) { color: var(--ink); background: var(--surface-2); }
+.tree-query { flex: none; padding: var(--space-half) var(--space-half) var(--space-compact); }
+.tree-results { display: grid; gap: var(--space-half); }
+.tree-match, .tree-results p { padding: var(--space-field) var(--space-compact); }
+.tree-match { display: grid; gap: var(--space-half); border-radius: var(--radius-sm); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.tree-match small { font-size: var(--fs-meta); color: var(--ink-faint); }
+.tree-match:is(:hover, :focus-visible, [aria-current]) { color: var(--ink); background: var(--surface-2); }
+@media (max-width: 900px) {
+  .docs-topbar { margin-bottom: var(--space-2); }
+  .docs-side.open { margin-bottom: var(--space-2); }
 }

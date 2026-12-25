@@ -24,6 +24,7 @@ const props = defineProps({
   parentItems: { type: Array, default: () => [] },
   seriesOptions: { type: Array, default: () => [] },
   tagsUi: { type: Object, required: true },
+  compact: Boolean,
   collapsed: { type: Boolean, default: false }
 })
 const emit = defineEmits(['toggle', 'series-created'])
@@ -82,22 +83,22 @@ async function createSeriesInline() {
   }
 }
 
-defineExpose({ get busy() { return seriesCreating.value || creatingSeries.value || fields.value?.busy || attachments.value?.busy } })
+defineExpose({ get uploading() { return attachments.value?.uploading }, get busy() { return seriesCreating.value || creatingSeries.value || fields.value?.busy || attachments.value?.busy } })
 </script>
 
 <template>
   <aside class="editor-fields" :class="{ collapsed }">
-    <button class="editor-fields-toggle" type="button" @click="emit('toggle')" :aria-expanded="!collapsed">
-      <Icon :name="collapsed ? 'chevronRight' : 'chevronLeft'" :size="15" />
+    <button class="editor-fields-toggle" type="button" @click="emit('toggle')" aria-controls="editor-settings" :aria-expanded="!collapsed">
+      <Icon :name="compact ? 'settings' : collapsed ? 'chevronRight' : 'chevronLeft'" :size="15" />
       <span>{{ collapsed ? '展开设置' : '收起设置' }}</span>
     </button>
-    <template v-if="!collapsed">
-    <div class="field">
+    <div v-if="!collapsed || compact" class="field editor-title-field">
       <label for="editor-title">标题</label>
       <input id="editor-title" v-model="form.title" class="title-input" maxlength="120" placeholder="给这篇内容一个名字" />
     </div>
 
 
+    <div v-show="!collapsed" class="editor-settings" id="editor-settings">
     <ContentFields ref="fields" :form="form" :is-edit="isEdit" :editing-id="editingId" :parent-items="parentItems" :tags-ui="tagsUi" />
     <details class="disclosure-panel" :open="advancedSummary.length > 0 || route.query.attachments === '1'">
       <summary class="disclosure-summary">
@@ -176,6 +177,6 @@ defineExpose({ get busy() { return seriesCreating.value || creatingSeries.value 
       <Icon name="info" :size="15" />
       <span>正文图片可以直接粘贴、拖拽，或点工具栏的「图片」上传。</span>
     </div>
-    </template>
+    </div>
   </aside>
 </template>

@@ -140,14 +140,10 @@ onMounted(() => loadUsers(1))
       </form>
     </header>
 
-    <div class="admin-user-tools admin-user-tools--single">
-      <section class="admin-tool-card">
-        <header class="admin-tool-head">
-          <div>
-            <h3>直接创建用户</h3>
-            <p>不需要邮箱验证，适合帮朋友开账号。</p>
-          </div>
-        </header>
+    <details class="disclosure-panel user-create">
+      <summary class="disclosure-summary">直接创建用户<Icon name="chevronDown" class="disclosure-arrow" :size="14" /></summary>
+      <div class="disclosure-body">
+        <p class="hint">在这里创建的账号无需验证邮箱。</p>
         <form class="create-user-form" @submit.prevent="createUser">
           <div class="form-row">
             <div class="field">
@@ -181,8 +177,8 @@ onMounted(() => loadUsers(1))
             </div>
           </div>
         </form>
-      </section>
-    </div>
+      </div>
+    </details>
 
     <p v-if="loading" class="muted loading-line">正在加载…</p>
     <div v-else class="admin-table admin-users-table">

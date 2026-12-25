@@ -50,11 +50,11 @@ onMounted(async () => {
       <div v-else class="series-grid">
         <RouterLink v-for="item in series" :key="item.id" :to="`/series/${item.id}`" class="series-card">
           <header>
-            <span class="series-author">@{{ item.author?.nickname || '作者' }}</span>
+            <span class="series-author">{{ item.author?.nickname || '作者' }}</span>
             <span class="series-count">{{ item.count }} 篇</span>
           </header>
           <h2>{{ item.title }}</h2>
-          <p>{{ item.description || '这个合集还没有写介绍。' }}</p>
+          <p v-if="item.description">{{ item.description }}</p>
           <footer>
             <time :datetime="item.updatedAt" :title="dateTimeShort(item.updatedAt)">{{ timeAgo(item.updatedAt) }}更新</time>
             <Icon name="arrowRight" :size="16" />

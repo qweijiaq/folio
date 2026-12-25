@@ -85,14 +85,12 @@ watch(() => auth.user, (user) => {
       <header class="series-hero container">
         <RouterLink to="/series" class="eyebrow"><Icon name="arrowLeft" :size="13" /> 全部合集</RouterLink>
         <h1>{{ series.title }}</h1>
-        <p class="series-lede">{{ series.description || '这个合集还没有写介绍。' }}</p>
+        <p v-if="series.description" class="series-lede">{{ series.description }}</p>
         <div class="series-meta">
           <RouterLink :to="`/u/${series.author?.username}`" class="byline-author">
             <span>{{ series.author?.nickname }}</span>
           </RouterLink>
-          <span>·</span>
           <span>{{ series.count }} 篇文章</span>
-          <span>·</span>
           <span>更新于 {{ shortDate(series.updatedAt) }}</span>
         </div>
         <div v-if="items.length" class="series-progress">
@@ -111,10 +109,10 @@ watch(() => auth.user, (user) => {
 
       <div class="container series-article-list">
         <EmptyState v-if="!items.length" icon="edit" title="合集还是空的" description="把文章归入这个合集后，会按合集内排序显示。" />
-        <RouterLink v-for="(item, index) in items" :key="item.id" :to="`/articles/${item.id}`" class="series-article">
+        <RouterLink v-for="(item, index) in items" :key="item.id" :to="`/articles/${item.id}`" class="series-article" :class="{ 'is-next': progress.read > 0 && !progress.allRead && item.id === progress.nextId }">
           <span class="series-index">{{ String(index + 1).padStart(2, '0') }}</span>
           <div class="series-article-main">
-            <h2>{{ item.title }}</h2>
+            <h2>{{ item.title }}<span v-if="progress.read > 0 && !progress.allRead && item.id === progress.nextId" class="series-resume">接着读</span></h2>
             <p>{{ item.abstract }}</p>
             <div class="series-article-meta">
               <span>{{ shortDate(item.publishedAt || item.createdAt) }}</span>

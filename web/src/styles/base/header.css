@@ -4,14 +4,15 @@
   position: sticky;
   top: 0;
   z-index: var(--z-header);
-  border-bottom: 2px solid var(--ink);
-  box-shadow: 0 2px 0 var(--paper), 0 3px 0 var(--line-strong);
+  border-bottom: var(--line-width) solid transparent;
   background: var(--paper);
   transition: border-color var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
 }
 
 .site-header.is-scrolled {
-  border-bottom-color: var(--ink);
+  background: var(--surface-glass);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-sm);
 }
 
 .header-inner {
@@ -28,7 +29,7 @@
   font-family: var(--display);
   font-size: var(--fs-brand);
   white-space: nowrap;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--ink);
   transition: opacity var(--dur-fast) var(--ease-out);
@@ -64,49 +65,25 @@
 
 .nav-link {
   position: relative;
-  padding: 6px 0;
+  padding: var(--space-1) var(--space-control);
+  border-radius: var(--radius-sm);
   color: var(--ink-soft);
-  font-family: var(--sans);
-  font-size: var(--fs-small);
-  font-weight: 500;
-  letter-spacing: .055em;
-  transition: color var(--dur-fast) var(--ease-out);
+  font: 400 var(--fs-field)/1.5 var(--sans);
+  transition: background var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
 }
+.nav-link:hover { background: var(--hover); color: var(--ink); }
+.nav-link.is-active { background: var(--current); color: var(--ink); font-weight: 500; }
 
-.nav-link::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: var(--line-width-heavy);
-  border-radius: 0;
-  background: var(--accent);
-  content: "";
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--dur-base) var(--ease-out);
-}
+.brand-name { text-transform: lowercase; letter-spacing: -.04em; }
+.brand-name::first-letter { text-transform: uppercase; }
 
-.nav-link:hover {
-  color: var(--ink);
-}
-
-.nav-link:hover::after,
-.nav-link.is-active::after {
-  transform: scaleX(1);
-}
-
-.nav-link.is-active {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-@media (hover: none) {
-  .nav-link:hover::after {
-    transform: scaleX(0);
-  }
-  .nav-link.is-active:hover::after {
-    transform: scaleX(1);
+@media (min-width: 901px) {
+  .primary-nav {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    gap: var(--space-compact);
   }
 }
 
@@ -154,6 +131,19 @@ html[data-theme="dark"] .shell-moon { display: none; }
   margin-left: auto;
 }
 
+/* 文章宽屏已有独立小节栏，知识库在各宽度下都从顶栏打开本页目录。 */
+#article-toc-slot { display: contents; }
+@media (min-width: 1101px) {
+  #article-toc-slot .toc-trigger:not(.toc-trigger--wide) { display: none; }
+}
+@media (max-width: 400px) {
+  .header-inner:has(.toc-trigger) .header-actions { --action-gap: var(--space-half); }
+}
+/* 窄屏阅读时给回顶和目录留出独立触控区，滚动前后其余操作保持原位。 */
+@media (max-width: 410px) {
+  .header-inner:has(.toc-trigger) .brand-name { display: none; }
+}
+
 /* 登录前后的账号区等宽，消息和头像出现时不挤动搜索与主题按钮。 */
 .header-actions > .nav-login,
 .header-actions > .account-slot {
@@ -163,22 +153,19 @@ html[data-theme="dark"] .shell-moon { display: none; }
 
 .nav-login {
   padding: var(--space-half) var(--space-1);
+  background: var(--surface-2);
   border: var(--line-width) solid transparent;
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--radius-sm);
   color: var(--ink-soft);
   font-family: var(--sans);
-  font-size: 13.5px;
+  font-size: var(--fs-small);
   font-weight: 500;
   transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
 .nav-login:hover {
-  border-color: transparent;
-  background: transparent;
+  background: var(--surface-3);
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 .badge-holder {
@@ -193,7 +180,7 @@ html[data-theme="dark"] .shell-moon { display: none; }
   height: 18px;
   padding: 0 5px;
   border: var(--line-width) solid var(--paper);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--ink);
   color: var(--paper);
   /* 数字角标不能再压到 10px 这种不可读档：把圆点撑到 18px、字号留 12px，
@@ -218,7 +205,7 @@ html[data-theme="dark"] .shell-moon { display: none; }
 .avatar-button {
   display: flex;
   padding: 0;
-  border: var(--line-width) solid var(--line-strong);
+  border: var(--line-width) solid transparent;
   border-radius: 50%;
   background: none;
   cursor: pointer;
@@ -268,7 +255,7 @@ html[data-theme="dark"] .shell-moon { display: none; }
   background: none;
   color: var(--ink-soft);
   font-family: var(--sans);
-  font-size: 13.5px;
+  font-size: var(--fs-small);
   text-align: left;
   cursor: pointer;
 }
@@ -376,4 +363,20 @@ html[data-theme="dark"] .shell-moon { display: none; }
 /* 移动菜单没有下划线条，当前页只靠颜色区分；与 .nav-link.is-active 同色。 */
 .mobile-link.is-active {
   color: var(--accent);
+}
+
+/* 只对由顶栏触发的主题切换应用圆形揭示，系统切换即时生效。 */
+@media (prefers-reduced-motion: no-preference) {
+  html.reveal-theme::view-transition-old(root),
+  html.reveal-theme::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  html.reveal-theme::view-transition-new(root) {
+    animation: reveal-theme var(--dur-slow) var(--ease-in-out) both;
+  }
+  @keyframes reveal-theme {
+    from { clip-path: circle(0 at var(--theme-origin)); }
+    to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+  }
 }

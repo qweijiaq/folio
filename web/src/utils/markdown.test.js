@@ -45,6 +45,10 @@ describe('markdown rendering', () => {
     expect(html).toContain('测试文档')
     expect(html).toContain('wiki-link--missing')
     expect(html).toContain('[[不存在]]')
+    expect(html).toContain('>不存在</span>')
+    const missing = renderMarkdown('[[原文#片段|显示的名字]]').html
+    expect(missing).toContain('>显示的名字</span>')
+    expect(missing).not.toContain('>[[原文')
   })
 
   it('escapes raw HTML', () => {

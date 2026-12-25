@@ -68,14 +68,12 @@ const {
       <section class="panel ask-form-panel">
         <header class="panel-head">
           <div class="ask-panel-title">
-            <h2>对话</h2>
+            <h2>{{ thread.length ? '继续对话' : '向站内内容提问' }}</h2>
             <button v-if="thread.length" class="text-link" type="button" @click="clearThread">清空对话</button>
           </div>
-          <p>API Key 默认只存当前标签页；勾选「记住 Key」则加密保存到服务端，之后可留空直接提问、随时清除。</p>
         </header>
 
         <div v-if="aiMeta" class="ask-coverage">
-          <span class="ask-coverage-label">知识库覆盖</span>
           <span>{{ knowledge.articles || 0 }} 篇文章 · {{ knowledge.docs || 0 }} 篇文档 · {{ knowledge.help || 0 }} 条站点帮助</span>
           <RouterLink to="/docs">查看知识库</RouterLink>
         </div>
@@ -91,8 +89,27 @@ const {
         </div>
 
         <form class="ask-form" @submit.prevent="ask">
+          <div class="field">
+            <label for="ask-question">{{ thread.length ? '继续追问' : '问题' }}</label>
+            <textarea
+              id="ask-question"
+              v-model="question"
+              rows="4"
+              maxlength="500"
+              :placeholder="thread.length ? '基于上面的回答继续问…' : '怎样在这里发布文章？'"
+            ></textarea>
+            <span class="hint">{{ question.length }} / 500 · 会先从站内内容中检索相关资料</span>
+          </div>
+
+          <details v-if="!thread.length" class="example-picker">
+            <summary class="disclosure-summary">问题示例<Icon name="chevronDown" :size="14" class="disclosure-arrow" /></summary>
+            <div class="ask-examples">
+              <button v-for="text in examples" :key="text" type="button" class="text-link" @click="useExample(text)">{{ text }}</button>
+            </div>
+          </details>
+
           <details class="disclosure-panel" :open="!hasSavedKey">
-            <summary class="disclosure-summary">服务商与密钥</summary>
+            <summary class="disclosure-summary">服务商与密钥<Icon name="chevronDown" class="disclosure-arrow" :size="14" /></summary>
             <div class="disclosure-body">
           <div class="field">
             <label for="ask-provider">服务商</label>
@@ -121,11 +138,11 @@ const {
             </div>
             <span v-if="hasSavedKey" class="hint ask-key-saved">
               <Icon name="check" :size="13" />
-              已加密保存在本站，可留空直接提问；勾选「记住 Key」并输入新 Key 会覆盖。
+              已保存，可留空提问。勾选「记住 Key」并输入新密钥会覆盖原密钥。
               <a v-if="currentProvider?.consoleURL" :href="currentProvider.consoleURL" target="_blank" rel="noopener noreferrer">获取 Key</a>
             </span>
             <span v-else class="hint">
-              只保存在当前标签页；勾选下方选项后才会加密保存到本站。
+              默认只在当前标签页使用。
               <a v-if="currentProvider?.consoleURL" :href="currentProvider.consoleURL" target="_blank" rel="noopener noreferrer">获取 Key</a>
             </span>
             <label class="ask-remember">
@@ -141,7 +158,7 @@ const {
 
           <div class="field">
             <details class="disclosure-panel" :open="model === CUSTOM_MODEL">
-              <summary class="disclosure-summary">高级模型设置</summary>
+              <summary class="disclosure-summary">高级模型设置<Icon name="chevronDown" :size="14" class="disclosure-arrow" /></summary>
               <div class="disclosure-body">
                 <label for="ask-model">模型</label>
                 <div class="ask-model-row">
@@ -172,23 +189,6 @@ const {
 
             </div>
           </details>
-          <div class="field">
-            <label for="ask-question">{{ thread.length ? '继续追问' : '问题' }}</label>
-            <textarea
-              id="ask-question"
-              v-model="question"
-              rows="4"
-              maxlength="500"
-              :placeholder="thread.length ? '基于上面的回答继续问…' : '例如：这个站点怎么发布一篇文章？'"
-            ></textarea>
-            <span class="hint">{{ question.length }} / 500 · 会先从站内内容中检索相关资料</span>
-          </div>
-
-          <div v-if="!thread.length" class="ask-examples">
-            <span>试试：</span>
-            <button v-for="text in examples" :key="text" type="button" class="tag" @click="useExample(text)">{{ text }}</button>
-          </div>
-
           <p v-if="error" class="form-error">{{ error }}</p>
 
           <div class="ask-submit-row">
@@ -208,7 +208,7 @@ const {
             <span v-if="thread.length" class="hint">{{ thread.filter((item) => item.role === 'user').length }} 轮对话</span>
           </div>
           <p v-if="loading">{{ loadingStage }}</p>
-          <p v-else>回答会显示在这里，每轮都会重新检索站内资料。</p>
+          <p v-else-if="thread.length">每轮都会重新检索站内资料。</p>
         </header>
 
         <div v-if="thread.length" ref="threadEl" class="ask-thread" @scroll.passive="updateSticky">
@@ -255,7 +255,7 @@ const {
           v-else
           icon="spark"
           title="还没有回答"
-          description="选择服务商和回答模式，填写 Key 后提问。也可以先翻翻知识库。"
+          description="输入问题，回答和引用的原文会显示在这里。"
         />
       </section>
     </div>

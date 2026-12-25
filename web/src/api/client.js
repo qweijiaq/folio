@@ -52,8 +52,31 @@ function abortError() {
   return err
 }
 
-// 所有请求（含上传）的唯一内核：负责 fetch、超时/取消、错误解析与 401 收敛。
-async function send(url, { method = 'GET', headers, body, signal, timeout = DEFAULT_TIMEOUT, fallback = '请求失败' }) {
+// fetch 没有请求体进度事件。只有需要上传进度时走 XHR，复用下方超时、错误和会话处理。
+function sendWithProgress(url, { method, headers, body, signal, onProgress }) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(abortError())
+    const xhr = new XMLHttpRequest()
+    const abort = () => xhr.abort()
+    xhr.open(method, url)
+    for (const [key, value] of Object.entries(headers)) xhr.setRequestHeader(key, value)
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable && e.total) onProgress(e.loaded / e.total)
+    }
+    xhr.upload.onload = () => onProgress(1)
+    xhr.onload = () => resolve(new Response(xhr.status === 204 ? null : xhr.responseText, {
+      status: xhr.status,
+      headers: { 'content-type': xhr.getResponseHeader('content-type') || '' }
+    }))
+    xhr.onerror = () => reject(new Error('network'))
+    xhr.onabort = () => reject(abortError())
+    xhr.onloadend = () => signal.removeEventListener('abort', abort)
+    signal.addEventListener('abort', abort, { once: true })
+    xhr.send(body)
+  })
+}
+
+async function send(url, { method = 'GET', headers, body, signal, onProgress, timeout = DEFAULT_TIMEOUT, fallback = '请求失败' }) {
   const controller = new AbortController()
   const link = linkSignal(signal, controller)
   let timedOut = false
@@ -65,7 +88,9 @@ async function send(url, { method = 'GET', headers, body, signal, timeout = DEFA
 
   let res
   try {
-    res = await fetch(url, { method, headers, credentials: 'same-origin', body, signal: fetchSignal })
+    res = onProgress
+      ? await sendWithProgress(url, { method, headers, body, signal: fetchSignal, onProgress })
+      : await fetch(url, { method, headers, credentials: 'same-origin', body, signal: fetchSignal })
   } catch (err) {
     if (timedOut) throw new ApiError('请求超时，请重试', 0)
     if (signal?.aborted || err?.name === 'AbortError') throw abortError()
@@ -140,12 +165,12 @@ export const api = {
 }
 
 // 上传走同一内核，只放宽默认超时（大文件 20 秒容易误伤）。
-async function uploadFile(endpoint, file, fallbackMessage, key, extra = {}) {
+async function uploadFile(endpoint, file, fallbackMessage, key, { uploadId, ...extra } = {}) {
   const form = new FormData()
   form.append('file', file)
   const options = {
     method: 'POST',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...(uploadId && { 'X-Upload-ID': uploadId }) },
     body: form,
     fallback: fallbackMessage,
     timeout: 120000,

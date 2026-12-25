@@ -1,72 +1,101 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
-// 作者页边批注：正文块上带 data-annotated="note-N" 标记，批注文字从 note-N 取。
-// 组件量出每块相对正文列的位置，在右侧批注栏画一条「大括号」括住该块，旁边放红字。
-//
-// 为什么用测量 + 绝对定位，而不是把批注直接塞进正文流里：
-//   1. 正文行宽要稳定，批注不能撑宽正文；
-//   2. 大括号要跟着被注段落的高度一起伸缩（段落多行时括号更高）；
-//   3. 窗口/字号变化后能整体重算，不残留错位。
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 const props = defineProps({
-  // [{ id: 'note-1', text: '…' }]，来自 renderMarkdown 的 annotations
   notes: { type: Array, default: () => [] },
-  // 被量坐标的容器：用 .article-body（与批注列同一起点的 grid 单元格）。
-  // 块本身仍在 .prose 内，querySelector 能命中；基准取 article-body 顶部，
-  // 这样 ReadingTools/工具条占的高度会自然计入偏移，括号才能对准段落。
   targetSelector: { type: String, default: '.article-body' }
 })
 
 const items = ref([])
 const root = ref(null)
-let observer = null
+const phases = reactive(new Map())
+const pending = new Map()
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+let resizeObserver
+let exposure
 let raf = 0
 
-// resolveTarget 根据批注 ID 查找对应的正文块。
-function resolveTarget() {
-  return document.querySelector(props.targetSelector)
+// 括号贴着原段落，旁批文字可以单独向下避让。长段落只拉长直段，笔尖不拉伸。
+function brace(height) {
+  const mid = height / 2
+  const bend = Math.min(10, height / 4)
+  return `M2 1 Q9 1 9 ${bend}
+    L9 ${mid - bend} Q9 ${mid - 1} 18 ${mid}
+    Q9.5 ${mid + 1} 9.5 ${mid + bend}
+    L9.5 ${height - bend} Q9.5 ${height - 1} 2 ${height - 1}`
 }
 
-// 量一次：对每个 note，找到带 data-annotated 的块，取其顶部偏移，并防止相邻批注彼此重叠。
+function finish(id) {
+  phases.set(id, 'shown')
+}
+
+function stopObserving() {
+  exposure?.disconnect()
+  for (const timer of pending.values()) clearTimeout(timer)
+  pending.clear()
+}
+
+// 正文至少四成可见才落笔。最初的 120ms 用于排除快速滚过或异步插图把段落挤出视口。
+function reveal(entries) {
+  for (const entry of entries) {
+    const block = entry.target
+    const id = block.dataset.annotated
+    const tall = entry.boundingClientRect.height > entry.rootBounds?.height
+    if (!entry.isIntersecting || (!tall && entry.intersectionRatio < .4)) {
+      clearTimeout(pending.get(block))
+      pending.delete(block)
+      continue
+    }
+    if (phases.has(id) || pending.has(block)) continue
+    pending.set(block, setTimeout(() => {
+      pending.delete(block)
+      const rect = block.getBoundingClientRect()
+      const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
+      if (!block.isConnected || !rect.height || visible <= 0 || (!tall && visible < rect.height * .4)) return
+      exposure.unobserve(block)
+      phases.set(id, reduced.matches ? 'shown' : 'drawing')
+    }, 120))
+  }
+}
+
 function measure() {
-  const el = resolveTarget()
-  if (window.matchMedia('(max-width: 1240px)').matches || !el || !props.notes.length) {
+  const el = document.querySelector(props.targetSelector)
+  if (!el || !props.notes.length || window.matchMedia('(max-width: 1240px)').matches) {
+    stopObserving()
+    for (const id of phases.keys()) finish(id)
     items.value = []
     return
   }
+
   const base = el.getBoundingClientRect()
-  const renderedHeights = new Map()
-  if (root.value) {
-    for (const node of root.value.querySelectorAll('.annotation[data-note-id]')) {
-      renderedHeights.set(node.getAttribute('data-note-id'), node.getBoundingClientRect().height)
-    }
+  const heights = new Map()
+  for (const node of root.value?.querySelectorAll('[data-note-id]') || []) {
+    heights.set(node.dataset.noteId, node.offsetHeight)
   }
   const next = []
   let prevBottom = -Infinity
-  let hasMissingHeight = false
-  for (const note of props.notes) {
-    const block = el.querySelector(`[data-annotated="${note.id}"]`)
+  let missingHeight = false
+  for (const { id, text } of props.notes) {
+    const block = el.querySelector(`[data-annotated="${id}"]`)
     if (!block) continue
-    const idealTop = block.getBoundingClientRect().top - base.top
-    const top = Math.max(idealTop, prevBottom + 16)
-    const measured = renderedHeights.get(note.id)
-    if (!measured) hasMissingHeight = true
-    const height = measured || Math.max(48, Math.ceil(note.text.length / 14) * 21 + 26)
-    prevBottom = top + height
-    next.push({
-      id: note.id,
-      text: note.text,
-      top
-    })
+    const rect = block.getBoundingClientRect()
+    if (!rect.height) continue
+    if (reduced.matches || !exposure) finish(id)
+    else if (!phases.has(id)) exposure.observe(block)
+
+    const blockTop = rect.top - base.top
+    const height = Math.max(20, rect.height)
+    const textHeight = heights.get(id) || 0
+    if (!heights.has(id)) missingHeight = true
+    const offset = Math.max(0, (Math.min(height, 180) - textHeight) / 2)
+    const top = Math.max(blockTop + offset, prevBottom + 16)
+    prevBottom = top + textHeight
+    next.push({ id, text, top, braceTop: blockTop - top, height, path: brace(height) })
   }
   items.value = next
-  if (hasMissingHeight && next.length > 1) {
-    nextTick(schedule)
-  }
+  if (missingHeight) nextTick(schedule)
 }
 
-// schedule 合并短时间内的多次批注位置重算。
 function schedule() {
   if (raf) return
   raf = window.requestAnimationFrame(() => {
@@ -76,42 +105,42 @@ function schedule() {
 }
 
 onMounted(() => {
-  nextTick(schedule)
-  // 字体加载完会改变行高，重新量一次。
-  document.fonts?.ready?.then(schedule).catch(() => {})
-  window.addEventListener('resize', schedule)
-  // 正文在视口内滚动不影响相对位置，但图片懒加载会改高度，用 ResizeObserver 兜住。
-  const el = resolveTarget()
-  if (el && typeof ResizeObserver === 'function') {
-    observer = new ResizeObserver(schedule)
-    observer.observe(el)
+  if (typeof IntersectionObserver === 'function') {
+    exposure = new IntersectionObserver(reveal, { threshold: [0, .4] })
   }
+  const el = document.querySelector(props.targetSelector)
+  if (el && typeof ResizeObserver === 'function') {
+    resizeObserver = new ResizeObserver(schedule)
+    resizeObserver.observe(el)
+  }
+  window.addEventListener('resize', schedule)
+  reduced.addEventListener('change', schedule)
+  document.fonts?.addEventListener('loadingdone', schedule)
+  schedule()
 })
-
-watch(
-  () => props.notes,
-  () => nextTick(schedule),
-  { deep: true }
-)
+watch(() => props.notes, schedule, { deep: true, flush: 'post' })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', schedule)
+  reduced.removeEventListener('change', schedule)
+  document.fonts?.removeEventListener('loadingdone', schedule)
   if (raf) window.cancelAnimationFrame(raf)
-  observer?.disconnect()
+  resizeObserver?.disconnect()
+  stopObserving()
 })
 </script>
 
 <template>
   <aside v-if="items.length" ref="root" class="article-annotations" aria-label="作者批注">
-    <div
-      v-for="(item, idx) in items"
-      :key="item.id"
-      :data-note-id="item.id"
-      class="annotation"
-      :style="{ top: `${item.top}px` }"
-    >
-      <span class="annotation-index" aria-hidden="true">{{ String(idx + 1).padStart(2, '0') }}</span>
-      <p class="annotation-text">{{ item.text }}</p>
+    <div v-for="item in items" :key="item.id" class="annotation"
+      :data-note-id="item.id" :data-phase="phases.get(item.id) || 'waiting'"
+      :style="{ top: item.top + 'px' }">
+      <svg class="annotation-brace" aria-hidden="true" width="20" :height="item.height"
+        :style="{ top: item.braceTop + 'px' }">
+        <path :d="item.path" pathLength="1" stroke="currentColor" fill="none"
+          stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <p class="annotation-text" @animationend.self="finish(item.id)">{{ item.text }}</p>
     </div>
   </aside>
 </template>

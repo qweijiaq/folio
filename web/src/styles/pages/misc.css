@@ -24,8 +24,8 @@
 }
 
 .profile-name-row h1 {
-  font-size: var(--fs-title);
-  font-weight: 600;
+  font-size: var(--fs-reader-headline);
+  font-weight: 520;
 }
 
 .profile-handle,
@@ -36,7 +36,7 @@
 }
 
 .profile-role {
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .profile-bio {
@@ -56,7 +56,7 @@
 }
 
 .profile-body {
-  margin-top: var(--space-4);
+  margin-top: var(--space-6);
 }
 
 @media (max-width: 640px) {
@@ -83,60 +83,13 @@
 
 /* ---------- 登录 / 注册 ---------- */
 
-.auth-page {
-  padding: 56px 0 40px;
+.page.auth-page {
+  padding: var(--space-compact);
 }
-
-.auth-layout {
-  display: grid;
-  align-items: center;
-}
-
-.auth-art {
-  position: relative;
-  overflow: hidden;
-}
-
-.auth-art .cover-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.auth-art-overlay {
-  position: relative;
-  z-index: 1; /* 保留：登录插画容器内局部相对层叠 */
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 18px;
-  padding: 44px;
-  background: linear-gradient(to top, rgba(11, 11, 11, 0.86), rgba(11, 11, 11, 0.12) 66%);
-  color: #ffffff;
-}
-
-.auth-art-overlay blockquote {
-  margin: 0;
-  font-family: var(--display);
-  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
-  line-height: 1.32;
-}
-
-.auth-art-overlay p {
-  max-width: 400px;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 13.5px;
-  line-height: 1.75;
-}
-
-.auth-art-overlay .eyebrow {
-  color: #e5e5e5;
-}
-
-.auth-panel {
-  width: 100%;
+.auth-layout { align-items: center; }
+.auth-panel { width: 100%; }
+@media (max-width: 640px) {
+  .page.auth-page { padding: var(--space-half); }
 }
 
 .auth-card h1 {
@@ -255,3 +208,9 @@
   display: block;
   margin-top: 2px;
 }
+
+.auth-page .auth-form { margin-top: var(--space-3); }
+.auth-card .empty-note { padding: 0; border: 0; background: transparent; line-height: 1.8; }
+.auth-page .auth-card .auth-switch { margin-top: var(--space-inset); }
+.auth-page .auth-back { margin-top: var(--space-3); color: var(--ink-faint); }
+.auth-page .auth-back:hover { color: var(--accent-strong); }

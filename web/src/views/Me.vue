@@ -5,9 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { auth, refreshMe } from '../stores/auth'
-import { roleLabel } from '../utils/format'
-import UserAvatar from '../components/UserAvatar.vue'
-import Icon from '../components/Icon.vue'
+import WorkspaceIdentity from '../components/WorkspaceIdentity.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 import ProfilePanel from './me/ProfilePanel.vue'
 import SecurityPanel from './me/SecurityPanel.vue'
@@ -103,18 +101,7 @@ onMounted(async () => {
 
     <div v-if="auth.user" class="container me-layout">
       <aside class="me-side">
-        <div class="me-card">
-          <UserAvatar :username="auth.user.username" :nickname="auth.user.nickname" :size="72" />
-          <h2>{{ auth.user.nickname }}</h2>
-          <span class="me-handle">@{{ auth.user.username }}</span>
-          <span v-if="staff" class="badge badge-admin">{{ roleLabel(auth.user.role) }}</span>
-          <p>{{ auth.user.bio || '还没有写简介。' }}</p>
-          <RouterLink :to="`/u/${auth.user.username}`" class="text-link">查看公开主页</RouterLink>
-          <RouterLink v-if="staff" to="/admin" class="btn btn-ghost btn-sm admin-entry">
-            <Icon name="settings" :size="14" /> 进入管理后台
-          </RouterLink>
-        </div>
-
+        <WorkspaceIdentity :staff="staff" />
         <PanelNav :groups="tabGroups" :current="tab" label="个人中心分区" @select="setTab" />
       </aside>
 

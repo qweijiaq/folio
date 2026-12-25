@@ -83,7 +83,7 @@
   overflow: auto;
   padding: 5px;
   border: var(--line-width) solid var(--line-strong);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: var(--shadow-md);
 }
@@ -96,7 +96,7 @@
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -188,7 +188,7 @@
   margin-left: auto;
   padding: 6px 12px;
   border: var(--line-width) solid var(--line-strong);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   font-size: 12px;
@@ -222,3 +222,11 @@
     padding: 16px;
   }
 }
+
+.editor-page .publish-page { padding-block: 0 var(--space-5); }
+.publish-page > div:not(.publish-grid) > .publish-panel,
+.publish-page:not(:has(.publish-grid)) > .form-actions { max-width: var(--reader-standard); margin-inline: auto; }
+.publish-page .publish-panel { padding-block: var(--space-2); }
+.publish-panel h1 { font: 520 var(--fs-reader-headline)/1.4 var(--display); margin-bottom: var(--space-3); }
+.publish-page .publish-panel textarea#publish-content { min-height: clamp(12rem, 32svh, 24rem); }
+.publish-page > .form-actions { margin-top: var(--space-2); }

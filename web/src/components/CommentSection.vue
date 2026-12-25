@@ -185,13 +185,14 @@ onMounted(load)
         <textarea
           ref="textarea"
           v-model="content"
+          aria-label="评论内容"
           rows="3"
           maxlength="800"
           :placeholder="replyTo ? `回复 @${replyTo.user.nickname}…` : '写下你的想法…'"
         ></textarea>
         <div class="comment-form-foot">
           <span class="hint">{{ content.length }} / 800</span>
-          <button class="btn btn-primary btn-sm" type="submit" :disabled="submitting">
+          <button class="btn btn-primary btn-sm" type="submit" :disabled="submitting || !content.trim()">
             {{ submitting ? '发布中…' : replyTo ? '回复' : '发布' }}
           </button>
         </div>

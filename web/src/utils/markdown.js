@@ -1,3 +1,5 @@
+import { typesetBibliography } from './readingGuide'
+import { parseFigure } from './readingFigures'
 import { addSections, wikiLink } from './markdownSections'
 import { codeLines } from './codeLines'
 import { markdownExtensions } from './markdownExtensions'
@@ -157,9 +159,9 @@ md.core.ruler.after('inline', 'author_annotations', (state) => {
     ) {
       continue
     }
-    const match = inline.content.trim().match(/^\^\^\[([\s\S]+)\]$/)
+    const match = inline.content.trim().match(/^\^\^\[([\s\S]+)\](?:\^\^)?$/)
     if (!match) continue
-    const text = match[1].trim()
+    const text = match[1].trim().replace(/`([^`\n]+)`/g, '$1')
     if (!text) continue
     const target = findPreviousBlockToken(tokens, i)
     if (!target) continue
@@ -192,6 +194,11 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   const ranges = meta.match(/(?:^|\s)\{(\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*)\}(?=\s|$)/)?.[1]
   // 粘贴可能带入零宽字符。图表、公式和代码标签共用语言识别，原稿与块内容保持不变。
   const language = meta.replace(/[\u200b-\u200f\u2060\ufeff]/g, '').trim()
+  const figure = parseFigure(language, token.content, filename)
+  if (figure) {
+    const index = env.figures.push(figure) - 1
+    return `<div class="md-stage" data-figure="${index}"${self.renderAttrs(token)}></div>`
+  }
   const lang = language.replace(/^run:/i, '').match(/^[\w+#.-]+/)?.[0] || ''
   const richLang = /^run:/i.test(language) ? '' : lang
   if (/^(math|latex|tex)$/i.test(richLang)) return formula(token.content, true, self.renderAttrs(token))
@@ -208,9 +215,14 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
   const escapedName = md.utils.escapeHtml(filename)
   const file = filename ? `<span class="code-filename" tabindex="0" title="${escapedName}">${escapedName}</span>` : ''
   const label = lang ? md.utils.escapeHtml(lang) : 'text'
+  // 成段的自然语言按示例排版，带列对齐、缩进或行号的文本继续使用等宽字体。
+  const proseExample = env.articleNotes && /^(?:text|txt|plaintext)$/i.test(lang) && !filename && !ranges &&
+    !/(?:^ +|\t| {2,}|[│├└─┌┐┘┬┴]|^[$#>\[]|^\w+:\/\/|^(?:Status|Page|Metric|Running|Loaded|Starting)\b)/m.test(token.content) &&
+    /(?:[A-Za-z]{2,} [A-Za-z]{2,}|\p{Script=Han}{3})/u.test(token.content)
+  const display = env.articleNotes && /^(?:text|plaintext|txt)$/i.test(label) ? '文本' : label
   const annotated = token.attrGet('data-annotated')
   const annotatedAttr = annotated ? ` data-annotated="${md.utils.escapeHtml(annotated)}"` : ''
-  return `<div class="code-block"${annotatedAttr}><div class="code-head"><span class="code-lang">${label}</span>${file}<span class="code-actions"><button class="code-toggle" type="button" aria-expanded="true">收起</button><button class="code-copy" type="button">复制</button></span></div><pre class="hljs"><code class="language-${label}">${body}</code></pre></div>`
+  return `<div class="code-block"${annotatedAttr}${proseExample ? ' data-prose-example' : ''}><div class="code-head"><span class="code-lang">${display}</span>${file}<span class="code-actions"><button class="code-toggle" type="button" aria-expanded="true">收起</button><button class="code-copy" type="button">复制</button></span></div><pre class="hljs"><code class="language-${label}">${body}</code></pre></div>`
 }
 
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
@@ -223,18 +235,20 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 }
 
 // renderMarkdown 渲染 Markdown 并生成目录、批注与图片增强。
-export function renderMarkdown(source, linkMap = {}, instance = 'main', { articleNotes = false, citationCount = 0, citePrefix = 'cite-' } = {}) {
+export function renderMarkdown(source, linkMap = {}, instance = 'main', { articleNotes = false, bibliography = false, citationCount = 0, citePrefix = 'cite-' } = {}) {
+  const figures = []
   const annotations = []
   const docId = instance.replace(/[^a-zA-Z0-9_-]/g, '')
-  let html = md.render(source || '', { linkMap, annotations, docId, articleNotes, citationCount, citePrefix })
+  let html = md.render(source || '', { linkMap, figures, annotations, docId, articleNotes, citationCount, citePrefix })
   // 给单独成段的图片和图注加上类名，方便统一居中（保留可能已注入的 data-annotated）
   html = html.replace(/<p((?: [^>]*)?)>\s*(<img[^>]*>)\s*<\/p>/g, '<p$1 class="md-image">$2</p>')
   html = html.replace(
     /<p>\s*<em>(图\s*\d+[：:][\s\S]*?)<\/em>\s*<\/p>/g,
     '<p class="md-caption"><em>$1</em></p>'
   )
+  if (bibliography) html = typesetBibliography(html)
   const toc = []
-  html = addSections(html, toc, md.utils)
+  html = addSections(html, toc, md.utils, articleNotes)
   html = html.replace(/<img /g, '<img loading="lazy" tabindex="0" ')
-  return { html, toc, annotations }
+  return { html, toc, annotations, figures }
 }

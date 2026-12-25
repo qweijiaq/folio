@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { prefersReducedMotion } from '../utils/motion'
 import { nextTheme as computeNextTheme, resolveTheme, themeColor, themeLabel, THEME_KEY } from '../utils/theme'
 
 const darkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
@@ -30,8 +31,31 @@ export function setTheme(theme) {
 }
 
 // toggleTheme 在可用主题间切换。
-export function toggleTheme() {
-  setTheme(computeNextTheme(ui.theme))
+let switching = null
+export function toggleTheme(event) {
+  const origin = event?.currentTarget?.getBoundingClientRect()
+  if (!origin || !event.detail || !document.startViewTransition || prefersReducedMotion()) {
+    switching?.skipTransition()
+    setTheme(computeNextTheme(ui.theme))
+    return
+  }
+  switching?.skipTransition()
+  const root = document.documentElement
+  const x = Math.round(origin.left + origin.width / 2)
+  const y = Math.round(origin.top + origin.height / 2)
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+  root.style.setProperty('--theme-origin', `${x}px ${y}px`)
+  root.style.setProperty('--theme-radius', `${radius}px`)
+  root.classList.add('reveal-theme')
+  const transition = document.startViewTransition(() => setTheme(computeNextTheme(ui.theme)))
+  switching = transition
+  transition.finished.finally(() => {
+    if (switching !== transition) return
+    switching = null
+    root.classList.remove('reveal-theme')
+    root.style.removeProperty('--theme-origin')
+    root.style.removeProperty('--theme-radius')
+  })
 }
 
 // currentThemeLabel 返回当前主题的展示名称。

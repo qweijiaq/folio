@@ -7,7 +7,7 @@
   gap: 10px;
   margin-top: 20px;
   padding: 11px 15px;
-  border: var(--line-width) solid var(--accent);
+  border: none;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
@@ -33,7 +33,7 @@
 .ask-layout {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  gap: 24px;
+  gap: var(--space-6);
   align-items: start;
 }
 
@@ -48,7 +48,7 @@
   gap: 8px;
   margin: 0 0 18px;
   padding: 9px 12px;
-  border: var(--line-width) solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border: none;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
   color: var(--ink-soft);
@@ -129,8 +129,7 @@
 .ask-question-echo {
   margin: 18px 0 16px;
   padding: 10px 14px;
-  border-left: 3px solid var(--accent);
-  border-radius: 0 8px 8px 0;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-soft);
   font-size: 13.5px;
@@ -274,10 +273,9 @@
 .ask-user-bubble {
   max-width: 88%;
   padding: 11px 16px;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: 0;
-  background: var(--ink);
-  color: var(--paper);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--ink);
   font-size: 13.5px;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -407,3 +405,22 @@
   color: var(--ink-soft);
   font-size: 13px;
 }
+
+.ask-layout > .panel { padding-block: 0; }
+.ask-layout .panel-head { margin-bottom: var(--space-2); }
+.ask-layout .panel-head h2 { font-size: var(--fs-subtitle); }
+.ask-form-panel .ask-examples { gap: var(--space-1); }
+.ask-form .disclosure-body .hint { line-height: 1.7; }
+.ask-answer-panel > .empty-state { background: transparent; }
+@media (max-width: 900px) {
+  .ask-layout { gap: var(--space-4); }
+  .ask-answer-panel:has(> .empty-state) { display: none; }
+}
+
+.ask-layout .ask-coverage { padding: 0; border: 0; background: transparent; color: var(--ink-faint); }
+.ask-page #ask-question { min-height: 5lh; }
+.example-picker > summary { justify-content: flex-start; padding: 0; gap: var(--space-1); color: var(--ink-soft); }
+.example-picker .ask-examples { flex-direction: column; align-items: flex-start; margin-top: var(--space-2); }
+.example-picker button { text-align: left; }
+.ask-form .disclosure-panel .disclosure-panel { border: 0; border-radius: 0; background: transparent; }
+.ask-form .disclosure-panel .disclosure-panel :is(summary, .disclosure-body) { padding-inline: 0; }

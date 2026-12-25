@@ -1,5 +1,5 @@
 <script setup>
-import { pageData } from '../router/pageData'
+import { pageData, rememberDoc } from '../router/pageData'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
@@ -7,14 +7,15 @@ import { confirmDialog } from '../stores/confirm'
 import { auth } from '../stores/auth'
 import { toast, toastError } from '../stores/toast'
 import { buildTree, flattenTree } from '../utils/tree'
-import { formatNumber, readingTime, shortDate } from '../utils/format'
+import TextField from '../components/TextField.vue'
+import HighlightText from '../components/HighlightText.vue'
 import DocTree from '../components/DocTree.vue'
-import UserAvatar from '../components/UserAvatar.vue'
+import ReaderHeader from '../components/ReaderHeader.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import CommentSection from '../components/CommentSection.vue'
 import Backlinks from '../components/Backlinks.vue'
-import RelatedDocs from '../components/RelatedDocs.vue'
 import ArticleSkeleton from '../components/ArticleSkeleton.vue'
+import TagOverflow from '../components/TagOverflow.vue'
 import TagPill from '../components/TagPill.vue'
 import AttachmentList from '../components/AttachmentList.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -43,14 +44,81 @@ const notFound = ref(false)
 const privateBlocked = ref(false)
 const accessInfo = ref(null)
 const cancellingAccess = ref(false)
+const staff = computed(() => ['super_admin', 'admin'].includes(auth.user?.role))
 const sideOpen = ref(false)
-const { progress, activeId, refresh: refreshReading } = useReadingProgress()
-const { level: temperatureLevel, dwellSeconds } = useReadingTemperature(progress)
-
-const canEdit = computed(() => {
-  if (!doc.value || !auth.user) return false
-  return doc.value.author.id === auth.user.id || auth.user.role === 'admin'
+const sideToggle = ref(null)
+const treePanel = ref(null)
+const findButton = ref(null)
+const findField = ref(null)
+const finding = ref(false)
+const filter = ref('')
+const term = computed(() => filter.value.trim().toLowerCase())
+const matches = computed(() => {
+  if (!term.value) return []
+  const parents = new Map(flat.value.map(node => [node.id, node]))
+  return flat.value.filter(node => node.title.toLowerCase().includes(term.value))
+    .map(node => ({ ...node, parentTitle: parents.get(node.parentID)?.title }))
 })
+function toggleFind() {
+  finding.value = !finding.value
+  filter.value = ''
+  nextTick(() => {
+    if (finding.value) findField.value?.focus()
+    else {
+      findButton.value?.focus({ preventScroll: true })
+      revealCurrent()
+    }
+  })
+}
+function focusFirstMatch(event) {
+  if (event.isComposing) return
+  const link = treePanel.value?.querySelector(term.value ? '.tree-match' : '.tree-link')
+  if (link) {
+    event.preventDefault()
+    link.focus()
+  }
+}
+function escapeTree(event) {
+  if (event.isComposing) return
+  if (filter.value) {
+    filter.value = ''
+    findField.value?.focus()
+  } else if (finding.value) toggleFind()
+  else closeTree()
+}
+watch(term, value => {
+  if (value && treePanel.value) treePanel.value.scrollTop = 0
+  else nextTick(revealCurrent)
+})
+
+function closeTree() {
+  filter.value = ''
+  finding.value = false
+  if (!sideOpen.value) {
+    nextTick(revealCurrent)
+    return
+  }
+  sideOpen.value = false
+  sideToggle.value?.focus({ preventScroll: true })
+}
+
+function revealCurrent() {
+  const panel = treePanel.value
+  const row = panel?.querySelector('.doc-tree-row.active')
+  if (!row || !panel.clientHeight) return
+  const bounds = panel.getBoundingClientRect()
+  const { top, bottom } = row.getBoundingClientRect()
+  if (top < bounds.top || bottom > bounds.bottom) {
+    panel.scrollTop += top - bounds.top - (panel.clientHeight - row.offsetHeight) / 2
+  }
+}
+
+watch(sideOpen, open => {
+  if (open) nextTick(revealCurrent)
+  else filter.value = ''
+})
+const { progress, activeId, refresh: refreshReading } = useReadingProgress(toc)
+const { level: temperatureLevel, dwellSeconds } = useReadingTemperature(progress)
 
 const breadcrumbs = computed(() => {
   if (!doc.value) return []
@@ -146,6 +214,8 @@ async function load() {
     treeItems.value = treeData.items
     tree.value = buildTree(treeData.items)
     flat.value = flattenTree(tree.value)
+    if (currentIndex.value >= 0) rememberDoc(doc.value.id)
+    nextTick(revealCurrent)
   } catch (err) {
     if (version !== loadVersion || route.params.id !== id) return
     doc.value = null
@@ -216,7 +286,7 @@ watch(
   () => route.params.id,
   () => {
     if (route.name !== 'doc') return
-    sideOpen.value = false
+    closeTree()
     load()
   }
 )
@@ -225,7 +295,7 @@ watch(
 <template>
   <div class="page docs-page">
     <ReadingBar v-if="doc && !loading" :progress="progress" :level="temperatureLevel" />
-    <TocDrawer v-if="doc && visibleToc.length" :items="visibleToc" :active-id="activeId" title="本页目录" />
+    <TocDrawer v-if="doc && visibleToc.length" keep-on-desktop :items="visibleToc" :active-id="activeId" title="本页目录" />
     <ArticleSkeleton v-if="loading" />
 
     <div v-else-if="notFound" class="container page-loading">
@@ -273,33 +343,40 @@ watch(
     </div>
     <template v-else>
       <div class="container docs-topbar">
-        <button class="docs-side-toggle" type="button" @click="sideOpen = !sideOpen">
-          <Icon name="layers" :size="16" />
-          目录
+        <button ref="sideToggle" class="docs-side-toggle" type="button" aria-controls="docs-sidebar" :aria-expanded="sideOpen" @click="sideOpen = !sideOpen" @keydown.esc="closeTree">
+          <Icon :name="sideOpen ? 'close' : 'layers'" :size="16" />
+          {{ sideOpen ? '收起目录' : '文档目录' }}
         </button>
-        <nav class="breadcrumb" aria-label="面包屑">
-          <RouterLink to="/docs">知识库</RouterLink>
-          <template v-for="crumb in breadcrumbs" :key="crumb.id">
-            <span class="crumb-sep" aria-hidden="true">/</span>
-            <RouterLink v-if="crumb.id !== doc.id" :to="`/docs/${crumb.id}`">{{ crumb.title }}</RouterLink>
-            <span v-else class="crumb-current">{{ crumb.title }}</span>
-          </template>
-        </nav>
+        <RouterLink v-if="staff" to="/write?kind=doc" class="text-link docs-create"><Icon name="plus" :size="15" />新建文档</RouterLink>
       </div>
 
-      <div
-        class="container docs-layout docs-layout--toc"
-      >
-        <aside class="docs-side" :class="{ open: sideOpen }">
-          <div id="reading-side"></div>
+      <div class="container docs-layout docs-layout--toc">
+        <aside id="docs-sidebar" class="docs-side" :class="{ open: sideOpen }" aria-label="文档目录" @keydown.esc="escapeTree">
           <div class="docs-side-head">
-            <RouterLink to="/docs">文档目录</RouterLink>
-            <button class="icon-btn docs-side-close" type="button" aria-label="关闭目录" @click="sideOpen = false">
-              <Icon name="close" :size="16" />
+            <span>文档目录</span>
+            <button ref="findButton" type="button" class="icon-btn tree-find" aria-controls="tree-query"
+              :aria-expanded="finding" :aria-label="finding ? '关闭目录查找' : '在目录中查找'" @click="toggleFind">
+              <Icon :name="finding ? 'close' : 'search'" :size="15" />
             </button>
+            <RouterLink v-if="staff" to="/write?kind=doc" class="text-link docs-create"><Icon name="plus" :size="15" />新建文档</RouterLink>
           </div>
-          <DocTree :nodes="tree" :active-id="doc.id" />
-          <p v-if="!tree.length" class="muted docs-side-empty">暂无其他文档。</p>
+          <div v-show="finding || sideOpen" id="tree-query" class="tree-query">
+            <TextField ref="findField" v-model="filter" type="text" clearable aria-label="查找文档标题"
+              placeholder="查找文档标题" @keydown.down="focusFirstMatch" />
+          </div>
+          <nav ref="treePanel" class="docs-tree-panel" aria-label="文档列表">
+            <div v-if="term" class="tree-results">
+              <p v-if="!matches.length" role="status" class="hint">没有匹配的文档</p>
+              <RouterLink v-for="node in matches" :key="node.id" class="tree-match" :to="'/docs/' + node.id"
+                @click="node.id === doc.id && closeTree()">
+                <HighlightText :text="node.title" :query="term" />
+                <small v-if="node.parentTitle">{{ node.parentTitle }}</small>
+              </RouterLink>
+            </div>
+            <DocTree v-show="!term" :nodes="tree" :active-id="doc.id" :active-path="breadcrumbs.map(crumb => crumb.id)" @reselect="closeTree" />
+            <p v-if="!term && !tree.length" class="muted docs-side-empty">暂无其他文档。</p>
+          </nav>
+          <div id="reading-side"></div>
         </aside>
 
         <article :key="doc.id" class="docs-article">
@@ -308,31 +385,15 @@ watch(
             这是草稿，只有你能看到。
           </div>
 
-          <header class="docs-article-head">
-            <div class="article-kicker">
-              <span class="kicker-link">文档</span>
-              <span class="kicker-sep" aria-hidden="true">/</span>
-              <span>{{ shortDate(doc.updatedAt) }} 更新</span>
-              <span v-if="docPrivate" class="private-kicker"><Icon name="lock" :size="12" /> 私密</span>
-            </div>
-            <h1>{{ doc.title }}</h1>
-            <p v-if="doc.abstract" class="article-abstract">{{ doc.abstract }}</p>
-            <div class="article-byline">
-              <RouterLink :to="`/u/${doc.author.username}`" class="byline-author">
-                <UserAvatar :username="doc.author.username" :nickname="doc.author.nickname" :size="36" />
-                <span class="byline-text">
-                  <strong>{{ doc.author.nickname }}</strong>
-                  <span>{{ shortDate(doc.createdAt) }} 创建</span>
-                </span>
-              </RouterLink>
-              <div class="byline-meta">
-                <span><Icon name="eye" :size="15" /> {{ formatNumber(doc.viewCount) }}</span>
-                <span><Icon name="clock" :size="15" /> {{ readingTime(doc.content) }} 分钟</span>
-                <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问这篇</RouterLink>
-            <RouterLink v-if="canEdit" :to="`/write/${doc.id}`" class="text-link"><Icon name="edit" :size="14" /> 编辑</RouterLink>
-              </div>
-            </div>
-          </header>
+          <ReaderHeader :doc="doc" :is-private="docPrivate">
+            <nav v-if="breadcrumbs.length > 1" class="breadcrumb" aria-label="面包屑">
+              <RouterLink to="/docs">知识库</RouterLink>
+              <template v-for="crumb in breadcrumbs.slice(0, -1)" :key="crumb.id">
+                <span class="crumb-sep" aria-hidden="true">/</span>
+                <RouterLink :to="`/docs/${crumb.id}`">{{ crumb.title }}</RouterLink>
+              </template>
+            </nav>
+          </ReaderHeader>
 
           <div class="prose-sheet">
             <DocActions
@@ -350,26 +411,25 @@ watch(
 
             <div v-if="doc.tags?.length" class="article-tags">
               <Icon name="tag" :size="15" />
-              <TagPill v-for="tag in doc.tags" :key="tag" :name="tag" />
+              <TagOverflow :key="doc.id" v-slot="{ item }" :tags="doc.tags" expandable>
+                <TagPill :name="item.label" :title="item.label" />
+              </TagOverflow>
             </div>
 
             <AttachmentList :attachments="doc.attachments || []" />
-
           </div>
 
-          <nav v-if="prevDoc || nextDoc" class="docs-pager">
+          <nav v-if="prevDoc || nextDoc" class="docs-pager" aria-label="文档翻页">
             <button v-if="prevDoc" type="button" class="pager-link" @click="goDoc(prevDoc.id)">
               <span class="pager-label"><Icon name="arrowLeft" :size="14" /> 上一篇</span>
               <strong>{{ prevDoc.title }}</strong>
             </button>
-            <span v-else></span>
             <button v-if="nextDoc" type="button" class="pager-link pager-link--right" @click="goDoc(nextDoc.id)">
               <span class="pager-label">下一篇 <Icon name="arrowRight" :size="14" /></span>
               <strong>{{ nextDoc.title }}</strong>
             </button>
           </nav>
 
-          <RelatedDocs v-if="doc.status !== 'draft'" :doc-id="doc.id" />
           <Backlinks :doc-id="doc.id" />
 
           <CommentSection :doc-id="doc.id" :open="doc.openComment !== false" @count="doc.commentCount = $event" />

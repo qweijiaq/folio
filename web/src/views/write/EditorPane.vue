@@ -21,6 +21,7 @@ const props = defineProps({
 const textarea = ref(null)
 const fileInput = ref(null)
 const preview = ref(true)
+const showAll = ref(false)
 const uploading = ref(false)
 const aiLoading = ref(false)
 
@@ -264,15 +265,16 @@ defineExpose({ get busy() { return uploading.value || aiLoading.value || showHel
 
 <template>
   <div class="editor-main">
-    <div class="editor-toolbar">
-      <button type="button" title="二级标题" @click="prefix('## ')">H2</button>
+    <div class="editor-toolbar" :class="{ expanded: showAll }" role="group" aria-label="正文工具">
+      <button class="more-format" type="button" :aria-expanded="showAll" @click="showAll = !showAll">{{ showAll ? '收起' : '更多' }}</button>
+      <button class="basic-format" type="button" title="二级标题" @click="prefix('## ')">H2</button>
       <button type="button" title="三级标题" @click="prefix('### ')">H3</button>
-      <button type="button" title="加粗" @click="wrap('**', '**', '重点')"><strong>B</strong></button>
+      <button class="basic-format" type="button" title="加粗" @click="wrap('**', '**', '重点')"><strong>B</strong></button>
       <button type="button" title="斜体" @click="wrap('*', '*', '斜体')"><em>I</em></button>
       <button type="button" title="引用" @click="prefix('> ')">❝</button>
       <button type="button" title="行内代码" @click="wrap('`', '`', '代码')">&lt;/&gt;</button>
-      <button type="button" title="链接" @click="insertLink">链接</button>
-      <button type="button" title="上传图片（也支持粘贴、拖拽）" :disabled="uploading" @click="fileInput?.click()">
+      <button class="basic-format" type="button" title="链接" @click="insertLink">链接</button>
+      <button class="basic-format" type="button" title="上传图片（也支持粘贴、拖拽）" :disabled="uploading" @click="fileInput?.click()">
         {{ uploading ? '上传中…' : '图片' }}
       </button>
       <button v-if="aiEnabled" type="button" title="根据正文生成标题、摘要和标签" :disabled="aiLoading" @click="aiAnalyze">
@@ -303,7 +305,7 @@ defineExpose({ get busy() { return uploading.value || aiLoading.value || showHel
       >
         重做
       </button>
-      <button type="button" class="preview-toggle" @click="preview = !preview">{{ preview ? '隐藏预览' : '显示预览' }}</button>
+      <button type="button" class="preview-toggle basic-format" :aria-pressed="preview" @click="preview = !preview">{{ preview ? '隐藏预览' : '显示预览' }}</button>
     </div>
 
     <MarkdownHelp v-if="showHelp" :content="form.content" @insert="insertExample" @close="showHelp = false" />
@@ -311,7 +313,7 @@ defineExpose({ get busy() { return uploading.value || aiLoading.value || showHel
       <textarea
         ref="textarea"
         v-model="form.content"
-        class="editor-input"
+        class="editor-input" aria-label="Markdown 正文"
         placeholder="用 Markdown 开始写作。&#10;&#10;## 一个小标题&#10;&#10;先写下第一句，再慢慢修改。图片可以直接粘贴或拖进来。"
         @paste="onPaste"
         @drop="onDrop"

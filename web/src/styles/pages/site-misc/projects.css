@@ -24,7 +24,7 @@
   margin: 0;
   font-family: var(--display);
   font-size: var(--fs-heading);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .project-section--archived .project-section-head h2 {
@@ -47,15 +47,15 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: var(--line-width) solid var(--line);
-  border-radius: 0;
-  background: var(--surface);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
   box-shadow: none;
-  transition: border-color var(--dur-base) var(--ease-out);
+  transition: background var(--dur-base) var(--ease-out);
 }
 
 .project-card:hover {
-  border-color: var(--line-strong);
+  background: var(--surface-3);
 }
 
 .project-card:hover .project-cover img {
@@ -109,7 +109,7 @@
   color: var(--ink);
   font-family: var(--mono);
   font-size: 3.2rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1;
   opacity: 0.88;
 }
@@ -217,7 +217,7 @@
 .project-badge {
   padding: 1px 8px;
   border: var(--line-width) solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   color: var(--ink-faint);
   font-size: 12px;
   letter-spacing: 0.02em;

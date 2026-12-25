@@ -1,5 +1,5 @@
 <script setup>
-import { computed, useId, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, shallowRef, useId, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { renderMarkdown } from '../utils/markdown'
 import { ui } from '../stores/ui'
 import { enhanceMarkdown } from '../utils/markdownRich'
@@ -13,6 +13,7 @@ import '../styles/markdown.css'
 const props = defineProps({
   source: { type: String, default: '' },
   articleNotes: Boolean,
+  bibliography: Boolean,
   citationCount: Number,
   citePrefix: String
 })
@@ -79,6 +80,25 @@ watch(
 )
 
 const prose = ref(null)
+// 只把 Vue 组件挂到本篇 Markdown 生成的占位节点。正文重新排版时目标节点会更换。
+const ReadingFigure = defineAsyncComponent(() => import('./ReadingFigure.vue'))
+const stages = shallowRef([])
+let revision = 0
+watch([prose, rendered], ([root, result]) => {
+  if (!root || !result.figures.length) {
+    stages.value = []
+    return
+  }
+  const nodes = root.querySelectorAll('.md-stage[data-figure]')
+  stages.value = Array.from(nodes, target => {
+    const index = Number(target.dataset.figure)
+    const figure = result.figures[index]
+    const last = stages.value[index]
+    if (last?.target === target && JSON.stringify(last.figure) === JSON.stringify(figure)) return last
+    return { key: ++revision, target, figure }
+  })
+}, { flush: 'post' })
+
 const diagramCache = new Map()
 watch([prose, () => rendered.value.html, () => ui.theme], ([root], _, cleanup) => {
   if (!root) return
@@ -128,7 +148,7 @@ function onClick(event) {
     if (!id) return
     const url = `${window.location.origin}${window.location.pathname}${window.location.search}#${id}`
     try {
-      history.replaceState(null, '', `#${id}`)
+      history.replaceState(history.state, '', `#${id}`)
     } catch {
       /* ignore */
     }
@@ -177,6 +197,9 @@ function onClick(event) {
 
 <template>
   <div ref="prose" class="prose" v-html="rendered.html" @click="onClick" @keydown="onKeydown"></div>
+  <Teleport v-for="stage in stages" :key="stage.key" :to="stage.target">
+    <ReadingFigure :figure="stage.figure" />
+  </Teleport>
   <FootnotePreview v-if="rendered.html.includes('footnote-ref') || (articleNotes && rendered.annotations.length)"
     :root="prose" :html="rendered.html" :annotations="rendered.annotations" />
   <Teleport to="body">

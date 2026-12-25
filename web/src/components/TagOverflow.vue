@@ -21,17 +21,18 @@ const hiddenTitle = computed(() => hidden.value.map((t) => `${props.prefix}${t.l
 
 <template>
   <div v-if="normalized.length" class="tag-overflow" :class="{ 'is-expanded': expanded }">
-    <span v-for="item in shown" :key="item.label" class="tag-overflow-item">
-      {{ prefix }}{{ item.label }}
-    </span>
+    <template v-for="item in shown" :key="item.label">
+      <slot :item="item"><span class="tag-overflow-item">{{ prefix }}{{ item.label }}</span></slot>
+    </template>
     <button
-      v-if="hidden.length && expandable"
+      v-if="normalized.length > max && expandable"
       type="button"
       class="tag-overflow-more tag-overflow-more--btn"
-      :title="hiddenTitle"
-      @click.prevent.stop="expanded = true"
+      :aria-expanded="expanded"
+      :title="expanded ? '收起标签' : hiddenTitle"
+      @click.prevent.stop="expanded = !expanded"
     >
-      +{{ hidden.length }}
+      {{ expanded ? '收起' : '+' + hidden.length }}
     </button>
     <span v-else-if="hidden.length" class="tag-overflow-more" :title="hiddenTitle">
       +{{ hidden.length }}

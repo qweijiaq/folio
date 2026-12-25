@@ -3,21 +3,19 @@
    只剩 padding 与字号在生效——现在把两边的声明合并到这里，删掉 messages.css 那份。 */
 .message-bubble {
   padding: 11px 15px;
-  border: var(--line-width) solid var(--line-strong);
-  border-radius: 0;
-  background: var(--surface);
+  border-radius: var(--radius) var(--radius) var(--radius) var(--radius-xs);
+  background: var(--surface-2);
   box-shadow: none;
   font-size: 14px;
-  line-height: 1.7;
+  line-height: 1.8;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .message.mine .message-bubble {
-  border-color: var(--ink);
-  border-radius: 0;
-  background: var(--ink);
-  color: var(--paper);
+  border-radius: var(--radius) var(--radius) var(--radius-xs) var(--radius);
+  background: var(--accent-soft);
+  color: var(--ink);
   box-shadow: none;
 }
 
@@ -38,50 +36,8 @@
   font-weight: 500;
 }
 
-.me-card {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: var(--line-width) solid var(--line);
-  border-radius: 0;
-  background: var(--surface);
-  box-shadow: none;
-}
-
-.me-card h2 {
-  font-weight: 600;
-}
-
-.me-nav {
-  border: var(--line-width) solid var(--line);
-  border-radius: 0;
-  background: var(--surface);
-  box-shadow: none;
-}
-
 .me-nav button {
-  border-radius: 0;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.me-nav button.active {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.panel {
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  box-shadow: var(--shadow-xs);
-}
-
-.panel-head {
-  border-bottom: var(--line-width) solid var(--line);
-}
-
-.panel-head h2 {
-  letter-spacing: .045em;
-  font-weight: 600;
 }
 
 .content-row {
@@ -90,7 +46,7 @@
 
 .content-row-title {
   font-family: var(--display);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-table-head,

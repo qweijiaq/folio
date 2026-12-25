@@ -82,7 +82,20 @@ const savedSnapshot = ref('')
 const draftAvailable = ref(null)
 const revisionOpen = ref(false)
 const draftSavedAt = ref(0)
-const fieldsCollapsed = ref(readStoredFlag('folio.editor.fieldsCollapsed'))
+const narrowEditor = window.matchMedia('(max-width: 900px)')
+const compact = ref(narrowEditor.matches)
+const folded = ref(readStoredFlag('folio.editor.fieldsCollapsed'))
+const mobileFolded = ref(true)
+const fieldsCollapsed = computed({
+  get: () => compact.value ? mobileFolded.value : folded.value,
+  set(value) {
+    if (compact.value) mobileFolded.value = value
+    else folded.value = value
+  }
+})
+function syncLayout() {
+  compact.value = narrowEditor.matches
+}
 const editorPane = ref(null)
 const sidebar = ref(null)
 const drafts = createDraftStorage()
@@ -103,6 +116,7 @@ function readStoredFlag(key) {
 // toggleFields 切换写作辅助字段的显示。
 function toggleFields() {
   fieldsCollapsed.value = !fieldsCollapsed.value
+  if (compact.value) return
   try {
     localStorage.setItem('folio.editor.fieldsCollapsed', fieldsCollapsed.value ? '1' : '0')
   } catch {
@@ -403,6 +417,10 @@ function reload() {
 // save 保存文档并处理发布状态。
 async function save(status = 'draft') {
   if (saving.value) return
+  if (sidebar.value?.uploading) {
+    toast('附件仍在上传，请等待完成或取消上传后再保存')
+    return
+  }
   const title = form.title.trim()
   const problem = contentError(form, status)
   if (problem) {
@@ -544,13 +562,20 @@ function goBack() {
 
 onBeforeRouteLeave(() => {
   if (importPanel.value?.busy) return false
+  if (sidebar.value?.uploading) {
+    return confirmDialog({
+      title: '附件仍在上传',
+      message: hasChanges.value ? '离开会中断上传，未保存的修改也可能丢失。' : '离开会中断本次上传。',
+      confirmText: '中断并离开', cancelText: '继续上传', danger: true
+    })
+  }
   if (!hasChanges.value) return true
   return confirmDialog({ title: '离开编辑器？', message: '这篇内容还有未保存的修改，确定离开吗？', confirmText: '离开', cancelText: '继续编辑', danger: true })
 })
 
 // onBeforeUnload 在离开页面前提示未保存修改。
 function onBeforeUnload(event) {
-  if (!hasChanges.value || (prepared && prepared === localDraft.value.raw)) return
+  if (!sidebar.value?.uploading && (!hasChanges.value || (prepared && prepared === localDraft.value.raw))) return
   autoSaveLocalDraft()
   event.preventDefault()
   event.returnValue = ''
@@ -569,6 +594,7 @@ function onKeydown(event) {
 watch(editingId, reload)
 
 onMounted(() => {
+  narrowEditor.addEventListener('change', syncLayout)
   reload()
   prepareEditorRefresh.value = prepareRefresh
   document.addEventListener('visibilitychange', onVisibilityChange)
@@ -578,6 +604,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  narrowEditor.removeEventListener('change', syncLayout)
   if (prepareEditorRefresh.value === prepareRefresh) prepareEditorRefresh.value = null
   document.removeEventListener('visibilitychange', onVisibilityChange)
   if (autoSaveTimer) window.clearInterval(autoSaveTimer)
@@ -595,8 +622,8 @@ onBeforeUnmount(() => {
             <Icon name="arrowLeft" :size="18" />
           </button>
           <div>
-            <span class="eyebrow">{{ isEdit ? '编辑' : '创作' }}</span>
-            <h1>{{ form.title || '未命名' }}</h1>
+            <h1 v-if="compact">{{ isEdit ? '编辑' : '新建' }}{{ form.kind === 'doc' ? '文档' : '文章' }}</h1>
+            <h1 v-else>{{ form.title || (form.kind === 'doc' ? '新建文档' : '新建文章') }}</h1>
           </div>
         </div>
         <div class="editor-actions">
@@ -638,6 +665,7 @@ onBeforeUnmount(() => {
           :parent-items="parentItems"
           :series-options="seriesOptions"
           :tags-ui="tagsUI"
+          :compact="compact"
           :collapsed="fieldsCollapsed"
           @toggle="toggleFields"
           @series-created="onSeriesCreated"

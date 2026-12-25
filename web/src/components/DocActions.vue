@@ -62,8 +62,8 @@ const canMessage = computed(() => {
       <Icon name="bookmark" :size="17" />
       <span class="action-label">{{ favorited ? '已收藏' : '收藏' }}</span>
     </button>
-    <RouterLink v-if="canMessage" class="action-btn action-btn--full" :to="{ path: '/messages', query: { tab: 'messages', with: doc.author.username } }">
-      私信作者
+    <RouterLink v-if="canMessage" class="action-btn message-author" aria-label="私信作者" :to="{ path: '/messages', query: { tab: 'messages', with: doc.author.username } }">
+      <Icon name="message" :size="16" /><span class="action-label">私信</span>
     </RouterLink>
     <ReadingTools />
   </div>
@@ -72,30 +72,49 @@ const canMessage = computed(() => {
 
 <style scoped>
 .doc-actions.sheet-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: var(--space-half);
-  margin: 0 0 var(--space-3);
-}
-.sheet-actions.actions-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-half); }
-.sheet-actions .action-btn { padding: var(--space-1); min-height: var(--space-5); justify-content: center; gap: var(--space-half); }
-.sheet-actions .action-btn--full { grid-column: 1 / -1; }
-.sheet-actions .reading-tools {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1 / -1;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--space-half);
   margin: 0;
-  padding: var(--space-1) 0 0;
-  border-top: var(--line-width) solid var(--line);
 }
-.actions-inline .reading-tools {
-  flex-basis: auto;
-  justify-content: flex-start;
-  padding-top: 0;
-  border-top: 0;
+.sheet-actions .action-btn {
+  flex: none;
+  min-width: var(--space-5);
+  min-height: var(--space-5);
+  padding: var(--space-half);
+  gap: var(--space-half);
+  justify-content: center;
+  font-size: var(--fs-meta);
+}
+.sheet-actions:not(.actions-inline) .action-btn:first-child .action-label { min-width: 3em; text-align: center; }
+.sheet-actions .action-count { min-width: 1ch; }
+.sheet-actions .reading-tools {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  gap: var(--space-half);
+}
+.sheet-actions:not(.actions-inline) {
+  justify-content: space-evenly;
+  padding-top: var(--space-compact);
+  border-top: var(--rule);
+}
+.sheet-actions.actions-inline {
+  margin-bottom: var(--space-3);
+  column-gap: var(--space-compact);
+}
+.actions-inline .reading-tools { flex: none; margin-left: auto; }
+@media (max-width: 520px) {
+  .sheet-actions.actions-inline { column-gap: var(--space-half); }
+  .actions-inline .action-label { position: absolute; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 360px) {
+  .actions-inline .action-btn { min-width: var(--size-icon-btn); }
+  .actions-inline .reading-tools :deep(button) { padding-inline: var(--space-half); }
 }
 @media print { .doc-actions.sheet-actions { display: none; } }
 </style>

@@ -1,15 +1,19 @@
 <script setup>
-import { api } from '../api/client'
+import { useArticleSequence } from '../composables/useArticleSequence'
+import { readingGuide } from '../utils/readingGuide'
+import ChapterOutline from '../components/ChapterOutline.vue'
+import SeriesEntries from '../components/SeriesEntries.vue'
 import { pageData } from '../router/pageData'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth } from '../stores/auth'
 import { toastError } from '../stores/toast'
-import UserAvatar from '../components/UserAvatar.vue'
+import ReaderHeader from '../components/ReaderHeader.vue'
 import MarkdownView from '../components/MarkdownView.vue'
 import CommentSection from '../components/CommentSection.vue'
 import ArticleAnnotations from '../components/ArticleAnnotations.vue'
 import ArticleSkeleton from '../components/ArticleSkeleton.vue'
+import TagOverflow from '../components/TagOverflow.vue'
 import TagPill from '../components/TagPill.vue'
 import AttachmentList from '../components/AttachmentList.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -21,9 +25,9 @@ import { useReadingProgress } from '../composables/useReadingProgress'
 import { useReadingTemperature } from '../composables/useReadingTemperature'
 import { usePageMeta } from '../composables/usePageMeta'
 import { useDocInteractions } from '../composables/useDocInteractions'
-import { formatNumber, readingTime, shortDate } from '../utils/format'
 import { kindDetailPath } from '../utils/kinds'
 import '../styles/pages/articles.css'
+import '../styles/pages/reading-guide.css'
 import '../styles/pages/site-misc.css'
 import '../styles/pages/docs.css'
 
@@ -31,24 +35,49 @@ const route = useRoute()
 const router = useRouter()
 
 const doc = ref(null)
+const guide = computed(() => readingGuide(doc.value))
 const toc = ref([])
 const seriesTotal = ref(0)
 // 作者页边批注（来自正文 ^^[…] 语法），渲染到右侧栏。
 const annotations = ref([])
-const proseRef = ref(null)
-const prevArticle = ref(null)
-const nextArticle = ref(null)
+const tocPanel = ref(null)
+const drawer = ref(null)
+const wideScreen = window.matchMedia('(min-width: 1241px)')
+const wide = ref(wideScreen.matches)
+function resizeRail() { wide.value = wideScreen.matches }
+onMounted(() => wideScreen.addEventListener('change', resizeRail))
+onBeforeUnmount(() => wideScreen.removeEventListener('change', resizeRail))
 const loading = ref(true)
 const notFound = ref(false)
-const { progress, activeId, refresh: refreshReading } = useReadingProgress()
+const { progress, activeId, refresh: refreshReading } = useReadingProgress(toc)
 const { level: temperatureLevel } = useReadingTemperature(progress)
 
-const canEdit = computed(() => {
-  if (!doc.value || !auth.user) return false
-  return doc.value.author.id === auth.user.id || auth.user.role === 'admin'
-})
-
 const articleToc = computed(() => toc.value.filter((item) => item.level <= 3))
+const longOutline = computed(() => articleToc.value.length > 18)
+
+// 三栏优先留给批注，窄屏或有批注时从题头和目录切换篇目。
+const showSeries = computed(() =>
+  wide.value && !guide.value && doc.value?.series && doc.value.status !== 'draft' && !annotations.value.length
+)
+const {
+  seriesItems, seriesError, hasSeriesRail, inSeries, position, count,
+  prevArticle, nextArticle, pager, loadSeries
+} = useArticleSequence(doc, seriesTotal, showSeries)
+// 旧合集的顺序可能全为 0，应用公开目录的真实位置。
+watch(inSeries, visible => { if (visible && guide.value) loadSeries() }, { flush: 'post' })
+const listTarget = route.meta.articleList || '/articles'
+
+// 仅移动目录自身的滚动条，避免滚动长文时把正文拉回页顶。
+watch(activeId, () => {
+  const panel = tocPanel.value
+  const active = panel?.querySelector('[aria-current="location"]')
+  if (!active || !panel.clientHeight) return
+  const box = panel.getBoundingClientRect()
+  const row = active.getBoundingClientRect()
+  if (row.top < box.top || row.bottom > box.bottom) {
+    panel.scrollTop += row.top - box.top - panel.clientHeight / 3
+  }
+}, { flush: 'post' })
 
 usePageMeta(() => {
   const current = doc.value
@@ -90,8 +119,6 @@ usePageMeta(() => {
 async function load() {
   loading.value = true
   notFound.value = false
-  prevArticle.value = null
-  nextArticle.value = null
   try {
     const data = await pageData(route)
     // 访问边界：/articles/:id 只服务 article。文档去 /docs/:id，问答
@@ -103,25 +130,12 @@ async function load() {
     doc.value = data.doc
     seriesTotal.value = data.seriesTotal || 0
     setInteractions(data)
-    if (data.doc.status !== 'draft') loadNeighbors(data.doc.id)
   } catch (err) {
     if (err.status === 404) notFound.value = true
     else toastError(err)
   } finally {
     loading.value = false
     nextTick(refreshReading)
-  }
-}
-
-// loadNeighbors 加载上一篇与下一篇文章。
-async function loadNeighbors(id) {
-  try {
-    const data = await api.get(`/docs/${id}/neighbors`)
-    prevArticle.value = data.prev || null
-    nextArticle.value = data.next || null
-  } catch {
-    prevArticle.value = null
-    nextArticle.value = null
   }
 }
 
@@ -141,12 +155,24 @@ onMounted(load)
 <template>
   <div class="page article-page">
     <ReadingBar v-if="doc && !loading" :progress="progress" :level="temperatureLevel" />
-    <TocDrawer v-if="doc && articleToc.length" :items="articleToc" :active-id="activeId" />
+    <TocDrawer v-if="doc && (articleToc.length || inSeries)" ref="drawer"
+      :items="articleToc" :grouped="longOutline" :active-id="activeId" :has-series="inSeries && !hasSeriesRail" @series="loadSeries">
+      <template #series="{ close }">
+        <nav class="drawer-series" aria-label="合集篇目">
+          <RouterLink :to="'/series/' + doc.series.id" class="series-rail-heading" @click="close">
+            <span>{{ doc.series.title }}</span><span v-if="position">{{ position }} / {{ count }}</span>
+          </RouterLink>
+          <SeriesEntries v-if="seriesItems" :items="seriesItems" :current="doc.id" @click="close" />
+          <button v-else-if="seriesError" type="button" class="btn btn-ghost" @click="loadSeries">重新加载篇目</button>
+          <span v-else role="status">正在加载篇目…</span>
+        </nav>
+      </template>
+    </TocDrawer>
     <ArticleSkeleton v-if="loading" />
 
     <div v-else-if="notFound" class="container page-loading">
       <EmptyState icon="info" title="这篇文章不存在" description="它可能被删除，或者还是一个没有公开的草稿。">
-        <RouterLink to="/articles" class="btn btn-ghost btn-sm">返回文章列表</RouterLink>
+        <RouterLink :to="listTarget" class="btn btn-ghost btn-sm">返回文章列表</RouterLink>
       </EmptyState>
     </div>
 
@@ -154,53 +180,31 @@ onMounted(load)
       <button class="btn btn-ghost" type="button" @click="load">重新加载文章</button>
     </div>
 
-    <article v-else class="container article-container">
+    <article v-else class="container article-container" :class="{ 'book-reader': guide }">
+      <nav v-if="hasSeriesRail" class="series-rail" aria-label="合集篇目">
+        <RouterLink class="series-rail-heading" :to="`/series/${doc.series.id}`">
+          <span>{{ doc.series.title }}</span>
+          <span v-if="position && count">{{ position }} / {{ count }}</span>
+        </RouterLink>
+        <SeriesEntries v-if="seriesItems" :items="seriesItems" :current="doc.id" />
+      </nav>
       <div v-if="doc.status === 'draft'" class="draft-banner">
         <Icon name="info" :size="16" />
         这是草稿，只有你能看到。发布后才会计入文章列表。
       </div>
 
-      <header class="article-head">
-        <div class="article-kicker">
-          <RouterLink to="/articles" class="kicker-link">文章</RouterLink>
-          <template v-if="doc.category">
-            <span class="kicker-sep" aria-hidden="true">/</span>
-            <RouterLink
-              :to="{ name: 'articles', query: { category: String(doc.category.id) } }"
-              class="kicker-category"
-            >
-              {{ doc.category.name }}
-            </RouterLink>
-          </template>
-          <span class="kicker-sep" aria-hidden="true">/</span>
-          <span>{{ shortDate(doc.publishedAt || doc.createdAt) }}</span>
+      <ReaderHeader :doc="doc" :guide="guide">
+        <div v-if="doc.series && !hasSeriesRail" class="article-series-note">
+          <RouterLink :to="'/series/' + doc.series.id">{{ doc.series.title }}</RouterLink>
+          <button v-if="inSeries" type="button" aria-label="打开合集篇目" aria-haspopup="dialog"
+            :aria-expanded="!!drawer?.open && drawer.seriesView" @click="drawer.openSeries()">
+            <span v-if="position">第 {{ position }} / {{ count }} 篇</span>
+            <span v-else>全部 {{ count }} 篇</span>
+            <Icon name="chevronDown" :size="14" />
+          </button>
+          <span v-else-if="position">第 {{ position }} 篇</span>
         </div>
-        <h1>{{ doc.title }}</h1>
-        <p v-if="doc.abstract" class="article-abstract">{{ doc.abstract }}</p>
-
-        <div class="article-byline">
-          <RouterLink :to="`/u/${doc.author.username}`" class="byline-author">
-            <UserAvatar :username="doc.author.username" :nickname="doc.author.nickname" :size="32" />
-            <span class="byline-text">
-              <strong>{{ doc.author.nickname }}</strong>
-              <span>{{ shortDate(doc.publishedAt || doc.createdAt) }}</span>
-            </span>
-          </RouterLink>
-          <div class="byline-meta">
-            <span><Icon name="eye" :size="15" /> {{ formatNumber(doc.viewCount) }}</span>
-            <span><Icon name="clock" :size="15" /> {{ readingTime(doc.content) }} 分钟</span>
-            <RouterLink v-if="auth.user" :to="{ name: 'ask', query: { doc: doc.id } }" class="text-link"><Icon name="spark" :size="14" /> 问这篇</RouterLink>
-            <RouterLink v-if="canEdit" :to="`/write/${doc.id}`" class="text-link"><Icon name="edit" :size="14" /> 编辑</RouterLink>
-          </div>
-        </div>
-      </header>
-
-      <div v-if="doc.series" class="article-series-note">
-        <Icon name="layers" :size="15" />
-        <span>收录于合集</span>
-        <RouterLink :to="`/series/${doc.series.id}`">{{ doc.series.title }}</RouterLink>
-        <span v-if="doc.seriesOrder">第 {{ doc.seriesOrder }}<template v-if="seriesTotal"> / {{ seriesTotal }}</template> 篇</span>
-      </div>
+      </ReaderHeader>
 
       <div class="article-layout" :class="{ 'has-annotations': annotations.length }">
         <div class="article-body">
@@ -218,50 +222,38 @@ onMounted(load)
 
             <MarkdownView
               article-notes
-              :source="doc.content"
+              :bibliography="!!guide"
+              :source="guide?.source ?? doc.content"
               @toc="toc = $event"
               @annotations="annotations = $event"
             />
 
             <div v-if="doc.tags?.length" class="article-tags">
               <Icon name="tag" :size="15" />
-              <TagPill v-for="tag in doc.tags" :key="tag" :name="tag" />
+              <TagOverflow :key="doc.id" v-slot="{ item }" :tags="doc.tags" expandable>
+                <TagPill :name="item.label" :title="item.label" />
+              </TagOverflow>
             </div>
 
             <AttachmentList :attachments="doc.attachments || []" />
-
           </div>
 
-          <div class="author-card">
-            <RouterLink :to="`/u/${doc.author.username}`">
-              <UserAvatar :username="doc.author.username" :nickname="doc.author.nickname" :size="52" />
-            </RouterLink>
-            <div class="author-card-main">
-              <div class="author-card-name">
-                <RouterLink :to="`/u/${doc.author.username}`">{{ doc.author.nickname }}</RouterLink>
-                <span>@{{ doc.author.username }}</span>
-              </div>
-              <p>{{ doc.author.bio || '这个人还没有写简介。' }}</p>
-            </div>
-          </div>
-
-          <nav v-if="prevArticle || nextArticle" class="docs-pager article-pager">
+          <nav v-if="prevArticle || nextArticle || (inSeries && !seriesItems)" ref="pager"
+            class="docs-pager article-pager" :aria-busy="inSeries && !seriesItems && !seriesError" :aria-label="inSeries ? '合集内翻页' : '文章翻页'">
+            <button v-if="seriesError" type="button" class="btn btn-ghost" @click="loadSeries">重新加载篇目</button>
             <RouterLink v-if="prevArticle" :to="`/articles/${prevArticle.id}`" class="pager-link">
               <span class="pager-label"><Icon name="arrowLeft" :size="14" /> 上一篇</span>
               <strong>{{ prevArticle.title }}</strong>
             </RouterLink>
-            <span v-else></span>
             <RouterLink v-if="nextArticle" :to="`/articles/${nextArticle.id}`" class="pager-link pager-link--right">
               <span class="pager-label">下一篇 <Icon name="arrowRight" :size="14" /></span>
               <strong>{{ nextArticle.title }}</strong>
             </RouterLink>
           </nav>
 
-          <!-- 正文很长时滚到底部就只剩评论区：这里补一条回列表的路，
-               读者不用再滚回页首或点导航。 -->
           <div class="article-back-row">
-            <RouterLink to="/articles" class="text-link article-back">
-              <Icon name="arrowLeft" :size="14" /> 返回文章列表
+            <RouterLink :to="listTarget" class="text-link article-back">
+              <Icon name="list" :size="14" /> 返回文章列表
             </RouterLink>
           </div>
 
@@ -271,10 +263,10 @@ onMounted(load)
         <ArticleAnnotations :notes="annotations" />
 
         <aside class="article-aside">
-          <div id="reading-side"></div>
-          <div v-if="articleToc.length" class="aside-toc">
-            <h4>目录</h4>
-            <nav class="toc">
+          <ChapterOutline v-if="longOutline" :items="articleToc" :active-id="activeId" />
+          <div v-else-if="articleToc.length" ref="tocPanel" class="aside-toc">
+            <h4>本页目录</h4>
+            <nav class="toc" aria-label="本篇目录">
               <a
                 v-for="item in articleToc"
                 :key="item.id"
@@ -286,6 +278,7 @@ onMounted(load)
               </a>
             </nav>
           </div>
+          <div id="reading-side"></div>
         </aside>
       </div>
     </article>

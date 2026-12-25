@@ -23,12 +23,13 @@ test('文章与知识库之间没有列表骨架过渡帧，后退不重复请�
   const gate = await hold(page, '**/api/doc-tree')
   const hits = []
   page.on('request', request => {
-    if (new URL(request.url()).pathname === '/api/docs') hits.push(request.url())
+    const path = new URL(request.url()).pathname
+    if (/^\/api\/docs(?:\/\d+)?$/.test(path)) hits.push(path)
   })
   await page.evaluate(() => {
     window.blanks = 0
     function inspect() {
-      if (!document.querySelector('.doc-card-title') || document.querySelector('.doc-card--skeleton')) window.blanks++
+      if (!document.querySelector('.list-page .doc-card-title, .docs-article h1') || document.querySelector('.doc-card--skeleton, .article-skeleton')) window.blanks++
       window.raf = requestAnimationFrame(inspect)
     }
     inspect()
@@ -41,12 +42,11 @@ test('文章与知识库之间没有列表骨架过渡帧，后退不重复请�
   await page.goBack()
   await expect(page.locator('.list-page .doc-card-title').first()).toBeVisible()
   expect(await page.evaluate(() => { cancelAnimationFrame(window.raf); return window.blanks })).toBe(0)
-  expect(hits).toHaveLength(2)
+  expect(hits).toEqual([expect.stringMatching(/^\/api\/docs\/\d+$/), '/api/docs'])
 })
 
 test('长文切换复用目录并保持吸顶位置，慢响应不会覆盖最后一次点击', async ({ page }) => {
   await page.goto('/docs')
-  await page.locator('.tree-link').first().click()
   await expect(page.locator('.docs-article h1')).toBeVisible()
   const links = page.locator('.doc-tree-row:not(.active) .tree-link')
   const first = await links.nth(0).getAttribute('href')
@@ -97,7 +97,7 @@ test('后台切换和中途改选保留旧面板，避免面板高度先坍缩�
 
 test('文档请求失败可原位重试，不留下错误正文', async ({ page }) => {
   await page.goto('/docs')
-  const first = page.locator('.tree-link').first()
+  const first = page.locator('.doc-tree-row:not(.active) .tree-link').first()
   const path = await first.getAttribute('href')
   await page.route('**/api' + path, route => route.fulfill({ status: 500, json: { error: '读取失败' } }), { times: 1 })
   await first.click()

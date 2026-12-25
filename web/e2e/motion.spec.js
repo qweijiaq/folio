@@ -13,7 +13,7 @@ test('切换路由时正文不会消失或整页透明', async ({ page }) => {
     sample()
   })
   await page.locator('.primary-nav a[href="/docs"]').click()
-  await expect(page.locator('.docs-page .doc-card').first()).toBeVisible()
+  await expect(page.locator('.docs-article h1').first()).toBeVisible()
   expect(await page.evaluate(() => window.fadedFrames)).toBe(0)
 })
 

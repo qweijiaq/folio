@@ -1,4 +1,6 @@
 import { ref } from 'vue'
+import { buildTree, flattenTree } from '../utils/tree'
+import { auth } from '../stores/auth'
 import { searchContent } from '../api/search'
 import { api } from '../api/client'
 import { LIST_PAGE_SIZE } from '../views/admin/shared'
@@ -7,7 +9,6 @@ import { SEARCHABLE_KINDS } from '../utils/kinds'
 export const articlePageSize = 9
 export const profilePageSize = 12
 export const searchPageSize = 12
-export const docsPageSize = 12
 export const waitingForPage = ref(false)
 
 // 按导航实例传递一次结果。即使路径相同，后退、重访、切换账号也不复用旧正文。
@@ -30,9 +31,14 @@ function fetchPage(route, signal) {
         tag: query.tag || undefined, categoryID: query.category || undefined
       })
     case 'docs':
-      return Promise.all([get('/doc-tree'), get('/docs', { kind: 'doc', pageSize: docsPageSize })])
-    case 'doc':
-      return Promise.all([get('/docs/' + encodeURIComponent(params.id)), get('/doc-tree')])
+      return get('/doc-tree')
+    case 'doc': {
+      // 从知识库入口跳转时沿用同一次导航的目录，不重复请求或跨账号缓存。
+      const source = route.redirectedFrom
+      const tree = source?.name === 'docs' && prepared.get(source.meta)?.value
+      if (tree) prepared.delete(source.meta)
+      return Promise.all([get('/docs/' + encodeURIComponent(params.id)), tree || get('/doc-tree')])
+    }
     case 'article':
       return get('/docs/' + encodeURIComponent(params.id))
     case 'series':
@@ -69,9 +75,30 @@ export function cancelPageLoad() {
   waitingForPage.value = false
 }
 
-// 仅站内跳转等待首屏数据，直达仍由页面自己的加载态和首页直出处理。
+function lastDocKey() {
+  return 'folio:last-doc:' + (auth.user?.id ?? 'guest')
+}
+
+export function rememberDoc(id) {
+  try {
+    localStorage.setItem(lastDocKey(), String(id))
+  } catch { /* 禁用本地存储时仍可读写文档。 */ }
+}
+
+// 只有当前账号可见的目录项才能成为入口。已删除、收回权限的旧记录自动失效。
+function libraryTarget(to, tree) {
+  let last
+  try {
+    last = localStorage.getItem(lastDocKey())
+  } catch { /* 首次打开或存储不可用时按目录顺序阅读。 */ }
+  const docs = flattenTree(buildTree(tree.items))
+  const doc = docs.find(item => String(item.id) === last) || docs[0]
+  if (doc) return { name: 'doc', params: { id: doc.id }, query: to.query, hash: to.hash }
+}
+
+// 知识库入口先确定具体地址，直达其他页面仍由页面自己的加载态和首页直出处理。
 export async function preparePage(to, from) {
-  if (!from.name || to.path === from.path) return
+  if (to.name !== 'docs' && (!from.name || to.path === from.path)) return
   const controller = new AbortController()
   const request = fetchPage(to, controller.signal)
   if (!request) return
@@ -81,7 +108,9 @@ export async function preparePage(to, from) {
   }, 180)
   try {
     const value = await request
-    if (!controller.signal.aborted) prepared.set(to.meta, { value })
+    if (controller.signal.aborted) return false
+    prepared.set(to.meta, { value })
+    if (to.name === 'docs') return libraryTarget(to, value)
   } catch (error) {
     // 由目标页原有的 403、404 和重试界面处理，避免重复 GET。
     if (!controller.signal.aborted) prepared.set(to.meta, { error })

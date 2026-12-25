@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyState from '../components/EmptyState.vue'
-import Icon from '../components/Icon.vue'
+import SearchField from '../components/SearchField.vue'
 import { usePageMeta } from '../composables/usePageMeta'
 
 usePageMeta(() => ({ title: '页面未找到', description: '页面不存在', noindex: true }))
@@ -21,12 +21,7 @@ function submit() {
 <template>
   <div class="page notfound-page container">
     <EmptyState icon="info" title="这一页不存在" description="链接可能已经失效，或者内容被移到了别处。可以搜一下，或者回首页。">
-      <!-- 搜索框复用搜索页的 .search-form；宽度由 global.css 的 .notfound-page 规则补足。 -->
-      <form class="search-form" @submit.prevent="submit">
-        <Icon name="search" :size="20" />
-        <input v-model="q" type="search" placeholder="搜索文章、知识库…" aria-label="搜索" />
-        <button class="btn btn-primary" type="submit">搜索</button>
-      </form>
+      <SearchField v-model="q" @submit="submit" />
       <div class="hero-actions">
         <RouterLink to="/" class="btn btn-ghost btn-sm">回到首页</RouterLink>
         <RouterLink to="/#projects" class="btn btn-ghost btn-sm">项目</RouterLink>

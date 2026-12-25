@@ -105,14 +105,6 @@ async function submit() {
 <template>
   <div class="page auth-page">
     <div class="auth-layout container">
-      <aside class="auth-art">
-        <div class="auth-art-inner">
-          <span class="eyebrow">知微 · 文章与手册</span>
-          <blockquote>先写下一句，<br />别的以后再说。</blockquote>
-          <p>注册后可以评论、收藏和私信，头像会自动生成。发布文章与文档需要管理员权限。</p>
-        </div>
-      </aside>
-
       <section class="auth-panel">
         <div class="auth-card">
           <h1>创建账号</h1>
@@ -122,8 +114,9 @@ async function submit() {
                 ? '使用邀请码创建账号，邀请码只能使用一次。'
                 : emailEnabled
                   ? '填写邮箱并验证，之后可以用验证码登录或找回密码。'
-                  : '只需要一个用户名和密码。邮箱可选，用于找回账号。'
+                  : '邮箱选填。'
             }}
+            注册后可评论、收藏和私信。发布内容需要管理员权限。
           </p>
 
           <div v-if="!canRegister" class="empty-note">
@@ -160,7 +153,7 @@ async function submit() {
             </div>
             <CaptchaField v-if="captchaEnabled && !emailEnabled" ref="captchaRef" v-model:id="captchaId" v-model:code="captchaCode" />
 
-            <p v-if="error" class="form-error">{{ error }}</p>
+            <p v-if="error" role="alert" class="form-error">{{ error }}</p>
 
             <button class="btn btn-primary btn-block" type="submit" :disabled="submitting">
               {{ submitting ? '创建中…' : '创建账号' }}

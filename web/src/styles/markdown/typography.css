@@ -2,37 +2,26 @@
    知微 · 正文排版与代码高亮
    ============================================================ */
 
-/* 正文行宽标准档放宽到 54rem：17.5px 字号下约 49 字/行，接近中文长文的舒适上限；
-   正文是博客的核心，列宽必须一眼占大头。阅读工具的三档宽度以这里为基准同步。 */
-/* 正文独立成「一张纸」：纸面包住正文与标签行（标签在纸内，省一条分隔线），
-   评论区/作者卡等页面模块留在纸上，视线自然聚焦纸内。
-   卡片内边距不计进行宽——max-width 为文字宽 + 纸边。 */
+/* 阅读设置在文章和手册中共享。 */
 .article-body .prose-sheet,
 .docs-article .prose-sheet {
-  max-width: var(--reading-width, 54rem);
-  padding: 36px 0 44px;
-  border: 0;
-  border-top: 2px solid var(--ink);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: inset 0 2px 0 var(--paper), inset 0 3px 0 var(--line-strong);
+  max-width: var(--reading-width, var(--reader-standard));
+  padding: 0;
 }
 
 .article-body .prose,
 .docs-article .prose {
-  max-width: var(--reading-width, 54rem);
+  max-width: var(--reading-width, var(--reader-standard));
   font-size: var(--reading-font-size, 16px);
 }
 
 .prose-sheet .article-tags {
-  margin-top: 40px;
-  padding-top: 0;
-  border-top: none;
+  margin-top: var(--space-4);
 }
 
 .prose {
   max-width: 46rem;
-  color: var(--ink);
+  color: var(--ink-soft);
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.85;
@@ -61,11 +50,9 @@
   margin-top: 1.4em;
 }
 
-/* 章节分割：2px 实心黑线 + 50px 上下留白节奏 */
+/* 章间用留白分组，避免连续横线切断阅读。 */
 .prose > h2 {
-  margin-top: 50px;
-  padding-top: 44px;
-  border-top: 2px solid var(--ink);
+  margin-top: var(--space-7);
 }
 
 .prose > h2:first-child {
@@ -164,23 +151,23 @@
   letter-spacing: -0.015em;
 }
 
-/* 字号阶梯：32 / 24 / 20 / 16（16px 基准） */
+
 .prose h1 {
   font-size: 2rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.22;
   letter-spacing: -0.02em;
 }
 
 .prose h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: var(--fs-reader-section);
+  font-weight: 500;
   line-height: 1.3;
 }
 
 .prose h3 {
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: var(--fs-subtitle);
+  font-weight: 600;
   line-height: 1.35;
 }
 
@@ -207,9 +194,7 @@
 }
 
 .prose .wiki-link--missing {
-  color: var(--ink-faint);
-  border-bottom: var(--line-width) solid var(--line-strong);
-  text-decoration: none;
+  color: inherit;
 }
 
 /* 引用标号 [1]：指向正文下方证据列表的锚点。
@@ -264,19 +249,19 @@
 }
 
 .prose li::marker {
-  color: var(--accent);
+  color: var(--ink-soft);
 }
 
 .prose blockquote {
   margin-block: 28px;
   padding: 4px 0 4px 18px;
-  border-left: 2.5px solid var(--accent);
+  border-left: var(--line-width-heavy) solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--ink-soft);
   font-family: var(--sans);
-  font-size: 1.125rem;
-  line-height: 1.75;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .prose blockquote p {
@@ -289,10 +274,10 @@
 
 .prose code {
   padding: 0.14em 0.42em;
-  border: var(--line-width) solid var(--line);
-  border-radius: var(--radius-xs);
+  border: 0;
+  border-radius: var(--space-half);
   background: var(--surface-2);
-  color: var(--accent);
+  color: var(--ink);
   font-family: var(--mono);
   font-size: 0.88em;
 }
@@ -306,29 +291,37 @@
   box-shadow: none;
 }
 
-.prose p.md-image {
-  text-align: left;
+.prose :is(p.md-image, .md-stage) {
+  margin-block: var(--space-6);
+  text-align: center;
 }
 
+.prose p.md-image:has(+ .md-caption) { margin-bottom: 0; }
 .prose p.md-image img {
-  margin-bottom: 0.45em;
+  margin: 0;
+  border: none;
+  border-radius: var(--radius-figure);
 }
 
-.prose p.md-caption {
-  margin-top: 8px;
-  margin-bottom: 36px;
-  color: var(--ink-faint);
-  font-size: 13px;
-  line-height: 1.7;
-  letter-spacing: 0.02em;
-  text-align: left;
+.prose :is(p.md-caption, .md-stage figcaption) {
+  max-width: 27.5rem;
+  margin: var(--space-2) auto var(--space-6);
+  color: var(--ink-soft);
+  font-size: var(--fs-meta);
+  line-height: 1.65;
+  text-align: center;
 }
+.prose p.md-caption em { font-style: normal; }
+.prose .md-stage { container-type: inline-size; }
+.prose .md-stage:empty { min-height: calc(2 * var(--space-12)); }
+.prose > :is(p.md-image, .md-stage):first-child { margin-top: 0; }
+.prose .md-stage figcaption { margin-bottom: 0; }
 
 .prose hr {
   width: 100%;
   margin: 50px 0;
   border: 0;
-  border-top: 2px solid var(--ink);
+  border-top: var(--rule);
 }
 
 .prose table {

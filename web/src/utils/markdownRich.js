@@ -95,7 +95,29 @@ async function diagrams(nodes, signal, cache) {
   worker?.terminate()
 }
 
+// 仅在实际装不下时显示右侧渐隐并允许键盘横向阅读。字号、行宽及折叠状态均可能变化。
+function watchTables(root, signal) {
+  const tables = root.querySelectorAll('table')
+  if (!tables.length || typeof ResizeObserver === 'undefined') return
+  function update(table) {
+    const remaining = table.scrollWidth - table.clientWidth
+    table.toggleAttribute('data-more-columns', remaining - table.scrollLeft > 1)
+    if (remaining > 1) {
+      if (table.tabIndex !== 0) table.tabIndex = 0
+    } else table.removeAttribute('tabindex')
+  }
+  const observer = new ResizeObserver(entries => {
+    for (const entry of entries) update(entry.target)
+  })
+  signal.addEventListener('abort', () => observer.disconnect(), { once: true })
+  for (const table of tables) {
+    observer.observe(table)
+    table.addEventListener('scroll', () => update(table), { passive: true, signal })
+  }
+}
+
 export function enhanceMarkdown(root, signal, cache) {
+  if (root.closest('.article-body')) watchTables(root, signal)
   const math = root.querySelectorAll('.folio-math:not(:has(.katex))')
   const charts = root.querySelectorAll('.folio-diagram')
   for (const node of [...math, ...charts]) node.setAttribute('aria-busy', 'true')

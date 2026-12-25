@@ -242,15 +242,14 @@ async function uploadZipImages() {
 
 <template>
   <section class="publish-panel">
-    <h2>导入内容</h2>
+    <h1>导入内容</h1>
     <div class="field">
-      <label>导入文件</label>
       <label class="publish-file-picker" for="publish-file" tabindex="0" role="button" @keydown.enter.prevent="$refs.filePicker.click()" @keydown.space.prevent="$refs.filePicker.click()" @dragover.prevent @drop.prevent="onDrop">
         <input ref="filePicker" id="publish-file" tabindex="-1" :disabled="model.reading || model.uploading" class="publish-file-input" type="file" accept=".md,.zip" @change="onFile" />
         <span class="publish-file-icon"><Icon name="cloud" :size="22" /></span>
         <span class="publish-file-text">
-          <strong>{{ model.fileName || '选择 Markdown 或 zip 文件' }}</strong>
-          <small>点击选择，或把文件拖到这里</small>
+          <strong>{{ model.fileName || 'Markdown 或 ZIP 文件' }}</strong>
+          <small>选择本地文件，或拖到这里</small>
         </span>
         <span class="publish-file-action">选择文件</span>
       </label>

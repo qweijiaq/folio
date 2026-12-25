@@ -114,11 +114,10 @@ usePageMeta(() => ({
           </aside>
         </section>
 
-        <!-- 知识库区：2px 实黑章节线 + 50px 留白 + 3 列 1px 栏线网格 -->
         <section v-if="docs.length" class="frontpage-section" aria-label="知识库">
           <div class="frontpage-section-head">
             <h2>知识库</h2>
-            <RouterLink to="/docs" class="text-link">全部 →</RouterLink>
+            <RouterLink to="/docs" class="text-link">进入知识库 →</RouterLink>
           </div>
           <div class="frontpage-docs-grid">
             <RouterLink

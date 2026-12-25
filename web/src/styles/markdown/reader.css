@@ -1,0 +1,285 @@
+/* 长文阅读区。工具条、评论和写作器不继承正文的字号。 */
+.article-body .prose {
+  color: color-mix(in srgb, var(--ink) 50%, var(--ink-soft));
+  --paragraph-gap: 1.16em;
+  --block-gap: 1.55em;
+  --detail-ink: color-mix(in srgb, var(--ink-soft) 82%, var(--ink));
+  line-height: 1.9;
+  letter-spacing: .007em;
+}
+.article-body .prose > * + :is(p, ul, ol, dl, .md-fold, .code-block, table) { margin-top: var(--paragraph-gap); }
+.article-body .prose :is(p,li) { text-wrap: pretty; }
+.article-body .prose > :is(h1,h2,h3,h4,h5) {
+  color: var(--ink);
+  text-wrap: balance;
+  line-height: 1.48;
+  letter-spacing: -.012em;
+  overflow-wrap: anywhere;
+}
+.article-body .prose > h2 {
+  font-size: max(var(--fs-reader-section), 1.38em);
+  font-weight: 580;
+  margin-top: 2.9em;
+}
+.article-body .prose > h3 {
+  font-size: max(var(--fs-subtitle), 1.14em);
+  font-weight: 560;
+  margin-top: 2.35em;
+}
+.article-body .prose > :is(h4,h5) { font-size: 1em; font-weight: 560; margin-top: 1.8em; }
+.article-body .prose > :is(h1,h2,h3,h4,h5):first-child { margin-top: 0; }
+.article-body .prose > :is(h1,h2,h3,h4,h5) + :is(p,ul,ol,blockquote,table,.code-block,dl) {
+  margin-top: .85em;
+}
+.article-body .prose > :is(h1,h2,h3,h4) + :is(h2,h3,h4) { margin-top: 1.15em; }
+.article-body .prose .section-number {
+  color: var(--ink-faint);
+  font-size: .86em;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  margin-right: .16em;
+  letter-spacing: 0;
+}
+.article-body .prose strong { color: var(--ink); font-weight: 580; }
+.article-body .prose :is(p,li,td,dd) a:not(.cite,.footnote-backref,.footnote-ref a,.heading-anchor) {
+  color: var(--ink);
+  text-decoration-color: color-mix(in srgb, var(--ink-soft) 52%, transparent);
+  text-underline-offset: .2em;
+  text-decoration-thickness: var(--line-width);
+  overflow-wrap: anywhere;
+}
+.article-body .prose :is(p,li,td,dd) a:is(:hover,:focus-visible) {
+  color: var(--accent-strong);
+  text-decoration-color: currentColor;
+}
+.article-body .prose .heading-anchor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-soft);
+  width: var(--space-4);
+  height: var(--space-4);
+  top: calc(.99em - var(--space-2));
+  left: calc(-1 * var(--space-4));
+  vertical-align: middle;
+}
+.article-body .prose .heading-anchor svg { width: 1em; height: 1em; }
+.article-body .prose .heading-anchor:is(:hover,:focus-visible) { color: var(--accent-strong); }
+.article-body .prose li::marker { color: var(--ink-faint); font-size: .88em; }
+.article-body .prose :is(ul,ol) { padding-inline-start: 1.35em; }
+.article-body .prose > p + :is(ul,ol) { margin-top: .82em; }
+.article-body .prose li + li { margin-top: .48em; }
+.article-body .prose li > * + :is(p,.code-block,blockquote,table) { margin-top: .7em; }
+.article-body .prose li > .code-block:first-child { margin-top: .6em; }
+.article-body .prose .md-task-box { border-radius: var(--radius-xs); top: .5em; }
+/* 让短命令像正文里的一个词。段落、列表与表格中的术语使用同一基线。 */
+.article-body .prose :not(pre) > code {
+  overflow-wrap: anywhere;
+  padding: .04em .21em;
+  border-radius: var(--radius-xs);
+  color: var(--detail-ink);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  font-size: .86em;
+  line-height: inherit;
+  letter-spacing: -.015em;
+}
+.article-body .prose hr { width: 20%; margin: var(--space-6) auto; }
+.article-body .prose blockquote {
+  margin: var(--block-gap) 0;
+  padding: 0 0 0 1.1em;
+  border-inline-start: var(--rule);
+  color: var(--ink-soft);
+  line-height: 1.85;
+}
+
+/* 笔记和例子直接嵌进段落。提示内嵌代码、表格时，给内容完整的列宽。 */
+.article-body .prose blockquote.md-alert {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--detail-ink);
+  font-size: .96em;
+}
+.article-body .prose .md-alert > .md-alert-title {
+  gap: .42em;
+  font-weight: 560;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.article-body .prose .md-alert-title svg { width: .91em; height: .91em; color: var(--ink-soft); }
+.article-body .prose :is(.md-alert-caution,.md-alert-warning,.md-alert-important) > .md-alert-title svg {
+  color: var(--accent-strong);
+}
+.article-body .prose .md-alert > :is(ul,ol,.code-block,p,table) + :is(ul,ol,.code-block,p,table) { margin-top: .75em; }
+.book-reader .prose blockquote.md-alert {
+  display: block;
+  padding-inline-start: 1.4em;
+  position: relative;
+}
+.book-reader .prose .md-alert > .md-alert-title {
+  display: inline;
+  margin: 0 .75em 0 0;
+}
+.book-reader .prose .md-alert-title svg { position: absolute; inset: .46em auto auto 0; }
+.book-reader .prose .md-alert-title + p { display: inline; }
+.book-reader .prose .md-alert-title + :is(.code-block,table,ul,ol) { margin-top: .55em; }
+.book-reader .prose .md-alert + .md-alert { margin-top: var(--paragraph-gap); }
+
+/* 书目信息与正文同一左边线。长书名和出版信息不挤占标签列。 */
+.article-body .prose > dl.book-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .62em 1.7em;
+  margin: var(--space-3) 0 var(--space-4);
+  font-size: .94em;
+  line-height: 1.75;
+}
+.book-facts dt, .book-facts dd { margin: 0; }
+.prose .book-facts dt { color: var(--ink-faint); font-weight: 400; }
+.prose .book-facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.prose .book-facts em { font-style: normal; }
+
+/* 示例与图表，图注跟随图片，说明段另起一组。 */
+.article-body .prose .md-fold-toggle {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  font-size: .94em;
+  color: var(--detail-ink);
+  line-height: 1.75;
+}
+.article-body .prose .code-block {
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+}
+.article-body .prose .code-head {
+  background: transparent;
+  border: 0;
+  padding: var(--space-compact) var(--space-2) 0 var(--space-inset);
+  font-size: var(--fs-meta);
+}
+.article-body .prose .is-collapsed .code-head { padding-bottom: var(--space-compact); }
+.article-body .prose .code-lang {
+  font: 500 var(--fs-meta)/1.6 var(--sans);
+  color: var(--ink-soft);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.article-body .prose .code-filename { font-size: var(--fs-meta); letter-spacing: 0; }
+.article-body .prose :is(.code-toggle,.code-copy) {
+  border: 0;
+  font-size: var(--fs-meta);
+  border-radius: var(--radius-xs);
+  padding: var(--space-half) var(--space-1);
+}
+.article-body .prose :is(.code-toggle,.code-copy):hover { background: var(--hover); }
+.article-body .prose .code-block pre {
+  font-size: .85em;
+  letter-spacing: 0;
+  padding: var(--space-compact) var(--space-inset) var(--space-inset);
+  background-image: none;
+}
+.article-body .prose pre > code:is(.language-text,.language-plaintext,.language-txt):not(:has(.code-line)) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 普通语言示例保留分行和复制原文，目录树、代码及带行号的清单仍用等宽字。 */
+.article-body .prose [data-prose-example]:not(.is-collapsed) {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.article-body .prose [data-prose-example]:not(.is-collapsed) .code-head {
+  justify-content: flex-end;
+  padding-block: 0 var(--space-1);
+}
+.article-body .prose [data-prose-example]:not(.is-collapsed) .code-lang { display: none; }
+.article-body .prose [data-prose-example] pre {
+  padding-block: 1em .32em;
+  font: 400 .96em/1.78 var(--sans);
+  color: var(--detail-ink);
+}
+.article-body .prose [data-prose-example] pre code { font-family: inherit; }
+.article-body .prose :is(.folio-diagram,p.md-image) {
+  margin-block: var(--space-5);
+  padding: 0;
+}
+.article-body .prose :is(.folio-diagram,p.md-image):has(+ .md-caption) { margin-bottom: 0; }
+.article-body .prose p.md-caption {
+  max-width: 90%;
+  text-wrap: balance;
+  margin-block: var(--space-compact) var(--space-5);
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+.article-body .prose p.md-image img { display: block; margin-inline: auto; border-radius: var(--radius-sm); }
+.article-body .prose table {
+  font-size: .92em;
+  line-height: 1.75;
+  color: var(--detail-ink);
+  background: none;
+  overscroll-behavior-x: contain;
+  font-variant-numeric: tabular-nums;
+}
+.article-body .prose :is(th,td) {
+  min-width: 6em;
+  padding: .75em .93em;
+  overflow-wrap: break-word;
+}
+.article-body .prose :is(th,td):first-child { padding-left: 0; color: var(--ink); }
+.article-body .prose :is(th,td):last-child { padding-right: 0; }
+.article-body .prose th {
+  font-size: inherit;
+  font-weight: 560;
+  letter-spacing: 0;
+  border-bottom: var(--rule);
+  background: transparent;
+  text-wrap: balance;
+}
+.article-body .prose td code {
+  padding: 0;
+  background: transparent;
+  overflow-wrap: break-word;
+  font-size: .91em;
+}
+.article-body .prose tbody tr:hover td { background: none; }
+.article-body .prose table[data-more-columns] {
+  mask-image: linear-gradient(to left, transparent, var(--ink) var(--space-4));
+}
+.article-body .prose table:focus-visible { outline-offset: calc(-1 * var(--line-width)); }
+.article-body .prose table:has(th:nth-child(6)) :is(td,th):not(:first-child) {
+  min-width: 8.75em;
+  overflow-wrap: anywhere;
+}
+.article-body .prose table:has(th:nth-child(3)) :is(th,td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+}
+.article-body .prose table:has(th:nth-child(6)) :is(th,td):first-child {
+  min-width: 5.25em;
+  max-width: 8em;
+  overflow-wrap: anywhere;
+}
+.article-body .prose table:has(th:nth-child(6)) td code { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .article-body .prose .heading-anchor {
+    position: static;
+    margin: calc(-1 * var(--space-1)) 0;
+    vertical-align: middle;
+  }
+  .article-body .prose > h2 { font-size: 1.28em; margin-top: 2.3em; }
+  .article-body .prose > h3 { font-size: 1.1em; margin-top: 2em; }
+  .article-body .prose > dl.book-facts { gap: .72em 1em; font-size: .9em; }
+  .article-body .prose .code-head { padding-inline: var(--space-2) var(--space-1); }
+  .article-body .prose .code-block pre { padding-inline: var(--space-2); }
+  .article-body .prose :is(th,td) { padding: .7em .6em; }
+  .article-body .prose td code { overflow-wrap: anywhere; }
+  .article-body .prose table:has(th:nth-child(3)) :is(th,td):not(:first-child) { min-width: 9em; }
+  .article-body .prose table:has(th:nth-child(3)) :is(th,td):first-child {
+    width: 7em;
+    overflow-wrap: anywhere;
+    min-width: 6em;
+    max-width: 7em;
+  }
+}

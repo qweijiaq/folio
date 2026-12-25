@@ -29,7 +29,7 @@ test.describe('站点数据请求去重', () => {
       if (req.url().includes('/api/site') && !req.url().includes('/api/site/features')) hits.push(req.url())
     })
     await page.goto('/docs')
-    await expect(page.locator('.docs-page .doc-card-title').first()).toBeVisible()
+    await expect(page.locator('.docs-article h1').first()).toBeVisible()
     expect(hits).toHaveLength(1)
   })
 })

@@ -29,9 +29,10 @@ self.addEventListener('activate', (event) => {
       // 清理旧版本缓存。
       const keys = await caches.keys()
       await Promise.all(keys.filter((k) => k.startsWith('folio-v') && !k.startsWith(VERSION + '-')).map((k) => caches.delete(k)))
-      // 保留离线页面依赖的构建资源，仅移除旧图标。
+      // 保留离线页面依赖的构建资源，仅刷新未带内容指纹的外观资源。
       const assets = await caches.open(STATIC_CACHE)
-      await assets.delete('/favicon.svg', { ignoreSearch: true })
+      const appearance = ['/favicon.svg', ...STATIC_PREFIXES.filter(path => !path.endsWith('/'))]
+      await Promise.all(appearance.map(path => assets.delete(path, { ignoreSearch: true })))
       await self.clients.claim()
     })()
   )

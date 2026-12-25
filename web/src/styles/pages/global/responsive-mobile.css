@@ -18,17 +18,7 @@
     justify-content: center;
   }
 
-  .article-head {
-    margin-top: 32px;
-  }
 
-  .article-layout {
-    gap: 0;
-  }
-
-  .author-card {
-    flex-wrap: wrap;
-  }
 
   .editor-head {
     align-items: flex-start;
@@ -54,13 +44,19 @@
   }
 
   .messages-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .messages-layout:not(.messages-layout--single, .has-peer) {
+    min-height: 0;
+  }
+
+  .messages-layout:not(.messages-layout--single, .has-peer) .thread-panel {
+    display: none;
   }
 
   .conv-panel {
-    max-height: 340px;
     border-right: 0;
-    border-bottom: var(--line-width) solid var(--line);
   }
 
   .messages-layout.has-peer .conv-panel {
@@ -82,7 +78,7 @@
   }
 
   .panel {
-    padding: 24px 20px;
+    padding: var(--space-2) 0;
   }
 
   .profile-setting {
@@ -113,13 +109,6 @@
     grid-column: 1;
   }
 
-  .article-actions {
-    gap: 8px;
-  }
 
-  .action-btn {
-    flex: 1;
-    justify-content: center;
-    min-width: 100px;
-  }
+
 }

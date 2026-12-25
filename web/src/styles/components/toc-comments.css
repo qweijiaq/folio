@@ -57,9 +57,7 @@
 /* ---------- 评论 ---------- */
 
 .comment-section {
-  margin-top: 70px;
-  padding-top: 34px;
-  border-top: var(--line-width) solid var(--line-strong);
+  margin-top: var(--space-7);
 }
 
 .comment-section .count {
@@ -87,16 +85,20 @@
 
 .comment-form-main:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .comment-form-main textarea {
-  min-height: 86px;
-  padding: 13px 15px;
+  display: block;
+  appearance: none;
+  field-sizing: content;
+  min-height: calc(3lh + 2 * var(--space-control));
+  max-height: max(8lh, 36svh);
+  padding: var(--space-control) var(--space-2);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
-  resize: vertical;
+  resize: none;
   box-shadow: none !important;
 }
 
@@ -129,6 +131,13 @@
   border-top: var(--line-width) solid var(--line);
 }
 
+.comment-form-foot .btn:disabled {
+  background: var(--surface-2);
+  color: var(--ink-faint);
+  opacity: 1;
+  box-shadow: none;
+}
+
 /* 登录引导降为一行轻提示：描边大框把「不能评论」渲染成了一个模块。 */
 .comment-login {
   display: flex;
@@ -138,7 +147,7 @@
   margin: 22px 0 28px;
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
 }
 
@@ -256,3 +265,17 @@
   padding-left: 14px;
   border-left: var(--line-width-strong) solid var(--line-strong);
 }
+
+.comment-section > .section-head,
+.backlinks-section > .section-head {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  border: 0;
+}
+.comment-section .section-head h2,
+.backlinks-section .section-head h2 {
+  font: 500 var(--fs-subtitle)/1.5 var(--display);
+}
+.comment-section .count { font-size: var(--fs-small); }
+.comment-section .comment-form { margin-block: var(--space-2) var(--space-4); }
+.comment-section .empty-inline { padding-block: var(--space-2); }

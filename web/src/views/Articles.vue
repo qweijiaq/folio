@@ -129,20 +129,21 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page list-page">
-    <SectionSwitch />
-
-    <div class="container">
-      <div class="filter-bar">
-        <div class="filter-right">
+  <div class="page list-page articles-index">
+    <SectionSwitch>
+      <div class="filter-bar filter-right">
           <SelectBox class="category-select" :model-value="activeCategory" :options="categoryFilterOptions"
             aria-label="按分类筛选" @update:model-value="setCategory" />
           <button type="button" class="btn btn-ghost btn-sm" aria-controls="article-tags" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
             {{ filtersOpen ? '收起筛选' : '更多筛选' }}{{ activeTag && !filtersOpen ? ' · ' + activeTag : '' }}
           </button>
           <span class="page-count">{{ total }} 篇</span>
-        </div>
-        <div v-show="filtersOpen" id="article-tags" ref="tagRow" class="filter-tags" :class="{ expanded: tagsExpanded }">
+      </div>
+    </SectionSwitch>
+
+    <div class="container">
+      <div class="index-tags" v-show="filtersOpen">
+        <div id="article-tags" ref="tagRow" class="filter-tags" :class="{ expanded: tagsExpanded }">
           <button class="tag" :aria-pressed="!activeTag" :class="{ 'tag--active': !activeTag }" type="button" @click="setTag('')">全部</button>
           <button
             v-for="tag in visibleTags"

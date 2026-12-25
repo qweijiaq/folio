@@ -5,7 +5,7 @@ export const THEMES = ['light', 'dark']
 
 export const THEME_META = {
   light: { label: '浅色', color: '#ffffff' },
-  dark: { label: '深色', color: '#0a0a0a' }
+  dark: { label: '深色', color: '#18181b' }
 }
 
 // isTheme 判断取值是否为受支持的主题名。

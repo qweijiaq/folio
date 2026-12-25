@@ -13,7 +13,7 @@
   gap: var(--space-1);
   color: var(--ink-soft);
   font-size: var(--fs-meta);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .field--narrow {
@@ -57,7 +57,7 @@ select {
 input::placeholder,
 textarea::placeholder {
   color: var(--ink-faint);
-  opacity: 0.78;
+  opacity: 1;
 }
 
 input:hover:not(:disabled):not(:focus),
@@ -90,8 +90,15 @@ input:disabled {
   }
 }
 
+input[type=number] { appearance: textfield; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button,
+input[type=search]::-webkit-search-cancel-button { appearance: none; }
 textarea {
-  resize: vertical;
+  appearance: none;
+  resize: none;
+  field-sizing: content;
+  min-height: 3.5lh;
+  max-height: 40svh;
   line-height: 1.75;
 }
 

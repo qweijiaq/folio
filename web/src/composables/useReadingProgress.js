@@ -1,64 +1,68 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-// useReadingProgress 计算并跟踪当前阅读进度。
-export function useReadingProgress(selector = '.prose') {
+// 文章和知识库共用。标签、翻页、讨论区的长度不影响阅读进度。
+export function useReadingProgress(toc) {
   const progress = ref(0)
   const activeId = ref('')
   let frame = 0
-  // 标题集合只在内容装载后重建：滚动时不再每次 querySelectorAll 全页标题。
-  let headings = null
-  let cachedSelector = ''
+  let observer
+  let body
+  let headings = []
 
-  // collectHeadings 收集正文标题用于进度锚点。
-  function collectHeadings() {
-    if (cachedSelector !== selector) {
-      cachedSelector = selector
-      headings = null
-    }
-    if (headings && headings.length && headings[0].isConnected) return headings
-    headings = Array.from(document.querySelectorAll(`${selector} h1[id], ${selector} h2[id], ${selector} h3[id]`))
-    return headings
-  }
-
-  // measure 根据滚动位置更新阅读进度与当前章节。
   function measure() {
     frame = 0
-    const scrollable = document.documentElement.scrollHeight - window.innerHeight
-    progress.value = scrollable > 0 ? Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100)) : 0
+    if (!body?.isConnected) {
+      body = document.querySelector('.prose-sheet > .prose')
+      if (!body) {
+        progress.value = 0
+        activeId.value = ''
+        return
+      }
+      observer?.observe(body)
+      observer?.observe(body.parentElement)
+      headings = Array.from(body.querySelectorAll('h1[id], h2[id], h3[id]'))
+    }
 
-    const list = collectHeadings()
-    let current = list[0]?.id || ''
-    for (const heading of list) {
-      if (heading.getBoundingClientRect().top <= 150) current = heading.id
+    // 正文末行到达视口底端即读完。整篇已在首屏内时不显示进度。
+    const end = window.scrollY + body.getBoundingClientRect().bottom - window.innerHeight
+    progress.value = end <= 0 ? 0 : Math.min(100, Math.max(0, window.scrollY / end * 100))
+
+    let current = ''
+    const atBottom = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+    for (const heading of headings) {
+      if (!heading.getClientRects().length) continue
+      if (!current || atBottom || heading.getBoundingClientRect().top <= 150) current = heading.id
       else break
     }
-    if (activeId.value !== current) activeId.value = current
+    activeId.value = current
   }
 
-  // 滚动/窗口变化：同一帧内多次事件只量一次，标题缓存继续复用。
   function schedule() {
-    if (frame) return
-    frame = window.requestAnimationFrame(measure)
+    if (!frame) frame = window.requestAnimationFrame(measure)
   }
 
-  // 内容装载或重渲染后显式调用：丢弃旧标题集合，下一帧重新采集。
+  // 正文切换时重建标题缓存。图片、折叠段、字号和行宽变化只需重新测量。
   function refresh() {
-    headings = null
+    observer?.disconnect()
+    body = null
+    headings = []
     schedule()
   }
 
+  // 双链索引返回后 Markdown 会更新同一个容器内的标题节点。
+  watch(toc, refresh, { flush: 'post' })
   onMounted(() => {
+    observer = new ResizeObserver(schedule)
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
     refresh()
   })
 
   onBeforeUnmount(() => {
+    observer?.disconnect()
     window.removeEventListener('scroll', schedule)
     window.removeEventListener('resize', schedule)
     if (frame) window.cancelAnimationFrame(frame)
-    frame = 0
-    headings = null
   })
 
   return { progress, activeId, refresh }
